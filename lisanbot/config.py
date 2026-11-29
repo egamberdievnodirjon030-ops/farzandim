@@ -51,6 +51,13 @@ class Config:
     backup_dir: str = "backups"
 
     @property
+    def webapp_url(self) -> str | None:
+        """Mini App manzili. Telegram faqat HTTPS manzilni qabul qiladi."""
+        if self.public_base_url and self.public_base_url.startswith("https://"):
+            return self.public_base_url.rstrip("/") + "/app/"
+        return None
+
+    @property
     def stripe_enabled(self) -> bool:
         return bool(self.stripe_secret_key)
 

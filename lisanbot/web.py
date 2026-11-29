@@ -64,6 +64,9 @@ def build_app(ctx: Ctx) -> web.Application:
         log.info("zoom %s -> %s", event.get("event"), res)
         return web.json_response({"ok": True, "result": res})
 
+    from .webapp.api import setup as setup_webapp
+
+    setup_webapp(app, ctx)
     app.router.add_get("/health", health)
     app.router.add_post("/webhooks/stripe", stripe_hook)
     app.router.add_post("/webhooks/zoom", zoom_hook)

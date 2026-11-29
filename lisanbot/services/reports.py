@@ -112,7 +112,8 @@ async def retention(session: AsyncSession, ctx: Ctx, period: str) -> float | Non
 
 
 # ================================================================ moliya
-async def finance_dashboard(session: AsyncSession, ctx: Ctx, period: str) -> str:
+async def finance_numbers(session: AsyncSession, ctx: Ctx, period: str) -> dict:
+    """Moliya ko'rsatkichlari (sentda) — bot matni ham, Mini App ham shundan foydalanadi."""
     policy = await get_policy(session)
     start, end = period_bounds(period, ctx.tz)
     pays = list(await session.scalars(select(Payment).where(Payment.status == "confirmed",
@@ -139,22 +140,36 @@ async def finance_dashboard(session: AsyncSession, ctx: Ctx, period: str) -> str
     risk = dict((await session.execute(select(User.risk_level, func.count(User.id)).where(
         User.role == Role.STUDENT, User.status.in_(StudentStatus.RETAINED + (StudentStatus.SUSPENDED,)))
         .group_by(User.risk_level))).all())
-    ret = await retention(session, ctx, period)
-    unaudited = sum(1 for p in pays if p.audited_at is None)
+    return {
+        "period": period, "payments": len(pays), "gross": gross, "by_method": dict(by_method), "fees": fees,
+        "marketing": marketing, "system": system, "teacher": teacher, "bonuses": bonuses, "admin": admin_cost,
+        "profit": profit, "marketing_pct": policy.marketing_pct, "system_pct": policy.system_pct,
+        "students": {"active": counts.get("active", 0), "frozen": counts.get("frozen", 0),
+                     "suspended": counts.get("suspended", 0),
+                     "leads": counts.get("lead", 0) + counts.get("trial_scheduled", 0) + counts.get("trial_done", 0)},
+        "risk": {"high": risk.get("high", 0), "medium": risk.get("medium", 0), "low": risk.get("low", 0)},
+        "retention": await retention(session, ctx, period), "retention_threshold": policy.retention_threshold_pct,
+        "unaudited": sum(1 for p in pays if p.audited_at is None),
+    }
+
+
+async def finance_dashboard(session: AsyncSession, ctx: Ctx, period: str) -> str:
+    n = await finance_numbers(session, ctx, period)
+    st, rk, ret = n["students"], n["risk"], n["retention"]
     return "\n".join([
         f"📊 <b>Moliya — {period}</b> (faqat Axmadali va Umida)",
-        f"Tushum: <b>{money(gross)}</b> ({len(pays)} to'lov) — " + ", ".join(f"{k}: {money(v)}" for k, v in by_method.items()),
-        f"Stripe komissiyasi (taxm.): {money(fees)}",
-        f"Marketing {policy.marketing_pct}%: {money(marketing)} · Tizim {policy.system_pct}%: {money(system)}",
-        f"O'qituvchilar (darslar − jarimalar): {money(teacher)}",
-        f"Bonuslar (renewal/natija/sotuv): {money(bonuses)} · Administrator: {money(admin_cost)}",
-        f"<b>Taxminiy foyda: {money(profit)}</b> ({(100 * profit / gross if gross else 0):.0f}%)",
+        f"Tushum: <b>{money(n['gross'])}</b> ({n['payments']} to'lov) — "
+        + ", ".join(f"{k}: {money(v)}" for k, v in n["by_method"].items()),
+        f"Stripe komissiyasi (taxm.): {money(n['fees'])}",
+        f"Marketing {n['marketing_pct']}%: {money(n['marketing'])} · Tizim {n['system_pct']}%: {money(n['system'])}",
+        f"O'qituvchilar (darslar − jarimalar): {money(n['teacher'])}",
+        f"Bonuslar (renewal/natija/sotuv): {money(n['bonuses'])} · Administrator: {money(n['admin'])}",
+        f"<b>Taxminiy foyda: {money(n['profit'])}</b> ({(100 * n['profit'] / n['gross'] if n['gross'] else 0):.0f}%)",
         "",
-        f"O'quvchilar: faol {counts.get('active', 0)}, freeze {counts.get('frozen', 0)}, "
-        f"to'xtatilgan {counts.get('suspended', 0)}, lid {counts.get('lead', 0) + counts.get('trial_scheduled', 0) + counts.get('trial_done', 0)}",
-        f"Xavf: 🔴 {risk.get('high', 0)} · 🟡 {risk.get('medium', 0)} · 🟢 {risk.get('low', 0)}",
-        f"Retention: {ret if ret is not None else '—'}% (chegara {policy.retention_threshold_pct}%)",
-        f"Axmadali tekshirmagan to'lovlar: {unaudited}",
+        f"O'quvchilar: faol {st['active']}, freeze {st['frozen']}, to'xtatilgan {st['suspended']}, lid {st['leads']}",
+        f"Xavf: 🔴 {rk['high']} · 🟡 {rk['medium']} · 🟢 {rk['low']}",
+        f"Retention: {ret if ret is not None else '—'}% (chegara {n['retention_threshold']}%)",
+        f"Axmadali tekshirmagan to'lovlar: {n['unaudited']}",
     ])
 
 
@@ -213,7 +228,8 @@ async def payroll_text(session: AsyncSession, ctx: Ctx, period: str) -> str:
     return "\n".join(lines)
 
 
-async def coins_text(session: AsyncSession, ctx: Ctx, user: User, period: str | None = None) -> str:
+async def coins_summary(session: AsyncSession, ctx: Ctx, user: User, period: str | None = None) -> dict:
+    """Kassa ma'lumotlari (sentda): tasdiqlangan, kutilmoqda, maqsad, KPI, oxirgi amallar."""
     period = period or month_key(utcnow(), ctx.tz)
     policy = await get_policy(session)
     conf, pend = await coins.balance(session, user.id, period)
@@ -221,32 +237,44 @@ async def coins_text(session: AsyncSession, ctx: Ctx, user: User, period: str | 
     if user.role == Role.TEACHER:
         enrs = list(await session.scalars(select(Enrollment).where(Enrollment.teacher_id == user.id,
                                                                    Enrollment.status == "active")))
-        target = sum(e.days_per_week * policy.weeks_per_package * e.teacher_rate_cents for e in enrs)
+        target = sum(e.days_per_week * policy.weeks_per_package * e.teacher_rate_cents for e in enrs) or None
     elif user.role == Role.SALES:
         target = await get_setting(session, f"sales_target:{user.id}:{period}")
         target = int(target) if target else None
     elif user.role == Role.ADMIN:
         target = policy.admin_fixed_cents + policy.retention_bonus_cents
+    kpi = None
+    if user.role == Role.ADMIN:
+        start, end = period_bounds(period, ctx.tz)
+        s = (await admin_kpi(session, ctx, start, end)).get(user.id)
+        if s:
+            kpi = {**s, "estimate": rules.admin_payout_cents(s["earned"], s["possible"], policy)}
+    entries = [{"id": e.id, "amount": e.amount_cents, "kind": e.kind,
+                "label": coins.KIND_LABEL.get(e.kind, e.kind), "status": e.status,
+                "at": e.created_at.isoformat() + "Z"}
+               for e in reversed((await coins.entries(session, user.id, period))[-30:])]
+    return {"period": period, "confirmed": conf, "pending": pend, "target": target, "kpi": kpi, "entries": entries}
+
+
+async def coins_text(session: AsyncSession, ctx: Ctx, user: User, period: str | None = None) -> str:
+    d = await coins_summary(session, ctx, user, period)
+    conf, pend, target = d["confirmed"], d["pending"], d["target"]
     bar = ""
     if target:
         pct = min(100, round(100 * (conf + pend) / target)) if target > 0 else 0
         filled = pct // 10
         bar = f"\nMaqsad: {target / 100:g} coin  [{'▰' * filled}{'▱' * (10 - filled)}] {pct}%"
-    lines = [f"💰 <b>Kassa — {period}</b>", f"✅ Tasdiqlangan: <b>{conf / 100:g}</b> coin",
+    lines = [f"💰 <b>Kassa — {d['period']}</b>", f"✅ Tasdiqlangan: <b>{conf / 100:g}</b> coin",
              f"⏳ Kutilmoqda: {pend / 100:g} coin{bar}"]
-    if user.role == Role.ADMIN:
-        start, end = period_bounds(period, ctx.tz)
-        s = (await admin_kpi(session, ctx, start, end)).get(user.id)
-        if s:
-            est = rules.admin_payout_cents(s["earned"], s["possible"], policy)
-            lines.append(f"KPI: {s['earned']:.1f}/{s['possible']:.1f} ball → taxminan {est / 100:g} coin "
-                         f"(muddatida {s['done'] - s['late']}, kech {s['late']}, bajarilmagan {s['missed']})")
-    recent = (await coins.entries(session, user.id, period))[-8:]
+    if d["kpi"]:
+        s = d["kpi"]
+        lines.append(f"KPI: {s['earned']:.1f}/{s['possible']:.1f} ball → taxminan {s['estimate'] / 100:g} coin "
+                     f"(muddatida {s['done'] - s['late']}, kech {s['late']}, bajarilmagan {s['missed']})")
+    recent = d["entries"][:8]
     if recent:
         lines.append("\nOxirgi amallar:")
-        for e in recent:
-            lines.append(f"• {pricing.coins(e.amount_cents)} — {coins.KIND_LABEL.get(e.kind, e.kind)}"
-                         f"{' ⏳' if e.status == 'pending' else ''}")
+        for e in reversed(recent):
+            lines.append(f"• {pricing.coins(e['amount'])} — {e['label']}{' ⏳' if e['status'] == 'pending' else ''}")
     return "\n".join(lines)
 
 

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from aiogram.filters.callback_data import CallbackData
 from aiogram.types import (
-    InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup,
+    InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup, WebAppInfo,
 )
 
 from ..i18n import LANGS, t
@@ -43,6 +43,20 @@ def ikb(rows: list[list[tuple[str, str]]]) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[[InlineKeyboardButton(text=txt, callback_data=cb) for txt, cb in row] for row in rows]
     )
+
+
+# main.py ishga tushganda o'rnatadi (PUBLIC_BASE_URL https bo'lsa)
+WEBAPP_URL: str | None = None
+WEBAPP_LABEL = {"uz": "📱 Ilovani ochish", "ru": "📱 Открыть приложение", "en": "📱 Open the app"}
+
+
+def webapp_kb(lang: str = "uz", tab: str | None = None) -> InlineKeyboardMarkup | None:
+    """Mini App tugmasi. Inline tugma (klaviatura tugmasi emas) — chunki faqat shunda initData keladi."""
+    if not WEBAPP_URL:
+        return None
+    url = WEBAPP_URL + (f"?tab={tab}" if tab else "")  # hash Telegram'ning o'zi uchun band
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+        text=WEBAPP_LABEL.get(lang, WEBAPP_LABEL["uz"]), web_app=WebAppInfo(url=url))]])
 
 
 def lang_kb() -> InlineKeyboardMarkup:

@@ -1,0 +1,847 @@
+"""Mini App API. Har so'rov ``Authorization: tma <initData>`` bilan keladi va imzosi tekshiriladi.
+
+Biznes logikasi bu yerda yozilmaydi — bot ishlatadigan servislar chaqiriladi, shuning uchun
+bot va Mini App bir xil qoidalar bo'yicha ishlaydi.
+"""
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any, Awaitable, Callable
+
+from aiohttp import web
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..domain import pricing
+from ..domain.timeutil import STATE_TZ, month_key, tz_for_state, utcnow
+from ..models import (
+    Course, Enrollment, Feedback, Lesson, Outbox, Payment, Payout, Role, StudentStatus, Task, Ticket, User,
+)
+from ..services import billing, lessons, payments, people, reports, student_ops
+from ..services.core import Ctx, audit, get_policy, notify
+from ..services.tasks import ack_task, complete_task, create_task, open_tasks_for
+from .auth import InitDataError, validate
+
+log = logging.getLogger(__name__)
+STATIC_DIR = Path(__file__).parent / "static"
+OFFICE = (Role.OWNER, Role.FINANCE, Role.SALES, Role.ADMIN, Role.DEVELOPER)
+FIN = (Role.OWNER, Role.FINANCE)
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, message: str, code: str = "error"):
+        super().__init__(message)
+        self.status, self.message, self.code = status, message, code
+
+
+def iso(dt: datetime | None) -> str | None:
+    return dt.isoformat(timespec="seconds") + "Z" if dt else None
+
+
+Handler = Callable[[AsyncSession, Ctx, User, web.Request, dict], Awaitable[Any]]
+
+
+def endpoint(ctx: Ctx, fn: Handler, roles: tuple[str, ...] | None = None):
+    async def handler(request: web.Request) -> web.Response:
+        auth = request.headers.get("Authorization", "")
+        init_data = auth[4:] if auth.startswith("tma ") else ""
+        try:
+            tg_user = validate(init_data, ctx.config.bot_token)
+        except InitDataError as e:
+            return web.json_response({"error": str(e), "code": "auth"}, status=401)
+        body: dict = {}
+        if request.method == "POST" and request.can_read_body:
+            try:
+                body = await request.json()
+            except Exception:  # noqa: BLE001
+                return web.json_response({"error": "JSON noto'g'ri"}, status=400)
+        async with ctx.sessionmaker() as session:
+            user = await people.by_tg(session, tg_user["id"])
+            if user is None or not user.is_active:
+                return web.json_response({"error": "Ro'yxatdan o'tmagansiz", "code": "unregistered"}, status=403)
+            if roles and user.role not in roles:
+                return web.json_response({"error": "Ruxsat yo'q", "code": "forbidden"}, status=403)
+            try:
+                result = await fn(session, ctx, user, request, body)
+                await session.commit()
+            except ApiError as e:
+                await session.rollback()
+                return web.json_response({"error": e.message, "code": e.code}, status=e.status)
+            except ValueError as e:
+                await session.rollback()
+                return web.json_response({"error": str(e), "code": "invalid"}, status=400)
+            except Exception:  # noqa: BLE001
+                await session.rollback()
+                log.exception("webapp api error")
+                return web.json_response({"error": "Server xatosi", "code": "server"}, status=500)
+        return web.json_response(result if result is not None else {"ok": True})
+    return handler
+
+
+def _int(v: Any, name: str) -> int:
+    try:
+        return int(v)
+    except (TypeError, ValueError) as e:
+        raise ApiError(400, f"{name} noto'g'ri") from e
+
+
+def _text(v: Any, name: str, limit: int = 1000, required: bool = True) -> str:
+    s = (v or "").strip() if isinstance(v, str) else ""
+    if required and not s:
+        raise ApiError(400, f"{name} bo'sh")
+    return s[:limit]
+
+
+# ================================================================ serializerlar
+def lesson_json(les: Lesson, viewer: User, now: datetime) -> dict:
+    mins_to = (les.starts_at - now).total_seconds() / 60
+    show_link = les.status in ("scheduled", "in_progress") and mins_to <= 120
+    return {
+        "id": les.id, "starts_at": iso(les.starts_at), "duration": les.duration_min, "kind": les.kind,
+        "status": les.status, "late_min": les.late_min, "charged": les.charged,
+        "teacher": les.teacher.full_name, "student": les.student.full_name, "student_id": les.student_id,
+        "level": les.student.level, "goal": les.student.goal,
+        "join_url": les.teacher.zoom_link if show_link else None,
+    }
+
+
+def task_json(t: Task, now: datetime) -> dict:
+    return {"id": t.id, "title": t.title, "body": t.body, "group": t.group, "kind": t.kind, "severity": t.severity,
+            "ref": t.ref,
+            "due_at": iso(t.due_at), "overdue": bool(t.due_at and t.due_at < now), "ack": t.ack_at is not None,
+            "created_at": iso(t.created_at)}
+
+
+# ================================================================ umumiy
+async def me(session, ctx, user, request, body):
+    policy = await get_policy(session)
+    return {
+        "user": {"id": user.id, "name": user.full_name, "role": user.role, "lang": user.lang, "tz": user.tz,
+                 "level": user.level},
+        "bot_username": ctx.bot_username,
+        "features": {"stripe": ctx.config.stripe_enabled},
+        "policy": {"resched_hours": policy.student_reschedule_min_hours,
+                   "resched_per_package": policy.student_reschedules_per_package,
+                   "freeze_max_days": policy.freeze_max_days, "no_show_wait": policy.no_show_wait_min,
+                   "teacher_absent_after": policy.teacher_no_show_after_min},
+    }
+
+
+async def set_lang(session, ctx, user, request, body):
+    lang = body.get("lang")
+    if lang not in ("uz", "ru", "en"):
+        raise ApiError(400, "Til noto'g'ri")
+    user.lang = lang
+    return {"ok": True}
+
+
+async def coins_view(session, ctx, user, request, body):
+    return await reports.coins_summary(session, ctx, user, request.query.get("period") or None)
+
+
+async def tasks_list(session, ctx, user, request, body):
+    now = utcnow()
+    return {"tasks": [task_json(t, now) for t in await open_tasks_for(session, user, 60)]}
+
+
+async def _own_task(session, user, task_id: int) -> Task:
+    task = await session.get(Task, task_id)
+    if task is None or task.status != "open":
+        raise ApiError(404, "Vazifa topilmadi yoki yopilgan")
+    if not (task.assignee_id == user.id or task.assignee_role == user.role
+            or user.role in (Role.OWNER, Role.FINANCE, Role.DEVELOPER)):
+        raise ApiError(403, "Bu vazifa sizga biriktirilmagan")
+    return task
+
+
+async def task_done(session, ctx, user, request, body):
+    task = await _own_task(session, user, _int(request.match_info["id"], "id"))
+    await complete_task(session, task, user, _text(body.get("comment"), "izoh", required=False) or None)
+    await lessons.on_task_done(session, ctx, task)
+    return {"ok": True, "late": bool(task.due_at and task.done_at > task.due_at)}
+
+
+async def task_ack(session, ctx, user, request, body):
+    task = await _own_task(session, user, _int(request.match_info["id"], "id"))
+    await ack_task(session, task, user)
+    return {"ok": True}
+
+
+async def task_create(session, ctx, user, request, body):
+    if user.role not in Role.TASK_CREATORS:
+        raise ApiError(403, "Vazifa qo'shish huquqi yo'q")
+    role = body.get("role")
+    if role not in (Role.ADMIN, Role.SALES, Role.FINANCE, Role.TEACHER):
+        raise ApiError(400, "Mas'ul noto'g'ri")
+    t = await create_task(session, ctx, title=_text(body.get("title"), "Vazifa", 300), group="X", kind="manual",
+                          assignee_role=role, created_by=user, source="manual", sla_minutes=180)
+    return {"id": t.id}
+
+
+# ================================================================ o'quvchi
+async def _enrollment(session, user) -> Enrollment | None:
+    return await payments.current_enrollment(session, user.id)
+
+
+async def _feedback_lesson(session, user) -> int | None:
+    rows = await session.scalars(select(Outbox.dedup_key).where(Outbox.dedup_key.like("fb:%"),
+                                                                Outbox.chat_id == user.tg_id))
+    ids = [int(k.split(":")[1]) for k in rows if k and k.split(":")[1].isdigit()]
+    for lid in sorted(ids, reverse=True)[:3]:
+        if not await session.scalar(select(Feedback.id).where(Feedback.lesson_id == lid)):
+            return lid
+    return None
+
+
+async def student_home(session, ctx, user, request, body):
+    now = utcnow()
+    enr = await _enrollment(session, user)
+    upcoming = list(await session.scalars(
+        select(Lesson).where(Lesson.student_id == user.id, Lesson.status.in_(("scheduled", "in_progress")),
+                             Lesson.starts_at > now - timedelta(minutes=90))
+        .order_by(Lesson.starts_at).limit(12)))
+    recent = list(await session.scalars(
+        select(Lesson).where(Lesson.student_id == user.id, Lesson.starts_at <= now,
+                             Lesson.status.in_(("done", "no_show_student", "no_show_teacher", "cancelled")))
+        .order_by(Lesson.starts_at.desc()).limit(8)))
+    done = await lessons.lessons_done_count(session, user.id)
+    bal = await billing.balance(session, enr.id) if enr else 0
+    paid = await billing.paid_lessons(session, enr.id) if enr else 0
+    awaiting = await session.scalar(select(func.count(Payment.id)).where(Payment.student_id == user.id,
+                                                                         Payment.status == "awaiting"))
+    ticket = await session.scalar(select(Ticket).where(Ticket.student_id == user.id,
+                                                       Ticket.status.in_(("open", "answered")))
+                                  .order_by(Ticket.id.desc()))
+    return {
+        "student": {"name": user.full_name, "level": user.level, "status": user.status, "goal": user.goal,
+                    "course": user.course.name if user.course else None, "tz": user.tz},
+        "enrollment": {"id": enr.id, "days": enr.days_per_week, "schedule": enr.schedule, "status": enr.status,
+                       "course": enr.course.name, "next_due": iso(enr.next_due_at),
+                       "overdue_days": billing.overdue_days(enr, now)} if enr else None,
+        "balance": max(bal, 0), "debt_lessons": max(-bal, 0), "paid_lessons": paid,
+        "package_lessons": enr.days_per_week * (await get_policy(session)).weeks_per_package if enr else 0,
+        "done": done, "before_after_in": max(0, 12 - done),
+        "upcoming": [lesson_json(x, user, now) for x in upcoming],
+        "recent": [lesson_json(x, user, now) for x in recent],
+        "awaiting_payment": bool(awaiting), "ticket": {"id": ticket.id, "status": ticket.status} if ticket else None,
+        "feedback_lesson_id": await _feedback_lesson(session, user),
+        "now": iso(now),
+    }
+
+
+async def student_plans(session, ctx, user, request, body):
+    enr = await _enrollment(session, user)
+    if enr is None:
+        raise ApiError(404, "Faol kurs yo'q", "no_enrollment")
+    policy = await get_policy(session)
+    plans = []
+    for m in (1, 2, 3):
+        q = await payments.quote_for(session, user, enr, m)
+        plans.append({"months": m, "lessons": q.lessons, "list": q.list_cents, "total": q.total_cents,
+                      "pct": q.discount.pct, "kind": q.discount.kind, "per_lesson": q.total_cents // max(q.lessons, 1)})
+    deadline = pricing.first_payment_deadline(user.trial_finished_at, policy)
+    first = not await billing.has_confirmed_payment(session, user.id)
+    rest = await session.scalar(select(Payment).where(Payment.student_id == user.id, Payment.installment_no == 2,
+                                                      Payment.status.in_(("created", "pending"))))
+    return {
+        "course": enr.course.name, "days": enr.days_per_week, "plans": plans,
+        "first_deadline": iso(deadline) if first and deadline and deadline > utcnow() else None,
+        "methods": (["stripe"] if ctx.config.stripe_enabled else []) + ["zelle", "uzs"],
+        "uzs_rate": await payments.fx_rate(session),
+        "installment": {"id": rest.id, "amount": rest.amount_cents, "due": iso(rest.installment_due)} if rest else None,
+    }
+
+
+async def student_pay(session, ctx, user, request, body):
+    enr = await _enrollment(session, user)
+    if enr is None:
+        raise ApiError(404, "Faol kurs yo'q", "no_enrollment")
+    method = body.get("method")
+    if method not in ("stripe", "zelle", "uzs") or (method == "stripe" and not ctx.config.stripe_enabled):
+        raise ApiError(400, "To'lov usuli noto'g'ri")
+    if body.get("installment_id"):
+        p = await session.get(Payment, _int(body["installment_id"], "installment_id"))
+        if p is None or p.student_id != user.id or p.status not in ("created", "pending"):
+            raise ApiError(404, "To'lov topilmadi")
+        await payments.set_method(session, ctx, p, method, user, enr)
+        p.status = "created"
+    else:
+        months = _int(body.get("months"), "months")
+        if months not in (1, 2, 3):
+            raise ApiError(400, "Oy soni 1–3")
+        p = await payments.create_payment(session, ctx, user, enr, months, method, user)
+    policy = await get_policy(session)
+    if method in ("zelle", "uzs"):
+        await notify(session, user, "🧾 " + {"uz": "Chekni (skrinshot) shu chatga rasm qilib yuboring.",
+                                             "ru": "Отправьте чек (скриншот) в этот чат как фото.",
+                                             "en": "Send the receipt screenshot to this chat as a photo."}.get(user.lang, ""),
+                     dedup=f"proofhint:{p.id}")
+    return {"payment_id": p.id, "method": method, "url": p.stripe_url, "amount": p.amount_cents,
+            "amount_uzs": p.amount_uzs, "lessons": p.lessons, "pct": p.discount_pct, "kind": p.discount_kind,
+            "expires_at": iso(p.expires_at),
+            "details": policy.zelle_details if method == "zelle" else (policy.uzs_details if method == "uzs" else None)}
+
+
+async def student_payments(session, ctx, user, request, body):
+    rows = await session.scalars(select(Payment).where(Payment.student_id == user.id,
+                                                       Payment.status.in_(("confirmed", "awaiting", "rejected")))
+                                 .order_by(Payment.id.desc()).limit(24))
+    return {"payments": [{"id": p.id, "amount": p.amount_cents, "lessons": p.lessons, "method": p.method,
+                          "status": p.status, "pct": p.discount_pct, "at": iso(p.confirmed_at or p.created_at)}
+                         for p in rows]}
+
+
+async def _student_lesson(session, user, lesson_id: int) -> Lesson:
+    les = await session.get(Lesson, lesson_id)
+    if les is None or les.student_id != user.id:
+        raise ApiError(404, "Dars topilmadi")
+    return les
+
+
+async def student_reschedule(session, ctx, user, request, body):
+    les = await _student_lesson(session, user, _int(body.get("lesson_id"), "lesson_id"))
+    chk = await lessons.student_reschedule_check(session, les)
+    if not chk.ok:
+        return {"ok": False, "reason": chk.reason, "burns": chk.burns}
+    await lessons.request_reschedule(session, ctx, les, user, "student", _text(body.get("wish"), "Istak", 300))
+    return {"ok": True}
+
+
+async def student_skip(session, ctx, user, request, body):
+    les = await _student_lesson(session, user, _int(body.get("lesson_id"), "lesson_id"))
+    return {"result": await lessons.student_skip(session, ctx, les)}
+
+
+async def student_absent(session, ctx, user, request, body):
+    les = await _student_lesson(session, user, _int(body.get("lesson_id"), "lesson_id"))
+    return {"result": await lessons.report_teacher_absent(session, ctx, les)}
+
+
+async def student_freeze(session, ctx, user, request, body):
+    enr = await _enrollment(session, user)
+    if enr is None or enr.status != "active":
+        raise ApiError(400, "Faol kurs yo'q", "no_enrollment")
+    fz, why = await student_ops.request_freeze(session, ctx, user, enr, _int(body.get("days"), "days"),
+                                               _text(body.get("reason"), "Sabab", 300))
+    return {"ok": fz is not None, "reason": why}
+
+
+async def student_help(session, ctx, user, request, body):
+    ticket = await student_ops.open_or_append_ticket(session, ctx, user, _text(body.get("text"), "Xabar", 2000))
+    return {"ticket_id": ticket.id}
+
+
+async def student_message_teacher(session, ctx, user, request, body):
+    ok, masked = await student_ops.relay_to_teacher(session, ctx, user, _text(body.get("text"), "Xabar", 2000))
+    if not ok:
+        raise ApiError(400, "O'qituvchi biriktirilmagan")
+    return {"ok": True, "masked": masked}
+
+
+async def student_feedback(session, ctx, user, request, body):
+    les = await _student_lesson(session, user, _int(body.get("lesson_id"), "lesson_id"))
+    score = _int(body.get("score"), "score")
+    if not 1 <= score <= 5:
+        raise ApiError(400, "Baho 1–5")
+    fb = await student_ops.save_feedback(session, ctx, user, les, score)
+    if fb and body.get("comment"):
+        fb.comment = _text(body.get("comment"), "izoh", 1000)
+        await student_ops.inspect_text(session, ctx, user, fb.comment, "feedback")
+    return {"ok": fb is not None}
+
+
+# ================================================================ o'qituvchi
+async def teacher_lessons(session, ctx, user, request, body):
+    now = utcnow()
+    q = select(Lesson).where(Lesson.starts_at >= now - timedelta(hours=6), Lesson.starts_at <= now + timedelta(days=7))
+    if user.role == Role.TEACHER:
+        q = q.where(Lesson.teacher_id == user.id)
+    rows = list(await session.scalars(q.order_by(Lesson.starts_at).limit(120)))
+    policy = await get_policy(session)
+    return {"lessons": [lesson_json(x, user, now) for x in rows], "now": iso(now),
+            "no_show_wait": policy.no_show_wait_min, "late_grace": policy.late_grace_min}
+
+
+async def _teacher_lesson(session, user, lesson_id: int) -> Lesson:
+    les = await session.get(Lesson, lesson_id)
+    if les is None or (les.teacher_id != user.id and user.role not in (Role.ADMIN, Role.OWNER)):
+        raise ApiError(404, "Dars topilmadi")
+    return les
+
+
+async def teacher_action(session, ctx, user, request, body):
+    les = await _teacher_lesson(session, user, _int(request.match_info["id"], "id"))
+    action = request.match_info["action"]
+    fn = {"start": lessons.start_lesson, "finish": lessons.finish_lesson,
+          "noshow": lessons.report_student_no_show}.get(action)
+    if fn is None:
+        raise ApiError(404, "Amal noma'lum")
+    res = await fn(session, ctx, les)
+    return {"result": res, "lesson": lesson_json(les, user, utcnow())}
+
+
+async def teacher_reschedule(session, ctx, user, request, body):
+    les = await _teacher_lesson(session, user, _int(request.match_info["id"], "id"))
+    if les.status != "scheduled":
+        raise ApiError(400, "Dars holati mos emas")
+    req = await lessons.request_reschedule(session, ctx, les, user, "teacher", _text(body.get("wish"), "Sabab", 300))
+    return {"id": req.id, "fine": req.fine_cents}
+
+
+async def teacher_students(session, ctx, user, request, body):
+    rows = await session.scalars(select(Enrollment).where(Enrollment.teacher_id == user.id,
+                                                          Enrollment.status.in_(("active", "frozen", "pending_schedule"))))
+    out = []
+    for e in rows:
+        last_fb = await session.scalar(select(Feedback.score).where(Feedback.student_id == e.student_id)
+                                       .order_by(Feedback.id.desc()).limit(1))
+        out.append({"student_id": e.student_id, "name": e.student.full_name, "level": e.student.level,
+                    "goal": e.student.goal, "schedule": e.schedule, "status": e.status, "course": e.course.name,
+                    "done": await lessons.lessons_done_count(session, e.student_id), "feedback": last_fb})
+    return {"students": out}
+
+
+async def teacher_message(session, ctx, user, request, body):
+    student = await session.get(User, _int(body.get("student_id"), "student_id"))
+    if student is None or student.role != Role.STUDENT:
+        raise ApiError(404, "O'quvchi topilmadi")
+    mine = await session.scalar(select(Lesson.id).where(Lesson.teacher_id == user.id,
+                                                        Lesson.student_id == student.id).limit(1))
+    if not mine:
+        raise ApiError(403, "Bu sizning o'quvchingiz emas")
+    ok, masked = await student_ops.relay_teacher_to_student(session, ctx, user, student,
+                                                            _text(body.get("text"), "Xabar", 2000))
+    return {"ok": ok, "masked": masked}
+
+
+# ================================================================ administrator
+async def admin_overview(session, ctx, user, request, body):
+    now = utcnow()
+    tasks = await open_tasks_for(session, user, 200)
+    unverified = await lessons.unverified_lessons(session, 500)
+    debtors = 0
+    for enr in await session.scalars(select(Enrollment).where(Enrollment.status.in_(("active", "suspended")))):
+        if billing.overdue_days(enr, now) >= 0 or enr.status == "suspended":
+            debtors += 1
+    high = await session.scalar(select(func.count(User.id)).where(
+        User.role == Role.STUDENT, User.risk_level == "high",
+        User.status.in_(StudentStatus.RETAINED + (StudentStatus.SUSPENDED,))))
+    tickets = await session.scalar(select(func.count(Ticket.id)).where(Ticket.status == "open"))
+    today = dict((await session.execute(select(Lesson.status, func.count(Lesson.id)).where(
+        Lesson.starts_at >= now - timedelta(hours=12), Lesson.starts_at <= now + timedelta(hours=12))
+        .group_by(Lesson.status))).all())
+    return {"tasks": len(tasks), "overdue": sum(1 for t in tasks if t.due_at and t.due_at < now),
+            "red": sum(1 for t in tasks if t.severity == "red"), "unverified": len(unverified), "debtors": debtors,
+            "high_risk": high or 0, "tickets": tickets or 0, "lessons": today}
+
+
+async def admin_verify_list(session, ctx, user, request, body):
+    now = utcnow()
+    return {"lessons": [lesson_json(x, user, now) for x in await lessons.unverified_lessons(session, 100)]}
+
+
+async def admin_verify(session, ctx, user, request, body):
+    rows = await lessons.unverified_lessons(session, 1000)
+    ids = set(body.get("ids") or [])
+    picked = rows if body.get("all") else [x for x in rows if x.id in ids]
+    for les in picked:
+        await lessons.recording_confirmed(session, ctx, les, None, user)
+    await audit(session, user, "lesson.verify.webapp", "lesson", None, {"n": len(picked)})
+    return {"verified": len(picked)}
+
+
+async def students_list(session, ctx, user, request, body):
+    now = utcnow()
+    q = request.query.get("q", "").strip()
+    if q:
+        rows = await people.search_students(session, q, 40, sales_id=user.id if user.role == Role.SALES else None)
+    else:
+        rows = list(await session.scalars(select(User).where(
+            User.role == Role.STUDENT, User.status.in_(StudentStatus.RETAINED + (StudentStatus.SUSPENDED,)))
+            .order_by(User.full_name).limit(300)))
+    order = {"high": 0, "medium": 1, "low": 2}
+    rows = sorted(rows, key=lambda u: (order.get(u.risk_level, 3), u.full_name))
+    out = []
+    for u in rows[:120]:
+        enr = await payments.current_enrollment(session, u.id)
+        item = {"id": u.id, "name": u.full_name, "status": u.status, "risk": u.risk_level,
+                "reasons": u.risk_reasons or [], "level": u.level, "course": u.course.name if u.course else None,
+                "balance": await billing.balance(session, enr.id) if enr else None,
+                "next_due": iso(enr.next_due_at) if enr else None,
+                "overdue": bool(enr and billing.overdue_days(enr, now) >= 0)}
+        if user.role in Role.CONTACT_VIEWERS:
+            item["phone"], item["tg"] = u.phone, u.tg_username
+        out.append(item)
+    return {"students": out}
+
+
+# ================================================================ sotuv
+async def meta(session, ctx, user, request, body):
+    courses = await session.scalars(select(Course).where(Course.active.is_(True)).order_by(Course.id))
+    return {"courses": [{"id": c.id, "name": c.name, "price": c.price_cents} for c in courses],
+            "states": sorted(STATE_TZ),
+            "teachers": [{"id": x.id, "name": x.full_name, "shift": x.shift} for x in await people.teachers(session)]}
+
+
+async def sales_leads(session, ctx, user, request, body):
+    policy = await get_policy(session)
+    q = select(User).where(User.role == Role.STUDENT, User.status.in_(
+        (StudentStatus.LEAD, StudentStatus.TRIAL, StudentStatus.TRIAL_DONE)))
+    if user.role == Role.SALES:
+        q = q.where(User.sales_id == user.id)
+    out = []
+    for u in await session.scalars(q.order_by(User.id.desc()).limit(100)):
+        trial = await session.scalar(select(Lesson).where(Lesson.student_id == u.id, Lesson.kind == "trial")
+                                     .order_by(Lesson.id.desc()))
+        deadline = pricing.first_payment_deadline(u.trial_finished_at, policy)
+        out.append({"id": u.id, "name": u.full_name, "status": u.status, "course": u.course.name if u.course else None,
+                    "state": u.state, "in_bot": bool(u.tg_id), "consent": u.consent_at is not None,
+                    "trial_at": iso(trial.starts_at) if trial else None,
+                    "trial_teacher": trial.teacher.full_name if trial else None,
+                    "discount_deadline": iso(deadline), "created_at": iso(u.created_at),
+                    "phone": u.phone})
+    return {"leads": out}
+
+
+async def sales_create_lead(session, ctx, user, request, body):
+    if user.role not in (Role.SALES, Role.OWNER, Role.FINANCE, Role.ADMIN):
+        raise ApiError(403, "Ruxsat yo'q")
+    state = _text(body.get("state"), "Shtat", 2).upper()
+    if state not in STATE_TZ:
+        raise ApiError(400, "Shtat noto'g'ri")
+    course = await session.get(Course, _int(body.get("course_id"), "course_id"))
+    if course is None:
+        raise ApiError(400, "Kurs noto'g'ri")
+    lang = body.get("lang") if body.get("lang") in ("uz", "ru", "en") else "uz"
+    tg = _text(body.get("tg"), "Telegram", 64, required=False).lstrip("@") or None
+    student, inv = await people.create_person(
+        session, Role.STUDENT, _text(body.get("name"), "FIO", 200), user, state=state, tz=tz_for_state(state),
+        profession=_text(body.get("profession"), "Kasb", 120, required=False) or None, course_id=course.id,
+        goal=_text(body.get("goal"), "Maqsad", 200, required=False) or None,
+        phone=_text(body.get("phone"), "Telefon", 40, required=False) or None, tg_username=tg, lang=lang,
+        sales_id=user.id if user.role == Role.SALES else None)
+    return {"id": student.id, "invite": people.invite_link(ctx, inv), "tz": student.tz}
+
+
+def _parse_local(value: Any, tz: str) -> datetime:
+    """'2026-12-01T19:00' (datetime-local) -> UTC naive, berilgan zonada."""
+    from datetime import date as _date
+    from datetime import time as _time
+
+    from ..domain.timeutil import local_to_utc
+
+    try:
+        d, hm = str(value).split("T")
+        y, mo, dd = map(int, d.split("-"))
+        h, mi = map(int, hm[:5].split(":"))
+        return local_to_utc(_date(y, mo, dd), _time(h, mi), tz)
+    except (ValueError, TypeError) as e:
+        raise ApiError(400, "Sana/vaqt noto'g'ri") from e
+
+
+def _clash_json(clash: list[Lesson], ctx: Ctx) -> dict:
+    from ..domain.timeutil import fmt_local
+
+    return {"ok": False, "clash": [f"{fmt_local(x.starts_at, ctx.tz)} — {x.student.full_name} / {x.teacher.full_name}"
+                                   for x in clash[:6]]}
+
+
+async def _lead(session, user, lead_id: int) -> User:
+    st = await session.get(User, lead_id)
+    if st is None or st.role != Role.STUDENT:
+        raise ApiError(404, "O'quvchi topilmadi")
+    if user.role == Role.SALES and st.sales_id not in (None, user.id):
+        raise ApiError(403, "Bu lid boshqa menejerga tegishli")
+    return st
+
+
+async def sales_book_trial(session, ctx, user, request, body):
+    st = await _lead(session, user, _int(request.match_info["id"], "id"))
+    teacher = await session.get(User, _int(body.get("teacher_id"), "teacher_id"))
+    if teacher is None or teacher.role != Role.TEACHER:
+        raise ApiError(400, "O'qituvchi noto'g'ri")
+    when = _parse_local(body.get("at"), st.tz)
+    if when <= utcnow():
+        raise ApiError(400, "Vaqt o'tib ketgan")
+    res = await lessons.book_trial(session, ctx, st, teacher, when, user)
+    if isinstance(res, list):
+        return _clash_json(res, ctx)
+    return {"ok": True, "lesson_id": res.id, "at": iso(res.starts_at)}
+
+
+async def sales_enroll(session, ctx, user, request, body):
+    """To'lovga o'tkazish (/pay): haftasiga necha kun — o'quvchiga botda to'lov taklifi boradi."""
+    st = await _lead(session, user, _int(request.match_info["id"], "id"))
+    days = _int(body.get("days"), "days")
+    if days not in (1, 2, 3, 4, 5, 6):
+        raise ApiError(400, "Kunlar soni noto'g'ri")
+    course = await session.get(Course, st.course_id) if st.course_id else None
+    if course is None:
+        raise ApiError(400, "Lidda kurs ko'rsatilmagan")
+    trial = await session.scalar(select(Lesson).where(Lesson.student_id == st.id, Lesson.kind == "trial")
+                                 .order_by(Lesson.id.desc()))
+    teacher = await session.get(User, trial.teacher_id) if trial else None
+    enr = await payments.create_enrollment(session, ctx, st, course, days, teacher, user)
+    quotes = []
+    for m in (1, 2, 3):
+        q = await payments.quote_for(session, st, enr, m)
+        quotes.append({"months": m, "lessons": q.lessons, "total": q.total_cents, "pct": q.discount.pct,
+                       "kind": q.discount.kind})
+    from ..i18n import t as tr
+
+    await notify(session, st, "💳 " + tr("pay_months", st.lang), dedup=f"payoffer:{enr.id}:{days}")
+    return {"enrollment_id": enr.id, "teacher": teacher.full_name if teacher else None, "quotes": quotes}
+
+
+async def sales_invite(session, ctx, user, request, body):
+    st = await _lead(session, user, _int(request.match_info["id"], "id"))
+    if st.tg_id:
+        raise ApiError(400, "O'quvchi allaqachon botda")
+    inv = await people.new_invite(session, st, user)
+    return {"invite": people.invite_link(ctx, inv)}
+
+
+async def admin_enrollment(session, ctx, user, request, body):
+    enr = await session.get(Enrollment, _int(request.match_info["id"], "id"))
+    if enr is None:
+        raise ApiError(404, "Yozilish topilmadi")
+    return {"id": enr.id, "student": enr.student.full_name, "days": enr.days_per_week, "tz": enr.tz,
+            "schedule": enr.schedule, "teacher_id": enr.teacher_id, "course": enr.course.name,
+            "teachers": [{"id": x.id, "name": x.full_name, "shift": x.shift} for x in await people.teachers(session)]}
+
+
+async def admin_set_schedule(session, ctx, user, request, body):
+    enr = await session.get(Enrollment, _int(request.match_info["id"], "id"))
+    if enr is None:
+        raise ApiError(404, "Yozilish topilmadi")
+    teacher = None
+    if body.get("teacher_id"):
+        teacher = await session.get(User, _int(body["teacher_id"], "teacher_id"))
+        if teacher is None or teacher.role != Role.TEACHER:
+            raise ApiError(400, "O'qituvchi noto'g'ri")
+        if enr.teacher_id != teacher.id:
+            enr.teacher_rate_cents = await people.teacher_rate_for(session, teacher)
+    clash = await lessons.set_schedule(session, ctx, enr, _text(body.get("schedule"), "Jadval", 200), user, teacher=teacher)
+    if clash:
+        return _clash_json(clash, ctx)
+    return {"ok": True, "schedule": enr.schedule, "next_due": iso(enr.next_due_at),
+            "balance": await billing.balance(session, enr.id)}
+
+
+async def _reschedule(session, req_id: int):
+    from ..models import RescheduleRequest
+
+    req = await session.get(RescheduleRequest, req_id)
+    if req is None:
+        raise ApiError(404, "So'rov topilmadi")
+    return req
+
+
+async def admin_reschedule_info(session, ctx, user, request, body):
+    req = await _reschedule(session, _int(request.match_info["id"], "id"))
+    les = req.lesson
+    requester = await session.get(User, req.requested_by_id)
+    return {"id": req.id, "status": req.status, "side": req.side, "wish": req.wish, "fine": req.fine_cents,
+            "student": les.student.full_name, "teacher": les.teacher.full_name, "student_tz": les.student.tz,
+            "starts_at": iso(les.starts_at), "requested_by": requester.full_name if requester else None}
+
+
+async def admin_reschedule_move(session, ctx, user, request, body):
+    req = await _reschedule(session, _int(request.match_info["id"], "id"))
+    if req.status != "open":
+        raise ApiError(400, "So'rov allaqachon hal qilingan")
+    tz = ctx.tz if body.get("zone") == "tashkent" else req.lesson.student.tz
+    res = await lessons.move_lesson(session, ctx, req, _parse_local(body.get("at"), tz), user)
+    if isinstance(res, list):
+        return _clash_json(res, ctx)
+    return {"ok": True, "lesson_id": res.id, "at": iso(res.starts_at)}
+
+
+async def admin_reschedule_reject(session, ctx, user, request, body):
+    from ..services.tasks import close_by_ref
+
+    req = await _reschedule(session, _int(request.match_info["id"], "id"))
+    if req.status != "open":
+        raise ApiError(400, "So'rov allaqachon hal qilingan")
+    req.status, req.decided_by_id = "rejected", user.id
+    await close_by_ref(session, f"resched:{req.id}", user, "rad etildi")
+    requester = await session.get(User, req.requested_by_id)
+    from ..domain.timeutil import fmt_local
+
+    await notify(session, requester, f"❌ Ko'chirish so'rovi rad etildi ({fmt_local(req.lesson.starts_at, requester.tz)}).")
+    return {"ok": True}
+
+
+async def ticket_answer(session, ctx, user, request, body):
+    ticket = await session.get(Ticket, _int(request.match_info["id"], "id"))
+    if ticket is None or ticket.status == "closed":
+        raise ApiError(404, "Murojaat topilmadi yoki yopilgan")
+    ok = await student_ops.answer_ticket(session, ctx, ticket, user, _text(body.get("text"), "Javob", 2000))
+    if not ok:
+        raise ApiError(400, "O'quvchiga yetkazib bo'lmadi (botga kirmagan)")
+    return {"ok": True}
+
+
+# ================================================================ moliya
+async def finance_view(session, ctx, user, request, body):
+    return await reports.finance_numbers(session, ctx, request.query.get("period") or month_key(utcnow(), ctx.tz))
+
+
+async def payroll_view(session, ctx, user, request, body):
+    period = request.query.get("period") or reports.prev_period(month_key(utcnow(), ctx.tz))
+    rows = list(await session.scalars(select(Payout).where(Payout.period == period).order_by(Payout.id)))
+    return {"period": period, "can_manage": user.role == Role.FINANCE,
+            "rows": [{"id": p.id, "name": p.user.full_name, "role": p.user.role, "amount": p.amount_cents,
+                      "pending": (p.details or {}).get("pending", 0), "status": p.status} for p in rows]}
+
+
+async def payroll_action(session, ctx, user, request, body):
+    if user.role != Role.FINANCE:
+        raise ApiError(403, "Oylikni faqat Umida tasdiqlaydi")
+    period, action = request.match_info["period"], request.match_info["action"]
+    n = 0
+    if action == "close":
+        n = len(await reports.close_period(session, ctx, period, user))
+    for po in await session.scalars(select(Payout).where(Payout.period == period)):
+        if action == "approve" and po.status == "draft":
+            po.status, po.approved_by_id, po.approved_at = "approved", user.id, utcnow()
+            n += 1
+        elif action == "paid" and po.status == "approved":
+            po.status, po.paid_at = "paid", utcnow()
+            await notify(session, po.user, f"💸 {period} oyligi to'landi: {pricing.money(po.amount_cents)}")
+            n += 1
+    await audit(session, user, f"payroll.{action}.webapp", "payout", None, {"period": period, "n": n})
+    return {"changed": n}
+
+
+async def payments_queue(session, ctx, user, request, body):
+    q = select(Payment).where(Payment.status == "awaiting")
+    if user.role == Role.SALES:
+        q = q.where(Payment.is_first.is_(True))
+    awaiting = list(await session.scalars(q.order_by(Payment.id).limit(50)))
+    unaudited = []
+    if user.role == Role.OWNER:
+        unaudited = list(await session.scalars(select(Payment).where(Payment.status == "confirmed",
+                                                                     Payment.audited_at.is_(None))
+                                               .order_by(Payment.id.desc()).limit(50)))
+
+    def pj(p: Payment) -> dict:
+        return {"id": p.id, "student": p.student.full_name, "method": p.method, "amount": p.amount_cents,
+                "amount_uzs": p.amount_uzs, "lessons": p.lessons, "pct": p.discount_pct, "kind": p.discount_kind,
+                "first": p.is_first, "at": iso(p.confirmed_at or p.created_at), "has_proof": bool(p.proof_file_id)}
+    return {"awaiting": [pj(p) for p in awaiting], "unaudited": [pj(p) for p in unaudited],
+            "can_audit": user.role == Role.OWNER}
+
+
+async def payment_action(session, ctx, user, request, body):
+    p = await session.get(Payment, _int(request.match_info["id"], "id"))
+    if p is None:
+        raise ApiError(404, "To'lov topilmadi")
+    action = request.match_info["action"]
+    if action in ("confirm", "reject"):
+        allowed = user.role in (Role.OWNER, Role.FINANCE, Role.ADMIN) or (user.role == Role.SALES and p.is_first)
+        if not allowed:
+            raise ApiError(403, "Ruxsat yo'q")
+        if p.status not in ("awaiting", "created"):
+            raise ApiError(400, f"Holat: {p.status}")
+        if action == "confirm":
+            await payments.confirm_payment(session, ctx, p, user)
+        else:
+            await payments.reject_payment(session, ctx, p, user, _text(body.get("reason"), "Sabab", 300))
+    elif action in ("audit_ok", "audit_bad"):
+        if user.role != Role.OWNER:
+            raise ApiError(403, "Faqat Axmadali")
+        await payments.audit_payment(session, ctx, p, user, action == "audit_ok",
+                                     _text(body.get("note"), "Izoh", 300, required=action == "audit_bad") or None)
+    else:
+        raise ApiError(404, "Amal noma'lum")
+    return {"ok": True, "status": p.status}
+
+
+async def proof_photo(session, ctx, user, request, body):
+    """Chek rasmini xodimga bot orqali yuborish (rasm Telegram serverida, Mini App unga to'g'ridan kira olmaydi)."""
+    p = await session.get(Payment, _int(request.match_info["id"], "id"))
+    if p is None or not p.proof_file_id or not user.tg_id:
+        raise ApiError(404, "Chek yo'q")
+    if ctx.bot:
+        await ctx.bot.send_photo(user.tg_id, p.proof_file_id, caption=f"#to'lov{p.id} — {p.student.full_name}")
+    return {"ok": True}
+
+
+# ================================================================ marshrutlar
+def setup(app: web.Application, ctx: Ctx) -> None:
+    async def index(_: web.Request) -> web.Response:
+        resp = web.FileResponse(STATIC_DIR / "index.html")
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+    async def redirect(_: web.Request) -> web.Response:
+        raise web.HTTPFound("/app/")
+
+    r = app.router
+    r.add_get("/app", redirect)
+    r.add_get("/app/", index)
+    r.add_static("/app/static/", STATIC_DIR, append_version=False)
+
+    def add(method: str, path: str, fn: Handler, roles: tuple[str, ...] | None = None) -> None:
+        r.add_route(method, "/app/api/" + path, endpoint(ctx, fn, roles))
+
+    add("GET", "me", me)
+    add("POST", "me/lang", set_lang)
+    add("GET", "coins", coins_view, OFFICE + (Role.TEACHER,))
+    add("GET", "tasks", tasks_list, OFFICE + (Role.TEACHER,))
+    add("POST", "tasks", task_create, OFFICE)
+    add("POST", "tasks/{id}/done", task_done, OFFICE + (Role.TEACHER,))
+    add("POST", "tasks/{id}/ack", task_ack, OFFICE + (Role.TEACHER,))
+
+    st = (Role.STUDENT,)
+    add("GET", "student/home", student_home, st)
+    add("GET", "student/plans", student_plans, st)
+    add("POST", "student/pay", student_pay, st)
+    add("GET", "student/payments", student_payments, st)
+    add("POST", "student/reschedule", student_reschedule, st)
+    add("POST", "student/skip", student_skip, st)
+    add("POST", "student/absent", student_absent, st)
+    add("POST", "student/freeze", student_freeze, st)
+    add("POST", "student/help", student_help, st)
+    add("POST", "student/message", student_message_teacher, st)
+    add("POST", "student/feedback", student_feedback, st)
+
+    te = (Role.TEACHER, Role.ADMIN, Role.OWNER)
+    add("GET", "teacher/lessons", teacher_lessons, te)
+    add("POST", "teacher/lessons/{id}/reschedule", teacher_reschedule, (Role.TEACHER,))
+    add("POST", "teacher/lessons/{id}/{action}", teacher_action, te)
+    add("GET", "teacher/students", teacher_students, (Role.TEACHER,))
+    add("POST", "teacher/message", teacher_message, (Role.TEACHER,))
+
+    adm = (Role.ADMIN, Role.OWNER, Role.FINANCE, Role.DEVELOPER)
+    add("GET", "admin/overview", admin_overview, adm)
+    add("GET", "admin/verify", admin_verify_list, (Role.ADMIN, Role.OWNER))
+    add("POST", "admin/verify", admin_verify, (Role.ADMIN, Role.OWNER))
+    add("GET", "students", students_list, OFFICE)
+    add("POST", "tickets/{id}/answer", ticket_answer, OFFICE)
+
+    add("GET", "meta", meta, OFFICE)
+    sl = (Role.SALES, Role.OWNER, Role.FINANCE, Role.ADMIN)
+    add("GET", "sales/leads", sales_leads, sl)
+    add("POST", "sales/leads", sales_create_lead, sl)
+    add("POST", "sales/leads/{id}/trial", sales_book_trial, sl)
+    add("POST", "sales/leads/{id}/enroll", sales_enroll, sl)
+    add("POST", "sales/leads/{id}/invite", sales_invite, sl)
+
+    ad = (Role.ADMIN, Role.OWNER)
+    add("GET", "admin/enrollments/{id}", admin_enrollment, ad)
+    add("POST", "admin/enrollments/{id}/schedule", admin_set_schedule, ad)
+    add("GET", "admin/reschedules/{id}", admin_reschedule_info, ad)
+    add("POST", "admin/reschedules/{id}/move", admin_reschedule_move, ad)
+    add("POST", "admin/reschedules/{id}/reject", admin_reschedule_reject, ad)
+
+    add("GET", "finance", finance_view, FIN)
+    add("GET", "payroll", payroll_view, FIN)
+    add("POST", "payroll/{period}/{action}", payroll_action, FIN)
+    add("GET", "payments", payments_queue, OFFICE)
+    add("POST", "payments/{id}/proof", proof_photo, OFFICE)
+    add("POST", "payments/{id}/{action}", payment_action, OFFICE)
+

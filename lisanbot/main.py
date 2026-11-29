@@ -9,7 +9,7 @@ import signal
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.types import BotCommand
+from aiogram.types import BotCommand, MenuButtonWebApp, WebAppInfo
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler
 from aiohttp import web
 from sqlalchemy import select
@@ -69,8 +69,17 @@ async def _serve(ctx: Ctx, bot: Bot, config: Config) -> None:
     me = await bot.get_me()
     ctx.bot, ctx.bot_username = bot, me.username
     await bot.set_my_commands([BotCommand(command="menu", description="Menyu"),
+                               BotCommand(command="app", description="Ilovani ochish"),
                                BotCommand(command="cancel", description="Bekor qilish"),
                                BotCommand(command="help", description="Yordam")])
+    if config.webapp_url:
+        from .bot import keyboards
+
+        keyboards.WEBAPP_URL = config.webapp_url
+        # Chat pastidagi «Ilova» tugmasi — Mini App shu yerdan ham ochiladi
+        await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="Ilova", web_app=WebAppInfo(url=config.webapp_url)))
+    else:
+        log.warning("PUBLIC_BASE_URL https emas — Mini App tugmasi o'chiq")
 
     # FSM holati qisqa muddatli (bir nechta savol-javob); restartda faqat yarim qolgan dialog yo'qoladi.
     # Bir nechta nusxada ishlatilsa — aiogram RedisStorage ga almashtiring.

@@ -14,7 +14,7 @@ from ...i18n import LANGS, t
 from ...models import Role, Ticket, User
 from ...services import people, student_ops
 from ...services.core import Ctx, get_policy
-from ..keyboards import LangCb, ikb, lang_kb, staff_menu, student_menu
+from ..keyboards import LangCb, ikb, lang_kb, staff_menu, student_menu, webapp_kb
 
 router = Router(name="common")
 
@@ -38,6 +38,11 @@ HELP = {
 }
 
 
+APP_HINT = {"uz": "Jadval, to'lov va natijalar — ilovada qulayroq:",
+            "ru": "Расписание, оплата и прогресс — удобнее в приложении:",
+            "en": "Schedule, payments and progress are easier in the app:"}
+
+
 async def show_menu(message: Message, user: User, session: AsyncSession) -> None:
     if user.role == Role.STUDENT:
         await message.answer(t("welcome", user.lang, name=esc(user.full_name)),
@@ -45,6 +50,18 @@ async def show_menu(message: Message, user: User, session: AsyncSession) -> None
     else:
         await message.answer(f"👋 {esc(user.full_name)} ({user.role})\n\n{HELP.get(user.role, '')}",
                              reply_markup=staff_menu(user.role))
+    app_kb = webapp_kb(user.lang if user.role == Role.STUDENT else "uz")
+    if app_kb:
+        await message.answer(APP_HINT.get(user.lang, APP_HINT["uz"]) if user.role == Role.STUDENT
+                             else "Vazifalar, to'lovlar va hisobotlar — ilovada:", reply_markup=app_kb)
+
+
+@router.message(Command("app"))
+async def open_app(message: Message, user: User | None) -> None:
+    kb = webapp_kb(user.lang if user else "uz")
+    if kb is None:
+        return await message.answer("Ilova hali sozlanmagan (PUBLIC_BASE_URL https bo'lishi kerak).")
+    await message.answer("📱", reply_markup=kb)
 
 
 async def ask_consent(message: Message, user: User, session: AsyncSession) -> None:

@@ -25,6 +25,24 @@ v1.1 hujjatdagi qarorlar asosida qurilgan. Hujjatdagi kamchiliklar va ularning y
 | Moliya | Cho'ntaklar (marketing 20%, tizim 5%, o'qituvchi, Stripe komissiyasi), taxminiy foyda — faqat Axmadali va Umida |
 | Ishonchlilik | Bazaga asoslangan xabar navbati (restartda yo'qolmaydi, takrorlanmaydi), kunlik backup Nodirga, `/health` + tashqi heartbeat, audit log |
 
+## Telegram Mini App (bot ichidagi ilova)
+
+Bot ichida to'liq ilova: chat pastidagi «Ilova» tugmasi yoki `/app`. Har kim o'z roliga mos ekranni ko'radi:
+
+| Rol | Ekranlar |
+|---|---|
+| O'quvchi | Keyingi dars (sanoq, «Darsga kirish»), qolgan darslar, keyingi to'lov, Before/After progress · Jadval · To'lov (paket tanlash, chegirma sanog'i, Stripe/Zelle/so'm) · Profil (til, qoidalar) · ko'chirish, freeze, yordam, o'qituvchiga yozish, darsni baholash |
+| O'qituvchi | Bugungi darslar (Boshlandi / Tugadi / Kelmadi, jonli taymer) · O'quvchilar · Kassa (coin, oylik maqsad) · Vazifalar |
+| Administrator | Nazorat paneli · Vazifalar (SLA taymeri, jadval tuzish, yangi vaqt belgilash) · Yozuvsiz darslarni tekshirish · O'quvchilar (xavf, qarz, qidiruv) |
+| Sotuv | Lidlar (yangi lid, sinov belgilash, to'lovga o'tkazish, havola ulashish, chegirma sanog'i) · To'lovlarni tasdiqlash · Kassa |
+| Umida / Axmadali | Moliya (tushum, cho'ntaklar, retention, xavf) · Oyliklar (hisoblash, tasdiqlash, to'landi) · To'lovlar va Axmadali tekshiruvi |
+
+- Har so'rov Telegram `initData` imzosi bilan tekshiriladi (bot tokeni bilan HMAC, 24 soat). Huquqlar bot bilan bir xil.
+- Yorug'/qorong'i rejim Telegram mavzusidan olinadi; haptic, BackButton, tasdiqlash oynalari — Telegram'ning o'zidan.
+- Talab: `PUBLIC_BASE_URL` **https** bo'lishi kerak (Telegram faqat https Mini App ochadi). Bot ishga tushganda
+  menyu tugmasini o'zi o'rnatadi. BotFather'da qo'shimcha sozlash shart emas.
+- Telegram'siz ko'rish (demo ma'lumot bilan): `python scripts/webapp_preview.py` → har bir rol uchun havola chiqadi.
+
 ## O'rnatish
 
 1. @BotFather → yangi bot → token. Guruhlarda ishlatish uchun botni guruhga qo'shing.
@@ -81,7 +99,9 @@ pip install -r requirements-dev.txt
 pytest -q
 ```
 `tests/test_domain.py` — biznes qoidalari, `tests/test_flows.py` — servislar oqimi,
-`tests/test_bot_e2e.py` — soxta Telegram API orqali to'liq oqim (lid → sinov → to'lov → jadval → yordam → kontakt).
+`tests/test_bot_e2e.py` — soxta Telegram API orqali to'liq oqim (lid → sinov → to'lov → jadval → yordam → kontakt),
+`tests/test_webapp.py` — Mini App: initData imzosi, har bir rol API'si va ruxsatlar.
+PostgreSQL'da: `TEST_DATABASE_URL=postgresql+asyncpg://user@host/db pytest -q`.
 
 ## Tuzilma
 
@@ -92,6 +112,8 @@ lisanbot/
   bot/         Telegram handlerlar (rollar bo'yicha), klaviaturalar, middleware
   scheduler.py fon ishlari (eslatmalar, nazorat, kunlik reja/hisobot, backup)
   web.py       Stripe/Zoom webhooklari, /health
+  webapp/      Telegram Mini App: api.py (REST), auth.py (initData), static/ (index.html, app.css, app.js)
+scripts/webapp_preview.py  Mini App'ni demo ma'lumot bilan brauzerda ko'rish
 ```
 
 ## Keyingi bosqich
