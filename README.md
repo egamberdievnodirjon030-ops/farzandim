@@ -1,1 +1,100 @@
-# farzandim
+# Lisan Academy bot tizimi (v1.2)
+
+O'quvchi, o'qituvchi, administrator, sotuv menejerlari, Umida va Axmadali uchun bitta Telegram bot:
+lid → sinov darsi → to'lov → jadval → darslar → coin kassa → oylik → kunlik hisobot.
+
+v1.1 hujjatdagi qarorlar asosida qurilgan. Hujjatdagi kamchiliklar va ularning yechimlari —
+[REVIEW.md](REVIEW.md). Har bir biznes qoidasi `/settings` da o'zgartiriladigan siyosat
+(`lisanbot/domain/policy.py`); `# SPEC` — hujjatdagi qaror, `# FIX` — tuzatilgan joy.
+
+## Nimalar ishlaydi
+
+| Bo'lim | Botda |
+|---|---|
+| Profillar, huquqlar | Rollar: owner, finance, sales, admin, teacher, student, developer. Bir martalik taklif havolalari. O'qituvchi o'quvchi telefoni/Telegramini ko'rmaydi |
+| Dars jarayoni | «Dars boshlandi / Tugadi / O'quvchi kelmadi», kechikish jarimasi, o'qituvchi kelmasa — o'quvchida tugma, no-show siyosati, ko'chirish (6 soat / 3 marta, o'qituvchi 12 soat), to'qnashuv nazorati |
+| To'lov | Paket modeli (to'langan darslar balansi), chegirmalar (1-to'lov 10% / sodiqlik / prepay, qo'shilmaydi), Stripe havolasi + webhook, Zelle va so'm (CBU kursi) chek orqali, bo'lib to'lash, eslatmalar 3 va 1 kun, 3 kun grace, 4-kuni to'xtatish |
+| Freeze | 30 kungacha, yiliga 3 marta, to'lov sanasi avtomatik suriladi |
+| Coin kassa | Har amalda «+4 coin», tasdiqlangan / kutilmoqda, oylik maqsad va progress |
+| Oylik | Oy yopilishi, administrator KPI (ball), retention bonusi, Umida tasdiqlaydi va «to'landi» deb belgilaydi |
+| Kunlik reja | 16:00 da bot reja tuzadi, vazifalar SLA bilan (smena vaqtida yuradi), «Bajarildi» + izoh, 09:00 da ish guruhiga hisobot, muddat o'tsa mas'ul + Umida |
+| Feedback, xavf | 3-dars va har 8 darsda, qizil/sariq xabar, xavf darajasi avtomatik |
+| Yozishma | O'quvchi ↔ o'qituvchi faqat bot orqali, kontakt (telefon, @username, havola) yashiriladi va qizil xabar; «pulni qaytaring» — qizil xabar |
+| Yordam | Murojaat bot ichida, administrator Reply qiladi, SLA soati birinchi javobda to'xtaydi |
+| Sinov AI | Zoom transkripti → gapirish ulushi + Claude tahlili (kontakt, 8 bosqich, narx/chegirma) → administratorga |
+| Moliya | Cho'ntaklar (marketing 20%, tizim 5%, o'qituvchi, Stripe komissiyasi), taxminiy foyda — faqat Axmadali va Umida |
+| Ishonchlilik | Bazaga asoslangan xabar navbati (restartda yo'qolmaydi, takrorlanmaydi), kunlik backup Nodirga, `/health` + tashqi heartbeat, audit log |
+
+## O'rnatish
+
+1. @BotFather → yangi bot → token. Guruhlarda ishlatish uchun botni guruhga qo'shing.
+2. `cp .env.example .env` va to'ldiring. Telegram ID ni bilish: botga `/id` yozing.
+3. Ishga tushirish:
+   ```bash
+   docker compose up -d --build        # PostgreSQL + bot
+   # yoki lokal:
+   python -m venv .venv && . .venv/bin/activate
+   pip install -r requirements.txt
+   DATABASE_URL=sqlite+aiosqlite:///lisan.db BOT_TOKEN=... OWNER_TG_IDS=... python -m lisanbot
+   ```
+4. Axmadali botga `/start` yozadi (OWNER_TG_IDS dagi ID avtomatik egasi bo'ladi).
+5. `/invite` → rol → FIO → smena → havolani xodimga yuboring. Smena Toshkent vaqtida: `16:00-23:00`
+   yoki `04:00-10:00` (SLA soati shu oynada yuradi).
+6. O'qituvchilarga Zoom: `/zoom <teacher_id> https://zoom.us/j/123... 123...`
+7. To'lov rekvizitlari: `/set zelle_details Zelle: +1 ... (Lisan LLC)` va `/set uzs_details Karta: 8600 ...`
+8. Sinov darsi shabloni (8 bosqich): `/set trial_template_steps ["1. ...", "2. ...", ...]`
+
+## Rollar bo'yicha qisqa qo'llanma
+
+- **Sotuv:** «➕ Yangi lid» → havolani o'quvchiga yuboring → `/trial ID` → sinovdan keyin bot darhol xabar
+  beradi → `/pay ID` (haftasiga necha kun) → o'quvchi botda to'laydi → chekni tasdiqlaysiz → +5 coin.
+- **O'quvchi:** Jadval, To'lov, Ko'chirish, Natijam, O'qituvchiga yozish, Yordam, Freeze, Til.
+- **O'qituvchi:** «📅 Bugungi darslar» → Boshlandi / Tugadi / O'quvchi kelmadi / Ko'chirish / ✉️. «💰 Kassam».
+- **Administrator:** «📋 Vazifalar», `/schedule`, `/move`, `/verify`, `/debtors`, `/risk`, `/lesson`, `/close`, `/fx`.
+- **Umida:** `/finance`, `/payroll`, `/payroll_close`, `/assign` (o'qituvchini almashtirish), `/result`.
+- **Axmadali:** `/settings`, `/set`, `/price`, `/discount`, `/installment`, `/target`, `/invite`, `/staff`,
+  har bir to'lov xabarida «✅ Tekshirildi / ⚠️ Muammo».
+
+## Integratsiyalar
+
+**Stripe.** `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. Webhook: `https://<PUBLIC_BASE_URL>/webhooks/stripe`,
+hodisalar: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+`checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.dispute.created`.
+
+**Zoom.** Marketplace'da Webhook (yoki Server-to-Server OAuth) ilova, Secret Token → `ZOOM_WEBHOOK_SECRET`.
+URL: `https://<PUBLIC_BASE_URL>/webhooks/zoom`. Hodisalar: `meeting.participant_joined`,
+`recording.completed`, `recording.transcript_completed`. Hisob sozlamalari: Cloud recording, Audio transcript,
+«Include download token in webhook». Yozuv kelsa dars avtomatik tasdiqlanadi va o'qituvchi coini
+«kutilmoqda» dan «tasdiqlangan» ga o'tadi; kelmasa — `/verify` da administrator tasdiqlaydi.
+
+**Claude (sinov tahlili).** `ANTHROPIC_API_KEY`. Model: `claude-opus-5-5` (`ANTHROPIC_MODEL` bilan o'zgartiriladi).
+
+**Monitoring.** healthchecks.io da check yarating → `HEALTHCHECK_URL`. Bot har 10 daqiqada ping yuboradi;
+ping kelmay qolsa (bot to'xtagan) servis Nodirga SMS/email yuboradi. `GET /health` — Docker healthcheck.
+
+**Backup.** Har kuni 03:00 (Toshkent) — `BACKUP_DIR` ga va Nodirga Telegram orqali (45 MB gacha).
+
+## Testlar
+
+```bash
+pip install -r requirements-dev.txt
+pytest -q
+```
+`tests/test_domain.py` — biznes qoidalari, `tests/test_flows.py` — servislar oqimi,
+`tests/test_bot_e2e.py` — soxta Telegram API orqali to'liq oqim (lid → sinov → to'lov → jadval → yordam → kontakt).
+
+## Tuzilma
+
+```
+lisanbot/
+  domain/      sof biznes qoidalari (narx, chegirma, no-show, freeze, xavf, KPI, vaqt zonalari)
+  services/    bazaga yozadigan logika (darslar, to'lovlar, coinlar, vazifalar, hisobotlar, integratsiyalar)
+  bot/         Telegram handlerlar (rollar bo'yicha), klaviaturalar, middleware
+  scheduler.py fon ishlari (eslatmalar, nazorat, kunlik reja/hisobot, backup)
+  web.py       Stripe/Zoom webhooklari, /health
+```
+
+## Keyingi bosqich
+
+Levelix CRM / EXODE integratsiyasi, Google Sheets'ga to'g'ridan sinxron (hozircha `/export` XLSX),
+o'zbek tilini taniydigan STT (REVIEW.md, 7-band), har dars uchun alohida Zoom uchrashuvi (Zoom API).

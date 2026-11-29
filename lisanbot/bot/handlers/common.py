@@ -1,0 +1,166 @@
+from __future__ import annotations
+
+from lisanbot.textutil import esc
+
+
+from aiogram import F, Router
+from aiogram.filters import Command, CommandObject, CommandStart, StateFilter
+from aiogram.fsm.context import FSMContext
+from aiogram.types import CallbackQuery, Message
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ...domain.timeutil import utcnow
+from ...i18n import LANGS, t
+from ...models import Role, Ticket, User
+from ...services import people, student_ops
+from ...services.core import Ctx, get_policy
+from ..keyboards import LangCb, ikb, lang_kb, staff_menu, student_menu
+
+router = Router(name="common")
+
+HELP = {
+    Role.TEACHER: "📅 Bugungi darslar — dars tugmalari (Boshlandi / Tugadi / O'quvchi kelmadi)\n"
+                  "💰 Kassam — coinlar\n/level &lt;o'quvchi_id&gt; &lt;daraja&gt; — darajani yozish\n"
+                  "O'quvchiga yozish: darslar ro'yxatidagi ✉️ tugmasi. Javob — Reply.",
+    Role.SALES: "➕ Yangi lid · 🧲 Lidlar · /trial &lt;id&gt; — sinov darsi\n/pay &lt;id&gt; — to'lovga o'tkazish\n"
+                "/s &lt;ism|tel&gt; — qidirish · /installment_request &lt;id&gt; — bo'lib to'lash so'rovi",
+    Role.ADMIN: "📋 Vazifalar · /verify — yozuvsiz darslar · /debtors — qarzdorlar · /risk\n"
+                "/schedule &lt;enr_id&gt; · /move &lt;so'rov_id&gt; · /reject_move &lt;id&gt; · /lesson &lt;id&gt;\n"
+                "/close &lt;ticket_id&gt; · /fx &lt;kurs&gt; · /tz &lt;id&gt; &lt;zona&gt; · /zoom &lt;teacher_id&gt; &lt;link&gt; &lt;meeting_id&gt;\n"
+                "/s &lt;qidiruv&gt; · /export",
+    Role.FINANCE: "📊 /finance [YYYY-MM] · 🧾 /payroll [YYYY-MM] · /payroll_close YYYY-MM\n"
+                  "/assign &lt;enr_id&gt; &lt;teacher_id&gt; — o'qituvchini almashtirish · /export · /s",
+    Role.OWNER: "⚙️ /settings · /set &lt;kalit&gt; &lt;qiymat&gt; · /price &lt;kurs&gt; &lt;$&gt; · /discount &lt;id&gt; &lt;%&gt;\n"
+                "/invite — xodim qo'shish · /staff · /result &lt;teacher_id&gt; &lt;student_id&gt; — $10 natija bonusi\n"
+                "/target &lt;sales_id&gt; &lt;coin&gt; · /installment &lt;id&gt; &lt;oy&gt; &lt;1-qism $&gt; [stripe|zelle|uzs]\n"
+                "/finance · /payroll · /export",
+    Role.DEVELOPER: "/health · /settings · /staff · /invite",
+}
+
+
+async def show_menu(message: Message, user: User, session: AsyncSession) -> None:
+    if user.role == Role.STUDENT:
+        await message.answer(t("welcome", user.lang, name=esc(user.full_name)),
+                             reply_markup=student_menu(user.lang))
+    else:
+        await message.answer(f"👋 {esc(user.full_name)} ({user.role})\n\n{HELP.get(user.role, '')}",
+                             reply_markup=staff_menu(user.role))
+
+
+async def ask_consent(message: Message, user: User, session: AsyncSession) -> None:
+    p = await get_policy(session)
+    rule = t(f"noshow_{p.student_no_show_policy}", user.lang)
+    await message.answer(t("consent", user.lang, resched_h=p.student_reschedule_min_hours,
+                           resched_n=p.student_reschedules_per_package, noshow_rule=rule),
+                         reply_markup=ikb([[(t("btn_agree", user.lang), "consent")]]))
+
+
+@router.message(CommandStart())
+async def start(message: Message, command: CommandObject, session: AsyncSession, ctx: Ctx, user: User | None,
+                state: FSMContext) -> None:
+    await state.clear()
+    arg = (command.args or "").strip()
+    tg = message.from_user
+    if arg.startswith("i_"):
+        bound = await people.redeem_invite(session, arg[2:], tg.id, tg.username)
+        if bound is None:
+            if user:
+                return await show_menu(message, user, session)
+            return await message.answer("\n\n".join(t("invite_invalid", lg) for lg in LANGS))
+        user = bound
+        if user.role == Role.STUDENT:
+            return await message.answer(t("choose_lang", "uz") + " / " + t("choose_lang", "ru") + " / " +
+                                        t("choose_lang", "en"), reply_markup=lang_kb())
+        return await show_menu(message, user, session)
+    if user is None:
+        user = await people.bootstrap(session, ctx, tg.id, tg.full_name, tg.username)
+        if user is None:
+            return await message.answer("\n\n".join(t("not_registered", lg) for lg in LANGS))
+    if arg.startswith("paid_"):
+        await message.answer("✅ " + {"uz": "Rahmat! To'lov tekshirilmoqda — tasdiqlangach chek yuboriladi.",
+                                      "ru": "Спасибо! Оплата проверяется — чек придёт после подтверждения.",
+                                      "en": "Thank you! Your payment is being verified — the receipt will follow."}
+                             .get(user.lang, ""))
+    if user.role == Role.STUDENT and user.consent_at is None:
+        return await ask_consent(message, user, session)
+    await show_menu(message, user, session)
+
+
+@router.callback_query(LangCb.filter())
+async def set_lang(cb: CallbackQuery, callback_data: LangCb, session: AsyncSession, user: User | None) -> None:
+    if user is None:
+        return await cb.answer()
+    user.lang = callback_data.code if callback_data.code in LANGS else "uz"
+    await cb.answer("✅")
+    if user.role == Role.STUDENT and user.consent_at is None:
+        return await ask_consent(cb.message, user, session)
+    await show_menu(cb.message, user, session)
+
+
+@router.callback_query(F.data == "consent")
+async def consent(cb: CallbackQuery, session: AsyncSession, user: User | None) -> None:
+    if user is None:
+        return await cb.answer()
+    if user.consent_at is None:
+        user.consent_at = utcnow()
+    await cb.answer("✅")
+    await cb.message.edit_reply_markup(reply_markup=None)
+    await show_menu(cb.message, user, session)
+
+
+@router.message(Command("menu"))
+async def menu(message: Message, session: AsyncSession, user: User | None, state: FSMContext) -> None:
+    await state.clear()
+    if user:
+        await show_menu(message, user, session)
+
+
+@router.message(Command("cancel"))
+async def cancel(message: Message, state: FSMContext, user: User | None) -> None:
+    await state.clear()
+    await message.answer(t("cancelled", user.lang if user else "uz"))
+
+
+@router.message(Command("id"))
+async def chat_id(message: Message) -> None:
+    await message.answer(f"chat_id: <code>{message.chat.id}</code>\nuser_id: <code>{message.from_user.id}</code>")
+
+
+@router.message(Command("help"))
+async def help_cmd(message: Message, session: AsyncSession, user: User | None) -> None:
+    if user:
+        await show_menu(message, user, session)
+
+
+# ------------------------------------------------------------------ Reply orqali yozishma
+@router.message(StateFilter(None), F.reply_to_message, F.text, ~F.text.startswith("/"))
+async def relay_reply(message: Message, session: AsyncSession, ctx: Ctx, user: User | None) -> None:
+    if user is None:
+        return
+    rm = await student_ops.find_relay(session, message.chat.id, message.reply_to_message.message_id)
+    if rm is None:
+        if message.chat.type == "private" and user.role == Role.STUDENT:
+            await student_ops.open_or_append_ticket(session, ctx, user, message.text)
+            await message.answer(t("relay_sent", user.lang))
+        return
+    if rm.kind == "ticket":
+        ticket = await session.get(Ticket, rm.ticket_id)
+        if user.role == Role.STUDENT:
+            await student_ops.open_or_append_ticket(session, ctx, user, message.text)
+            return await message.answer(t("relay_sent", user.lang))
+        if user.is_staff:
+            ok = await student_ops.answer_ticket(session, ctx, ticket, user, message.text)
+            return await message.reply("✅ Javob yuborildi" if ok else "❌ O'quvchiga yetkazib bo'lmadi")
+        return
+    # o'quvchi <-> o'qituvchi
+    if user.role == Role.TEACHER:
+        student = await session.get(User, rm.sender_id)
+        if student is None or student.role != Role.STUDENT:
+            return
+        ok, masked = await student_ops.relay_teacher_to_student(session, ctx, user, student, message.text)
+        await message.reply(("✅ Yuborildi" if ok else "❌ Yetkazilmadi") + (" (kontakt yashirildi ⚠️)" if masked else ""))
+    elif user.role == Role.STUDENT:
+        ok, masked = await student_ops.relay_to_teacher(session, ctx, user, message.text)
+        await message.answer(t("relay_sent", user.lang) if ok else t("no_enrollment", user.lang))
+        if masked:
+            await message.answer(t("relay_masked", user.lang))

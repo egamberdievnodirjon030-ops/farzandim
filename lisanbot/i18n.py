@@ -1,0 +1,342 @@
+"""O'quvchi uchun matnlar: o'zbek, rus, ingliz (AQSh). Xodimlar interfeysi o'zbekcha.
+
+Kalit topilmasa — o'zbekcha matn qaytadi. ``{nom}`` lar ``str.format`` bilan to'ldiriladi.
+"""
+from __future__ import annotations
+
+LANGS = {"uz": "🇺🇿 O'zbekcha", "ru": "🇷🇺 Русский", "en": "🇺🇸 English"}
+
+T: dict[str, dict[str, str]] = {
+    "choose_lang": {
+        "uz": "Tilni tanlang:", "ru": "Выберите язык:", "en": "Choose your language:",
+    },
+    "not_registered": {
+        "uz": "Assalomu alaykum! Bu Lisan Academy boti. Kirish uchun menejeringiz yuborgan maxsus havoladan foydalaning.",
+        "ru": "Здравствуйте! Это бот Lisan Academy. Чтобы войти, откройте персональную ссылку от менеджера.",
+        "en": "Hello! This is the Lisan Academy bot. Please open the personal link your manager sent you.",
+    },
+    "invite_invalid": {
+        "uz": "Havola eskirgan yoki ishlatilgan. Menejeringizdan yangisini so'rang.",
+        "ru": "Ссылка устарела или уже использована. Попросите новую у менеджера.",
+        "en": "This link has expired or was already used. Please ask your manager for a new one.",
+    },
+    "consent": {
+        "uz": ("📋 <b>Qoidalar va rozilik</b>\n\n"
+               "• Darslar sifat nazorati uchun Zoom'da yozib olinadi va saqlanadi.\n"
+               "• Darsni kamida {resched_h} soat oldin ko'chirish mumkin (paketda {resched_n} martagacha). Kechroq — dars kuyadi.\n"
+               "• Sababsiz kelmaslik: {noshow_rule}\n"
+               "• To'lov qaytarilmaydi; o'rniga freeze (30 kungacha, yiliga 3 marta) yoki o'qituvchini almashtirish taklif qilinadi.\n"
+               "• O'qituvchi bilan aloqa faqat shu bot orqali.\n\n"
+               "Davom etish uchun «Roziman» tugmasini bosing."),
+        "ru": ("📋 <b>Правила и согласие</b>\n\n"
+               "• Уроки записываются в Zoom для контроля качества и хранятся.\n"
+               "• Перенос — минимум за {resched_h} ч (до {resched_n} раз за пакет). Позже — урок сгорает.\n"
+               "• Неявка без предупреждения: {noshow_rule}\n"
+               "• Оплата не возвращается; вместо этого — заморозка (до 30 дней, 3 раза в год) или смена преподавателя.\n"
+               "• Связь с преподавателем — только через этого бота.\n\n"
+               "Нажмите «Согласен», чтобы продолжить."),
+        "en": ("📋 <b>Rules and consent</b>\n\n"
+               "• Lessons are recorded in Zoom for quality control and stored.\n"
+               "• You can reschedule at least {resched_h} h in advance (up to {resched_n} times per package). Later — the lesson is used.\n"
+               "• No-show without notice: {noshow_rule}\n"
+               "• Payments are non-refundable; instead we offer a freeze (up to 30 days, 3 times a year) or a teacher change.\n"
+               "• Contact with your teacher is only through this bot.\n\n"
+               "Press “I agree” to continue."),
+    },
+    "noshow_first_free": {
+        "uz": "paketda birinchi marta qayta dars beriladi, keyingilari kuyadi.",
+        "ru": "первый раз за пакет — бесплатный перенос, далее урок сгорает.",
+        "en": "the first time per package you get a make-up lesson, after that the lesson is used.",
+    },
+    "noshow_makeup": {
+        "uz": "dars 24 soat ichida qayta belgilanadi.",
+        "ru": "урок переносится в течение 24 часов.",
+        "en": "the lesson is rescheduled within 24 hours.",
+    },
+    "noshow_burn": {
+        "uz": "dars kuyadi.", "ru": "урок сгорает.", "en": "the lesson is used.",
+    },
+    "btn_agree": {"uz": "✅ Roziman", "ru": "✅ Согласен", "en": "✅ I agree"},
+    "welcome": {
+        "uz": "Xush kelibsiz, {name}! Quyidagi menyudan foydalaning.",
+        "ru": "Добро пожаловать, {name}! Используйте меню ниже.",
+        "en": "Welcome, {name}! Use the menu below.",
+    },
+    "m_schedule": {"uz": "📅 Jadval", "ru": "📅 Расписание", "en": "📅 Schedule"},
+    "m_payment": {"uz": "💳 To'lov", "ru": "💳 Оплата", "en": "💳 Payment"},
+    "m_reschedule": {"uz": "🔁 Ko'chirish", "ru": "🔁 Перенос", "en": "🔁 Reschedule"},
+    "m_results": {"uz": "📈 Natijam", "ru": "📈 Мои результаты", "en": "📈 My progress"},
+    "m_teacher": {"uz": "✉️ O'qituvchiga yozish", "ru": "✉️ Написать преподавателю", "en": "✉️ Message teacher"},
+    "m_help": {"uz": "🆘 Yordam", "ru": "🆘 Помощь", "en": "🆘 Help"},
+    "m_freeze": {"uz": "❄️ Freeze", "ru": "❄️ Заморозка", "en": "❄️ Freeze"},
+    "m_lang": {"uz": "🌐 Til", "ru": "🌐 Язык", "en": "🌐 Language"},
+    "no_lessons": {
+        "uz": "Rejalashtirilgan dars yo'q.", "ru": "Нет запланированных уроков.", "en": "No upcoming lessons.",
+    },
+    "upcoming": {"uz": "📅 <b>Keyingi darslar</b>", "ru": "📅 <b>Ближайшие уроки</b>", "en": "📅 <b>Upcoming lessons</b>"},
+    "trial_label": {"uz": "sinov darsi", "ru": "пробный урок", "en": "trial lesson"},
+    "join": {"uz": "Kirish", "ru": "Войти", "en": "Join"},
+    "rem_60": {
+        "uz": "⏰ Darsingiz 1 soatdan keyin: {when}\nHavola: {link}",
+        "ru": "⏰ Ваш урок через 1 час: {when}\nСсылка: {link}",
+        "en": "⏰ Your lesson starts in 1 hour: {when}\nLink: {link}",
+    },
+    "rem_15": {
+        "uz": "🔔 Dars 15 daqiqadan keyin boshlanadi! {link}",
+        "ru": "🔔 Урок начнётся через 15 минут! {link}",
+        "en": "🔔 Your lesson starts in 15 minutes! {link}",
+    },
+    "trial_booked": {
+        "uz": "✅ Sinov darsingiz belgilandi: {when}\nO'qituvchi: {teacher}\nHavola dars oldidan yuboriladi.",
+        "ru": "✅ Пробный урок назначен: {when}\nПреподаватель: {teacher}\nСсылку пришлём перед уроком.",
+        "en": "✅ Your trial lesson is booked: {when}\nTeacher: {teacher}\nWe'll send the link before the lesson.",
+    },
+    "lesson_moved": {
+        "uz": "🔁 Dars yangi vaqtga ko'chirildi: {when}",
+        "ru": "🔁 Урок перенесён на: {when}",
+        "en": "🔁 Your lesson was moved to: {when}",
+    },
+    "lesson_cancelled": {
+        "uz": "❌ {when} dagi dars bekor qilindi. Sabab: {reason}",
+        "ru": "❌ Урок {when} отменён. Причина: {reason}",
+        "en": "❌ The lesson on {when} was cancelled. Reason: {reason}",
+    },
+    # ---- to'lov
+    "pay_info": {
+        "uz": ("💳 <b>To'lov</b>\nKurs: {course}, haftasiga {days} kun\n"
+               "Qolgan darslar: <b>{balance}</b>\nKeyingi to'lov: <b>{due}</b>\n\nTo'lov turini tanlang:"),
+        "ru": ("💳 <b>Оплата</b>\nКурс: {course}, {days} дн./нед.\n"
+               "Осталось уроков: <b>{balance}</b>\nСледующая оплата: <b>{due}</b>\n\nВыберите способ оплаты:"),
+        "en": ("💳 <b>Payment</b>\nCourse: {course}, {days} days/week\n"
+               "Lessons left: <b>{balance}</b>\nNext payment: <b>{due}</b>\n\nChoose how to pay:"),
+    },
+    "pay_months": {
+        "uz": "Necha oyga to'laysiz?", "ru": "За сколько месяцев оплачиваете?", "en": "How many months are you paying for?",
+    },
+    "pay_quote": {
+        "uz": "📄 {months} oy = {lessons} dars\nNarx: {list}\nChegirma: {pct}% ({kind})\n<b>To'lanadi: {total}</b>",
+        "ru": "📄 {months} мес. = {lessons} уроков\nЦена: {list}\nСкидка: {pct}% ({kind})\n<b>К оплате: {total}</b>",
+        "en": "📄 {months} month(s) = {lessons} lessons\nPrice: {list}\nDiscount: {pct}% ({kind})\n<b>Total: {total}</b>",
+    },
+    "pay_card": {"uz": "💳 Karta (Stripe)", "ru": "💳 Карта (Stripe)", "en": "💳 Card (Stripe)"},
+    "pay_zelle": {"uz": "🏦 Zelle", "ru": "🏦 Zelle", "en": "🏦 Zelle"},
+    "pay_uzs": {"uz": "🇺🇿 So'm o'tkazma", "ru": "🇺🇿 Перевод в сумах", "en": "🇺🇿 UZS transfer"},
+    "pay_link": {
+        "uz": "To'lov havolasi (amal qiladi: {until}):\n{url}",
+        "ru": "Ссылка на оплату (действует до {until}):\n{url}",
+        "en": "Payment link (valid until {until}):\n{url}",
+    },
+    "pay_manual": {
+        "uz": "{details}\n\nSumma: <b>{amount}</b>\n\nTo'lagach, chek (skrinshot) ni shu yerga rasm qilib yuboring.",
+        "ru": "{details}\n\nСумма: <b>{amount}</b>\n\nПосле оплаты отправьте сюда скриншот чека.",
+        "en": "{details}\n\nAmount: <b>{amount}</b>\n\nAfter paying, send the receipt screenshot here as a photo.",
+    },
+    "pay_proof_ok": {
+        "uz": "✅ Chek qabul qilindi. Tasdiqlangach xabar beramiz. Chegirma shu vaqt bo'yicha saqlandi.",
+        "ru": "✅ Чек получен. Сообщим после подтверждения. Скидка зафиксирована на это время.",
+        "en": "✅ Receipt received. We'll notify you once confirmed. Your discount is locked in.",
+    },
+    "pay_confirmed": {
+        "uz": "✅ <b>To'lov tasdiqlandi</b>\nSumma: {amount}\nQo'shilgan darslar: {lessons}\nJami qolgan darslar: {balance}\nKeyingi to'lov: {due}\nChek №{id}",
+        "ru": "✅ <b>Оплата подтверждена</b>\nСумма: {amount}\nДобавлено уроков: {lessons}\nВсего осталось: {balance}\nСледующая оплата: {due}\nЧек №{id}",
+        "en": "✅ <b>Payment confirmed</b>\nAmount: {amount}\nLessons added: {lessons}\nLessons left: {balance}\nNext payment: {due}\nReceipt #{id}",
+    },
+    "pay_expired": {
+        "uz": "⌛️ Bu to'lov so'rovi muddati o'tgan. «💳 To'lov» dan qaytadan boshlang (narx qayta hisoblanadi).",
+        "ru": "⌛️ Срок этого счёта истёк. Начните заново через «💳 Оплата» (цена будет пересчитана).",
+        "en": "⌛️ This payment request has expired. Start again via “💳 Payment” (the price will be recalculated).",
+    },
+    "pay_rejected": {
+        "uz": "❗️ To'lov tasdiqlanmadi: {reason}. Savol bo'lsa «Yordam» ni bosing.",
+        "ru": "❗️ Оплата не подтверждена: {reason}. Вопросы — кнопка «Помощь».",
+        "en": "❗️ Payment was not confirmed: {reason}. Questions? Press “Help”.",
+    },
+    "pay_failed": {
+        "uz": "❗️ To'lov o'tmadi. Yangi havola: {url}",
+        "ru": "❗️ Оплата не прошла. Новая ссылка: {url}",
+        "en": "❗️ Payment failed. New link: {url}",
+    },
+    "pay_reminder": {
+        "uz": "🔔 To'lovga {days} kun qoldi ({due}). Qolgan darslar: {balance}. «💳 To'lov» tugmasi orqali to'lang.",
+        "ru": "🔔 До оплаты {days} дн. ({due}). Осталось уроков: {balance}. Оплатить — кнопка «💳 Оплата».",
+        "en": "🔔 Payment due in {days} day(s) ({due}). Lessons left: {balance}. Pay via “💳 Payment”.",
+    },
+    "pay_overdue": {
+        "uz": "⚠️ To'lov muddati o'tdi. {grace} kun ichida to'lanmasa darslar to'xtatiladi.",
+        "ru": "⚠️ Срок оплаты прошёл. Если не оплатить в течение {grace} дн., уроки будут приостановлены.",
+        "en": "⚠️ Your payment is overdue. Lessons will be paused if not paid within {grace} day(s).",
+    },
+    "suspended": {
+        "uz": "⛔️ To'lov bo'lmagani sababli darslar to'xtatildi. To'lagach darhol tiklanadi.",
+        "ru": "⛔️ Уроки приостановлены из-за отсутствия оплаты. Возобновим сразу после оплаты.",
+        "en": "⛔️ Lessons are paused due to non-payment. They resume right after you pay.",
+    },
+    "no_enrollment": {
+        "uz": "Hali faol kursingiz yo'q. Menejeringiz bilan bog'laning.",
+        "ru": "У вас пока нет активного курса. Свяжитесь с менеджером.",
+        "en": "You don't have an active course yet. Please contact your manager.",
+    },
+    "disc_none": {"uz": "yo'q", "ru": "нет", "en": "none"},
+    "disc_first": {"uz": "birinchi to'lov", "ru": "первая оплата", "en": "first payment"},
+    "disc_loyalty": {"uz": "sodiqlik", "ru": "лояльность", "en": "loyalty"},
+    "disc_prepay": {"uz": "oldindan to'lov", "ru": "предоплата", "en": "prepayment"},
+    "disc_personal": {"uz": "shaxsiy", "ru": "персональная", "en": "personal"},
+    # ---- ko'chirish
+    "resched_pick": {
+        "uz": "Qaysi darsni ko'chirmoqchisiz?", "ru": "Какой урок перенести?", "en": "Which lesson do you want to move?",
+    },
+    "resched_wish": {
+        "uz": "Qaysi kun va soat qulay? (masalan: «Payshanba 19:00 yoki Juma 18:00»)",
+        "ru": "Когда удобно? (например: «четверг 19:00 или пятница 18:00»)",
+        "en": "When works for you? (e.g. “Thursday 7pm or Friday 6pm”)",
+    },
+    "resched_ok": {
+        "uz": "✅ So'rov yuborildi. Administrator yangi vaqtni tasdiqlab xabar beradi.",
+        "ru": "✅ Запрос отправлен. Администратор подтвердит новое время.",
+        "en": "✅ Request sent. The administrator will confirm a new time.",
+    },
+    "resched_too_late": {
+        "uz": "⛔️ Darsgacha {hours} soatdan kam qoldi — ko'chirib bo'lmaydi. Qatnasha olmasangiz, dars kuyadi.",
+        "ru": "⛔️ До урока меньше {hours} ч — перенос невозможен. Если не сможете прийти, урок сгорит.",
+        "en": "⛔️ Less than {hours} h before the lesson — it can't be moved. If you can't attend, the lesson is used.",
+    },
+    "resched_limit": {
+        "uz": "⛔️ Bu paketda ko'chirish limiti ({n}) tugagan.",
+        "ru": "⛔️ Лимит переносов в этом пакете ({n}) исчерпан.",
+        "en": "⛔️ You've used all {n} reschedules for this package.",
+    },
+    "skip_anyway": {
+        "uz": "Baribir qatnasha olmayman (dars kuyadi)", "ru": "Всё равно не смогу (урок сгорит)",
+        "en": "I can't attend anyway (lesson is used)",
+    },
+    "skip_done": {
+        "uz": "Qabul qilindi. Dars kuydi deb belgilandi.", "ru": "Принято. Урок отмечен как сгоревший.",
+        "en": "Noted. The lesson is marked as used.",
+    },
+    # ---- dars holatlari
+    "noshow_student": {
+        "uz": "😔 Bugungi darsga kelmadingiz. {rule}",
+        "ru": "😔 Вы пропустили сегодняшний урок. {rule}",
+        "en": "😔 You missed today's lesson. {rule}",
+    },
+    "noshow_makeup_note": {
+        "uz": "Administrator 24 soat ichida yangi vaqt belgilaydi.",
+        "ru": "Администратор назначит новое время в течение 24 часов.",
+        "en": "The administrator will set a new time within 24 hours.",
+    },
+    "noshow_burn_note": {
+        "uz": "Dars kuydi (paketdagi bepul qayta dars ishlatilgan).",
+        "ru": "Урок сгорел (бесплатный перенос в пакете уже использован).",
+        "en": "The lesson is used (the free make-up for this package was already used).",
+    },
+    "btn_teacher_absent": {"uz": "🙋 O'qituvchi kelmadi", "ru": "🙋 Преподаватель не пришёл", "en": "🙋 Teacher didn't show up"},
+    "teacher_absent_sent": {
+        "uz": "Xabar administratorga yuborildi. Dars balansingizdan yechilmaydi.",
+        "ru": "Сообщили администратору. Урок не будет списан.",
+        "en": "The administrator has been notified. This lesson won't be charged.",
+    },
+    "too_early": {
+        "uz": "Hali erta — dars boshlanganidan {min} daqiqa o'tgach bosing.",
+        "ru": "Рано — нажмите через {min} мин после начала урока.",
+        "en": "Too early — press it {min} minutes after the lesson start.",
+    },
+    # ---- feedback
+    "fb_ask": {
+        "uz": "⭐️ Darslar sizga qanchalik yoqyapti? 1 dan 5 gacha baholang:",
+        "ru": "⭐️ Насколько вам нравятся уроки? Оцените от 1 до 5:",
+        "en": "⭐️ How do you like your lessons? Rate from 1 to 5:",
+    },
+    "fb_comment": {
+        "uz": "Rahmat! Nimani yaxshilashimiz kerak? (qisqa yozing yoki /skip)",
+        "ru": "Спасибо! Что нам улучшить? (коротко или /skip)",
+        "en": "Thanks! What should we improve? (short answer or /skip)",
+    },
+    "fb_thanks": {"uz": "Rahmat! 🙏", "ru": "Спасибо! 🙏", "en": "Thank you! 🙏"},
+    # ---- natija
+    "results": {
+        "uz": "📈 <b>Natijam</b>\nDaraja: {level}\nO'tilgan darslar: {done}\nQolgan (to'langan) darslar: {balance}\n{before_after}",
+        "ru": "📈 <b>Мои результаты</b>\nУровень: {level}\nПройдено уроков: {done}\nОсталось (оплачено): {balance}\n{before_after}",
+        "en": "📈 <b>My progress</b>\nLevel: {level}\nLessons done: {done}\nLessons left (paid): {balance}\n{before_after}",
+    },
+    "before_after_soon": {
+        "uz": "🎬 Before/After: {n} darsdan keyin sinov darsingiz bilan solishtiramiz.",
+        "ru": "🎬 Before/After: через {n} уроков сравним с пробным уроком.",
+        "en": "🎬 Before/After: in {n} lessons we'll compare with your trial lesson.",
+    },
+    "before_after_ready": {
+        "uz": "🎬 Before/After solishtirish tayyorlanmoqda — administrator yuboradi.",
+        "ru": "🎬 Сравнение Before/After готовится — администратор пришлёт.",
+        "en": "🎬 Your Before/After comparison is being prepared — the administrator will send it.",
+    },
+    # ---- yozishma
+    "relay_prompt": {
+        "uz": "Xabaringizni yozing (faqat matn). Bekor qilish: /cancel",
+        "ru": "Напишите сообщение (только текст). Отмена: /cancel",
+        "en": "Type your message (text only). Cancel: /cancel",
+    },
+    "relay_sent": {"uz": "✅ Yuborildi.", "ru": "✅ Отправлено.", "en": "✅ Sent."},
+    "relay_masked": {
+        "uz": "⚠️ Xabardagi kontakt ma'lumoti yashirildi. Aloqa faqat bot orqali.",
+        "ru": "⚠️ Контактные данные в сообщении скрыты. Связь только через бота.",
+        "en": "⚠️ Contact details in your message were hidden. Communication is only via this bot.",
+    },
+    "relay_from_teacher": {"uz": "👩‍🏫 O'qituvchingiz:", "ru": "👩‍🏫 Ваш преподаватель:", "en": "👩‍🏫 Your teacher:"},
+    "relay_reply_hint": {
+        "uz": "Javob berish uchun shu xabarga «Reply» qiling.",
+        "ru": "Чтобы ответить, используйте «Ответить» на это сообщение.",
+        "en": "To answer, reply to this message.",
+    },
+    "text_only": {"uz": "Faqat matn yuborish mumkin.", "ru": "Можно отправлять только текст.", "en": "Text messages only."},
+    "help_prompt": {
+        "uz": "🆘 Savolingizni yozing — administrator shu yerda javob beradi.",
+        "ru": "🆘 Напишите вопрос — администратор ответит здесь.",
+        "en": "🆘 Type your question — the administrator will answer here.",
+    },
+    "help_opened": {
+        "uz": "✅ Murojaat №{id} qabul qilindi. Odatda {sla} daqiqa ichida javob beramiz.",
+        "ru": "✅ Обращение №{id} принято. Обычно отвечаем в течение {sla} минут.",
+        "en": "✅ Request #{id} received. We usually reply within {sla} minutes.",
+    },
+    "help_reply": {"uz": "💬 Administrator:", "ru": "💬 Администратор:", "en": "💬 Administrator:"},
+    # ---- freeze
+    "freeze_days": {
+        "uz": "Necha kunga freeze qilasiz? (1–{max})", "ru": "На сколько дней заморозка? (1–{max})",
+        "en": "How many days do you want to freeze? (1–{max})",
+    },
+    "freeze_reason": {"uz": "Sababini qisqa yozing:", "ru": "Коротко укажите причину:", "en": "Briefly, the reason:"},
+    "freeze_requested": {
+        "uz": "✅ Freeze so'rovi yuborildi. Tasdiqlangach xabar beramiz.",
+        "ru": "✅ Запрос на заморозку отправлен. Сообщим после подтверждения.",
+        "en": "✅ Freeze request sent. We'll let you know once it's approved.",
+    },
+    "freeze_denied": {"uz": "⛔️ Freeze mumkin emas: {reason}", "ru": "⛔️ Заморозка невозможна: {reason}", "en": "⛔️ Freeze not possible: {reason}"},
+    "freeze_active": {
+        "uz": "❄️ Freeze faollashdi: {start} — {end}. Bu vaqtda to'lov olinmaydi, qolgan darslaringiz saqlanadi.",
+        "ru": "❄️ Заморозка активна: {start} — {end}. Оплата не начисляется, оставшиеся уроки сохраняются.",
+        "en": "❄️ Freeze active: {start} — {end}. No charges; your remaining lessons are kept.",
+    },
+    "freeze_ended": {
+        "uz": "☀️ Freeze tugadi, darslar davom etadi!", "ru": "☀️ Заморозка закончилась, уроки продолжаются!",
+        "en": "☀️ Your freeze has ended — lessons resume!",
+    },
+    "cancelled": {"uz": "Bekor qilindi.", "ru": "Отменено.", "en": "Cancelled."},
+    "invalid_number": {"uz": "Raqam kiriting.", "ru": "Введите число.", "en": "Please enter a number."},
+    "unknown": {
+        "uz": "Menyudan tanlang yoki «🆘 Yordam» ni bosing.",
+        "ru": "Выберите пункт меню или нажмите «🆘 Помощь».",
+        "en": "Choose from the menu or press “🆘 Help”.",
+    },
+}
+
+
+def t(key: str, lang: str | None = "uz", **kw: object) -> str:
+    row = T.get(key)
+    if row is None:
+        return key
+    s = row.get(lang or "uz") or row["uz"]
+    return s.format(**kw) if kw else s
+
+
+def all_variants(key: str) -> set[str]:
+    """Reply-klaviatura tugmasini har qanday tilda tanish uchun."""
+    return set(T.get(key, {}).values())

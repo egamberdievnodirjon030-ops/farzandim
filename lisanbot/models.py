@@ -1,0 +1,402 @@
+"""Baza jadvallari. Hamma vaqtlar UTC (naive), pullar va coinlar SENT da (int)."""
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Any
+
+from sqlalchemy import (
+    JSON, BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .db import Base
+from .domain.timeutil import utcnow
+
+
+class Role:
+    OWNER = "owner"  # Axmadali
+    FINANCE = "finance"  # Umida (asosiy menejer)
+    SALES = "sales"  # Durdona, Zulfiniso
+    ADMIN = "admin"  # Nozima
+    TEACHER = "teacher"
+    STUDENT = "student"
+    DEVELOPER = "developer"  # Nodir
+
+    STAFF = (OWNER, FINANCE, SALES, ADMIN, DEVELOPER)
+    # O'quvchi telefoni/Telegrami ni ko'ra oladiganlar (3-bo'lim)
+    CONTACT_VIEWERS = (OWNER, FINANCE, SALES, ADMIN)
+    FINANCE_VIEWERS = (OWNER, FINANCE)
+    TASK_CREATORS = (OWNER, FINANCE, SALES, ADMIN)
+
+
+class StudentStatus:
+    LEAD = "lead"
+    TRIAL = "trial_scheduled"
+    TRIAL_DONE = "trial_done"
+    ACTIVE = "active"
+    FROZEN = "frozen"
+    SUSPENDED = "suspended"  # to'lov qilinmagan
+    LOST = "lost"
+    ENDED = "ended"
+
+    RETAINED = (ACTIVE, FROZEN)
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tg_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
+    role: Mapped[str] = mapped_column(String(16), index=True)
+    full_name: Mapped[str] = mapped_column(String(200))
+    phone: Mapped[str | None] = mapped_column(String(40))
+    tg_username: Mapped[str | None] = mapped_column(String(64))
+    lang: Mapped[str] = mapped_column(String(2), default="uz")
+    tz: Mapped[str] = mapped_column(String(64), default="Asia/Tashkent")
+    shift: Mapped[str | None] = mapped_column(String(64))  # "16:00-23:00" yoki "04:00-10:00"
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    # --- o'quvchi
+    state: Mapped[str | None] = mapped_column(String(2))
+    profession: Mapped[str | None] = mapped_column(String(120))
+    goal: Mapped[str | None] = mapped_column(String(200))
+    level: Mapped[str | None] = mapped_column(String(32))
+    status: Mapped[str | None] = mapped_column(String(20), index=True)
+    course_id: Mapped[int | None] = mapped_column(ForeignKey("courses.id"))
+    sales_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    personal_discount_pct: Mapped[int] = mapped_column(Integer, default=0)
+    consent_at: Mapped[datetime | None] = mapped_column(DateTime)
+    trial_finished_at: Mapped[datetime | None] = mapped_column(DateTime)
+    risk_level: Mapped[str | None] = mapped_column(String(8))
+    risk_reasons: Mapped[list | None] = mapped_column(JSON)
+    churn_flag_at: Mapped[datetime | None] = mapped_column(DateTime)
+    lost_reason: Mapped[str | None] = mapped_column(String(200))
+
+    # --- o'qituvchi
+    courses_text: Mapped[str | None] = mapped_column(String(200))
+    experience: Mapped[str | None] = mapped_column(String(200))
+    payout_method: Mapped[str | None] = mapped_column(String(200))
+    zoom_link: Mapped[str | None] = mapped_column(String(300))
+    zoom_meeting_id: Mapped[str | None] = mapped_column(String(32), index=True)
+    hired_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    course: Mapped["Course | None"] = relationship(foreign_keys=[course_id], lazy="joined")
+
+    @property
+    def is_staff(self) -> bool:
+        return self.role in Role.STAFF
+
+
+class Invite(Base):
+    __tablename__ = "invites"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token: Mapped[str] = mapped_column(String(32), unique=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class Course(Base):
+    __tablename__ = "courses"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(32), unique=True)
+    name: Mapped[str] = mapped_column(String(100))
+    price_cents: Mapped[int] = mapped_column(Integer)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class Enrollment(Base):
+    __tablename__ = "enrollments"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    teacher_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id"))
+    days_per_week: Mapped[int] = mapped_column(Integer)
+    schedule: Mapped[str | None] = mapped_column(String(200))  # "Du 19:00, Ch 19:00" (o'quvchi zonasida)
+    tz: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(20), default="pending_schedule", index=True)
+    teacher_rate_cents: Mapped[int] = mapped_column(Integer, default=400)
+    start_date: Mapped[date | None] = mapped_column(Date)
+    # Paket modeli: to'langan darslar tugaydigan birinchi (qoplanmagan) dars vaqti
+    next_due_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    student: Mapped[User] = relationship(foreign_keys=[student_id], lazy="joined")
+    teacher: Mapped[User | None] = relationship(foreign_keys=[teacher_id], lazy="joined")
+    course: Mapped[Course] = relationship(lazy="joined")
+
+
+class Lesson(Base):
+    __tablename__ = "lessons"
+    __table_args__ = (UniqueConstraint("enrollment_id", "starts_at", name="uq_lesson_slot"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    teacher_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    enrollment_id: Mapped[int | None] = mapped_column(ForeignKey("enrollments.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(10), default="regular")  # trial | regular | makeup
+    starts_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    duration_min: Mapped[int] = mapped_column(Integer, default=60)
+    # scheduled | in_progress | done | no_show_student | no_show_teacher | cancelled
+    status: Mapped[str] = mapped_column(String(20), default="scheduled", index=True)
+    charged: Mapped[bool] = mapped_column(Boolean, default=False)  # o'quvchi balansidan yechildimi
+    started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime)
+    late_min: Mapped[int] = mapped_column(Integer, default=0)
+    teacher_joined_at: Mapped[datetime | None] = mapped_column(DateTime)  # Zoom webhook
+    # none | pending | confirmed | missing | verified (admin tasdiqladi) | rejected
+    recording: Mapped[str] = mapped_column(String(12), default="none")
+    recording_url: Mapped[str | None] = mapped_column(String(500))
+    teacher_pay_cents: Mapped[int] = mapped_column(Integer, default=0)
+    makeup_of_id: Mapped[int | None] = mapped_column(ForeignKey("lessons.id"))
+    free_makeup: Mapped[bool] = mapped_column(Boolean, default=False)
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    student: Mapped[User] = relationship(foreign_keys=[student_id], lazy="joined")
+    teacher: Mapped[User] = relationship(foreign_keys=[teacher_id], lazy="joined")
+
+
+class Payment(Base):
+    __tablename__ = "payments"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    enrollment_id: Mapped[int] = mapped_column(ForeignKey("enrollments.id"), index=True)
+    months: Mapped[int] = mapped_column(Integer, default=1)
+    lessons: Mapped[int] = mapped_column(Integer)
+    list_cents: Mapped[int] = mapped_column(Integer)
+    discount_pct: Mapped[int] = mapped_column(Integer, default=0)
+    discount_kind: Mapped[str] = mapped_column(String(12), default="none")
+    amount_cents: Mapped[int] = mapped_column(Integer)
+    method: Mapped[str] = mapped_column(String(10))  # stripe | zelle | uzs
+    # created | awaiting | confirmed | rejected | expired | failed
+    status: Mapped[str] = mapped_column(String(12), default="created", index=True)
+    is_first: Mapped[bool] = mapped_column(Boolean, default=False)
+    amount_uzs: Mapped[int | None] = mapped_column(BigInteger)
+    fx_rate: Mapped[float | None] = mapped_column(Float)
+    stripe_session_id: Mapped[str | None] = mapped_column(String(200), unique=True)
+    stripe_url: Mapped[str | None] = mapped_column(String(1000))
+    proof_file_id: Mapped[str | None] = mapped_column(String(300))
+    installment_group: Mapped[str | None] = mapped_column(String(32), index=True)
+    installment_no: Mapped[int | None] = mapped_column(Integer)
+    installment_due: Mapped[datetime | None] = mapped_column(DateTime)
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    received_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    confirmed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    audited_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    audited_at: Mapped[datetime | None] = mapped_column(DateTime)
+    audit_note: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    locked_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)  # chegirma qotgan vaqt
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    student: Mapped[User] = relationship(foreign_keys=[student_id], lazy="joined")
+    enrollment: Mapped[Enrollment] = relationship(lazy="joined")
+
+
+class CoinEntry(Base):
+    """Coin kassa: 1 coin = $1, summa sentda. ``pending`` — yozuv/tekshiruv kutilmoqda."""
+
+    __tablename__ = "coin_entries"
+    __table_args__ = (UniqueConstraint("user_id", "kind", "ref", name="uq_coin_ref"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    amount_cents: Mapped[int] = mapped_column(Integer)
+    # lesson | no_show_pay | renewal | result | late_fine | cancel_fine | no_show_fine |
+    # sales | admin_kpi | retention | adjustment
+    kind: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(10), default="pending")  # pending|confirmed|cancelled
+    period: Mapped[str] = mapped_column(String(7), index=True)  # 2026-11
+    ref: Mapped[str] = mapped_column(String(64))
+    note: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class Payout(Base):
+    __tablename__ = "payouts"
+    __table_args__ = (UniqueConstraint("user_id", "period", name="uq_payout"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    period: Mapped[str] = mapped_column(String(7))
+    amount_cents: Mapped[int] = mapped_column(Integer)
+    details: Mapped[dict | None] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(10), default="draft")  # draft | approved | paid
+    approved_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    user: Mapped[User] = relationship(foreign_keys=[user_id], lazy="joined")
+
+
+class Task(Base):
+    """Kunlik reja vazifasi ham, qizil/sariq xabar ham, SLA ham — bitta jadval."""
+
+    __tablename__ = "tasks"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(300))
+    body: Mapped[str | None] = mapped_column(Text)
+    group: Mapped[str] = mapped_column(String(2))  # A | B | C | D | E | X (qo'shimcha)
+    kind: Mapped[str] = mapped_column(String(32))
+    severity: Mapped[str] = mapped_column(String(8), default="info")  # info | yellow | red
+    assignee_role: Mapped[str | None] = mapped_column(String(16))
+    assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    student_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    ref: Mapped[str | None] = mapped_column(String(64))
+    dedup_key: Mapped[str | None] = mapped_column(String(120), unique=True)
+    status: Mapped[str] = mapped_column(String(10), default="open", index=True)  # open|done|cancelled
+    weight: Mapped[int] = mapped_column(Integer, default=1)
+    work_date: Mapped[date] = mapped_column(Date, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    ack_at: Mapped[datetime | None] = mapped_column(DateTime)
+    ack_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    done_at: Mapped[datetime | None] = mapped_column(DateTime)
+    done_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    comment: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(String(8), default="auto")  # auto | manual
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    breach_notified: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class Ticket(Base):
+    __tablename__ = "tickets"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    status: Mapped[str] = mapped_column(String(10), default="open")  # open | answered | closed
+    opened_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    first_response_at: Mapped[datetime | None] = mapped_column(DateTime)
+    first_response_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    task_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id"))
+
+
+class RelayMessage(Base):
+    """Bot orqali uzatilgan xabarlar (o'quvchi↔o'qituvchi, o'quvchi↔yordam)."""
+
+    __tablename__ = "relay_messages"
+    __table_args__ = (Index("ix_relay_target", "recipient_chat_id", "recipient_message_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(10))  # teacher | ticket
+    ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id"))
+    sender_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    recipient_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    recipient_chat_id: Mapped[int | None] = mapped_column(BigInteger)
+    recipient_message_id: Mapped[int | None] = mapped_column(BigInteger)
+    text: Mapped[str] = mapped_column(Text)
+    masked: Mapped[bool] = mapped_column(Boolean, default=False)
+    flagged: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Feedback(Base):
+    __tablename__ = "feedback"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    teacher_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    lesson_id: Mapped[int | None] = mapped_column(ForeignKey("lessons.id"), unique=True)
+    score: Mapped[int] = mapped_column(Integer)
+    comment: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Freeze(Base):
+    __tablename__ = "freezes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    enrollment_id: Mapped[int] = mapped_column(ForeignKey("enrollments.id"))
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(10), default="requested")  # requested|active|ended|rejected
+    reason: Mapped[str | None] = mapped_column(String(300))
+    decided_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class RescheduleRequest(Base):
+    __tablename__ = "reschedule_requests"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id"), index=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    requested_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    side: Mapped[str] = mapped_column(String(16))  # student | teacher | noshow | teacher_noshow
+    wish: Mapped[str | None] = mapped_column(String(300))
+    status: Mapped[str] = mapped_column(String(10), default="open")  # open | done | rejected
+    fine_cents: Mapped[int] = mapped_column(Integer, default=0)
+    new_lesson_id: Mapped[int | None] = mapped_column(ForeignKey("lessons.id"))
+    decided_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    lesson: Mapped[Lesson] = relationship(foreign_keys=[lesson_id], lazy="joined")
+
+
+class TrialReview(Base):
+    __tablename__ = "trial_reviews"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id"), unique=True)
+    status: Mapped[str] = mapped_column(String(14), default="pending")  # pending|done|failed|no_transcript
+    student_talk_pct: Mapped[float | None] = mapped_column(Float)
+    result: Mapped[dict | None] = mapped_column(JSON)
+    summary: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Outbox(Base):
+    """Rejalashtirilgan xabarlar. ``dedup_key`` — bir xil eslatma ikki marta ketmasligi uchun."""
+
+    __tablename__ = "outbox"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chat_id: Mapped[int] = mapped_column(BigInteger)
+    text: Mapped[str] = mapped_column(Text)
+    markup: Mapped[dict | None] = mapped_column(JSON)
+    send_after: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str | None] = mapped_column(String(500))
+    dedup_key: Mapped[str | None] = mapped_column(String(160), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    action: Mapped[str] = mapped_column(String(64), index=True)
+    entity: Mapped[str] = mapped_column(String(32))
+    entity_id: Mapped[int | None] = mapped_column(Integer)
+    data: Mapped[dict | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class Setting(Base):
+    __tablename__ = "settings"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[Any] = mapped_column(JSON)
+    updated_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class StatusChange(Base):
+    __tablename__ = "status_changes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    old: Mapped[str | None] = mapped_column(String(20))
+    new: Mapped[str] = mapped_column(String(20))
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class JobRun(Base):
+    __tablename__ = "job_runs"
+    __table_args__ = (UniqueConstraint("name", "key", name="uq_job_run"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(40))
+    key: Mapped[str] = mapped_column(String(40))
+    ran_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

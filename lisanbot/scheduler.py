@@ -1,0 +1,186 @@
+"""Fon ishlari: xabarlar navbati, eslatmalar, nazorat, kunlik reja/hisobot, backup.
+
+Hamma ish bazaga asoslangan va idempotent — bot qayta ishga tushsa ham hech narsa ikki marta
+yuborilmaydi va o'tkazib yuborilmaydi (``Outbox.dedup_key``, ``JobRun``).
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import traceback
+from datetime import datetime, timedelta
+from typing import Awaitable, Callable
+
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
+from aiogram.types import FSInputFile, InlineKeyboardMarkup
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .domain.timeutil import local, month_key, utcnow, work_date
+from .models import JobRun, Outbox, Role
+from .services import integrations, lessons, payments, reports, student_ops
+from .services.core import Ctx, enqueue, get_policy, notify_developers, notify_roles
+from .services.tasks import check_breaches
+
+log = logging.getLogger(__name__)
+
+Job = Callable[[AsyncSession, Ctx, datetime], Awaitable[object]]
+
+
+async def _once(session: AsyncSession, name: str, key: str) -> bool:
+    """Kunlik ish bir marta: True — hozir bajarish kerak."""
+    exists = await session.scalar(select(JobRun.id).where(JobRun.name == name, JobRun.key == key))
+    if exists:
+        return False
+    session.add(JobRun(name=name, key=key))
+    try:
+        await session.flush()
+    except IntegrityError:
+        await session.rollback()
+        return False
+    return True
+
+
+class Scheduler:
+    def __init__(self, ctx: Ctx, tick_seconds: int = 20, outbox_seconds: float = 3):
+        self.ctx = ctx
+        self.tick_seconds = tick_seconds
+        self.outbox_seconds = outbox_seconds
+        self._last_slow: datetime | None = None
+        self._stop = asyncio.Event()
+
+    # ------------------------------------------------------------ yordamchi
+    async def _run(self, name: str, fn: Job, now: datetime) -> None:
+        try:
+            async with self.ctx.sessionmaker() as session:
+                await fn(session, self.ctx, now)
+                await session.commit()
+        except Exception as e:  # noqa: BLE001
+            log.exception("job %s failed", name)
+            try:
+                async with self.ctx.sessionmaker() as session:
+                    await notify_developers(session, self.ctx,
+                                            f"🐞 <b>Fon ishi xatosi</b>: {name}\n<code>{type(e).__name__}: {str(e)[:300]}</code>",
+                                            dedup=f"err:{name}:{now:%Y%m%d%H}")
+                    await session.commit()
+            except Exception:  # noqa: BLE001
+                log.error("developer notify failed: %s", traceback.format_exc())
+
+    # ------------------------------------------------------------ outbox
+    async def flush_outbox(self, limit: int = 30) -> int:
+        bot = self.ctx.bot
+        if bot is None:
+            return 0
+        now = utcnow()
+        async with self.ctx.sessionmaker() as session:
+            rows = list(await session.scalars(select(Outbox).where(Outbox.sent_at.is_(None), Outbox.send_after <= now)
+                                              .order_by(Outbox.id).limit(limit)))
+            sent = 0
+            for m in rows:
+                try:
+                    markup = InlineKeyboardMarkup.model_validate(m.markup) if m.markup else None
+                    await bot.send_message(m.chat_id, m.text, reply_markup=markup)
+                    m.sent_at = utcnow()
+                    sent += 1
+                except TelegramRetryAfter as e:
+                    m.send_after = utcnow() + timedelta(seconds=e.retry_after + 1)
+                    break
+                except TelegramForbiddenError as e:  # foydalanuvchi botni bloklagan
+                    m.sent_at = utcnow()
+                    m.last_error = f"forbidden: {e.message}"[:500]
+                except TelegramBadRequest as e:
+                    m.attempts += 1
+                    m.last_error = str(e)[:500]
+                    if "parse" in str(e).lower() and m.attempts == 1:
+                        m.text = m.text.replace("<", "‹").replace(">", "›")
+                    if m.attempts >= 3:
+                        m.sent_at = utcnow()
+                except Exception as e:  # noqa: BLE001
+                    m.attempts += 1
+                    m.last_error = str(e)[:500]
+                    m.send_after = utcnow() + timedelta(seconds=30 * m.attempts)
+                    if m.attempts >= 6:
+                        m.sent_at = utcnow()
+                await asyncio.sleep(0.04)  # Telegram limiti ~30 xabar/soniya
+            await session.commit()
+            return sent
+
+    # ------------------------------------------------------------ ishlar
+    async def tick(self, now: datetime | None = None) -> None:
+        now = now or utcnow()
+        await self._run("reminders", lessons.send_reminders, now)
+        await self._run("watchdog", lessons.watchdog, now)
+        await self._run("sla", check_breaches, now)
+        if self._last_slow is None or now - self._last_slow >= timedelta(minutes=10):
+            self._last_slow = now
+            await self._run("generate", lessons.generate_all, now)
+            await self._run("payments", payments.payment_due_job, now)
+            await self._run("freeze", student_ops.end_freezes, now)
+            await self._run("recordings", lessons.check_missing_recordings, now)
+            await self._run("trial_reviews", integrations.pending_trial_reviews, now)
+            await self._run("heartbeat", lambda s, c, n: integrations.heartbeat(c), now)
+        await self._run("daily", self.daily_jobs, now)
+
+    async def daily_jobs(self, session: AsyncSession, ctx: Ctx, now: datetime) -> None:
+        policy = await get_policy(session)
+        lt = local(now, ctx.tz)
+        sh, sm = map(int, policy.workday_start.split(":"))
+        rh, rm = map(int, policy.report_time.split(":"))
+        today = lt.date()
+        if (lt.hour, lt.minute) >= (sh, sm) and await _once(session, "daily_plan", str(today)):
+            await reports.create_daily_plan(session, ctx, work_date(now, ctx.tz, rh), now)
+        if (lt.hour, lt.minute) >= (rh, rm) and await _once(session, "daily_report", str(today)):
+            wd = today - timedelta(days=1)
+            text = await reports.daily_report(session, ctx, wd)
+            if ctx.config.work_group_chat_id:
+                await enqueue(session, ctx.config.work_group_chat_id, text, dedup=f"report:{wd}")
+            else:
+                await notify_roles(session, [Role.OWNER, Role.FINANCE, Role.ADMIN], text, dedup=f"report:{wd}")
+        if lt.hour >= 8 and await _once(session, "fx", str(today)):
+            await integrations.update_fx(session)
+        if lt.hour >= 3 and await _once(session, "backup", str(today)):
+            await session.commit()
+            path = await integrations.make_backup(ctx)
+            integrations.prune_backups(ctx)
+            if path and ctx.bot and path.stat().st_size < 45 * 1024 * 1024:
+                for tg in ctx.config.developer_tg_ids:
+                    try:
+                        await ctx.bot.send_document(tg, FSInputFile(path), caption=f"🗄 Backup {path.name}")
+                    except Exception:  # noqa: BLE001
+                        log.exception("backup send failed")
+            elif not path:
+                await notify_developers(session, ctx, "⚠️ Kunlik backup olinmadi — tekshiring.", dedup=f"nobackup:{today}")
+        if lt.day == 1 and lt.hour >= 10 and await _once(session, "payroll_close", f"{lt:%Y-%m}"):
+            period = reports.prev_period(month_key(now, ctx.tz))
+            await reports.close_period(session, ctx, period)
+            await notify_roles(session, [Role.FINANCE, Role.OWNER],
+                               await reports.payroll_text(session, ctx, period) +
+                               f"\n\nTekshirib tasdiqlang: /payroll {period}", dedup=f"payroll:{period}")
+        if lt.day == policy.payout_day and lt.hour >= 10 and await _once(session, "payout_reminder", f"{lt:%Y-%m}"):
+            await notify_roles(session, [Role.FINANCE], "💸 Bugun oylik to'lash kuni. /payroll",
+                               dedup=f"payday:{lt:%Y-%m}")
+
+    async def run(self) -> None:
+        async def outbox_loop():
+            while not self._stop.is_set():
+                try:
+                    await self.flush_outbox()
+                except Exception:  # noqa: BLE001
+                    log.exception("outbox loop")
+                await asyncio.sleep(self.outbox_seconds)
+
+        task = asyncio.create_task(outbox_loop())
+        try:
+            while not self._stop.is_set():
+                await self.tick()
+                try:
+                    await asyncio.wait_for(self._stop.wait(), timeout=self.tick_seconds)
+                except asyncio.TimeoutError:
+                    pass
+        finally:
+            task.cancel()
+
+    def stop(self) -> None:
+        self._stop.set()
+
