@@ -792,8 +792,8 @@ def setup(app: web.Application, ctx: Ctx) -> None:
         raise web.HTTPFound("/app/")
 
     def secure(request: web.Request) -> bool:
-        return request.secure or request.headers.get("X-Forwarded-Proto") == "https" or \
-            (ctx.config.public_base_url or "").startswith("https://")
+        # Caddy va cloudflared X-Forwarded-Proto: https yuboradi; http://localhost da cookie Secure bo'lmaydi
+        return request.secure or request.headers.get("X-Forwarded-Proto", "").lower() == "https"
 
     starts: dict[str, list[float]] = {}
 

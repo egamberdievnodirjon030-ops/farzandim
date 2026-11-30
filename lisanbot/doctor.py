@@ -91,9 +91,16 @@ async def run() -> int:
 
     # ---- HTTPS, Mini App, panel
     base = (cfg.public_base_url or "").rstrip("/")
-    if not base:
-        r.line(WARN, f"Lokal rejim: panel faqat shu kompyuterda — http://localhost:{cfg.web_port}/panel/",
-               "Telefon ilovasi (Mini App), Stripe va Zoom uchun serverga https manzil bilan o'rnating (ISHGA_TUSHIRISH.md)")
+    if cfg.tunnel_wanted:
+        from .tunnel import find_binary
+
+        b = find_binary()
+        r.line(OK, "Kompyuter rejimi: telefon ilovasi uchun https tunnel bot ishga tushganda o'zi ochiladi (Cloudflare)",
+               ("cloudflared: " + str(b)) if b else "cloudflared birinchi ishga tushishda tools/ papkasiga yuklab olinadi")
+        r.line(OK, f"Kompyuter paneli: http://localhost:{cfg.web_port}/panel/")
+    elif not base:
+        r.line(WARN, f"Kompyuter paneli faqat shu kompyuterda — http://localhost:{cfg.web_port}/panel/",
+               "TUNNEL=off — telefon ilovasi o'chiq. Yoqish uchun .env da TUNNEL=auto qiling")
     elif not base.startswith("https://"):
         r.line(FAIL, f"PUBLIC_BASE_URL https emas: {base}", "Telegram Mini App faqat https bilan ochiladi")
     else:

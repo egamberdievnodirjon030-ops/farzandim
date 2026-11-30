@@ -79,7 +79,19 @@ class Config:
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-opus-5-5"
     healthcheck_url: str | None = None  # healthchecks.io "dead man's switch"
+    # Kompyuterda https: auto — PUBLIC_BASE_URL https bo'lmasa cloudflared tunnel o'zi ochiladi; off — o'chiq
+    tunnel: str = "auto"
+    cloudflare_tunnel_token: str | None = None  # doimiy manzil uchun (Cloudflare Zero Trust → Tunnels)
+    tunnel_protocol: str = "auto"  # auto | http2 | quic
     backup_dir: str = "backups"
+
+    @property
+    def tunnel_wanted(self) -> bool:
+        if self.tunnel == "off":
+            return False
+        if self.cloudflare_tunnel_token:
+            return True
+        return not (self.public_base_url or "").startswith("https://")
 
     @property
     def webapp_url(self) -> str | None:
@@ -132,5 +144,8 @@ class Config:
             anthropic_api_key=g("ANTHROPIC_API_KEY"),
             anthropic_model=g("ANTHROPIC_MODEL", default="claude-opus-5-5"),
             healthcheck_url=g("HEALTHCHECK_URL"),
+            tunnel=(g("TUNNEL", default="auto") or "auto").lower(),
+            cloudflare_tunnel_token=g("CLOUDFLARE_TUNNEL_TOKEN"),
+            tunnel_protocol=(g("TUNNEL_PROTOCOL", default="auto") or "auto").lower(),
             backup_dir=g("BACKUP_DIR", default="backups"),
         )

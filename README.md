@@ -1,6 +1,7 @@
 # Lisan Academy bot tizimi (v1.2)
 
 > **Kompyuterda (Windows):** `start.bat` ni ikki marta bosing → `.env` ga `BOT_TOKEN` va `OWNER_TG_IDS` ni yozing → qayta bosing.
+> Telefon ilovasi uchun https tunnel (Cloudflare) bot ishga tushganda o'zi ochiladi.
 > **Serverda:** `sudo bash deploy/install.sh`. Batafsil: [ISHGA_TUSHIRISH.md](ISHGA_TUSHIRISH.md).
 > Natija: Telegram bot + bot ichidagi ilova (telefon) + kompyuter paneli `https://<domen>/panel/`.
 
@@ -43,8 +44,8 @@ Bot ichida to'liq ilova: chat pastidagi «Ilova» tugmasi yoki `/app`. Har kim o
 
 - Har so'rov Telegram `initData` imzosi bilan tekshiriladi (bot tokeni bilan HMAC, 24 soat). Huquqlar bot bilan bir xil.
 - Yorug'/qorong'i rejim Telegram mavzusidan olinadi; haptic, BackButton, tasdiqlash oynalari — Telegram'ning o'zidan.
-- Talab: `PUBLIC_BASE_URL` **https** bo'lishi kerak (Telegram faqat https Mini App ochadi). Bot ishga tushganda
-  menyu tugmasini o'zi o'rnatadi. BotFather'da qo'shimcha sozlash shart emas.
+- Telegram Mini App'ni faqat **https** bilan ochadi. Serverda — Caddy; kompyuterda — bot o'zi Cloudflare tunnelini ochadi
+  (`TUNNEL=auto`, `lisanbot/tunnel.py`). Menyu tugmasi o'zi o'rnatiladi; BotFather'da qo'shimcha sozlash shart emas.
 - Telegram'siz ko'rish (demo ma'lumot bilan): `python scripts/webapp_preview.py` → har bir rol uchun havola chiqadi.
 
 ## O'rnatish

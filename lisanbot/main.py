@@ -73,15 +73,6 @@ async def _serve(ctx: Ctx, bot: Bot, config: Config) -> None:
                                BotCommand(command="app", description="Ilovani ochish"),
                                BotCommand(command="cancel", description="Bekor qilish"),
                                BotCommand(command="help", description="Yordam")])
-    if config.webapp_url:
-        from .bot import keyboards
-
-        keyboards.WEBAPP_URL = config.webapp_url
-        # Chat pastidagi «Ilova» tugmasi — Mini App shu yerdan ham ochiladi
-        await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="Ilova", web_app=WebAppInfo(url=config.webapp_url)))
-    else:
-        log.warning("PUBLIC_BASE_URL https emas — Mini App tugmasi o'chiq")
-
     # FSM holati qisqa muddatli (bir nechta savol-javob); restartda faqat yarim qolgan dialog yo'qoladi.
     # Bir nechta nusxada ishlatilsa — aiogram RedisStorage ga almashtiring.
     dp = build_dispatcher(ctx, MemoryStorage())
@@ -103,11 +94,19 @@ async def _serve(ctx: Ctx, bot: Bot, config: Config) -> None:
         raise StartupError(f"{config.web_port}-port band ({e.strerror}). .env ga WEB_PORT=8081 deb yozing "
                            "yoki botning boshqa nusxasi ochiq bo'lsa, uni yoping.") from e
     log.info("web server %s:%s, bot @%s", config.web_host, config.web_port, me.username)
+
+    # Telefon ilovasi uchun https: server (Caddy) bo'lmasa — Cloudflare tunnel o'zi ochiladi
+    tunnel = await start_tunnel(ctx, bot) if config.tunnel_wanted else None
+    await apply_public_url(ctx, bot)
+    config = ctx.config
     local = f"http://{'localhost' if config.web_host in ('127.0.0.1', '0.0.0.0') else config.web_host}:{config.web_port}"
-    panel = (config.public_base_url.rstrip("/") if config.public_base_url else local) + "/panel/"
+    mini = config.webapp_url or "o'chiq — https manzil yo'q (TUNNEL=auto yoki PUBLIC_BASE_URL)"
+    if tunnel and not config.cloudflare_tunnel_token:
+        mini += "\n     (manzil har ishga tushganda o'zgaradi — «Ilova» tugmasi o'zi yangilanadi)"
     banner(f"✅ Bot ishlayapti: https://t.me/{me.username}",
-           f"   Kompyuter paneli: {panel}",
-           "   Telefon ilovasi (Mini App): " + (config.webapp_url or "o'chiq — https manzil kerak (PUBLIC_BASE_URL)"),
+           f"   Kompyuter paneli: {local}/panel/" + (f"  ·  boshqa kompyuterdan: {config.public_base_url}/panel/"
+                                                   if config.public_base_url else ""),
+           f"   Telefon ilovasi (Mini App): {mini}",
            f"   Egasi (OWNER_TG_IDS): {', '.join(map(str, config.owner_tg_ids)) or 'YOQ — .env ga yozing!'}",
            "   To'xtatish: Ctrl+C yoki oynani yoping")
 
@@ -132,7 +131,56 @@ async def _serve(ctx: Ctx, bot: Bot, config: Config) -> None:
     finally:
         scheduler.stop()
         sched_task.cancel()
+        if tunnel:
+            await tunnel.stop()
         await runner.cleanup()
+
+
+async def apply_public_url(ctx: Ctx, bot: Bot) -> None:
+    """«Ilova» (Mini App) tugmasini joriy https manzilga sozlash. Tunnel manzili o'zgarsa ham chaqiriladi."""
+    from .bot import keyboards
+
+    url = ctx.config.webapp_url
+    keyboards.WEBAPP_URL = url
+    if url:
+        await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="Ilova", web_app=WebAppInfo(url=url)))
+    else:
+        log.warning("https manzil yo'q — Mini App tugmasi o'chiq")
+
+
+async def start_tunnel(ctx: Ctx, bot: Bot):
+    """cloudflared ni ishga tushiradi va PUBLIC_BASE_URL ni tunnel manziliga almashtiradi. Xato bo'lsa — bot ishlayveradi."""
+    from dataclasses import replace
+
+    from . import tunnel as tn
+
+    cfg = ctx.config
+    try:
+        binary = await tn.ensure_binary()
+
+        async def on_new_url(url: str) -> None:
+            ctx.config = replace(ctx.config, public_base_url=url)
+            await tn.wait_reachable(url, timeout=30)
+            await apply_public_url(ctx, bot)
+            log.info("Tunnel manzili yangilandi: %s", url)
+
+        t = tn.Tunnel(cfg.web_port, binary, token=cfg.cloudflare_tunnel_token, on_url=on_new_url,
+                      protocol=cfg.tunnel_protocol)
+        print("🔐 Telefon ilovasi uchun https tunnel ochilmoqda (Cloudflare)...", flush=True)
+        url = await t.start()
+        if url:  # vaqtinchalik (trycloudflare) manzil
+            ctx.config = replace(cfg, public_base_url=url)
+            if not await tn.wait_reachable(url):
+                log.warning("Tunnel manzili hali javob bermayapti: %s — bir necha soniyada ochilishi kerak", url)
+        elif not (cfg.public_base_url or "").startswith("https://"):
+            log.warning("CLOUDFLARE_TUNNEL_TOKEN bilan PUBLIC_BASE_URL=https://... ham yozilishi kerak")
+        return t
+    except tn.TunnelError as e:
+        banner(f"⚠️  {e}", "   Bot ishlayveradi, faqat telefon ilovasi (Mini App) o'chiq bo'ladi.")
+    except Exception as e:  # noqa: BLE001
+        log.exception("tunnel")
+        banner(f"⚠️  Tunnel ochilmadi: {e}", "   Bot ishlayveradi, faqat telefon ilovasi (Mini App) o'chiq bo'ladi.")
+    return None
 
 
 class StartupError(RuntimeError):

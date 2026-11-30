@@ -2,8 +2,9 @@
 
 Ikki yo'l bor:
 
-- **A. O'z kompyuteringizda (Windows, `start.bat`)** — 5 daqiqa, sinash va kundalik ish uchun. Kompyuter o'chsa bot ham to'xtaydi.
-- **B. Serverda (doimiy, 24/7)** — pastdagi 0–9-qadamlar. Telefon ilovasi (Mini App), Stripe va Zoom faqat shunda ishlaydi (https kerak).
+- **A. O'z kompyuteringizda (Windows, `start.bat`)** — 5 daqiqa. Bot, kompyuter paneli va telefon ilovasi ishlaydi
+  (https tunnel avtomatik). Kompyuter o'chsa bot ham to'xtaydi.
+- **B. Serverda (doimiy, 24/7)** — pastdagi 0–9-qadamlar. Doimiy manzil; Stripe va Zoom webhooklari uchun shu kerak.
 
 ---
 
@@ -47,9 +48,28 @@ Ikki yo'l bor:
 | `8080-port band` | `.env` ga `WEB_PORT=8081` yozing yoki botning ikkinchi oynasini yoping |
 | Bot javob bermaydi | Bitta token bilan faqat **bitta** nusxa ishlashi kerak — eski botni (boshqa kompyuter/server) to'xtating |
 
-> Kompyuterda telefon ilovasi (Mini App) o'chiq bo'ladi — Telegram faqat https manzil bilan ochadi.
-> Sinash uchun: `cloudflared tunnel --url http://localhost:8080` bergan `https://...trycloudflare.com` ni
-> `.env` dagi `PUBLIC_BASE_URL=` ga yozing va `start.bat` ni qayta ishga tushiring.
+### Telefon ilovasi (Mini App) kompyuterda
+
+Telegram ilovani faqat `https://` manzil bilan ochadi. Shuning uchun bot ishga tushganda **o'zi** Cloudflare'ning bepul
+tunnelini ochadi — domen, sertifikat, akkaunt kerak emas. Oynada shunday chiqadi:
+
+```
+🔐 Telefon ilovasi uchun https tunnel ochilmoqda (Cloudflare)...
+✅ Bot ishlayapti: https://t.me/lisan_academy_bot
+   Telefon ilovasi (Mini App): https://xxxx-yyyy.trycloudflare.com/app/
+```
+
+Shundan so'ng telefonda bot chatining pastidagi **«Ilova»** tugmasi ishlaydi.
+
+- Birinchi marta `cloudflared` dasturi (`tools\` papkasiga, ~30 MB) yuklab olinadi.
+- Manzil har ishga tushganda o'zgaradi — «Ilova» tugmasi o'zi yangilanadi. Eski xabarlardagi «📱 Ilovani ochish»
+  tugmalari ishlamay qolsa, chat pastidagi «Ilova» tugmasini yoki `/app` ni bosing.
+- Tunnel ochilmasa: ofis/o'quv markazi Wi-Fi Cloudflare'ga (7844-port) chiqishni yopgan bo'lishi mumkin —
+  telefon internetiga (hotspot) ulaning yoki `.env` ga `TUNNEL_PROTOCOL=http2` yozing. Bot baribir ishlayveradi,
+  faqat ilova o'chiq bo'ladi.
+- Bu tezkor tunnel sinov va kichik yuklama uchun. Doimiy manzil uchun: Cloudflare akkaunti → Zero Trust → Tunnels →
+  token → `.env` ga `CLOUDFLARE_TUNNEL_TOKEN=` va `PUBLIC_BASE_URL=https://sizning-domen`, yoki B-yo'l (server).
+- Stripe va Zoom webhooklari doimiy manzil talab qiladi — ular uchun server yoki doimiy tunnel kerak.
 
 ---
 
