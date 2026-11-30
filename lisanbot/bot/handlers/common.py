@@ -94,7 +94,14 @@ async def start(message: Message, command: CommandObject, session: AsyncSession,
         if bound is None:
             if user:
                 return await show_menu(message, user, session)
-            return await message.answer("\n\n".join(t("invite_invalid", lg) for lg in LANGS))
+            from sqlalchemy import select
+
+            from ...models import Invite
+
+            inv = await session.scalar(select(Invite).where(Invite.token == arg[2:]))
+            owner = await session.get(User, inv.user_id) if inv else None
+            key = "invite_not_yet" if owner is not None and not people.student_can_join(owner) else "invite_invalid"
+            return await message.answer("\n\n".join(t(key, lg) for lg in LANGS))
         user = bound
         if user.role == Role.STUDENT:
             return await message.answer(t("choose_lang", "uz") + " / " + t("choose_lang", "ru") + " / " +

@@ -125,6 +125,7 @@ class Config:
     cloudflare_tunnel_token: str | None = None  # doimiy manzil uchun (Cloudflare Zero Trust → Tunnels)
     tunnel_protocol: str = "auto"  # auto (avval http2, keyin quic) | http2 | quic
     backup_dir: str = "backups"
+    materials_dir: str = "materials"  # o'qituvchi yuklagan dars materiallari (ilova/panel orqali)
 
     @property
     def tunnel_wanted(self) -> bool:
@@ -194,4 +195,5 @@ class Config:
             cloudflare_tunnel_token=g("CLOUDFLARE_TUNNEL_TOKEN"),
             tunnel_protocol=(g("TUNNEL_PROTOCOL", default="auto") or "auto").lower(),
             backup_dir=g("BACKUP_DIR", default="backups"),
+            materials_dir=g("MATERIALS_DIR", default="materials"),
         )

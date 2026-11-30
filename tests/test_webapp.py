@@ -10,7 +10,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from sqlalchemy import select
 
 from lisanbot.domain.timeutil import local, utcnow
-from lisanbot.models import Course, Enrollment, Lesson, Payment, RescheduleRequest, Role, Task, User
+from lisanbot.models import Course, Enrollment, Lesson, Payment, RescheduleRequest, Role, StudentStatus, Task, User
 from lisanbot.services import lessons, payments, people
 from lisanbot.web import build_app
 from lisanbot.webapp.auth import InitDataError, sign, validate
@@ -59,6 +59,7 @@ async def setup_student(ctx, team, now):
         course = await s.scalar(select(Course).where(Course.code == "truck"))
         st, inv = await people.create_person(s, Role.STUDENT, "Ali Valiyev", sales, state="NY", tz="America/New_York",
                                              course_id=course.id, phone="+19175550000", sales_id=sales.id)
+        st.status = StudentStatus.AGREED
         await people.redeem_invite(s, inv.token, 7001, None)
         st.consent_at = now
         enr = await payments.create_enrollment(s, ctx, st, course, 3, teacher, sales)
@@ -214,23 +215,32 @@ async def test_sales_flow(client, ctx, team):
     course_id = m["courses"][0]["id"]
     status, r = await call(client, tg_sales, "sales/leads", {"name": "Shahzod Ergashev", "state": "TX", "course_id": course_id,
                                                              "goal": "CDL", "phone": "+1 512 000", "tg": "@shz", "lang": "ru"})
-    assert status == 200 and "start=i_" in r["invite"] and r["tz"] == "America/Chicago"
+    assert status == 200 and r["invite"] is None and r["tz"] == "America/Chicago"  # sinovgacha havola yo'q
     lead_id = r["id"]
+    status, err = await call(client, tg_sales, f"sales/leads/{lead_id}/invite", {})
+    assert status == 400 and "sinov" in err["error"]
     status, bad = await call(client, tg_sales, "sales/leads", {"name": "X", "state": "ZZ", "course_id": course_id})
     assert status == 400
     when = local(utcnow() + timedelta(days=1), "America/Chicago")
     status, tr = await call(client, tg_sales, f"sales/leads/{lead_id}/trial",
                             {"teacher_id": m["teachers"][0]["id"], "at": f"{when:%Y-%m-%d}T19:00"})
-    assert status == 200 and tr["ok"]
+    assert status == 200 and tr["ok"] and tr["zoom"] == "https://zoom.us/j/1112223333"  # sotuvchi o'zi yuboradi
     status, tr2 = await call(client, tg_sales, f"sales/leads/{lead_id}/trial",
                              {"teacher_id": m["teachers"][0]["id"], "at": f"{when:%Y-%m-%d}T19:30"})
     assert tr2["ok"] is False and tr2["clash"]  # o'qituvchi band
     status, leads = await call(client, tg_sales, "sales/leads")
-    assert leads["leads"][0]["status"] == "trial_scheduled"
+    assert leads["leads"][0]["status"] == "trial_scheduled" and not leads["leads"][0]["can_invite"]
+    # o'qituvchi sinovdan keyin «rozi» deb belgilaydi -> lid «agreed», havola sotuvchiga
+    status, out = await call(client, 2004, f"students/{lead_id}/trial-outcome", {"agreed": True})
+    assert status == 200 and out["status"] == "agreed" and out["invite"] is None  # o'qituvchiga havola ko'rsatilmaydi
+    status, leads = await call(client, tg_sales, "sales/leads")
+    assert leads["leads"][0]["status"] == "agreed" and leads["leads"][0]["can_invite"]
     status, en = await call(client, tg_sales, f"sales/leads/{lead_id}/enroll", {"days": 4})
-    assert status == 200 and en["quotes"][0]["lessons"] == 16
+    assert status == 200 and en["quotes"][0]["lessons"] == 16 and "start=i_" in en["invite"]
     status, inv = await call(client, tg_sales, f"sales/leads/{lead_id}/invite", {})
     assert "start=i_" in inv["invite"]
+    status, _ = await call(client, 2001, f"students/{lead_id}/trial-outcome", {"agreed": False})
+    assert status == 200
 
 
 async def test_finance_and_payments(client, ctx, team):

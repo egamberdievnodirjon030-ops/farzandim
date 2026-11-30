@@ -80,7 +80,7 @@ if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then
 fi
 
 say "4/5 Ishga tushirish (birinchi marta 3–5 daqiqa)"
-mkdir -p "$ROOT/backups" && chown 10001:10001 "$ROOT/backups"
+mkdir -p "$ROOT/backups" "$ROOT/materials" && chown 10001:10001 "$ROOT/backups" "$ROOT/materials"
 docker compose up -d --build
 ok "Konteynerlar ishga tushdi"
 

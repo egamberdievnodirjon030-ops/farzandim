@@ -16,7 +16,8 @@ from .core import Ctx, audit, get_policy, get_setting, notify, put_setting
 INVITE_TTL_DAYS = 14
 
 
-async def create_person(session: AsyncSession, role: str, full_name: str, actor: User | None, **fields) -> tuple[User, Invite]:
+async def create_person(session: AsyncSession, role: str, full_name: str, actor: User | None, invite: bool = True,
+                        **fields) -> tuple[User, Invite | None]:
     user = User(role=role, full_name=full_name.strip()[:200], **fields)
     if role == Role.STUDENT:
         user.status = user.status or StudentStatus.LEAD
@@ -24,9 +25,61 @@ async def create_person(session: AsyncSession, role: str, full_name: str, actor:
         user.hired_at = user.hired_at or utcnow()
     session.add(user)
     await session.flush()
-    inv = await new_invite(session, user, actor)
+    inv = await new_invite(session, user, actor) if invite else None
     await audit(session, actor, "user.create", "user", user.id, {"role": role})
     return user, inv
+
+
+def student_can_join(student: User) -> bool:
+    """O'quvchi botga/ilovaga faqat sinov darsidan keyin, darslarga rozi bo'lgach qo'shiladi."""
+    return student.role != Role.STUDENT or bool(student.tg_id) or student.status in StudentStatus.CAN_JOIN
+
+
+JOIN_RULE = "O'quvchi botga sinov darsidan keyin, darslarga rozi bo'lgach qo'shiladi"
+
+
+async def student_invite(session: AsyncSession, ctx: Ctx, student: User, actor: User) -> str:
+    """O'quvchiga botga kirish havolasi (sinovdan keyin, rozi bo'lgach). Oldin bo'lsa — ValueError."""
+    if not student_can_join(student):
+        raise ValueError(JOIN_RULE + " — avval «✅ Rozi bo'ldi» ni belgilang")
+    inv = await new_invite(session, student, actor)
+    return invite_link(ctx, inv)
+
+
+async def trial_outcome(session: AsyncSession, ctx: Ctx, student: User, agreed: bool, actor: User,
+                        note: str | None = None) -> str | None:
+    """Sinovdan keyingi qaror. Rozi bo'lsa — holat «agreed», botga havola yaratiladi va sotuvchiga yuboriladi."""
+    from .tasks import create_task
+
+    if student.role != Role.STUDENT:
+        raise ValueError("O'quvchi topilmadi")
+    if not agreed:
+        await audit(session, actor, "trial.declined", "user", student.id, {"note": note})
+        await create_task(session, ctx, title=f"Sinovdan keyin rozi bo'lmadi: {student.full_name}",
+                          body=(f"Belgiladi: {actor.full_name}. {note or ''}\nQayta gaplashing yoki «Yo'qotildi» deb "
+                                f"yoping (/lost {student.id} sabab)."),
+                          group="B", kind="trial_declined", assignee_role=Role.SALES,
+                          assignee=await session.get(User, student.sales_id) if student.sales_id else None,
+                          student_id=student.id, dedup_key=f"declined:{student.id}", created_by=actor)
+        return None
+    if student.status in (StudentStatus.LEAD, StudentStatus.TRIAL, StudentStatus.TRIAL_DONE, StudentStatus.LOST):
+        from .core import set_student_status
+
+        await set_student_status(session, student, StudentStatus.AGREED)
+    await audit(session, actor, "trial.agreed", "user", student.id, {"note": note})
+    if student.tg_id:
+        return None  # allaqachon botda
+    link = await student_invite(session, ctx, student, actor)
+    text = (f"✅ <b>{esc(student.full_name)}</b> sinovdan keyin darslarga rozi bo'ldi "
+            f"(belgiladi: {esc(actor.full_name)}).\n\nEndi botga qo'shing — shu shaxsiy havolani o'quvchiga yuboring "
+            f"(14 kun amal qiladi):\n{link}\n\nKeyingi qadam — to'lovga o'tkazish: /pay {student.id}")
+    sales = await session.get(User, student.sales_id) if student.sales_id else None
+    from .core import users_with_role
+
+    for u in [sales] if sales else await users_with_role(session, Role.SALES):
+        if u.id != actor.id:
+            await notify(session, u, text, dedup=f"agreed:{student.id}")
+    return link
 
 
 async def new_invite(session: AsyncSession, user: User, actor: User | None) -> Invite:
@@ -49,6 +102,8 @@ async def redeem_invite(session: AsyncSession, token: str, tg_id: int, tg_userna
         return None
     other = await session.scalar(select(User).where(User.tg_id == tg_id))
     user = await session.get(User, inv.user_id)
+    if not student_can_join(user):
+        return None  # sinovdan oldin o'quvchi botga kirmaydi (start() buni alohida tushuntiradi)
     if other and other.id != user.id:
         return None  # bu Telegram akkaunt boshqa profilga bog'langan
     user.tg_id = tg_id

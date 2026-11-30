@@ -16,7 +16,7 @@ from aiogram.types import CallbackQuery, Chat, Message, Update
 from aiogram.types import User as TgUser
 from sqlalchemy import select
 
-from lisanbot.bot.keyboards import AdmCb, LangCb, LessonCb, PayCb
+from lisanbot.bot.keyboards import TrialCb, AdmCb, LangCb, LessonCb, PayCb
 from lisanbot.domain.timeutil import fmt_local, local, utcnow
 from lisanbot.main import build_dispatcher
 from lisanbot.models import Enrollment, Lesson, Payment, Role, User
@@ -185,26 +185,21 @@ async def test_end_to_end_via_telegram(h: Harness, ctx):
         await h.send(SAL, answer)
     await h.press(SAL, AdmCb(action="llang", id=0).pack())
     assert "Lid #" in h.tg.texts(SAL)[-1]
-    token = h.invite_token(SAL)
+    assert "start=i_" not in h.tg.texts(SAL)[-1]  # sinovdan oldin botga havola berilmaydi
     sid = int(re.search(r"Lid #(\d+)", h.tg.texts(SAL)[-1]).group(1))
 
-    # 3) O'quvchi botga kiradi: til -> rozilik -> menyu
-    await h.send(STU, f"/start i_{token}")
-    await h.press(STU, LangCb(code="uz").pack())
-    assert "Roziman" in str(h.tg.last(STU).reply_markup)
-    await h.press(STU, "consent")
-    assert "Xush kelibsiz" in h.tg.texts(STU)[-1]
-
-    # 4) Sinov darsi belgilash (o'quvchi vaqtida)
+    # 3) Sinov darsi belgilash (o'quvchi vaqtida). O'quvchi hali botda emas — havolani sotuvchi yuboradi
     async with ctx.sessionmaker() as s:
         teacher = await s.scalar(select(User).where(User.tg_id == T))
     await h.send(SAL, f"/trial {sid}")
     await h.press(SAL, AdmCb(action="tteach", id=teacher.id).pack())
     when = local(utcnow() + timedelta(days=1), "America/New_York")
     await h.send(SAL, f"{when:%d.%m} {when:%H}:00")
-    assert "Sinov:" in h.tg.texts(SAL)[-1]
+    assert "Sinov:" in h.tg.texts(SAL)[-1] and "https://zoom.us/j/999" in h.tg.texts(SAL)[-1]
     await h.flush()
-    assert any("Sinov darsingiz belgilandi" in x for x in h.tg.texts(STU))
+    assert any("Sinov darsi: Ali Valiyev" in x for x in h.tg.texts(T))  # o'qituvchida bor
+    await h.send(SAL, "/reinvite " + str(sid))  # sinovdan oldin havola — yo'q
+    assert "start=i_" not in h.tg.texts(SAL)[-1]
 
     # Vaqt o'tdi deb hisoblaymiz: sinov darsi hozir boshlanadi
     async with ctx.sessionmaker() as s:
@@ -216,6 +211,18 @@ async def test_end_to_end_via_telegram(h: Harness, ctx):
     await h.press(T, LessonCb(action="finish", id=tid).pack())
     await h.flush()
     assert any("Sinov darsi tugadi" in x for x in h.tg.texts(SAL))
+    assert any("davom etishga rozimi" in x for x in h.tg.texts(T))
+
+    # 4) O'qituvchi: o'quvchi rozi -> sotuvchiga botga havola boradi -> o'quvchi botga kiradi
+    await h.press(T, TrialCb(student=sid, v="yes").pack())
+    assert "rozi" in h.tg.texts(T)[-1] and "start=i_" not in h.tg.texts(T)[-1]
+    await h.flush()
+    token = h.invite_token(SAL)
+    await h.send(STU, f"/start i_{token}")
+    await h.press(STU, LangCb(code="uz").pack())
+    assert "Roziman" in str(h.tg.last(STU).reply_markup)
+    await h.press(STU, "consent")
+    assert "Xush kelibsiz" in h.tg.texts(STU)[-1]
 
     # 5) To'lovga o'tkazish: haftasiga 3 kun
     await h.send(SAL, f"/pay {sid}")

@@ -1,0 +1,195 @@
+"""Dars materiallari: o'qituvchi yuklaydi (bot yoki ilova/panel), o'quvchi botda va ilovada oladi.
+
+Fayl Telegram'da saqlanadi (file_id) — botdan yuklanganda diskka yozilmaydi. Ilova/panel orqali yuklanganda
+fayl ``MATERIALS_DIR`` ga yoziladi va o'quvchiga yuborilgach Telegram file_id ham saqlanadi.
+"""
+from __future__ import annotations
+
+import logging
+import re
+import secrets
+from pathlib import Path
+
+from aiogram.types import FSInputFile
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..domain.timeutil import utcnow
+from ..i18n import t
+from ..models import Enrollment, Material, Role, User
+from ..textutil import esc
+from .core import Ctx, audit
+
+log = logging.getLogger(__name__)
+MAX_BYTES = 20 * 1024 * 1024  # Telegram bot getFile chegarasi
+ACTIVE_ENR = ("active", "frozen", "pending_schedule", "suspended")
+KINDS = ("document", "photo", "audio", "video", "voice", "link", "text")
+ICON = {"document": "📄", "photo": "🖼", "audio": "🎧", "voice": "🎙", "video": "🎬", "link": "🔗", "text": "📝"}
+
+
+async def teacher_students(session: AsyncSession, teacher_id: int) -> list[User]:
+    rows = await session.scalars(select(Enrollment).where(Enrollment.teacher_id == teacher_id,
+                                                          Enrollment.status.in_(ACTIVE_ENR)))
+    seen: dict[int, User] = {}
+    for e in rows:
+        seen.setdefault(e.student_id, e.student)
+    return sorted(seen.values(), key=lambda u: u.full_name)
+
+
+async def student_teacher_ids(session: AsyncSession, student_id: int) -> list[int]:
+    return [x for x in await session.scalars(select(Enrollment.teacher_id).where(
+        Enrollment.student_id == student_id, Enrollment.status.in_(ACTIVE_ENR), Enrollment.teacher_id.is_not(None)))]
+
+
+async def visible_for(session: AsyncSession, user: User, limit: int = 200) -> list[Material]:
+    q = select(Material).where(Material.deleted_at.is_(None))
+    if user.role == Role.STUDENT:
+        teachers = await student_teacher_ids(session, user.id)
+        q = q.where(or_(Material.student_id == user.id,
+                        (Material.student_id.is_(None)) & (Material.author_id.in_(teachers or [-1]))))
+    elif user.role == Role.TEACHER:
+        q = q.where(Material.author_id == user.id)
+    elif user.role not in (Role.OWNER, Role.ADMIN, Role.FINANCE, Role.DEVELOPER):
+        return []
+    return list(await session.scalars(q.order_by(Material.id.desc()).limit(limit)))
+
+
+async def can_see(session: AsyncSession, user: User, m: Material) -> bool:
+    if m.deleted_at is not None:
+        return False
+    if user.role in (Role.OWNER, Role.ADMIN, Role.FINANCE, Role.DEVELOPER) or m.author_id == user.id:
+        return True
+    if user.role == Role.STUDENT:
+        return m.student_id == user.id or (m.student_id is None and
+                                           m.author_id in await student_teacher_ids(session, user.id))
+    return False
+
+
+def can_delete(user: User, m: Material) -> bool:
+    return m.author_id == user.id or user.role in (Role.OWNER, Role.ADMIN)
+
+
+def title_from(name: str | None, fallback: str) -> str:
+    base = re.sub(r"\.[A-Za-z0-9]{1,5}$", "", (name or "").strip())
+    return (base or fallback)[:200]
+
+
+async def create(session: AsyncSession, ctx: Ctx, author: User, student: User | None, *, title: str, kind: str,
+                 tg_file_id: str | None = None, file_path: str | None = None, file_name: str | None = None,
+                 mime: str | None = None, size: int | None = None, url: str | None = None,
+                 text: str | None = None) -> Material:
+    if author.role not in (Role.TEACHER, Role.ADMIN, Role.OWNER):
+        raise ValueError("Materialni o'qituvchi yuklaydi")
+    if kind not in KINDS:
+        raise ValueError("Material turi noto'g'ri")
+    if student is not None:
+        if student.role != Role.STUDENT:
+            raise ValueError("O'quvchi topilmadi")
+        if author.role == Role.TEACHER and student.id not in {u.id for u in await teacher_students(session, author.id)}:
+            raise ValueError("Bu o'quvchi sizga biriktirilmagan")
+    elif author.role != Role.TEACHER:
+        raise ValueError("Qaysi o'quvchi uchun ekanini tanlang")
+    if kind == "link" and not re.match(r"^https?://\S+$", url or ""):
+        raise ValueError("Havola http:// yoki https:// bilan boshlanishi kerak")
+    m = Material(author_id=author.id, student_id=student.id if student else None, title=title.strip()[:200] or "Material",
+                 kind=kind, tg_file_id=tg_file_id, file_path=file_path, file_name=(file_name or "")[:200] or None,
+                 mime=(mime or "")[:100] or None, size=size, url=url, text=text)
+    session.add(m)
+    await session.flush()
+    await audit(session, author, "material.add", "material", m.id, {"student": m.student_id, "kind": kind})
+    return m
+
+
+async def recipients(session: AsyncSession, m: Material) -> list[User]:
+    if m.student_id:
+        st = await session.get(User, m.student_id)
+        return [st] if st else []
+    return await teacher_students(session, m.author_id)
+
+
+def disk_path(ctx: Ctx, m: Material) -> Path | None:
+    if not m.file_path:
+        return None
+    p = Path(ctx.config.materials_dir) / m.file_path
+    return p if p.is_file() else None
+
+
+async def send_to(session: AsyncSession, ctx: Ctx, m: Material, chat_id: int, caption: str) -> bool:
+    """Bitta chatga materialni yuboradi. Birinchi yuborishda Telegram file_id saqlab qo'yiladi."""
+    bot = ctx.bot
+    if bot is None:
+        return False
+    try:
+        if m.kind in ("link", "text"):
+            body = caption + "\n\n" + (esc(m.url) if m.kind == "link" else esc(m.text or ""))
+            await bot.send_message(chat_id, body, disable_web_page_preview=False)
+            return True
+        src = m.tg_file_id
+        if not src:
+            path = disk_path(ctx, m)
+            if path is None:
+                return False
+            src = FSInputFile(path, filename=m.file_name or path.name)
+        method = {"photo": bot.send_photo, "audio": bot.send_audio, "video": bot.send_video,
+                  "voice": bot.send_voice}.get(m.kind, bot.send_document)
+        field = {"photo": "photo", "audio": "audio", "video": "video", "voice": "voice"}.get(m.kind, "document")
+        msg = await method(chat_id, src, caption=caption)
+        if not m.tg_file_id:
+            got = getattr(msg, field, None)
+            got = got[-1] if isinstance(got, list) and got else got
+            m.tg_file_id = getattr(got, "file_id", None)
+        return True
+    except Exception as e:  # noqa: BLE001 — bitta o'quvchiga yetmasa, boshqalarga yuborishda davom etamiz
+        log.warning("material %s -> %s yuborilmadi: %s", m.id, chat_id, e)
+        return False
+
+
+async def deliver(session: AsyncSession, ctx: Ctx, m: Material) -> tuple[int, int]:
+    """Yangi materialni o'quvchi(lar)ga botda yuboradi. Qaytaradi (yetkazildi, jami)."""
+    people = await recipients(session, m)
+    ok = 0
+    for st in people:
+        if not st.tg_id or not st.is_active:
+            continue
+        caption = t("material_new", st.lang, title=esc(m.title), teacher=esc(m.author.full_name))
+        ok += await send_to(session, ctx, m, st.tg_id, caption)
+    return ok, len(people)
+
+
+async def remove(session: AsyncSession, ctx: Ctx, m: Material, actor: User) -> None:
+    if not can_delete(actor, m):
+        raise ValueError("Faqat muallif yoki administrator o'chira oladi")
+    m.deleted_at = utcnow()
+    path = disk_path(ctx, m)
+    if path is not None:
+        try:
+            path.unlink()
+        except OSError:
+            pass
+    await audit(session, actor, "material.delete", "material", m.id)
+
+
+def new_disk_name(original: str | None) -> str:
+    ext = Path(original or "").suffix.lower()
+    ext = ext if re.fullmatch(r"\.[a-z0-9]{1,6}", ext or "") else ""
+    return f"{utcnow():%Y%m}/{secrets.token_hex(8)}{ext}"
+
+
+async def file_bytes(ctx: Ctx, m: Material) -> tuple[bytes, str] | None:
+    """Panel orqali yuklab olish uchun: diskdan yoki Telegram'dan."""
+    path = disk_path(ctx, m)
+    if path is not None:
+        return path.read_bytes(), m.file_name or path.name
+    if m.tg_file_id and ctx.bot is not None:
+        buf = await ctx.bot.download(m.tg_file_id)
+        return (buf.read() if buf else b""), m.file_name or f"material-{m.id}"
+    return None
+
+
+def describe(m: Material) -> dict:
+    return {"id": m.id, "title": m.title, "kind": m.kind, "icon": ICON.get(m.kind, "📄"),
+            "file_name": m.file_name, "size": m.size, "url": m.url, "text": m.text,
+            "author": m.author.full_name, "author_id": m.author_id,
+            "student": m.student.full_name if m.student else None, "student_id": m.student_id,
+            "created_at": m.created_at.isoformat(timespec="seconds") + "Z", "has_file": bool(m.tg_file_id or m.file_path)}
+

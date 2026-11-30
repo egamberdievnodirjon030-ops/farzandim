@@ -167,7 +167,24 @@ So'ng o'zi: Docker'ni o'rnatadi, PostgreSQL + bot + HTTPS'ni ishga tushiradi, te
    cd /opt/lisan && docker compose up -d
    ```
 
-## 5a. O'quvchini o'qituvchiga bog'lash
+## 5a. Yangi o'quvchi: lid → sinov → rozi → botga qo'shish
+
+O'quvchi botga (ilovaga) **faqat sinov darsidan keyin, darslarga rozi bo'lgach** qo'shiladi. Unga qadar u faqat
+o'qituvchida bo'ladi.
+
+1. **Lid** — sotuv menejeri «➕ Yangi lid» (ilovada: Lidlar → «+»). Havola berilmaydi.
+2. **Sinov darsi** — `/trial ID` yoki ilovada «Sinov». O'qituvchi o'z darslarida ko'radi. O'quvchi hali botda
+   emas, shuning uchun sinov havolasini (o'qituvchining Zoom havolasi) sotuvchi o'zi yuboradi — bot uni
+   belgilash paytida va darsdan 1 soat oldin sotuvchiga beradi.
+3. **Qaror** — sinov tugagach o'qituvchiga «O'quvchi darslarda davom etishga rozimi?» tugmalari keladi:
+   **✅ Rozi** yoki **❌ Rozi emas**. Sotuvchi ham belgilashi mumkin: Lidlar → kartadagi tugma yoki `/agree ID`.
+4. **Rozi bo'lsa** — sotuvchiga o'quvchining shaxsiy havolasi keladi. U havolani o'quvchiga yuboradi, o'quvchi
+   botga kiradi, so'ng «To'lovga o'tkazish». («To'lovga o'tkazish» ni bosish ham «rozi» hisoblanadi.)
+   Rozi bo'lmasa — sotuvchiga «qayta gaplashing» vazifasi qo'yiladi.
+
+Sinovdan oldin eski havola bilan kirmoqchi bo'lgan o'quvchiga bot «havolangiz sinovdan keyin faollashadi» deydi.
+
+## 5b. O'quvchini o'qituvchiga bog'lash
 
 O'qituvchi avval `/invite` → **O'qituvchi** bilan qo'shilgan va havola orqali botga kirgan bo'lishi kerak.
 
@@ -185,7 +202,7 @@ yoki rahbar. Almashtirilganda kelgusi darslar yangi o'qituvchiga o'tadi (u band 
 ko'rsatiladi). Odatiy oqim: Lid → Sinov darsi (o'qituvchi shu yerda tanlanadi) → To'lovga o'tkazish → to'lov
 tasdiqlanadi → administratorga «Jadval tuzish» vazifasi.
 
-## 5b. Rahbar — istalgan rol sifatida kirish
+## 5c. Rahbar — istalgan rol sifatida kirish
 
 Botda **«👁 Rollar bo'yicha kirish»** (yoki `/as`) → rol → odam. Shundan keyin bot, telefon ilovasi va
 kompyuter paneli **o'sha odam ko'rinishida** ochiladi: uning menyulari, tugmalari va ma'lumotlari ishlaydi
@@ -193,6 +210,32 @@ kompyuter paneli **o'sha odam ko'rinishida** ochiladi: uning menyulari, tugmalar
 rahbar nomi bilan ham yoziladi. Qaytish: pastdagi **«↩️ Rahbar rejimiga qaytish»**, ilovadagi binafsha
 paneldagi **«Qaytish»** yoki `/as off`. Tezkor: `/as 12` (ID — `/staff` yoki o'quvchilar ro'yxatidan).
 O'quvchi nomidan rozilik («Roziman») berilmaydi — uni faqat o'quvchining o'zi beradi.
+
+## 5d. Dars materiallari
+
+O'qituvchi PDF, Word, rasm, audio, video (20 MB gacha), havola yoki matn yuklaydi — o'quvchiga botda darhol
+boradi va ilovadagi **«Materiallar»** bo'limida saqlanadi.
+
+- **Botda:** «📚 Materiallar» → faylni yoki havolani yuboring (izoh yozsangiz — material nomi bo'ladi) →
+  kimga: bitta o'quvchi yoki «Hamma o'quvchilarimga».
+- **Ilovada / panelda:** Materiallar → pastdagi tugma → kimga, fayl/havola/matn → «Yuklash va yuborish».
+- **O'quvchi:** botda «📚 Materiallar» yoki ilovadagi «Materiallar» bo'limi.
+
+Panel orqali yuklangan fayllar `materials` papkasida saqlanadi (serverda — `/opt/lisan/materials`). Uni ham
+`lisan.db` bilan birga zaxiralab qo'ying.
+
+## 5e. Admin panel — botdagi hamma narsa
+
+Kompyuter panelida (`/panel`) chap menyuda, telefonda — pastdagi **«Yana»** ichida:
+
+| Bo'lim | Nima qilinadi (botdagi buyruq) |
+|---|---|
+| **Xodimlar** | qo'shish (`/invite`), yangi havola (`/reinvite`), **botdan uzish** (`/unlink`), o'chirish/qayta yoqish (`/deactivate`, `/activate`), smena (`/shift`), Zoom (`/zoom`), zona (`/tz`), sotuv maqsadi (`/target`), «uning ko'zi bilan» |
+| **O'quvchilar** → o'quvchi → «Boshqa amallar» | botdan uzish, o'chirish, yangi havola, daraja (`/level`), chegirma (`/discount`), yo'qotildi/qaytarish (`/lost`), natija bonusi (`/result`), bo'lib to'lash (`/installment`, so'rov), zona, ma'lumotlarni tahrirlash |
+| **Sozlamalar** | barcha siyosatlar (`/settings`, `/set`), kurs narxlari (`/price`), dollar kursi (`/fx`), Excel eksport (`/export`), tizim holati (`/health`) |
+| **Hisobot** | kunlik hisobot (`📈 Hisobot`) |
+| **Darslar** → dars | administrator: boshlandi/tugadi, kelmadi, bekor, yozuv tasdiqlandi (`/lesson`) |
+| **Vazifalar** | freeze tasdiqlash/rad, murojaatga javob va yopish (`/close`), jadval, ko'chirish |
 
 ## 6. Ilova va panel
 

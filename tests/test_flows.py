@@ -20,6 +20,7 @@ async def _student(s, sales_id, name="Ali Valiyev", state="NY"):
     course = await s.scalar(select(Course).where(Course.code == "truck"))
     st, inv = await people.create_person(s, Role.STUDENT, name, None, state=state, tz="America/New_York",
                                          course_id=course.id, goal="CDL", phone="+19175550000", sales_id=sales_id)
+    st.status = StudentStatus.AGREED  # sinovdan keyin rozi bo'lgan (botga shundan keyin kiradi)
     await people.redeem_invite(s, inv.token, 9000 + st.id, "ali")
     st.consent_at = utcnow()
     return st, course

@@ -4,7 +4,7 @@ from __future__ import annotations
 from sqlalchemy import select
 
 from lisanbot.bot.keyboards import EXIT_ACTING, ROLES_BUTTON, ActCb, AsgCb
-from lisanbot.models import AuditLog, Course, Enrollment, Lesson, Role, User
+from lisanbot.models import AuditLog, Course, Enrollment, Lesson, Role, StudentStatus, User
 from lisanbot.services import people
 
 from . import test_bot_e2e as e2e
@@ -31,6 +31,7 @@ async def new_student(ctx, name="Ali Valiyev", tg_id=None) -> int:
         st, inv = await people.create_person(s, Role.STUDENT, name, None, course_id=course.id, tz="America/New_York",
                                              state="NY")
         if tg_id:
+            st.status = StudentStatus.AGREED
             await people.redeem_invite(s, inv.token, tg_id, None)
         await s.commit()
         return st.id

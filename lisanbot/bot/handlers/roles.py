@@ -16,7 +16,7 @@ from ...models import Enrollment, Role, User
 from ...services import billing, payments, people
 from ...services.core import REAL_ACTOR, Ctx
 from ...textutil import esc
-from ..keyboards import EXIT_ACTING, ROLES_BUTTON, ActCb, AsgCb, ikb
+from ..keyboards import EXIT_ACTING, ROLES_BUTTON, ActCb, AsgCb, TrialCb, ikb
 from ..middlewares import HasRole, RealOwner
 
 router = Router(name="roles")
@@ -210,3 +210,65 @@ async def assign_cb(cb: CallbackQuery, callback_data: AsgCb, session: AsyncSessi
     if not enr.schedule:
         text += "\n\nKeyingi qadam — jadval: qaysi kunlari va soat nechada."
     await cb.message.answer(text, reply_markup=student_kb(student, enr, user, real_user))
+
+
+# ================================================================ sinovdan keyingi qaror
+TRIAL_DECIDERS = HasRole(Role.TEACHER, Role.SALES, Role.ADMIN, Role.OWNER, Role.FINANCE)
+
+
+async def _decide(session: AsyncSession, ctx: Ctx, user: User, student: User, v: str) -> str:
+    from sqlalchemy import select
+
+    from ...models import Lesson, StudentStatus
+
+    if user.role == Role.TEACHER:  # o'qituvchi faqat o'zi o'tkazgan sinov bo'yicha
+        own = await session.scalar(select(Lesson.id).where(Lesson.student_id == student.id, Lesson.kind == "trial",
+                                                           Lesson.teacher_id == user.id).limit(1))
+        if not own:
+            raise ValueError("Bu o'quvchining sinov darsi sizda emas")
+    if v == "link":
+        return "🔗 " + await people.student_invite(session, ctx, student, user)
+    if student.status not in StudentStatus.PIPELINE + (StudentStatus.LOST,):
+        return f"ℹ️ {esc(student.full_name)} allaqachon o'qiyapti ({student.status})"
+    if v == "yes":
+        link = await people.trial_outcome(session, ctx, student, True, user)
+        if user.role == Role.TEACHER:
+            return (f"✅ Rahmat! {esc(student.full_name)} — rozi. Sotuv menejeriga xabar berildi: "
+                    f"u o'quvchini botga qo'shadi va to'lovga o'tkazadi.")
+        return (f"✅ {esc(student.full_name)} — rozi.\n" +
+                (f"Botga qo'shish havolasi (o'quvchiga yuboring):\n{link}\n" if link else "") +
+                f"Keyingi qadam — to'lovga o'tkazish: /pay {student.id}")
+    await people.trial_outcome(session, ctx, student, False, user)
+    return f"❌ {esc(student.full_name)} — rozi emas. Sotuv menejeriga vazifa qo'yildi."
+
+
+@router.callback_query(TrialCb.filter(), TRIAL_DECIDERS)
+async def trial_decision(cb: CallbackQuery, callback_data: TrialCb, session: AsyncSession, ctx: Ctx,
+                         user: User) -> None:
+    student = await session.get(User, callback_data.student)
+    if student is None or student.role != Role.STUDENT:
+        return await cb.answer("O'quvchi topilmadi", show_alert=True)
+    try:
+        text = await _decide(session, ctx, user, student, callback_data.v)
+    except ValueError as e:
+        return await cb.answer(str(e), show_alert=True)
+    await cb.answer("✅")
+    if callback_data.v != "link":
+        try:
+            await cb.message.edit_reply_markup(reply_markup=None)
+        except Exception:  # noqa: BLE001 — eski xabar
+            pass
+    await cb.message.answer(text)
+
+
+@router.message(Command("agree"), TRIAL_DECIDERS)
+async def agree_cmd(message: Message, command: CommandObject, session: AsyncSession, ctx: Ctx, user: User) -> None:
+    arg = (command.args or "").strip()
+    student = await session.get(User, int(arg)) if arg.isdigit() else None
+    if student is None or student.role != Role.STUDENT:
+        return await message.answer("/agree &lt;o'quvchi_id&gt; — sinovdan keyin darslarga rozi bo'ldi "
+                                    "(botga havola chiqadi)")
+    try:
+        await message.answer(await _decide(session, ctx, user, student, "yes"))
+    except ValueError as e:
+        await message.answer(f"❌ {esc(str(e))}")

@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 echo "▶ Backup (yangilashdan oldin)"
-mkdir -p backups
+mkdir -p backups materials && chown 10001:10001 materials 2>/dev/null || true
 docker compose exec -T db pg_dump -U lisan lisan | gzip > "backups/before_update_$(date +%Y%m%d_%H%M).sql.gz" || echo "! backup olinmadi"
 echo "▶ Kod yangilanmoqda"
 git pull --ff-only

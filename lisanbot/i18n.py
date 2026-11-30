@@ -20,6 +20,11 @@ T: dict[str, dict[str, str]] = {
         "ru": "Ссылка устарела или уже использована. Попросите новую у менеджера.",
         "en": "This link has expired or was already used. Please ask your manager for a new one.",
     },
+    "invite_not_yet": {
+        "uz": "Havolangiz sinov darsidan keyin faollashadi. Darslarga rozi bo'lganingizdan so'ng menejeringiz xabar beradi.",
+        "ru": "Ссылка заработает после пробного урока — когда вы решите продолжить занятия, менеджер сообщит.",
+        "en": "Your link activates after the trial lesson, once you decide to continue. Your manager will let you know.",
+    },
     "consent": {
         "uz": ("📋 <b>Qoidalar va rozilik</b>\n\n"
                "• Darslar sifat nazorati uchun Zoom'da yozib olinadi va saqlanadi.\n"
@@ -70,6 +75,17 @@ T: dict[str, dict[str, str]] = {
     "m_help": {"uz": "🆘 Yordam", "ru": "🆘 Помощь", "en": "🆘 Help"},
     "m_freeze": {"uz": "❄️ Freeze", "ru": "❄️ Заморозка", "en": "❄️ Freeze"},
     "m_lang": {"uz": "🌐 Til", "ru": "🌐 Язык", "en": "🌐 Language"},
+    "m_materials": {"uz": "📚 Materiallar", "ru": "📚 Материалы", "en": "📚 Materials"},
+    "materials_none": {"uz": "Hozircha material yo'q. O'qituvchingiz yuklaganda shu yerda chiqadi.",
+                       "ru": "Пока материалов нет. Они появятся здесь, когда преподаватель их загрузит.",
+                       "en": "No materials yet. They will appear here when your teacher uploads them."},
+    "materials_list": {"uz": "📚 <b>Dars materiallari</b> — kerakligini bosing:",
+                       "ru": "📚 <b>Материалы к урокам</b> — нажмите нужный:",
+                       "en": "📚 <b>Lesson materials</b> — tap to open:"},
+    "material_new": {"uz": "📚 Yangi material: <b>{title}</b>\nO'qituvchi: {teacher}",
+                     "ru": "📚 Новый материал: <b>{title}</b>\nПреподаватель: {teacher}",
+                     "en": "📚 New material: <b>{title}</b>\nTeacher: {teacher}"},
+    "tab_materials": {"uz": "Materiallar", "ru": "Материалы", "en": "Materials"},
     "no_lessons": {
         "uz": "Rejalashtirilgan dars yo'q.", "ru": "Нет запланированных уроков.", "en": "No upcoming lessons.",
     },

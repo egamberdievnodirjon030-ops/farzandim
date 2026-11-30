@@ -25,11 +25,13 @@ services:
       WEB_HOST: 0.0.0.0
       WEB_PORT: "8080"
       BACKUP_DIR: /app/backups
+      MATERIALS_DIR: /app/materials
     depends_on:
       db:
         condition: service_healthy
     volumes:
       - ./backups:/app/backups
+      - ./materials:/app/materials
     restart: unless-stopped
     logging:
       driver: json-file

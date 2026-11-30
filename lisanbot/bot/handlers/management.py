@@ -239,7 +239,9 @@ async def staff(message: Message, session: AsyncSession) -> None:
     lines = ["👤 <b>Xodimlar</b>"] + [
         f"#{u.id} {esc(u.full_name)} — {u.role}{' · ' + u.shift if u.shift else ''}"
         f"{'' if u.tg_id else ' (botga kirmagan)'}{'' if u.is_active else ' ⛔️'}" for u in rows]
-    lines.append("\n/invite — qo'shish · /reinvite ID · /deactivate ID · /shift ID 16:00-23:00")
+    lines.append("\n/invite — qo'shish · /reinvite ID — yangi havola · /unlink ID — botdan uzish\n"
+                 "/deactivate ID — o'chirish · /activate ID — qayta yoqish · /shift ID 16:00-23:00\n"
+                 "💻 Hammasi kompyuter panelida ham: /panel → Xodimlar")
     await message.answer("\n".join(lines))
 
 
@@ -289,6 +291,8 @@ async def reinvite(message: Message, command: CommandObject, session: AsyncSessi
     person = await session.get(User, int(arg)) if arg.isdigit() else None
     if person is None:
         return await message.answer("/reinvite <user_id>")
+    if not people.student_can_join(person) and person.role == Role.STUDENT:
+        return await message.answer(f"❌ {people.JOIN_RULE}. Avval: /agree {person.id}")
     person.tg_id = None  # eski akkaunt bog'lanishi bekor (telefon yo'qolsa)
     inv = await people.new_invite(session, person, user)
     await message.answer(f"🔗 {people.invite_link(ctx, inv)}")
@@ -303,6 +307,31 @@ async def deactivate(message: Message, command: CommandObject, session: AsyncSes
     person.is_active = False
     await audit(session, user, "user.deactivate", "user", person.id)
     await message.answer(f"⛔️ {esc(person.full_name)} o'chirildi")
+
+
+@router.message(Command("activate"), OWNER)
+async def activate(message: Message, command: CommandObject, session: AsyncSession, user: User) -> None:
+    arg = (command.args or "").strip()
+    person = await session.get(User, int(arg)) if arg.isdigit() else None
+    if person is None:
+        return await message.answer("/activate &lt;user_id&gt; — o'chirilgan odamni qayta yoqish")
+    person.is_active = True
+    await audit(session, user, "user.activate", "user", person.id)
+    await message.answer(f"✅ {esc(person.full_name)} qayta faol")
+
+
+@router.message(Command("unlink"), HasRole(Role.OWNER, Role.DEVELOPER, Role.ADMIN))
+async def unlink(message: Message, command: CommandObject, session: AsyncSession, user: User) -> None:
+    """Botdan uzish: Telegram akkaunt bog'lanishi bekor, yangi havola berilmaguncha kira olmaydi."""
+    arg = (command.args or "").strip()
+    person = await session.get(User, int(arg)) if arg.isdigit() else None
+    if person is None or person.role == Role.OWNER or person.id == user.id:
+        return await message.answer("/unlink &lt;user_id&gt; — botdan uzish (qayta ulash: /reinvite)")
+    if user.role == Role.ADMIN and person.role not in (Role.STUDENT, Role.TEACHER):
+        return await message.answer("Administrator faqat o'quvchi va o'qituvchini uza oladi")
+    person.tg_id = None
+    await audit(session, user, "user.unlink", "user", person.id)
+    await message.answer(f"🔌 {esc(person.full_name)} botdan uzildi. Qayta ulash: /reinvite {person.id}")
 
 
 @router.message(Command("shift"), HasRole(Role.OWNER, Role.FINANCE, Role.DEVELOPER))

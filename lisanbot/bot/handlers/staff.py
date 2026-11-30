@@ -214,30 +214,43 @@ async def lead_lang(cb: CallbackQuery, callback_data: AdmCb, session: AsyncSessi
     if "name" not in d:
         return await cb.answer()
     lang = list(LANGS)[callback_data.id]
-    student, inv = await people.create_person(
-        session, Role.STUDENT, d["name"], user, state=d["state"], tz=tz_for_state(d["state"]),
+    student, _ = await people.create_person(
+        session, Role.STUDENT, d["name"], user, invite=False, state=d["state"], tz=tz_for_state(d["state"]),
         profession=None if d["prof"] == "-" else d["prof"], course_id=d["course_id"], goal=d["goal"],
         phone=d["phone"], tg_username=None if d["tg"] in ("-", "") else d["tg"], lang=lang,
         sales_id=user.id if user.role == Role.SALES else None)
     await cb.answer("✅")
     await cb.message.answer(
-        f"✅ Lid #{student.id} yaratildi ({student.tz}).\n\nO'quvchiga yuboring (shaxsiy havola, 14 kun):\n"
-        f"{people.invite_link(ctx, inv)}\n\nSinov darsini belgilash: /trial {student.id}")
+        f"✅ Lid #{student.id} yaratildi ({student.tz}).\n\nKeyingi qadam — sinov darsi: /trial {student.id}\n"
+        f"ℹ️ {people.JOIN_RULE}: o'qituvchi yoki siz «✅ Rozi» ni bosganda havola o'zi chiqadi.")
+
+
+LEAD_UZ = {StudentStatus.LEAD: "🧲 lid", StudentStatus.TRIAL: "📅 sinov belgilangan",
+           StudentStatus.TRIAL_DONE: "🎯 sinov o'tdi — qaror kutilmoqda", StudentStatus.AGREED: "✅ rozi bo'ldi"}
 
 
 @router.message(StateFilter(None), F.text == B["leads"], SALESY)
 async def leads(message: Message, session: AsyncSession, user: User) -> None:
-    q = select(User).where(User.role == Role.STUDENT, User.status.in_(
-        (StudentStatus.LEAD, StudentStatus.TRIAL, StudentStatus.TRIAL_DONE)))
+    from ..keyboards import TrialCb
+
+    q = select(User).where(User.role == Role.STUDENT, User.status.in_(StudentStatus.PIPELINE))
     if user.role == Role.SALES:
         q = q.where(User.sales_id == user.id)
     rows = list(await session.scalars(q.order_by(User.id.desc()).limit(30)))
     if not rows:
-        return await message.answer("Lid yo'q")
-    icon = {StudentStatus.LEAD: "🧲", StudentStatus.TRIAL: "📅", StudentStatus.TRIAL_DONE: "🎯"}
-    await message.answer("\n".join(f"{icon.get(u.status, '')} #{u.id} {esc(u.full_name)} — {u.status}"
-                                   f"{'' if u.tg_id else ' (botga kirmagan)'}" for u in rows) +
-                         "\n\n/trial ID — sinov · /pay ID — to'lovga o'tkazish · /lost ID sabab")
+        return await message.answer("Lid yo'q. Yangi: «➕ Yangi lid»")
+    kb = []
+    for u in rows:
+        if u.status == StudentStatus.TRIAL_DONE:
+            kb.append([(f"✅ {u.full_name} — rozi", TrialCb(student=u.id, v="yes").pack()),
+                       ("❌ rozi emas", TrialCb(student=u.id, v="no").pack())])
+        elif u.status == StudentStatus.AGREED and not u.tg_id:
+            kb.append([(f"🔗 {u.full_name} — botga havola", TrialCb(student=u.id, v="link").pack())])
+    await message.answer("🧲 <b>Lidlar</b>\n" + "\n".join(
+        f"#{u.id} {esc(u.full_name)} — {LEAD_UZ.get(u.status, u.status)}"
+        f"{'' if u.tg_id or u.status != StudentStatus.AGREED else ' (botga kirmagan)'}" for u in rows) +
+        "\n\n/trial ID — sinov · /pay ID — to'lovga · /lost ID sabab\n"
+        "ℹ️ O'quvchi botga faqat sinovdan keyin, rozi bo'lgach qo'shiladi.", reply_markup=ikb(kb) if kb else None)
 
 
 @router.message(Command("lost"), SALESY)
@@ -299,8 +312,14 @@ async def trial_time(message: Message, session: AsyncSession, ctx: Ctx, user: Us
         return await message.answer("❌ To'qnashuv: " + ", ".join(fmt_local(x.starts_at, ctx.tz) for x in res) +
                                     "\nBoshqa vaqt kiriting:")
     await state.clear()
-    await message.answer(f"✅ Sinov: {fmt_local(when, student.tz)} = {fmt_local(when, ctx.tz)}\n"
-                         f"O'quvchi botga kirib «Roziman» ni bosmaguncha dars havolasi yuborilmaydi.")
+    await message.answer(f"✅ Sinov: {fmt_local(when, student.tz)} = {fmt_local(when, ctx.tz)}, "
+                         f"o'qituvchi: {esc(teacher.full_name)}\n" + trial_link_hint(teacher))
+
+
+def trial_link_hint(teacher: User) -> str:
+    return ("O'quvchi hali botda emas (sinovdan keyin, rozi bo'lgach qo'shiladi) — dars havolasini unga o'zingiz "
+            f"yuboring: {esc(teacher.zoom_link)}" if teacher.zoom_link else
+            f"⚠️ {esc(teacher.full_name)} ning Zoom havolasi yo'q — /zoom {teacher.id} havola meeting_id")
 
 
 # ================================================================ to'lovga o'tkazish
@@ -329,6 +348,9 @@ async def pay_days(cb: CallbackQuery, callback_data: AdmCb, session: AsyncSessio
     trial = await session.scalar(select(Lesson).where(Lesson.student_id == student.id, Lesson.kind == "trial")
                                  .order_by(Lesson.id.desc()))
     teacher = await session.get(User, trial.teacher_id) if trial else None
+    link = None
+    if student.status in StudentStatus.PIPELINE and student.status != StudentStatus.AGREED:
+        link = await people.trial_outcome(session, ctx, student, True, user)  # to'lovga o'tdi = rozi
     enr = await payments.create_enrollment(session, ctx, student, course, callback_data.id, teacher, user)
     lines = [f"✅ {esc(student.full_name)}: {course.name}, haftasiga {callback_data.id} kun, "
              f"o'qituvchi: {esc(teacher.full_name) if teacher else '— (administrator biriktiradi)'}"]
@@ -346,8 +368,12 @@ async def pay_days(cb: CallbackQuery, callback_data: AdmCb, session: AsyncSessio
     await notify(session, student, "💳 " + t("pay_months", student.lang) + "\n«💳 " +
                  t("m_payment", student.lang).split(" ", 1)[-1] + "» →")
     await cb.answer("✅")
-    await cb.message.answer("\n".join(lines) + "\n\nO'quvchiga botda to'lov tugmasi yuborildi. "
-                            "Bo'lib to'lash kerak bo'lsa: /installment_request " + str(student.id))
+    if not student.tg_id:
+        link = link or await people.student_invite(session, ctx, student, user)
+        lines.append(f"\n🔗 O'quvchi hali botda emas — shu havolani yuboring, kirgach to'lov tugmasi chiqadi:\n{link}")
+    else:
+        lines.append("\nO'quvchiga botda to'lov tugmasi yuborildi.")
+    await cb.message.answer("\n".join(lines) + "\nBo'lib to'lash kerak bo'lsa: /installment_request " + str(student.id))
 
 
 @router.message(Command("installment_request"), SALESY)

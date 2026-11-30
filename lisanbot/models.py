@@ -34,6 +34,7 @@ class StudentStatus:
     LEAD = "lead"
     TRIAL = "trial_scheduled"
     TRIAL_DONE = "trial_done"
+    AGREED = "agreed"  # sinovdan keyin darslarga rozi bo'ldi — endi botga (ilovaga) qo'shiladi
     ACTIVE = "active"
     FROZEN = "frozen"
     SUSPENDED = "suspended"  # to'lov qilinmagan
@@ -41,6 +42,9 @@ class StudentStatus:
     ENDED = "ended"
 
     RETAINED = (ACTIVE, FROZEN)
+    PIPELINE = (LEAD, TRIAL, TRIAL_DONE, AGREED)  # hali to'lamagan lidlar
+    # Botga/ilovaga faqat sinovdan keyin, rozi bo'lgach qo'shiladi; unga qadar o'quvchi faqat o'qituvchida
+    CAN_JOIN = (AGREED, ACTIVE, FROZEN, SUSPENDED, ENDED)
 
 
 class User(Base):
@@ -432,3 +436,28 @@ class WebSession(Base):
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime)
     ip: Mapped[str | None] = mapped_column(String(64))
     user_agent: Mapped[str | None] = mapped_column(String(200))
+
+
+class Material(Base):
+    """Dars materiali: fayl (Telegram file_id va/yoki diskdagi nusxa), havola yoki matn.
+
+    student_id bo'sh — muallif o'qituvchining hamma joriy o'quvchilari uchun.
+    """
+    __tablename__ = "materials"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    student_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(10))  # document | photo | audio | video | voice | link | text
+    tg_file_id: Mapped[str | None] = mapped_column(String(255))
+    file_path: Mapped[str | None] = mapped_column(String(255))
+    file_name: Mapped[str | None] = mapped_column(String(200))
+    mime: Mapped[str | None] = mapped_column(String(100))
+    size: Mapped[int | None] = mapped_column(Integer)
+    url: Mapped[str | None] = mapped_column(String(1000))
+    text: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    author: Mapped[User] = relationship(foreign_keys=[author_id], lazy="joined")
+    student: Mapped[User | None] = relationship(foreign_keys=[student_id], lazy="joined")

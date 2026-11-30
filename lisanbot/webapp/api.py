@@ -62,7 +62,7 @@ def endpoint(ctx: Ctx, fn: Handler, roles: tuple[str, ...] | None = None,
         elif request.headers.get(panel_auth.PANEL_HEADER) != "1" or not request.cookies.get(panel_auth.COOKIE):
             return web.json_response({"error": "Kirish talab qilinadi", "code": "auth"}, status=401)
         body: dict = {}
-        if request.method == "POST" and request.can_read_body:
+        if request.method == "POST" and request.can_read_body and not request.content_type.startswith("multipart/"):
             try:
                 body = await request.json()
             except Exception:  # noqa: BLE001
@@ -107,6 +107,8 @@ def endpoint(ctx: Ctx, fn: Handler, roles: tuple[str, ...] | None = None,
                 return web.json_response({"error": "Server xatosi", "code": "server"}, status=500)
             finally:
                 REAL_ACTOR.reset(token)
+        if isinstance(result, web.StreamResponse):  # fayl yuklab olish
+            return result
         return web.json_response(result if result is not None else {"ok": True})
     return handler
 
@@ -135,12 +137,14 @@ def lesson_json(les: Lesson, viewer: User, now: datetime) -> dict:
         "teacher": les.teacher.full_name, "student": les.student.full_name, "student_id": les.student_id,
         "level": les.student.level, "goal": les.student.goal,
         "join_url": les.teacher.zoom_link if show_link else None,
+        # sinov tugadi, o'quvchining qarori hali belgilanmagan
+        "outcome_needed": les.kind == "trial" and les.status == "done" and les.student.status == StudentStatus.TRIAL_DONE,
     }
 
 
 def task_json(t: Task, now: datetime) -> dict:
     return {"id": t.id, "title": t.title, "body": t.body, "group": t.group, "kind": t.kind, "severity": t.severity,
-            "ref": t.ref,
+            "ref": t.ref, "student_id": t.student_id,
             "due_at": iso(t.due_at), "overdue": bool(t.due_at and t.due_at < now), "ack": t.ack_at is not None,
             "created_at": iso(t.created_at)}
 
@@ -430,6 +434,18 @@ async def teacher_students(session, ctx, user, request, body):
     rows = await session.scalars(select(Enrollment).where(Enrollment.teacher_id == user.id,
                                                           Enrollment.status.in_(("active", "frozen", "pending_schedule"))))
     out = []
+    # Sinov bosqichidagi o'quvchilar faqat o'qituvchida (ular hali botda emas)
+    seen = set()
+    for les in await session.scalars(select(Lesson).where(Lesson.teacher_id == user.id, Lesson.kind == "trial")
+                                     .order_by(Lesson.starts_at.desc())):
+        st = les.student
+        if st.id in seen or st.status not in (StudentStatus.TRIAL, StudentStatus.TRIAL_DONE, StudentStatus.AGREED):
+            continue
+        seen.add(st.id)
+        out.append({"student_id": st.id, "name": st.full_name, "level": st.level, "goal": st.goal,
+                    "schedule": None, "status": st.status, "course": st.course.name if st.course else None,
+                    "done": 0, "feedback": None, "trial": True, "trial_at": iso(les.starts_at),
+                    "outcome_needed": st.status == StudentStatus.TRIAL_DONE})
     for e in rows:
         last_fb = await session.scalar(select(Feedback.score).where(Feedback.student_id == e.student_id)
                                        .order_by(Feedback.id.desc()).limit(1))
@@ -526,8 +542,7 @@ async def meta(session, ctx, user, request, body):
 
 async def sales_leads(session, ctx, user, request, body):
     policy = await get_policy(session)
-    q = select(User).where(User.role == Role.STUDENT, User.status.in_(
-        (StudentStatus.LEAD, StudentStatus.TRIAL, StudentStatus.TRIAL_DONE)))
+    q = select(User).where(User.role == Role.STUDENT, User.status.in_(StudentStatus.PIPELINE))
     if user.role == Role.SALES:
         q = q.where(User.sales_id == user.id)
     out = []
@@ -540,7 +555,8 @@ async def sales_leads(session, ctx, user, request, body):
                     "trial_at": iso(trial.starts_at) if trial else None,
                     "trial_teacher": trial.teacher.full_name if trial else None,
                     "discount_deadline": iso(deadline), "created_at": iso(u.created_at),
-                    "phone": u.phone})
+                    "phone": u.phone, "can_invite": people.student_can_join(u) and not u.tg_id,
+                    "trial_zoom": trial.teacher.zoom_link if trial else None})
     return {"leads": out}
 
 
@@ -555,13 +571,14 @@ async def sales_create_lead(session, ctx, user, request, body):
         raise ApiError(400, "Kurs noto'g'ri")
     lang = body.get("lang") if body.get("lang") in ("uz", "ru", "en") else "uz"
     tg = _text(body.get("tg"), "Telegram", 64, required=False).lstrip("@") or None
-    student, inv = await people.create_person(
-        session, Role.STUDENT, _text(body.get("name"), "FIO", 200), user, state=state, tz=tz_for_state(state),
+    student, _ = await people.create_person(
+        session, Role.STUDENT, _text(body.get("name"), "FIO", 200), user, invite=False, state=state,
+        tz=tz_for_state(state),
         profession=_text(body.get("profession"), "Kasb", 120, required=False) or None, course_id=course.id,
         goal=_text(body.get("goal"), "Maqsad", 200, required=False) or None,
         phone=_text(body.get("phone"), "Telefon", 40, required=False) or None, tg_username=tg, lang=lang,
         sales_id=user.id if user.role == Role.SALES else None)
-    return {"id": student.id, "invite": people.invite_link(ctx, inv), "tz": student.tz}
+    return {"id": student.id, "invite": None, "tz": student.tz, "note": people.JOIN_RULE}
 
 
 def _parse_local(value: Any, tz: str) -> datetime:
@@ -607,7 +624,27 @@ async def sales_book_trial(session, ctx, user, request, body):
     res = await lessons.book_trial(session, ctx, st, teacher, when, user)
     if isinstance(res, list):
         return _clash_json(res, ctx)
-    return {"ok": True, "lesson_id": res.id, "at": iso(res.starts_at)}
+    return {"ok": True, "lesson_id": res.id, "at": iso(res.starts_at), "zoom": teacher.zoom_link,
+            "teacher": teacher.full_name}
+
+
+async def trial_outcome(session, ctx, user, request, body):
+    """Sinovdan keyingi qaror: o'qituvchi (o'z sinovi), sotuv, administrator, moliya, rahbar."""
+    st = await session.get(User, _int(request.match_info["id"], "id"))
+    if st is None or st.role != Role.STUDENT:
+        raise ApiError(404, "O'quvchi topilmadi")
+    if user.role == Role.TEACHER:
+        own = await session.scalar(select(Lesson.id).where(Lesson.student_id == st.id, Lesson.kind == "trial",
+                                                           Lesson.teacher_id == user.id).limit(1))
+        if not own:
+            raise ApiError(403, "Bu o'quvchining sinov darsi sizda emas")
+    elif user.role == Role.SALES and st.sales_id not in (None, user.id):
+        raise ApiError(403, "Bu lid boshqa menejerga tegishli")
+    if st.status not in StudentStatus.PIPELINE + (StudentStatus.LOST,):
+        raise ApiError(400, "O'quvchi allaqachon o'qiyapti")
+    agreed = bool(body.get("agreed"))
+    link = await people.trial_outcome(session, ctx, st, agreed, user, note=body.get("note"))
+    return {"ok": True, "status": st.status, "invite": link if user.role != Role.TEACHER else None}
 
 
 async def sales_enroll(session, ctx, user, request, body):
@@ -622,6 +659,11 @@ async def sales_enroll(session, ctx, user, request, body):
     trial = await session.scalar(select(Lesson).where(Lesson.student_id == st.id, Lesson.kind == "trial")
                                  .order_by(Lesson.id.desc()))
     teacher = await session.get(User, trial.teacher_id) if trial else None
+    link = None
+    if st.status in (StudentStatus.LEAD, StudentStatus.TRIAL, StudentStatus.TRIAL_DONE):
+        link = await people.trial_outcome(session, ctx, st, True, user)  # to'lovga o'tkazildi = rozi
+    if not st.tg_id and link is None:
+        link = await people.student_invite(session, ctx, st, user)
     enr = await payments.create_enrollment(session, ctx, st, course, days, teacher, user)
     quotes = []
     for m in (1, 2, 3):
@@ -631,15 +673,137 @@ async def sales_enroll(session, ctx, user, request, body):
     from ..i18n import t as tr
 
     await notify(session, st, "💳 " + tr("pay_months", st.lang), dedup=f"payoffer:{enr.id}:{days}")
-    return {"enrollment_id": enr.id, "teacher": teacher.full_name if teacher else None, "quotes": quotes}
+    return {"enrollment_id": enr.id, "teacher": teacher.full_name if teacher else None, "quotes": quotes,
+            "invite": link}
 
 
 async def sales_invite(session, ctx, user, request, body):
     st = await _lead(session, user, _int(request.match_info["id"], "id"))
     if st.tg_id:
         raise ApiError(400, "O'quvchi allaqachon botda")
-    inv = await people.new_invite(session, st, user)
-    return {"invite": people.invite_link(ctx, inv)}
+    return {"invite": await people.student_invite(session, ctx, st, user)}
+
+
+# ================================================================ dars materiallari
+async def materials_list(session, ctx, user, request, body):
+    from ..services import materials
+
+    rows = await materials.visible_for(session, user)
+    out = [dict(materials.describe(m), can_delete=materials.can_delete(user, m)) for m in rows]
+    students = []
+    if user.role == Role.TEACHER:
+        students = [{"id": u.id, "name": u.full_name} for u in await materials.teacher_students(session, user.id)]
+    elif user.role in (Role.ADMIN, Role.OWNER):
+        students = [{"id": u.id, "name": u.full_name} for u in await session.scalars(
+            select(User).where(User.role == Role.STUDENT, User.is_active.is_(True),
+                               User.status.in_(StudentStatus.RETAINED + (StudentStatus.SUSPENDED, StudentStatus.AGREED)))
+            .order_by(User.full_name).limit(300))]
+    return {"materials": out, "students": students, "can_upload": user.role in (Role.TEACHER, Role.ADMIN, Role.OWNER),
+            "max_mb": 20}
+
+
+async def material_upload(session, ctx, user, request, body):
+    """multipart: student_id (0 = hamma o'quvchilarim), title, file  — yoki JSON: student_id, title, url/text."""
+    from pathlib import Path
+
+    from ..services import materials
+
+    fields: dict[str, str] = {}
+    saved: tuple[str, str, str, int] | None = None  # (nisbiy yo'l, asl nom, mime, hajm)
+    root = Path(ctx.config.materials_dir)
+    try:
+        if request.content_type.startswith("multipart/"):
+            reader = await request.multipart()
+            async for part in reader:
+                if part.name == "file" and part.filename:
+                    rel = materials.new_disk_name(part.filename)
+                    dest = root / rel
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    size = 0
+                    with dest.open("wb") as fh:
+                        while chunk := await part.read_chunk(256 * 1024):
+                            size += len(chunk)
+                            if size > materials.MAX_BYTES:
+                                raise ApiError(413, "Fayl 20 MB dan katta — kattaroq videoni havola qilib yuboring")
+                            fh.write(chunk)
+                    saved = (rel, part.filename, part.headers.get("Content-Type", ""), size)
+                elif part.name:
+                    fields[part.name] = (await part.text())[:4000]
+        else:
+            fields = {k: str(v) for k, v in body.items() if v is not None}
+        sid = int(fields.get("student_id") or 0)
+        student = await session.get(User, sid) if sid else None
+        if sid and student is None:
+            raise ApiError(404, "O'quvchi topilmadi")
+        title = fields.get("title", "").strip()
+        if saved:
+            rel, name, mime, size = saved
+            kind = "photo" if mime.startswith("image/") and size < 10 * 1024 * 1024 else (
+                "video" if mime.startswith("video/") else "audio" if mime.startswith("audio/") else "document")
+            m = await materials.create(session, ctx, user, student, title=title or materials.title_from(name, "Material"),
+                                       kind=kind, file_path=rel, file_name=name, mime=mime, size=size)
+        elif fields.get("url"):
+            m = await materials.create(session, ctx, user, student, title=title or "Havola", kind="link",
+                                       url=fields["url"].strip())
+        elif fields.get("text", "").strip():
+            m = await materials.create(session, ctx, user, student, title=title or fields["text"][:60], kind="text",
+                                       text=fields["text"].strip())
+        else:
+            raise ApiError(400, "Fayl, havola yoki matn kerak")
+    except (ApiError, ValueError):
+        if saved:
+            (root / saved[0]).unlink(missing_ok=True)
+        raise
+    ok, total = await materials.deliver(session, ctx, m)
+    return {"ok": True, "id": m.id, "delivered": ok, "total": total}
+
+
+async def _material(session, user, request):
+    from ..models import Material
+    from ..services import materials
+
+    m = await session.get(Material, _int(request.match_info["id"], "id"))
+    if m is None or not await materials.can_see(session, user, m):
+        raise ApiError(404, "Material topilmadi")
+    return m
+
+
+async def material_file(session, ctx, user, request, body):
+    from urllib.parse import quote
+
+    from ..services import materials
+
+    m = await _material(session, user, request)
+    got = await materials.file_bytes(ctx, m)
+    if got is None:
+        raise ApiError(404, "Fayl yo'q")
+    data, name = got
+    return web.Response(body=data, content_type=m.mime or "application/octet-stream", headers={
+        "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}", "Cache-Control": "private, no-store"})
+
+
+async def material_send(session, ctx, user, request, body):
+    """Telegram ichida: faylni so'ragan odamning bot chatiga yuboradi (rahbar boshqa rolda bo'lsa — o'ziga)."""
+    from ..services import materials
+
+    m = await _material(session, user, request)
+    me = REAL_ACTOR.get() or user
+    if not me.tg_id:
+        raise ApiError(400, "Siz botga ulanmagansiz")
+    from ..textutil import esc
+
+    ok = await materials.send_to(session, ctx, m, me.tg_id, f"{materials.ICON.get(m.kind, '📄')} <b>{esc(m.title)}</b>")
+    if not ok:
+        raise ApiError(400, "Yuborib bo'lmadi")
+    return {"ok": True}
+
+
+async def material_delete(session, ctx, user, request, body):
+    from ..services import materials
+
+    m = await _material(session, user, request)
+    await materials.remove(session, ctx, m, user)
+    return {"ok": True}
 
 
 # ================================================================ rahbar: rollar bo'yicha kirish
@@ -977,10 +1141,18 @@ def setup(app: web.Application, ctx: Ctx) -> None:
         r.add_route(method, "/app/api/" + path, endpoint(ctx, fn, roles, real_roles))
 
     add("GET", "me", me)
+    from .admin_api import register as register_admin
+
+    register_admin(add)
     own = (Role.OWNER,)
     add("GET", "as/roles", act_roles, real_roles=own)
     add("GET", "as/people", act_people, real_roles=own)
     add("POST", "as", act_set, real_roles=own)
+    add("GET", "materials", materials_list, (Role.TEACHER, Role.STUDENT, Role.ADMIN, Role.OWNER, Role.FINANCE))
+    add("POST", "materials", material_upload, (Role.TEACHER, Role.ADMIN, Role.OWNER))
+    add("GET", "materials/{id}/file", material_file)
+    add("POST", "materials/{id}/send", material_send)
+    add("POST", "materials/{id}/delete", material_delete, (Role.TEACHER, Role.ADMIN, Role.OWNER))
     add("GET", "students/{id}", student_detail, OFFICE)
     add("POST", "students/{id}/teacher", student_assign, (Role.OWNER, Role.FINANCE, Role.ADMIN))
     add("POST", "me/lang", set_lang)
@@ -1024,6 +1196,7 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     add("POST", "sales/leads/{id}/trial", sales_book_trial, sl)
     add("POST", "sales/leads/{id}/enroll", sales_enroll, sl)
     add("POST", "sales/leads/{id}/invite", sales_invite, sl)
+    add("POST", "students/{id}/trial-outcome", trial_outcome, sl + (Role.TEACHER,))
 
     ad = (Role.ADMIN, Role.OWNER)
     add("GET", "admin/enrollments/{id}", admin_enrollment, ad)

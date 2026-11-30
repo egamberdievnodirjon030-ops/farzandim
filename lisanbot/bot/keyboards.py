@@ -44,6 +44,18 @@ class LoginCb(CallbackData, prefix="plg"):
     id: int
 
 
+class MatCb(CallbackData, prefix="mat"):
+    """Materiallar. action: to (kimga yuborish; id=o'quvchi, 0=hammasi) | get (olish) | del"""
+    action: str
+    id: int = 0
+
+
+class TrialCb(CallbackData, prefix="trl"):
+    """Sinovdan keyingi qaror: yes — darslarga rozi (botga qo'shiladi), no — rozi emas."""
+    student: int
+    v: str
+
+
 class ActCb(CallbackData, prefix="act"):
     """Rahbar: boshqa rol sifatida kirish. action: roles | role | pick | off"""
     action: str
@@ -122,7 +134,8 @@ def student_menu(lang: str) -> ReplyKeyboardMarkup:
             [k("m_schedule"), k("m_payment")],
             [k("m_reschedule"), k("m_results")],
             [k("m_teacher"), k("m_help")],
-            [k("m_freeze"), k("m_lang")],
+            [k("m_materials"), k("m_freeze")],
+            [k("m_lang")],
         ] + _acting_row(),
         resize_keyboard=True,
     )
@@ -143,13 +156,14 @@ STAFF_BUTTONS = {
     "settings": "⚙️ Sozlamalar",
     "report": "📈 Hisobot",
     "roles": ROLES_BUTTON,
+    "materials": "📚 Materiallar",
 }
 
 
 def staff_menu(role: str) -> ReplyKeyboardMarkup:
     b = STAFF_BUTTONS
     layout: dict[str, list[list[str]]] = {
-        Role.TEACHER: [["today", "coins"]],
+        Role.TEACHER: [["today", "materials"], ["coins"]],
         Role.ADMIN: [["tasks", "addtask"], ["students", "today"], ["payments", "coins"]],
         Role.SALES: [["newlead", "leads"], ["payments", "tasks"], ["coins", "addtask"]],
         Role.FINANCE: [["finance", "payroll"], ["payments", "tasks"], ["students", "addtask"], ["report"]],

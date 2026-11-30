@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..bot.keyboards import AdmCb, FbCb, LessonCb, ikb, lesson_teacher_kb
+from ..bot.keyboards import AdmCb, FbCb, LessonCb, TrialCb, ikb, lesson_teacher_kb
 from ..domain import rules
 from ..domain.timeutil import fmt_local, local, local_to_utc, utcnow
 from ..i18n import t
@@ -211,13 +211,20 @@ async def _after_trial(session: AsyncSession, ctx: Ctx, les: Lesson, now: dateti
     await set_student_status(session, student, StudentStatus.TRIAL_DONE)
     deadline = first_payment_deadline(now, policy)
     sales = await session.get(User, student.sales_id) if student.sales_id else None
+    outcome_kb = ikb([[("✅ Rozi — davom etadi", TrialCb(student=student.id, v="yes").pack()),
+                       ("❌ Rozi emas", TrialCb(student=student.id, v="no").pack())]])
+    # O'qituvchi darsda o'quvchining qarorini biladi — birinchi bo'lib u belgilaydi
+    await notify(session, les.teacher, f"🎯 Sinov darsi tugadi: <b>{esc(student.full_name)}</b>.\n"
+                                       f"O'quvchi darslarda davom etishga rozimi? Rozi bo'lsa, u botga (ilovaga) "
+                                       f"qo'shiladi va sotuv menejeriga havola boradi.",
+                 markup=outcome_kb, dedup=f"trialout:{student.id}:{les.id}")
     text = (f"🎯 <b>Sinov darsi tugadi</b>: {esc(student.full_name)}\n"
             f"{policy.first_payment_discount_pct}% chegirma {fmt_local(deadline, ctx.tz)} gacha amal qiladi.\n"
-            f"Hozir to'lovga o'tkazing: /pay {student.id}")
+            f"O'quvchi rozi bo'lsa — «✅ Rozi» (botga havola chiqadi), so'ng to'lovga: /pay {student.id}")
     targets = [sales] if sales else await _role_users(session, Role.SALES)
     prefix = f"sales:{student.id}:"
     for s in targets:
-        await notify(session, s, text, dedup=f"{prefix}now")
+        await notify(session, s, text, markup=outcome_kb, dedup=f"{prefix}now")
         await notify(session, s, f"⏳ {esc(student.full_name)}: chegirma tugashiga "
                                  f"{policy.sales_discount_warning_min} daqiqa qoldi! /pay {student.id}",
                      dedup=f"{prefix}warn", send_after=deadline - timedelta(minutes=policy.sales_discount_warning_min))
@@ -472,7 +479,14 @@ async def send_reminders(session: AsyncSession, ctx: Ctx, now: datetime | None =
                                                    f"bekor ({esc(les.student.full_name)} — to'lov yo'q).",
                              dedup=f"nopay:{les.id}")
                 continue
-            if les.student.consent_at is None:
+            if les.student.consent_at is None and les.kind == "trial":
+                # Sinovda o'quvchi hali botda emas — havolani sotuv menejeri o'zi yuboradi
+                sales = await session.get(User, les.student.sales_id) if les.student.sales_id else None
+                for s in [sales] if sales else await _role_users(session, Role.SALES):
+                    await notify(session, s, f"⏰ 1 soatdan keyin sinov: <b>{esc(les.student.full_name)}</b> "
+                                             f"({fmt_local(les.starts_at, les.student.tz)}).\nDars havolasini "
+                                             f"o'quvchiga yuboring: {link}", dedup=f"trialrem:{les.id}")
+            elif les.student.consent_at is None:
                 await create_task(session, ctx, title=f"Rozilik yo'q: {les.student.full_name}",
                                   body="O'quvchi botga kirmagan / rozilik bermagan. Dars havolasi yuborilmadi.",
                                   group="A", kind="no_consent", student_id=les.student_id,

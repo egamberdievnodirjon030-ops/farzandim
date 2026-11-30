@@ -270,7 +270,8 @@ textarea.input{min-height:96px;resize:vertical}
 .tbl tr:last-child td{border-bottom:0}
 .tbl tbody tr:hover td{background:var(--surface-2)}
 .tbl .r{text-align:right}
-.kanban{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.kanban{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+@media (min-width:1560px){.kanban{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .lane{background:var(--surface-2);border-radius:var(--r-lg);padding:10px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .lane-h{display:flex;align-items:center;justify-content:space-between;padding:4px 6px}
 .lane-h .n{font-size:.78rem;font-weight:700;background:var(--surface);border-radius:99px;padding:2px 9px;color:var(--ink-2)}
@@ -360,3 +361,25 @@ textarea.input{min-height:96px;resize:vertical}
 .click{cursor:pointer}
 tr.click:hover td{background:var(--surface-2)}
 .item.click:active{opacity:.7}
+
+/* ---- dars materiallari */
+.item.mat-item{flex-wrap:wrap;align-items:flex-start}
+.mat-ic{background:var(--brand-soft);font-size:1.15rem}
+.mat-btns{flex:0 0 auto;justify-content:flex-end}
+.mat-btns .btn.sm{flex:0 0 auto}
+@media (max-width:620px){.mat-btns{flex-basis:100%;padding-left:50px;justify-content:flex-start}}
+.mat-text{white-space:pre-wrap;font-size:.86rem;margin-top:6px;color:var(--ink-2)}
+.banner > span{flex:none;display:grid}
+
+/* ---- «Yana», xodimlar, sozlamalar */
+.more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.more-tile{border:1px solid var(--line);background:var(--surface);border-radius:18px;padding:16px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;
+  font-weight:600;color:var(--ink);text-align:left;box-shadow:var(--shadow)}
+.more-tile .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand)}
+.act-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.method.danger{color:var(--bad)}
+.method.danger svg{color:var(--bad)}
+.pol-v{max-width:45%;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem}
+.card.report{line-height:1.55;font-size:.92rem}
+.card.report code{font-size:.85em}
+.item > .grow{flex:1;min-width:0}

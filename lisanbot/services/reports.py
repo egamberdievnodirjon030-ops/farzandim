@@ -146,7 +146,7 @@ async def finance_numbers(session: AsyncSession, ctx: Ctx, period: str) -> dict:
         "profit": profit, "marketing_pct": policy.marketing_pct, "system_pct": policy.system_pct,
         "students": {"active": counts.get("active", 0), "frozen": counts.get("frozen", 0),
                      "suspended": counts.get("suspended", 0),
-                     "leads": counts.get("lead", 0) + counts.get("trial_scheduled", 0) + counts.get("trial_done", 0)},
+                     "leads": sum(counts.get(x, 0) for x in StudentStatus.PIPELINE)},
         "risk": {"high": risk.get("high", 0), "medium": risk.get("medium", 0), "low": risk.get("low", 0)},
         "retention": await retention(session, ctx, period), "retention_threshold": policy.retention_threshold_pct,
         "unaudited": sum(1 for p in pays if p.audited_at is None),

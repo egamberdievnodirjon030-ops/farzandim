@@ -25,7 +25,7 @@ from lisanbot.config import Config  # noqa: E402
 from lisanbot.db import create_all, make_engine, make_sessionmaker  # noqa: E402
 from lisanbot.domain.timeutil import utcnow  # noqa: E402
 from lisanbot.main import seed  # noqa: E402
-from lisanbot.models import Course, Lesson, Outbox, Role  # noqa: E402
+from lisanbot.models import Course, Lesson, Outbox, Role, StudentStatus  # noqa: E402
 from lisanbot.services import billing, coins, lessons, payments, people, student_ops  # noqa: E402
 from lisanbot.services.core import Ctx, put_setting  # noqa: E402
 from lisanbot.services.tasks import create_task  # noqa: E402
@@ -60,6 +60,7 @@ async def demo_data(ctx: Ctx) -> None:
                                                 course_id=course.id, goal=goal, level=level, phone="+1 917 555 0101",
                                                 sales_id=mk[Role.SALES].id)
             if tg:
+                u.status = StudentStatus.AGREED  # sinovdan keyin rozi bo'lgan
                 await people.redeem_invite(s, inv.token, tg, None)
             u.consent_at = now
             return u
@@ -127,6 +128,14 @@ async def demo_data(ctx: Ctx) -> None:
         await coins.add_coin(s, ctx, mk[Role.TEACHER], -100, "late_fine", "lesson:demo9", status="confirmed", silent=True)
         await coins.add_coin(s, ctx, mk[Role.TEACHER], 250, "renewal", "pay:demo", status="confirmed", silent=True)
         await student_ops.open_or_append_ticket(s, ctx, ali, "Zoom havolasi ochilmayapti")
+        # dars materiallari
+        from lisanbot.models import Material
+
+        for title, kind, extra in [("5-dars: yo'l belgilari so'zlari", "document", {"file_name": "road-signs.pdf", "size": 845000, "tg_file_id": "PREVIEW"}),
+                                   ("Talaffuz mashqi (video)", "link", {"url": "https://youtu.be/dQw4w9WgXcQ"}),
+                                   ("Uyga vazifa", "text", {"text": "1) 20 ta yangi so'zni yodlang\n2) 3 ta gap tuzing"})]:
+            s.add(Material(author_id=mk[Role.TEACHER].id, student_id=ali.id if kind != "link" else None, title=title,
+                           kind=kind, created_at=now - timedelta(hours=len(title)), **extra))
         await s.commit()
 
 
