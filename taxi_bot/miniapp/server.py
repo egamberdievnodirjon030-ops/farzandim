@@ -45,6 +45,7 @@ class MiniAppServer:
         self.max_age = svc.settings.webapp_auth_max_age_h * 3600
         self._runner: web.AppRunner | None = None
         self._mounts: list[tuple[str, Callable[[], web.Application]]] = []
+        self._places_body: bytes | None = None
         tile_host = urlparse(svc.settings.tile_url.replace("{s}", "a")).netloc
         tile_src = f"https://{tile_host}" if tile_host else ""
         if "{s}" in svc.settings.tile_url:
@@ -331,6 +332,7 @@ class MiniAppServer:
             "low_balance": "Balansingiz yetarli emas — to'ldiring",
             "not_approved": "Arizangiz hali tasdiqlanmagan",
             "not_driver": "Avval ro'yxatdan o'ting",
+            "intercity": "Shaharlararo safardasiz — yakunlagach liniyaga chiqasiz",
         }
         return self.ok(online=True) if result == "online" else self.fail(messages.get(result, result))
 
@@ -401,6 +403,103 @@ class MiniAppServer:
                 await self.svc.toggle_home_mode(tg)
         return self.ok()
 
+    # ------------------------------------------------------------------ 🛣 shaharlararo
+    async def places(self, request: web.Request) -> web.Response:
+        """Viloyatlar, tuman va shaharlar (ochiq ma'lumot, brauzer keshlaydi)."""
+        if self._places_body is None:
+            import json
+
+            self._places_body = json.dumps(self.svc.ic_places.public(), ensure_ascii=False).encode()
+        return web.Response(
+            body=self._places_body, content_type="application/json",
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
+
+    async def ic_quote(self, request: web.Request) -> web.Response:
+        b = await self.body(request)
+        return web.json_response(
+            await self.svc.ic_quote(
+                str(b.get("from", "")), str(b.get("to", "")), int(b.get("seats") or 1), bool(b.get("whole_car"))
+            )
+        )
+
+    async def ic_p_state(self, request: web.Request) -> web.Response:
+        self.need(request, Role.PASSENGER)
+        return web.json_response(await self.svc.ic_passenger_state(request[TG_ID]))
+
+    async def ic_p_create(self, request: web.Request) -> web.Response:
+        self.need(request, Role.PASSENGER)
+        trip, error = await self.svc.ic_create(request[TG_ID], await self.body(request))
+        return self.ok(trip_id=trip.id) if trip else self.fail(error)
+
+    async def ic_p_action(self, request: web.Request) -> web.Response:
+        self.need(request, Role.PASSENGER)
+        tg, tid, action = request[TG_ID], int(request.match_info["id"]), request.match_info["action"]
+        svc = self.svc
+        b = await self.body(request) if request.can_read_body else {}
+        if action == "cancel":
+            result = await svc.ic_passenger_cancel(tg, tid)
+            return self.ok() if result == "ok" else self.fail(
+                "Yo'lga chiqilgan — endi bekor qilib bo'lmaydi" if result == "too_late" else "Safar topilmadi"
+            )
+        if action == "rate":
+            return self.ok() if await svc.ic_rate(tg, tid, int(b.get("stars", 5))) else self.fail("Baho qo'yilgan")
+        if action == "call":
+            return self.call_info(await svc.ic_request_call(tg, tid, Role.PASSENGER))
+        if action == "message":
+            ok = await svc.ic_message(tg, tid, Role.PASSENGER, str(b.get("text", "")))
+            return self.ok() if ok else self.fail("Xabar yuborilmadi — haydovchi hali tayinlanmagan")
+        raise web.HTTPNotFound()
+
+    async def ic_d_state(self, request: web.Request) -> web.Response:
+        self.need(request, Role.DRIVER)
+        return web.json_response(await self.svc.ic_driver_state(request[TG_ID], request.query.get("region")))
+
+    async def ic_d_region(self, request: web.Request) -> web.Response:
+        self.need(request, Role.DRIVER)
+        b = await self.body(request)
+        region = b.get("region") or None
+        await self.svc.ic_set_region(request[TG_ID], str(region) if region else None)
+        return self.ok(region=region)
+
+    async def ic_d_action(self, request: web.Request) -> web.Response:
+        self.need(request, Role.DRIVER)
+        tg, tid, action = request[TG_ID], int(request.match_info["id"]), request.match_info["action"]
+        svc = self.svc
+        b = await self.body(request) if request.can_read_body else {}
+        if action == "accept":
+            result = await svc.ic_accept(tg, tid)
+            messages = {
+                "taken": "So'rov allaqachon boshqa haydovchiga o'tdi",
+                "full": "Mashinangizda bo'sh o'rin yetmaydi",
+                "direction": "Qabul qilingan safarlaringiz boshqa yo'nalishda",
+                "time": "Jo'nash vaqtlari bir-biridan 3 soatdan ko'p farq qiladi",
+                "low_balance": "Balansingiz yetarli emas — to'ldiring",
+                "not_driver": "Hisobingiz faol emas",
+                "own": "O'z so'rovingizni qabul qila olmaysiz",
+            }
+            return self.ok() if result == "ok" else self.fail(messages.get(result, "Qabul qilib bo'lmadi"))
+        if action == "cancel":
+            result = await svc.ic_driver_cancel(tg, tid)
+            return self.ok() if result == "ok" else self.fail(
+                "Yo'lga chiqilgan — endi voz kechib bo'lmaydi" if result == "too_late" else "Holat o'zgargan"
+            )
+        if action == "start":
+            result = await svc.ic_start(tg, tid)
+            return self.ok() if result == "ok" else self.fail(
+                "Avval shahar ichidagi safarni yakunlang" if result == "busy_city" else "Holat o'zgargan"
+            )
+        if action == "finish":
+            result = await svc.ic_finish(tg, tid)
+            message = await svc.ic_finish_message(tg, tid, result)
+            return self.ok(message=message) if result == "ok" else self.fail(message)
+        if action == "call":
+            return self.call_info(await svc.ic_request_call(tg, tid, Role.DRIVER))
+        if action == "message":
+            ok = await svc.ic_message(tg, tid, Role.DRIVER, str(b.get("text", "")))
+            return self.ok() if ok else self.fail("Xabar yuborilmadi")
+        raise web.HTTPNotFound()
+
     # ------------------------------------------------------------------ ilova
     def mount(self, prefix: str, factory: Callable[[], web.Application]) -> None:
         """Boshqa ilovani shu manzil ostiga ulash (masalan admin panel → /admin/, bitta tunnel orqali)."""
@@ -431,6 +530,14 @@ class MiniAppServer:
                 web.post(r"/api/p/places/{id:\d+}/delete", self.p_place_delete),
                 web.post("/api/p/location", self.p_location),
                 web.post("/api/p/{action}", self.p_action),
+                web.get("/places.json", self.places),
+                web.post("/api/ic/quote", self.ic_quote),
+                web.get("/api/ic/p/state", self.ic_p_state),
+                web.post("/api/ic/p/create", self.ic_p_create),
+                web.post(r"/api/ic/p/{id:\d+}/{action}", self.ic_p_action),
+                web.get("/api/ic/d/state", self.ic_d_state),
+                web.post("/api/ic/d/region", self.ic_d_region),
+                web.post(r"/api/ic/d/{id:\d+}/{action}", self.ic_d_action),
                 web.get("/api/d/state", self.d_state),
                 web.post("/api/d/register", self.d_register),
                 web.post("/api/d/online", self.d_online),

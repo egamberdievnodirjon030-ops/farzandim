@@ -253,6 +253,16 @@ class AdminPanel:
             return web.json_response({"error": "Haydovchi topilmadi"}, status=404)
         return web.json_response({"ok": True, "balance": d.balance, "status": d.status})
 
+    async def api_intercity(self, request: web.Request) -> web.Response:
+        scope = request.query.get("scope", "active")
+        return web.json_response(await self.svc.admin_intercity(scope, _int(request.query.get("limit"), 200)))
+
+    async def api_intercity_cancel(self, request: web.Request) -> web.Response:
+        ok = await self.svc.admin_ic_cancel(_int(request.match_info["id"], 0))
+        if not ok:
+            return web.json_response({"error": "Safar faol emas yoki topilmadi"}, status=409)
+        return web.json_response({"ok": True})
+
     async def api_order_cancel(self, request: web.Request) -> web.Response:
         ok = await self.svc.admin_cancel_order(_int(request.match_info["id"], 0), by="web-panel")
         if not ok:
@@ -288,6 +298,8 @@ class AdminPanel:
                 web.get("/api/transactions", self.api_transactions),
                 web.post(r"/api/drivers/{id:\d+}/{action}", self.api_driver_action),
                 web.post(r"/api/orders/{id:\d+}/cancel", self.api_order_cancel),
+                web.get("/api/intercity", self.api_intercity),
+                web.post(r"/api/intercity/{id:\d+}/cancel", self.api_intercity_cancel),
                 web.post(r"/api/passengers/{id:\d+}/{action}", self.api_passenger_action),
                 web.static("/static", STATIC),
             ]

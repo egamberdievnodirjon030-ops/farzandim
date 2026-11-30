@@ -22,9 +22,12 @@ from ..config import Settings
 from ..db import Database
 from ..db.models import (
     DRIVER_ACTIVE_STATUSES,
+    IC_DRIVER_ACTIVE,
     Driver,
     DriverStatus,
     FavoriteDriver,
+    IntercityStatus,
+    IntercityTrip,
     OfferStatus,
     Order,
     OrderOffer,
@@ -41,6 +44,7 @@ from .dispatch import DispatchEngine
 from .features import FeaturesMixin
 from .geo import Point, bearing_deg, bounding_box, format_distance, haversine_m
 from .geocoding import Geocoder
+from .intercity import IntercityMixin
 from .matching import Candidate, bayesian_rating, home_gain
 from .miniapp import MiniAppMixin
 from .pricing import Tariff
@@ -81,7 +85,7 @@ def _upd(model):
     return update(model).execution_options(synchronize_session=False)
 
 
-class TaxiService(FeaturesMixin, AdminMixin, MiniAppMixin):
+class TaxiService(FeaturesMixin, AdminMixin, MiniAppMixin, IntercityMixin):
     def __init__(
         self,
         settings: Settings,
@@ -609,7 +613,12 @@ class TaxiService(FeaturesMixin, AdminMixin, MiniAppMixin):
             d.loc_updated_at = now
             d.loc_valid_until = valid_until
             d.loc_reminded = False
-            if not d.is_online:
+            ic_busy = not d.is_online and await s.scalar(  # 🛣 shaharlararo yo'lda — liniyaga avtomatik chiqmaydi
+                select(func.count(IntercityTrip.id)).where(
+                    IntercityTrip.driver_id == d.id, IntercityTrip.status == IntercityStatus.IN_PROGRESS
+                )
+            )
+            if not d.is_online and not ic_busy:
                 if d.balance >= s_.min_driver_balance:
                     d.is_online = True
                     result.went_online = True
@@ -622,13 +631,15 @@ class TaxiService(FeaturesMixin, AdminMixin, MiniAppMixin):
         return result
 
     async def driver_go_online(self, tg_id: int) -> str:
-        """Natija: online | need_location | low_balance | not_approved | not_driver."""
+        """Natija: online | need_location | low_balance | not_approved | not_driver | intercity."""
         async with self.db.session() as s:
             d = await s.scalar(select(Driver).where(Driver.tg_id == tg_id))
             if d is None:
                 return "not_driver"
             if d.status != DriverStatus.APPROVED:
                 return "not_approved"
+            if await self.ic_driver_busy(d.id):  # shaharlararo yo'lda — shahar buyurtmalari kelmaydi
+                return "intercity"
             if d.balance < self.settings.min_driver_balance:
                 return "low_balance"
             fresh = self._driver_location_fresh(d) and (
@@ -1559,36 +1570,36 @@ class TaxiService(FeaturesMixin, AdminMixin, MiniAppMixin):
             )
         )
 
+    async def used_call_codes(self, s) -> set[str]:
+        """Faol safarlardagi (shahar ichi va shaharlararo) aloqa kodlari — yangi kod ular bilan takrorlanmaydi."""
+        used: set[str] = set()
+        for column, status, active in (
+            (Order.call_code_p, Order.status, DRIVER_ACTIVE_STATUSES),
+            (Order.call_code_d, Order.status, DRIVER_ACTIVE_STATUSES),
+            (IntercityTrip.call_code_p, IntercityTrip.status, IC_DRIVER_ACTIVE),
+            (IntercityTrip.call_code_d, IntercityTrip.status, IC_DRIVER_ACTIVE),
+        ):
+            used |= set((await s.scalars(select(column).where(status.in_(active), column.is_not(None)))).all())
+        return used
+
+    @staticmethod
+    def new_call_codes(used: set[str]) -> tuple[str, str]:
+        digits = 4 if len(used) < 2000 else 6
+        codes: list[str] = []
+        while len(codes) < 2:
+            code = "".join(secrets.choice("0123456789") for _ in range(digits))
+            if code[0] != "0" and code not in used and code not in codes:
+                codes.append(code)
+        return codes[0], codes[1]
+
     async def _call_codes(self, order_id: int) -> tuple[str, str]:
-        """Buyurtmaning aloqa kodlari (yo'lovchiniki, haydovchiniki) — faol buyurtmalar orasida takrorlanmaydi."""
+        """Buyurtmaning aloqa kodlari (yo'lovchiniki, haydovchiniki) — faol safarlar orasida takrorlanmaydi."""
         order = await self.get_order(order_id)
         assert order is not None
         if order.call_code_p and order.call_code_d:
             return order.call_code_p, order.call_code_d
         async with self.db.session() as s:
-            used = set(
-                (
-                    await s.scalars(
-                        select(Order.call_code_p).where(
-                            Order.status.in_(DRIVER_ACTIVE_STATUSES), Order.call_code_p.is_not(None)
-                        )
-                    )
-                ).all()
-            ) | set(
-                (
-                    await s.scalars(
-                        select(Order.call_code_d).where(
-                            Order.status.in_(DRIVER_ACTIVE_STATUSES), Order.call_code_d.is_not(None)
-                        )
-                    )
-                ).all()
-            )
-            digits = 4 if len(used) < 2000 else 6
-            codes: list[str] = []
-            while len(codes) < 2:
-                code = "".join(secrets.choice("0123456789") for _ in range(digits))
-                if code[0] != "0" and code not in used and code not in codes:
-                    codes.append(code)
+            codes = self.new_call_codes(await self.used_call_codes(s))
             res = await s.execute(
                 _upd(Order)
                 .where(Order.id == order_id, Order.call_code_p.is_(None))
@@ -1597,7 +1608,7 @@ class TaxiService(FeaturesMixin, AdminMixin, MiniAppMixin):
         if res.rowcount != 1:  # parallel so'rov allaqachon yaratgan
             order = await self.get_order(order_id)
             return order.call_code_p, order.call_code_d  # type: ignore[union-attr,return-value]
-        return codes[0], codes[1]
+        return codes
 
     async def pbx_route(self, code: str | None = None, caller: str | None = None) -> dict | None:
         """ATS uchun (odamga ko'rsatilmaydi): kompaniya raqamiga qo'ng'iroq qilgan kishini kim bilan ulash kerak.
@@ -1618,6 +1629,10 @@ class TaxiService(FeaturesMixin, AdminMixin, MiniAppMixin):
                         select(Order).where(Order.status.in_(DRIVER_ACTIVE_STATUSES), Order.call_code_d == code)
                     )
                     to_driver = False
+                if order is None:  # kod shaharlararo safarniki bo'lishi mumkin — raqam bo'yicha qidirishdan oldin
+                    found = await self.ic_pbx_route(s, code, None)
+                    if found:
+                        return found
             if order is None and caller_n:
                 p = await s.scalar(select(Passenger).where(Passenger.phone == caller_n))
                 if p is not None:
@@ -1640,7 +1655,7 @@ class TaxiService(FeaturesMixin, AdminMixin, MiniAppMixin):
                         order = await s.get(Order, d.current_order_id)
                         to_driver = False
             if order is None or order.status not in DRIVER_ACTIVE_STATUSES or order.driver_id is None:
-                return None
+                return await self.ic_pbx_route(s, code, caller_n)  # 🛣 shaharlararo safar kodi bo'lishi mumkin
             driver = await s.get(Driver, order.driver_id)
             passenger = await s.get(Passenger, order.passenger_id)
         target = driver.phone if to_driver else (order.rider_phone or passenger.phone)  # type: ignore[union-attr]
@@ -1676,7 +1691,7 @@ class TaxiService(FeaturesMixin, AdminMixin, MiniAppMixin):
     async def relay_text(self, role: Role, tg_id: int, text: str) -> bool:
         pair = await self.relay_from(role, tg_id)
         if pair is None:
-            return False
+            return await self.ic_relay_text(role, tg_id, text)
         order, passenger, driver = pair
         if role == Role.DRIVER:
             target_role, target, prefix = Role.PASSENGER, passenger.tg_id, "🚕 Haydovchi"
@@ -1893,7 +1908,9 @@ class TaxiService(FeaturesMixin, AdminMixin, MiniAppMixin):
                 View.plain("🔴 Joylashuv uzoq vaqt yangilanmagani uchun liniyadan chiqdingiz.", self.views.driver_menu(False)),
                 silent=True,
             )
-        # 3) Qidiruv vazifasi yo'qolgan buyurtmalar (xavfsizlik uchun)
+        # 3) 🛣 Shaharlararo: eskirgan so'rovlar
+        await self.ic_maintenance()
+        # 4) Qidiruv vazifasi yo'qolgan buyurtmalar (xavfsizlik uchun)
         async with self.db.session() as s:
             ids = (await s.scalars(select(Order.id).where(Order.status == OrderStatus.SEARCHING))).all()
         for oid in ids:

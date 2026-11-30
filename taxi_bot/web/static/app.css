@@ -294,7 +294,11 @@ dialog input:focus { outline: 2px solid var(--primary); }
     gap: 0; border-top: 1px solid rgba(255, 255, 255, .08); }
   .brand, .side-foot { display: none; }
   .nav { flex-direction: row; width: 100%; justify-content: space-around; gap: 2px; }
-  .nav a { flex-direction: column; gap: 3px; padding: 6px 4px; font-size: 10.5px; flex: 1; text-align: center; }
+  .nav a { flex-direction: column; gap: 3px; padding: 6px 2px; font-size: 10px; flex: 1; min-width: 0; text-align: center; }
+  /* telefonda 5 ta asosiy bo'lim; Xarita va Yo'lovchilar — bosh sahifadagi kartalar orqali */
+  .nav a[data-page="passengers"], .nav a[data-page="map"] { display: none; }
+  .nav a[data-short] span { font-size: 0; }
+  .nav a[data-short] span::after { content: attr(data-short); font-size: 10px; }
   .nav a span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .nav .badge, .nav .count { position: absolute; top: 2px; right: calc(50% - 22px); margin: 0; padding: 1px 5px; }
   .main { padding: 14px 14px calc(86px + env(safe-area-inset-bottom)); }

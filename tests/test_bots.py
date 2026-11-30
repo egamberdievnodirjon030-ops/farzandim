@@ -471,3 +471,23 @@ async def test_competitive_features_end_to_end(harness, center):
     # Maxfiylik: boshqa odamning raqami ham haydovchiga ko'rinmaydi
     to_driver = h.session.dump(dbot.id, DRIVER.id)
     assert "934445566" not in to_driver and PASSENGER_PHONE[1:] not in to_driver
+
+
+async def test_intercity_is_a_separate_menu_item_in_both_bots(harness, center):
+    """🛣 Shaharlararo — menyuda alohida: bot qisqa ma'lumot va ilovani (shaharlararo ekrani) ochish tugmasini beradi."""
+    h = await harness()
+    pbot, dbot = h.pbot, h.dbot
+    h.svc.webapp_url = "https://app.example"
+    await h.send(pbot, PASSENGER, text="/start")
+    await h.send(pbot, PASSENGER, contact=Contact(phone_number=PASSENGER_PHONE, first_name="J", user_id=PASSENGER.id))
+    menu = h.session.calls(pbot.id, "SendMessage")[-1].reply_markup
+    assert any(b.text == "🛣 Shaharlararo" for row in menu.keyboard for b in row)
+    await h.send(pbot, PASSENGER, text="🛣 Shaharlararo")
+    card = h.session.calls(pbot.id, "SendMessage")[-1]
+    assert "Shaharlararo taksi" in card.text and "12 viloyat" in card.text
+    assert card.reply_markup.inline_keyboard[0][0].web_app.url.endswith("?app=passenger&view=intercity")
+
+    await register_and_approve_driver(h, offset(*center, 300, 200))
+    await h.send(dbot, DRIVER, text="/intercity")
+    dcard = h.session.calls(dbot.id, "SendMessage")[-1]
+    assert "Ochiq so'rovlar" in dcard.text and "view=intercity" in dcard.reply_markup.inline_keyboard[0][0].web_app.url

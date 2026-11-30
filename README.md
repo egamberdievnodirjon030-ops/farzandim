@@ -108,6 +108,47 @@ ilova doim shu rejimda ochiladi — ilovada rolni almashtirish yo'q. (Admin yoki
 * Xarita tayllari va manzil qidiruvi — OpenStreetMap (bepul, adolatli foydalanish cheklovi bilan). Yuklama oshsa
   `TILE_URL` ga tijoriy provayder (masalan MapTiler) va o'z Nominatim/Photon serveringizni ulang.
 
+## 🛣 Shaharlararo (city to city) — 12 viloyat, barcha tuman va shaharlar
+
+![Shaharlararo](skrinshotlar/shaharlararo_umumiy.png)
+
+Yandex Go'dagi «Shaharlararo» kabi — **alohida xizmat**: botda **«🛣 Shaharlararo»** menyu tugmasi (va `/intercity`),
+ilovada esa **«🚕 Shahar ichida | 🛣 Shaharlararo»** tablari. Yo'nalishlar: **12 viloyat, Qoraqalpog'iston
+Respublikasi va Toshkent shahri** — jami **210 ta tuman va shahar** (`taxi_bot/data/uz_places.json`).
+
+**Yo'lovchi:**
+1. **Qayerdan → Qayerga**: viloyat → tuman yoki shahar (qidiruv ham bor: «qo'qon», «Qoʻqon», «Ibrat» — tuman
+   markazi nomi bilan ham topadi). «Qayerdan» telefon joylashuvi bo'yicha o'zi tanlanadi.
+2. **Qachon**: ⚡ Hozir / Bugun / Ertaga / Indinga / 📅 kun (14 kungacha oldindan) + soat.
+3. **Necha kishi** (1–4) yoki **🚗 Butun mashina** (oila, yuk — boshqa yo'lovchi olinmaydi).
+4. Mo'ljal («Avtovokzal oldi»), aniq manzil va izoh (ixtiyoriy; telefon raqamlar avtomatik yashiriladi).
+5. **Narx** tuman markazlari orasidagi **yo'l** bo'yicha taklif qilinadi (`INTERCITY_SEAT_PER_KM=400`,
+   `INTERCITY_CAR_PER_KM=1400`; masalan ~330 km: bir o'rin ~132 000, butun mashina ~462 000 so'm). Yo'lovchi uni **− / +** bilan o'zgartira oladi
+   (tavsiyaning 80%–300%) — oshirsa haydovchi tezroq topiladi.
+6. «Safarlarim»: holat, haydovchi mashinasi va davlat raqami, **📞 Aloqa** (kompaniya raqami + kod),
+   **💬 Xabar** (bot orqali), bekor qilish (yo'lga chiqquncha). Bir vaqtda 3 tagacha safar (masalan borish va qaytish).
+
+**Haydovchi** (ilovada «🛣 Shaharlararo» tabi):
+* **So'rovlar** ro'yxati jo'nash vaqti bo'yicha, **hudud filtri** bilan; aniq olish nuqtasi faqat qabul qilgandan keyin
+  ochiladi.
+* **🔔 Xabarlar**: hududni tanlasa — shu hududdan yoki shu hududga yangi so'rov chiqishi bilan botga xabar keladi.
+* **Bir yo'nalishda bir nechta yo'lovchi**: bir xil viloyatlar orasida, jo'nash vaqti 3 soat ichida — mashinadagi
+  o'rinlar (`INTERCITY_SEATS=4`) to'lguncha. Butun mashina so'rovi boshqasi bilan birlashtirilmaydi.
+* **🚀 Yo'lga chiqdik** — navigator manzilgacha o'zi ochiladi, safar davomida **shahar buyurtmalari kelmaydi**.
+* **🏁 Yetib keldik** — faqat manzil hududida (tuman/shahar markazidan `INTERCITY_FINISH_RADIUS_KM=25` km ichida).
+  Yakunda xizmat haqi (`COMMISSION_PERCENT`, alohida — `INTERCITY_COMMISSION_PERCENT`) balansdan yechiladi.
+* Yo'lga chiqqunga qadar voz kechsa — so'rov boshqa haydovchilarga qaytadi va yo'lovchiga xabar boriladi.
+* Jo'nash vaqtidan 1 soat o'tib ham haydovchi topilmagan so'rov yopiladi (yo'lovchiga xabar).
+
+**Admin panel → «Shaharlararo»**: barcha safarlar (yo'nalish, vaqt, raqamlar, aloqa kodlari), bekor qilish;
+**Moliya**da shaharlararo safarlar va komissiya ham hisoblanadi.
+
+**Ma'lumot manbasi (halol):** tuman va shaharlar ro'yxati rasmiy ma'muriy bo'linish bo'yicha tuzilgan va ochiq
+ro'yxat bilan solishtirilgan. Markaz koordinatalari: 152 tasi **GeoNames** (geonames.org, CC BY 4.0) dan, qolgan
+58 tasi (jumladan Toshkent shahri tumanlari) taxminiy — bir necha km aniqlikda — va viloyat chegarasi ichida ekani
+tekshirilgan. Narx shu markazlar orasidagi yo'l bo'yicha hisoblanadi; kerak bo'lsa `uz_places.json` dagi koordinatani
+to'g'rilashingiz mumkin.
+
 ## ✨ Asosiy imkoniyatlar
 
 | | |
@@ -120,6 +161,7 @@ ilova doim shu rejimda ochiladi — ilovada rolni almashtirish yo'q. (Admin yoki
 | 🗺 **Jonli xarita** | Yo'lovchi mashina yaqinlashishini Telegram jonli xaritasida kuzatadi |
 | 🧮 **Taksometr** | Manzil ko'rsatilmasa, narx haydovchining jonli joylashuvi bo'yicha bosib o'tilgan yo'ldan hisoblanadi (GPS shovqini va sakrashlar filtrlanadi) |
 | 💬 **Anonim chat** | Safar davomida yozilgan matn/ovozli xabarlar ikkinchi tomonga muallifi ko'rinmasdan yetkaziladi |
+| 🛣 **Shaharlararo** | 12 viloyat, Qoraqalpog'iston va Toshkent — 210 ta tuman/shahar orasida oldindan buyurtma: o'rin yoki butun mashina, narxni yo'lovchi o'zgartira oladi, haydovchi bir yo'nalishda bir nechta yo'lovchini oladi |
 
 ---
 
@@ -416,7 +458,8 @@ pytest -q
 # PostgreSQL'da tekshirish (servis testlari):
 TEST_DATABASE_URL=postgresql+asyncpg://taxi:taxi@localhost:5432/taxi pytest -q tests/test_flow.py tests/test_features.py tests/test_review_fixes.py
 ```
-93 ta test: geolokatsiya, tarif, to'lqinlar va reyting ustuvorligi, bir vaqtda qabul qilish poygasi, taksometr,
+103 ta test: shaharlararo (hududlar ma'lumoti, narx, to'liq oqim, o'rinlarni birlashtirish, bekor qilish qoidalari, bot menyusi),
+geolokatsiya, tarif, to'lqinlar va reyting ustuvorligi, bir vaqtda qabul qilish poygasi, taksometr,
 avtomatik yakunlash, qayta qidiruv, to'lovlar idempotentligi, sevimli haydovchi, "Uyga" rejimi, saqlangan
 manzillar, ikki marta bosishdan himoya, kontaktlarni yashirish, eski bazani yangilash va **ikkala botning to'liq
 end-to-end sinovi**
@@ -430,10 +473,13 @@ taxi_bot/
 ├── miniapp/               # Telegram ilovasi: server (initData tekshiruvi, API) + static (xarita UI)
 ├── web/                   # admin web-panel (localhost:8080)
 ├── config.py              # .env sozlamalari
-├── db/models.py           # Passenger, Driver, Order, OrderOffer, Transaction
+├── data/uz_places.json    # 12 viloyat + QR + Toshkent: 210 ta tuman va shahar, markaz koordinatalari
+├── db/models.py           # Passenger, Driver, Order, OrderOffer, Transaction, IntercityTrip
 ├── services/
 │   ├── taxi.py            # biznes-logika: buyurtma holatlari, komissiya, aloqa, chat
 │   ├── features.py        # saqlangan manzillar, sevimli haydovchilar, "Uyga" rejimi
+│   ├── intercity.py       # 🛣 shaharlararo: narx, so'rovlar, o'rinlar, aloqa, xabarlar
+│   ├── places.py          # hududlar ma'lumoti va qidiruv
 │   ├── privacy.py         # chat va izohdagi telefon raqam / username'larni yashirish
 │   ├── dispatch.py        # to'lqinli qidiruv dvigateli
 │   ├── matching.py        # nomzodlarni saralash (masofa, reyting)

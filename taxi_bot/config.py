@@ -101,6 +101,21 @@ class Settings(BaseSettings):
     rating_prior: float = 4.7  # yangi haydovchi reytingi (ustuvorlik chegarasidan biroz past)
     rating_prior_weight: int = 5
 
+    # --- 🛣 Shaharlararo (viloyatlar, tumanlar va shaharlar orasida) --------
+    intercity_enabled: bool = True
+    intercity_seat_per_km: int = 400  # bir o'rin narxi, so'm/km (tuman markazlari orasidagi yo'l bo'yicha)
+    intercity_car_per_km: int = 1400  # butun mashina (o'zi yoki yuk bilan), so'm/km
+    intercity_min_seat: int = 20000
+    intercity_min_car: int = 60000
+    intercity_price_round: int = 1000
+    intercity_seats: int = 4  # mashinadagi yo'lovchi o'rinlari (bir yo'nalishdagi so'rovlar birlashtiriladi)
+    intercity_commission_percent: float | None = None  # bo'sh bo'lsa — COMMISSION_PERCENT
+    # Haydovchi safarni manzil (tuman/shahar markazi) atrofida shu masofada yakunlay oladi
+    intercity_finish_radius_km: float = 25.0
+    intercity_road_factor: float = 1.25  # marshrut serveri ishlamasa: to'g'ri chiziq * koeffitsient
+    intercity_max_days: int = 14  # necha kun oldindan buyurtma berish mumkin
+    intercity_alert_limit: int = 100  # yangi so'rov haqida xabar oladigan haydovchilar soni (ko'pi bilan)
+
     # --- Aloqa (kompaniya raqami orqali) -----------------------------------
     # masked — «📞 Aloqa»da faqat kompaniya raqami + buyurtma kodi; ATS /pbx/route orqali ulaydi (standart)
     # operator — masked + dispetcherga xabar (raqamsiz); zadarma/webhook — tizimning o'zi qo'ng'iroq qilib ulaydi

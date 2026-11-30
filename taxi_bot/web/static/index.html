@@ -25,6 +25,7 @@
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-coins" viewBox="0 0 24 24"><path d="M8 14a6 6 0 1 0 0-12 6 6 0 0 0 0 12M18.1 10.4A6 6 0 1 1 10.3 18M7 6h1v4M16.7 13.9l.7.7-2.8 2.8"/></symbol>
+  <symbol id="i-road" viewBox="0 0 24 24"><path d="M4 21 9 3M20 21 15 3M12 5v2.5M12 11v2.5M12 17v3"/></symbol>
   <symbol id="i-route" viewBox="0 0 24 24"><path d="M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6M9 18h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/></symbol>
 </svg>
 
@@ -33,9 +34,10 @@
   <aside class="sidebar">
     <div class="brand"><span class="logo" aria-hidden="true">🚕</span><div><b>{{COMPANY}}</b><span>Boshqaruv paneli</span></div></div>
     <nav class="nav" id="nav" aria-label="Bo'limlar">
-      <a href="#dashboard" data-page="dashboard"><svg><use href="#i-home"/></svg><span>Bosh sahifa</span></a>
+      <a href="#dashboard" data-page="dashboard" data-short><svg><use href="#i-home"/></svg><span data-short="Asosiy">Bosh sahifa</span></a>
       <a href="#map" data-page="map"><svg><use href="#i-map"/></svg><span>Xarita</span></a>
       <a href="#orders" data-page="orders"><svg><use href="#i-list"/></svg><span>Buyurtmalar</span><em class="count" id="nav-orders" hidden></em></a>
+      <a href="#intercity" data-page="intercity"><svg><use href="#i-road"/></svg><span>Shaharlararo</span><em class="count" id="nav-ic" hidden></em></a>
       <a href="#drivers" data-page="drivers"><svg><use href="#i-car"/></svg><span>Haydovchilar</span><em class="badge" id="nav-pending" hidden></em></a>
       <a href="#passengers" data-page="passengers"><svg><use href="#i-users"/></svg><span>Yo'lovchilar</span></a>
       <a href="#finance" data-page="finance"><svg><use href="#i-wallet"/></svg><span>Moliya</span></a>
@@ -120,6 +122,17 @@
         <label class="search"><svg><use href="#i-search"/></svg><input type="search" id="orders-q" placeholder="#raqam, telefon, davlat raqami, kod…"></label>
       </div>
       <div class="card flush"><table class="table" id="orders-table"></table></div>
+    </section>
+
+    <!-- ================= SHAHARLARARO ================= -->
+    <section class="page" id="page-intercity">
+      <div class="toolbar">
+        <div class="seg" id="ic-scope" role="tablist">
+          <button data-v="active" class="on">Faol</button><button data-v="all">Hammasi</button>
+        </div>
+        <label class="search"><svg><use href="#i-search"/></svg><input type="search" id="ic-q" placeholder="#raqam, yo'nalish, telefon, davlat raqami, kod…"></label>
+      </div>
+      <div class="card flush"><table class="table" id="ic-table"></table></div>
     </section>
 
     <!-- ================= HAYDOVCHILAR ================= -->

@@ -121,6 +121,8 @@ class Driver(Base):
     home_mode: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     home_lat: Mapped[float | None] = mapped_column(Float)
     home_lon: Mapped[float | None] = mapped_column(Float)
+    # 🛣 Shaharlararo: shu hududdan / shu hududga yangi so'rovlar haqida xabar (None — xabar kelmaydi)
+    ic_region: Mapped[str | None] = mapped_column(String(24))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
@@ -191,6 +193,63 @@ class Order(Base):
     @property
     def has_destination(self) -> bool:
         return self.dest_lat is not None and self.dest_lon is not None
+
+
+class IntercityStatus(StrEnum):
+    OPEN = "open"  # haydovchi kutilmoqda (so'rovlar ro'yxatida)
+    ACCEPTED = "accepted"  # haydovchi qabul qildi, jo'nash kutilmoqda
+    IN_PROGRESS = "in_progress"  # yo'lovchi mashinada, yo'lda
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+    EXPIRED = "expired"  # jo'nash vaqti o'tdi, haydovchi topilmadi
+
+
+IC_ACTIVE = (IntercityStatus.OPEN, IntercityStatus.ACCEPTED, IntercityStatus.IN_PROGRESS)
+IC_DRIVER_ACTIVE = (IntercityStatus.ACCEPTED, IntercityStatus.IN_PROGRESS)
+
+
+class IntercityTrip(Base):
+    """🛣 Shaharlararo safar: viloyat/tuman → viloyat/tuman, oldindan belgilangan vaqtda, o'rin yoki butun mashina."""
+
+    __tablename__ = "intercity_trips"
+    __table_args__ = (Index("ix_ic_status_depart", "status", "depart_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    passenger_id: Mapped[int] = mapped_column(ForeignKey("passengers.id"), index=True)
+    driver_id: Mapped[int | None] = mapped_column(ForeignKey("drivers.id"), index=True)
+    status: Mapped[str] = mapped_column(String(16), default=IntercityStatus.OPEN, index=True)
+
+    # Yo'nalish: data/uz_places.json dagi joy kodlari (masalan "andijon/asaka") va hududlar
+    from_place: Mapped[str] = mapped_column(String(48))
+    to_place: Mapped[str] = mapped_column(String(48))
+    from_region: Mapped[str] = mapped_column(String(24), index=True)
+    to_region: Mapped[str] = mapped_column(String(24), index=True)
+    pickup_lat: Mapped[float | None] = mapped_column(Float)  # aniq olish nuqtasi (ixtiyoriy)
+    pickup_lon: Mapped[float | None] = mapped_column(Float)
+    pickup_text: Mapped[str | None] = mapped_column(String(160))  # «Qayerdan olib ketish» (mo'ljal)
+    dest_text: Mapped[str | None] = mapped_column(String(160))  # «Qayerga» aniq manzil (mo'ljal)
+
+    depart_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    seats: Mapped[int] = mapped_column(Integer, default=1)
+    whole_car: Mapped[bool] = mapped_column(Boolean, default=False)
+    price: Mapped[int] = mapped_column(Integer)  # yo'lovchi to'laydigan jami narx
+    suggested_price: Mapped[int | None] = mapped_column(Integer)
+    distance_m: Mapped[int | None] = mapped_column(Integer)
+    duration_s: Mapped[int | None] = mapped_column(Integer)
+    comment: Mapped[str | None] = mapped_column(Text)
+
+    commission: Mapped[int | None] = mapped_column(Integer)
+    rating: Mapped[int | None] = mapped_column(Integer)
+    cancelled_by: Mapped[str | None] = mapped_column(String(16))
+    cancel_reason: Mapped[str | None] = mapped_column(String(64))
+    call_code_p: Mapped[str | None] = mapped_column(String(8), index=True)
+    call_code_d: Mapped[str | None] = mapped_column(String(8), index=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class OrderOffer(Base):

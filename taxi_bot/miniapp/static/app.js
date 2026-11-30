@@ -8,11 +8,12 @@ const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
 const num = (n) => Math.round(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const VIEW = new URLSearchParams(location.search).get("view"); // ?view=intercity — botdagi «🛣 Shaharlararo»
 const S = {
   app: null, config: null, map: null, layers: {}, car: null, me: null,
   pickup: null, dest: null, quote: null, mode: "boot", order: null, offerIdx: 0,
   pollBusy: false, route: null, routeBusy: false, pinHandler: null, location: null, pins: {}, userMovedAt: 0,
-  driver: null, online: false, live: true, liveBusy: false, paxMarker: null,
+  driver: null, online: false, live: true, liveBusy: false, paxMarker: null, dtab: "city",
 };
 
 // ====================================================================== Telegram
@@ -689,6 +690,7 @@ async function passengerStart() {
   updateMe(S.location);
   S.pickup = { lat: start.lat, lon: start.lon, accuracy: S.location ? S.location.accuracy : null, title: null };
   if (state.order || state.rate_order) renderPassengerOrder(state);
+  else if (VIEW === "intercity" && icEnabled()) { enterHome(); enterIntercity(); }
   else enterHome();
   setInterval(passengerPoll, 2500);
 }
@@ -781,11 +783,12 @@ function placeChips() {
 
 function renderHome() {
   const p = S.pickup || {};
-  sheet(`
+  sheet(`${icEnabled() ? serviceTabs("city") : ""}
     ${routeCard(p.title, null, { interactive: true, toHint: "Narx darhol va qat'iy" })}
     <button class="link-row" id="dest-text"><span class="lr-ico">✍️</span><span class="txt"><span class="t1">Manzil nomini yozish</span>
       <span class="t2">Xaritasiz — narx safar oxirida taksometr bo'yicha (km)</span></span><span class="chev">›</span></button>
     <div class="chips" id="chips">${placeChips()}</div>`);
+  bindServiceTabs();
   on("dest-field", openSearch);
   on("dest-text", writeDest);
   on("pickup-field", () => toast("Xaritani surib olish joyini aniqlang"));
@@ -827,6 +830,7 @@ function resultRow(r, icon) {
 }
 function initSearch() {
   $("#search-input").addEventListener("input", (e) => {
+    if (S.mode === "icpick") return; // 🛣 viloyat/tuman tanlash — intercity.js
     clearTimeout(searchTimer);
     const q = e.target.value.trim();
     searchTimer = setTimeout(async () => {
@@ -838,6 +842,7 @@ function initSearch() {
     }, 380);
   });
   $("#search-results").addEventListener("click", (e) => {
+    if (S.mode === "icpick") return;
     const b = e.target.closest("button.result");
     if (!b) return;
     haptic();
@@ -978,6 +983,7 @@ async function placeOrder(dest = null) {
 // ---------- buyurtma holatlari
 function renderPassengerOrder(state) {
   Back.hide();
+  icMode(false);
   if (!state.order && state.rate_order) return renderRate(state.rate_order);
   const o = state.order;
   const first = !S.order || S.order.id !== o.id || S.order.status !== o.status;
@@ -1195,6 +1201,7 @@ function renderPhoneShare(app) {
 
 // ====================================================================== HAYDOVCHI
 async function driverStart() {
+  if (VIEW === "intercity" && icEnabled()) { S.dtab = "ic"; await icLoad().catch(() => {}); }
   S.location = await locate();
   if (S.location) { S.map.setView([S.location.lat, S.location.lon], 16, { animate: false }); updateMe(S.location); }
   else toast("Joylashuvga ruxsat bering — buyurtmalar joylashuv bo'yicha keladi", true);
@@ -1208,6 +1215,11 @@ async function driverRefresh() {
   try {
     const st = await api("/api/d/state");
     S.dstate = st;
+    // 🛣 shaharlararo: ochiq tabda har 5 s, aks holda (tabdagi son uchun) har 30 s
+    if (icEnabled() && st.registered && st.driver.status === "approved") {
+      if (S.dtab === "ic") await icDriverFetch();
+      else if (Date.now() - IC.dAt > 30000) await icDriverFetch(true);
+    }
     renderDriver(st);
   } catch (e) { if (S.mode === "boot") toast(e.message, true); }
   S.pollBusy = false;
@@ -1224,6 +1236,7 @@ function driverTop(d) {
 
 function renderDriver(st) {
   if (S.mode === "settings" || S.mode === "register") return;
+  if (!(S.dtab === "ic" && !st.order && !(st.offers || []).length)) icMode(false);
   if (!st.registered) {
     driverTop(null);
     return st.phone ? renderDriverRegister() : renderPhoneShare("driver");
@@ -1242,6 +1255,7 @@ function renderDriver(st) {
   }
   if (st.order) return renderDriverOrder(st.order, d);
   if (st.offers.length) return renderOffer(st.offers, d);
+  if (S.dtab === "ic" && icEnabled()) return renderDriverIC(st, d);
   renderDriverIdle(st, d);
 }
 
@@ -1251,7 +1265,7 @@ function renderDriverIdle(st, d) {
   Second.hide();
   const s = st.stats || {};
   const low = d.balance < S.config.min_driver_balance;
-  sheet(`<div class="row between"><h2>${d.online ? "Buyurtma kutilmoqda" : "Salom, " + esc(d.name.split(" ")[0])}</h2>
+  sheet(`${icEnabled() ? driverTabs("city") : ""}<div class="row between"><h2>${d.online ? "Buyurtma kutilmoqda" : "Salom, " + esc(d.name.split(" ")[0])}</h2>
       <span class="muted small">⭐ ${Number(d.rating).toFixed(2)}</span></div>
     ${d.online && !d.location_fresh ? '<div class="warn">📍 Joylashuv yangilanmayapti — ilovani ochiq tuting yoki Telegram\'da jonli joylashuvni ulashing</div>' : ""}
     ${low ? `<div class="warn">💳 Balans yetarli emas (${money(d.balance)}). Buyurtma olish uchun to'ldiring.</div>` : ""}
@@ -1260,6 +1274,7 @@ function renderDriverIdle(st, d) {
     <button class="big-toggle ${d.online ? "on" : "off"}" id="toggle">${d.online ? "🔴 Liniyadan chiqish" : "🟢 Liniyaga chiqish"}</button>
     ${d.online ? '<div class="muted small mt center">📡 Joylashuv avtomatik yangilanadi · ⚙️ da batafsil</div>' : ""}`);
   Main.hide();
+  bindDriverTabs();
   on("toggle", toggleOnline);
 }
 
@@ -1473,7 +1488,7 @@ function renderDriverSettings() {
 `);
   Main.hide();
   Second.hide();
-  Back.show(() => { Back.hide(); S.mode = "idle"; driverRefresh(); });
+  Back.show(() => { Back.hide(); S.mode = "idle"; IC.dsig = ""; driverRefresh(); });
   $("#theme-chips").addEventListener("click", (e) => {
     const b = e.target.closest("[data-theme]");
     if (b) setTheme(b.dataset.theme);
@@ -1563,6 +1578,7 @@ async function launch() {
   }
   initMap([41.3111, 69.2797]);
   initSearch();
+  icInitPicker();
   // Telegram pastki tugmasi paydo bo'lganda oyna balandligi o'zgaradi — olish joyi nina ostida qolsin
   let resizeTimer = null;
   const onResize = () => {
@@ -1582,4 +1598,4 @@ async function launch() {
   startLive(); // «📡 Jonli joylashuv» — ilova ochilishi bilan, o'zi o'chirmaguncha
 }
 
-boot();
+document.addEventListener("DOMContentLoaded", boot);

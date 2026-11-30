@@ -194,6 +194,7 @@ class MiniAppMixin:
             "router_urls": [u for u in s.route_urls if u.startswith("https://")],
             "finish_radius_m": s.finish_radius_m,
             "geocoder": bool(s.geocoder_url),
+            "intercity": self.ic_config(),
         }
 
     def _eta_s(self: TaxiService, a: tuple[float, float], b: tuple[float, float]) -> int:

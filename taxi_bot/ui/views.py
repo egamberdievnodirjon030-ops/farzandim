@@ -74,6 +74,7 @@ class Views:
         return ReplyKeyboardMarkup(
             keyboard=[
                 [kb_button("🚕 Taksi chaqirish", style=SUCCESS, location=True, emoji="taxi")],
+                [kb_button("🛣 Shaharlararo", style=PRIMARY)],
                 [kb_button("📋 Safarlarim"), kb_button("📍 Manzillarim"), kb_button("ℹ️ Yordam")],
             ],
             resize_keyboard=True,
@@ -397,6 +398,7 @@ class Views:
         return ReplyKeyboardMarkup(
             keyboard=[
                 first,
+                [kb_button("🛣 Shaharlararo", style=PRIMARY)],
                 [kb_button("💰 Balans"), kb_button("📊 Statistika")],
                 [kb_button("⚙️ Sozlamalar"), kb_button("ℹ️ Yordam")],
             ],

@@ -10,6 +10,7 @@ const TILE_ATTR = document.body.dataset.attr || "© OpenStreetMap";
 const S = {
   page: "dashboard",
   ordersScope: "active",
+  icScope: "active",
   driversStatus: "approved",
   financeDays: 14,
   currency: "so'm",
@@ -54,6 +55,12 @@ const STATUS = {
   finishing: "Tasdiq kutilmoqda", completed: "Yakunlangan", cancelled: "Bekor qilingan", no_drivers: "Topilmadi",
   pending: "Ariza", approved: "Tasdiqlangan", rejected: "Rad etilgan", blocked: "Bloklangan",
 };
+// 🛣 shaharlararo holatlari (chip rangi shahar buyurtmalariniki bilan bir xil)
+const IC_STATUS = {
+  open: ["searching", "Haydovchi kutilmoqda"], accepted: ["accepted", "Haydovchi bor"], in_progress: ["in_progress", "Yo'lda"],
+  completed: ["completed", "Yakunlangan"], cancelled: ["cancelled", "Bekor qilingan"], expired: ["no_drivers", "Eskirgan"],
+};
+const IC_ACTIVE = ["open", "accepted", "in_progress"];
 const KIND = { commission: "Komissiya", topup: "To'ldirish", payment: "To'lov", bonus: "Bonus", adjust: "Tuzatish" };
 const ACTIVE = ["searching", "accepted", "arrived", "in_progress", "finishing"];
 const chip = (s, label) => `<span class="chip ${esc(s)}">${esc(label || STATUS[s] || s)}</span>`;
@@ -267,6 +274,9 @@ async function loadSummary() {
   const count = $("#nav-orders");
   count.hidden = !s.active;
   count.textContent = s.active;
+  const ic = Object.values(s.intercity_active || {}).reduce((a, b) => a + b, 0);
+  $("#nav-ic").hidden = !ic;
+  $("#nav-ic").textContent = ic;
   return s;
 }
 
@@ -365,6 +375,34 @@ async function loadOrders(refetch = true) {
   );
 }
 
+async function loadIntercity(refetch = true) {
+  if (refetch) {
+    const [, trips] = await Promise.all([loadSummary(), api(`api/intercity?scope=${S.icScope}&limit=300`)]);
+    S.cache.ic = trips;
+  }
+  const q = $("#ic-q").value.trim().toLowerCase().replace(/^#/, "");
+  const rows = (S.cache.ic || [])
+    .filter((t) => matches(q, t.id, t.route_title, t.passenger?.phone, t.passenger?.name, t.driver?.plate, t.driver?.name, t.driver?.phone, ...(t.call_codes || [])))
+    .map((t) => {
+      const [cls, label] = IC_STATUS[t.status] || [t.status, t.status];
+      const extra = [t.pickup_text && `📍 ${esc(t.pickup_text)}`, t.dest_text && `🏁 ${esc(t.dest_text)}`, t.comment && `💬 ${esc(t.comment)}`].filter(Boolean);
+      const codes = t.call_codes && IC_ACTIVE.includes(t.status) ? `<span class="sub">📞 ${t.call_codes.map(esc).join(" / ")}</span>` : "";
+      return `<tr>
+      ${td("", `<b>#${t.id}</b> ${chip(cls, label)}${codes}${t.rating ? `<span class="sub">${"⭐".repeat(t.rating)}</span>` : ""}${t.cancelled_by ? `<span class="sub">bekor: ${esc(t.cancelled_by)}</span>` : ""}`, "lead")}
+      ${td("Yo'nalish", `${esc(t.from?.label || "")} → ${esc(t.to?.label || "")}<span class="sub">${km(t.distance_m)} · ${t.whole_car ? "🚗 butun mashina" : `${t.seats} o'rin`}${extra.length ? ` · ${extra.join(" · ")}` : ""}</span>`)}
+      ${td("Jo'nash", `${esc(t.when)}<span class="sub">berilgan: ${dt(t.created_at)}</span>`, "nowrap")}
+      ${td("Yo'lovchi", t.passenger ? `${esc(t.passenger.name)}<span class="sub">${esc(t.passenger.phone || "")}</span>` : "—")}
+      ${td("Haydovchi", t.driver ? `${esc(t.driver.plate)}<span class="sub">${esc(t.driver.name)}</span><span class="sub">${esc(t.driver.phone || "")}</span>` : "—", "nowrap")}
+      ${td("Narx", `${money(t.price)}${t.commission != null ? `<span class="sub">komissiya ${money(t.commission)}</span>` : ""}`, "num nowrap")}
+      ${td("", IC_ACTIVE.includes(t.status) ? `<div class="actions"><button class="btn small danger" data-act="cancel-ic" data-id="${t.id}">Bekor qilish</button></div>` : "", "act")}
+    </tr>`;
+    });
+  $("#ic-table").innerHTML = table(
+    [["Safar"], ["Yo'nalish"], ["Jo'nash"], ["Yo'lovchi"], ["Haydovchi"], ["Narx", "num"], [""]],
+    rows, emptyState("🛣", S.icScope === "active" ? "Faol shaharlararo safar yo'q" : "Safar topilmadi"),
+  );
+}
+
 function driverActions(d) {
   const b = (act, label, cls) => `<button class="btn small ${cls}" data-act="driver" data-action="${act}" data-id="${d.id}">${label}</button>`;
   const out = [];
@@ -427,7 +465,7 @@ async function loadFinance() {
   const [f, tx] = await Promise.all([api(`api/finance?days=${S.financeDays}`), api("api/transactions?limit=100")]);
   const t = f.totals;
   $("#finance-kpis").innerHTML = [
-    kpi({ label: "Safarlar", value: num(t.trips), sub: `${S.financeDays} kun`, ico: "route" }),
+    kpi({ label: "Safarlar", value: num(t.trips), sub: `${S.financeDays} kun${t.ic_trips ? ` · shaharlararo ${num(t.ic_trips)}` : ""}`, ico: "route" }),
     kpi({ label: "Aylanma", value: num(t.turnover), unit: S.currency, ico: "coins", tone: "amber" }),
     kpi({ label: "Komissiya (daromad)", value: num(t.commission), unit: S.currency, ico: "wallet", tone: "green" }),
     kpi({ label: "Balans to'ldirishlar", value: num(t.topups), unit: S.currency, ico: "check", tone: "blue" }),
@@ -454,6 +492,7 @@ const PAGES = {
   dashboard: { title: "Bosh sahifa", sub: "Bugungi holat — jonli yangilanadi", load: loadDashboard, every: 5000 },
   map: { title: "Jonli xarita", sub: "Haydovchilar va faol buyurtmalar", load: loadMapPage, every: 5000 },
   orders: { title: "Buyurtmalar", sub: "Qidiruv: raqam, telefon, davlat raqami yoki aloqa kodi", load: loadOrders, every: 10000 },
+  intercity: { title: "Shaharlararo", sub: "Viloyatlar va tumanlar orasidagi safarlar", load: loadIntercity, every: 10000 },
   drivers: { title: "Haydovchilar", sub: "Arizalar, balans va holat", load: loadDrivers, every: 15000 },
   passengers: { title: "Yo'lovchilar", sub: "Ro'yxat va bloklash", load: loadPassengers, every: 30000 },
   finance: { title: "Moliya", sub: "Komissiya, aylanma va tranzaksiyalar", load: loadFinance, every: 60000 },
@@ -528,6 +567,15 @@ async function act(btn) {
     if (!ok) return;
     await api(`api/orders/${id}/cancel`, { method: "POST" });
     toast(`Buyurtma #${id} bekor qilindi`);
+  } else if (kind === "cancel-ic") {
+    const ok = await ask({
+      title: `Shaharlararo safar #${id} ni bekor qilasizmi?`,
+      text: "Yo'lovchi va haydovchiga xabar boradi. Komissiya yechilmaydi.",
+      okText: "Bekor qilish", danger: true,
+    });
+    if (!ok) return;
+    await api(`api/intercity/${id}/cancel`, { method: "POST" });
+    toast(`Safar #${id} bekor qilindi`);
   } else if (kind === "driver") {
     const action = btn.dataset.action;
     if (action === "topup") {
@@ -609,6 +657,8 @@ $("#map-filters").addEventListener("click", (e) => {
 
 segment("#orders-scope", "ordersScope", () => loadOrders());
 segment("#drivers-status", "driversStatus", () => loadDrivers());
+segment("#ic-scope", "icScope", () => loadIntercity());
+$("#ic-q").addEventListener("input", debounce(() => loadIntercity(false)));
 segment("#finance-days", "financeDays", () => loadFinance());
 $("#orders-q").addEventListener("input", debounce(() => loadOrders(false)));
 $("#drivers-q").addEventListener("input", debounce(() => loadDrivers(false)));

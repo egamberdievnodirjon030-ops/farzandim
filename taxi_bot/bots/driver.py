@@ -344,8 +344,17 @@ def build_driver_router() -> Router:
             )
         elif result == "not_approved":
             await message.answer("⏳ Arizangiz hali tasdiqlanmagan.")
+        elif result == "intercity":
+            await message.answer("🛣 Siz shaharlararo safardasiz — yakunlagach liniyaga chiqasiz.")
         else:
             await message.answer("Avval ro'yxatdan o'ting: /start")
+
+    @router.message(Command("intercity"))
+    @router.message(F.text == "🛣 Shaharlararo")
+    async def intercity(message: Message, svc: TaxiService, state: FSMContext) -> None:
+        await state.clear()
+        tg = message.from_user.id  # type: ignore[union-attr]
+        await svc.msg.send(Role.DRIVER, message.chat.id, await svc.ic_bot_card(Role.DRIVER, tg))
 
     @router.message(F.text == "📡 Jonli joylashuv")
     async def live_help(message: Message, svc: TaxiService) -> None:

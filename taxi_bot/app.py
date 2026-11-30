@@ -65,17 +65,23 @@ async def setup_commands(settings: Settings, passenger: Bot, driver: Bot) -> Non
             await passenger.set_my_commands(
                 [
                     BotCommand(command="start", description="Boshlash"),
+                    BotCommand(command="intercity", description="🛣 Shaharlararo"),
                     BotCommand(command="role", description="Rolni almashtirish (yo'lovchi/haydovchi)"),
                     BotCommand(command="help", description="Yordam"),
                 ]
             )
             return
         await passenger.set_my_commands(
-            [BotCommand(command="start", description="Taksi chaqirish"), BotCommand(command="help", description="Yordam")]
+            [
+                BotCommand(command="start", description="Taksi chaqirish"),
+                BotCommand(command="intercity", description="🛣 Shaharlararo"),
+                BotCommand(command="help", description="Yordam"),
+            ]
         )
         await driver.set_my_commands(
             [
                 BotCommand(command="start", description="Boshlash"),
+                BotCommand(command="intercity", description="🛣 Shaharlararo so'rovlar"),
                 BotCommand(command="balance", description="Balans"),
                 BotCommand(command="help", description="Qo'llanma"),
             ]

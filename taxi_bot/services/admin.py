@@ -9,8 +9,11 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, select, update
 
 from ..db.models import (
+    IC_ACTIVE,
     Driver,
     DriverStatus,
+    IntercityStatus,
+    IntercityTrip,
     Order,
     OrderStatus,
     Passenger,
@@ -64,6 +67,15 @@ class AdminMixin:
                 select(func.count(Driver.id)).where(Driver.status == DriverStatus.APPROVED)
             )
             passengers_total = await s.scalar(select(func.count(Passenger.id)))
+            ic_by_status = dict(
+                (
+                    await s.execute(
+                        select(IntercityTrip.status, func.count(IntercityTrip.id))
+                        .where(IntercityTrip.status.in_(IC_ACTIVE))
+                        .group_by(IntercityTrip.status)
+                    )
+                ).all()
+            )
             low_balance = await s.scalar(
                 select(func.count(Driver.id)).where(
                     Driver.status == DriverStatus.APPROVED,
@@ -77,6 +89,7 @@ class AdminMixin:
             "passengers_total": passengers_total or 0,
             "low_balance": low_balance or 0,
             "active_by_status": {str(k): v for k, v in by_status.items()},
+            "intercity_active": {str(k): v for k, v in ic_by_status.items()},
             "currency": self.settings.currency,
             "commission_percent": self.settings.commission_percent,
             "min_driver_balance": self.settings.min_driver_balance,
@@ -233,6 +246,13 @@ class AdminMixin:
                     )
                 )
             ).all()
+            ic_trips = (
+                await s.execute(
+                    select(IntercityTrip.completed_at, IntercityTrip.price, IntercityTrip.commission).where(
+                        IntercityTrip.status == IntercityStatus.COMPLETED, IntercityTrip.completed_at >= start
+                    )
+                )
+            ).all()
             topups = (
                 await s.execute(
                     select(Transaction.created_at, Transaction.amount).where(
@@ -248,19 +268,21 @@ class AdminMixin:
         table: dict[str, dict] = {}
         for i in range(days):
             day = (datetime.now(tz) - timedelta(days=i)).strftime("%Y-%m-%d")
-            table[day] = {"date": day, "trips": 0, "turnover": 0, "commission": 0, "topups": 0}
-        for completed_at, price, commission in orders:
-            key = completed_at.replace(tzinfo=UTC).astimezone(tz).strftime("%Y-%m-%d")
-            if key in table:
-                table[key]["trips"] += 1
-                table[key]["turnover"] += price or 0
-                table[key]["commission"] += commission or 0
+            table[day] = {"date": day, "trips": 0, "ic_trips": 0, "turnover": 0, "commission": 0, "topups": 0}
+        for intercity, rows_ in ((False, orders), (True, ic_trips)):
+            for completed_at, price, commission in rows_:
+                key = completed_at.replace(tzinfo=UTC).astimezone(tz).strftime("%Y-%m-%d")
+                if key in table:
+                    table[key]["trips"] += 1
+                    table[key]["ic_trips"] += 1 if intercity else 0
+                    table[key]["turnover"] += price or 0
+                    table[key]["commission"] += commission or 0
         for created_at, amount in topups:
             key = created_at.replace(tzinfo=UTC).astimezone(tz).strftime("%Y-%m-%d")
             if key in table:
                 table[key]["topups"] += amount or 0
         rows = sorted(table.values(), key=lambda r: r["date"], reverse=True)
-        totals = {k: sum(r[k] for r in rows) for k in ("trips", "turnover", "commission", "topups")}
+        totals = {k: sum(r[k] for r in rows) for k in ("trips", "ic_trips", "turnover", "commission", "topups")}
         return {"days": rows, "totals": totals, "driver_balances": int(balances or 0)}
 
     async def admin_transactions(self: TaxiService, limit: int = 100) -> list[dict]:

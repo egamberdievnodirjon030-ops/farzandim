@@ -54,7 +54,7 @@ class PlaceAdd(StatesGroup):
 
 
 PLACE_KINDS = ("home", "work", "other")
-MENU_TEXTS = {"📋 Safarlarim", "📍 Manzillarim", "ℹ️ Yordam"}
+MENU_TEXTS = {"📋 Safarlarim", "📍 Manzillarim", "ℹ️ Yordam", "🛣 Shaharlararo"}
 
 
 async def passenger_start(message: Message, user: User, svc: TaxiService) -> None:
@@ -540,6 +540,16 @@ def build_passenger_router() -> Router:
             await callback.message.edit_reply_markup(reply_markup=None)
 
     # ------------------------------------------------------------------ menyu
+    @router.message(Command("intercity"))
+    @router.message(F.text == "🛣 Shaharlararo")
+    async def intercity(message: Message, svc: TaxiService, state: FSMContext) -> None:
+        await state.clear()
+        p = await svc.ensure_passenger(message.from_user.id, message.from_user.first_name or "")  # type: ignore[union-attr]
+        if not p.phone:
+            await message.answer("📱 Avval telefon raqamingizni yuboring.", reply_markup=svc.views.phone_request())
+            return
+        await svc.msg.send(Role.PASSENGER, message.chat.id, await svc.ic_bot_card(Role.PASSENGER, p.tg_id))
+
     @router.message(F.text == "📋 Safarlarim")
     async def history(message: Message, svc: TaxiService) -> None:
         p = await svc.get_passenger_by_tg(message.from_user.id)  # type: ignore[union-attr]

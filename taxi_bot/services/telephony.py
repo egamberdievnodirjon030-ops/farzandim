@@ -75,12 +75,12 @@ class TelephonyService:
         self.provider = settings.call_provider
         self._timeout = aiohttp.ClientTimeout(total=8)
 
-    async def connect(self, first: str, second: str, order_id: int) -> CallResult:
-        """`first` — birinchi qo'ng'iroq qilinadigan (tugmani bosgan) tomon."""
+    async def connect(self, first: str, second: str, order_id: int, kind: str = "order") -> CallResult:
+        """`first` — birinchi qo'ng'iroq qilinadigan (tugmani bosgan) tomon; `kind`: order | intercity."""
         if self.provider == "zadarma":
             return await self._zadarma(first, second)
         if self.provider == "webhook":
-            return await self._webhook(first, second, order_id)
+            return await self._webhook(first, second, order_id, kind)
         if self.provider == "operator":
             return CallResult(True, "operator")
         return CallResult(False, "disabled")
@@ -116,10 +116,10 @@ class TelephonyService:
             return CallResult(False, "error", str(exc))
 
     # -- Webhook (o'z ATS) ----------------------------------------------------------
-    async def _webhook(self, first: str, second: str, order_id: int) -> CallResult:
+    async def _webhook(self, first: str, second: str, order_id: int, kind: str = "order") -> CallResult:
         if not self.s.call_webhook_url:
             return CallResult(False, "error", "CALL_WEBHOOK_URL sozlanmagan")
-        payload = {"order_id": order_id, "first": first, "second": second}
+        payload = {"order_id": order_id, "kind": kind, "first": first, "second": second}
         headers = {}
         if self.s.call_webhook_secret:
             headers["X-Taxi-Secret"] = self.s.call_webhook_secret.get_secret_value()
