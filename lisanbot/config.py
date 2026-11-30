@@ -22,7 +22,8 @@ def load_env_file(path: str | Path | None = None) -> Path | None:
     """
     from dotenv import load_dotenv
 
-    candidates = [Path(path)] if path else [Path.cwd() / ".env", PROJECT_ROOT / ".env"]
+    # .env.txt — Notepad "Matnli hujjat" qilib saqlab yuborgan holat
+    candidates = [Path(path)] if path else [d / n for n in (".env", ".env.txt") for d in (Path.cwd(), PROJECT_ROOT)]
     for p in candidates:
         if p.is_file():
             load_dotenv(p, override=False, encoding="utf-8-sig")  # Notepad BOM qo'shsa ham o'qiydi
@@ -39,11 +40,48 @@ def _get(*names: str, default: str | None = None) -> str | None:
     return default
 
 
+def _people(raw: str | None) -> tuple[list[int], list[str]]:
+    """Admin ro'yxati: raqamli ID lar va @username lar. Guruh ID lari (manfiy) olinmaydi.
+
+    '123, 456' · '123;456' · '[123, 456]' · '123 456' · '@nodir, 123' — hammasi ishlaydi.
+    Username faqat @ bilan olinadi (tasodifiy so'z admin bo'lib qolmasin).
+    """
+    ids: list[int] = []
+    names: list[str] = []
+    for tok in re.split(r"[\s,;|]+", (raw or "").strip()):
+        tok = tok.strip("[](){}\"'`")
+        if re.fullmatch(r"\d{3,}", tok):
+            ids.append(int(tok))
+        elif re.fullmatch(r"@[A-Za-z][A-Za-z0-9_]{4,31}", tok):
+            names.append(tok[1:].lower())
+    return ids, names
+
+
 def _ids(raw: str | None) -> list[int]:
-    """'123, 456' · '123;456' · '[123, 456]' · '123 456' — hammasi ishlaydi."""
-    if not raw:
-        return []
-    return [int(x) for x in re.findall(r"-?\d{3,}", raw)]
+    return _people(raw)[0]
+
+
+# Eski .env lardagi admin nomlari ham tushuniladi: ADMINS, ADMIN_ID, SUPER_ADMIN, SUPERADMIN_IDS, OWNER_ID,
+# ADMIN_TG_ID, TG_ADMIN_ID, BOT_ADMINS, ADMIN_USERNAME ... (ADMIN_CHAT_ID, ADMIN_PASSWORD kabilar — yo'q)
+_KEY_TAIL = r"S?(?:_(?:TG|TELEGRAM|USER))?(?:_?(?:IDS?|USERNAMES?|LIST))?$"
+OWNER_KEY_RE = re.compile(r"^(?:(?:TG|TELEGRAM|BOT)_)?(?:SUPER_?)?(?:ADMIN|OWNER)" + _KEY_TAIL)
+DEV_KEY_RE = re.compile(r"^(?:(?:TG|TELEGRAM|BOT)_)?(?:DEVELOPER|DEV)" + _KEY_TAIL)
+
+
+def _collect(key_re: re.Pattern[str]) -> tuple[list[int], list[str], list[str]]:
+    """Mos keladigan barcha o'zgaruvchilardan ID va username larni yig'adi. Qaytaradi (ids, usernames, kalitlar)."""
+    ids: list[int] = []
+    names: list[str] = []
+    keys: list[str] = []
+    for key in sorted(os.environ):
+        if not key_re.match(key.upper()):
+            continue
+        i, n = _people(os.environ.get(key))
+        if i or n:
+            keys.append(key)
+            ids += [x for x in i if x not in ids]
+            names += [x for x in n if x not in names]
+    return ids, names, keys
 
 
 def _int(raw: str | None) -> int | None:
@@ -59,7 +97,10 @@ class Config:
 
     # Bootstrap: bu Telegram ID lar birinchi /start da avtomatik rol oladi.
     owner_tg_ids: list[int] = field(default_factory=list)  # Axmadali
+    owner_usernames: list[str] = field(default_factory=list)  # ID o'rniga @username yozilgan bo'lsa
+    owner_keys: list[str] = field(default_factory=list)  # .env dagi qaysi nomlardan olindi (tekshiruv uchun)
     developer_tg_ids: list[int] = field(default_factory=list)  # Nodir (xatolar, backup)
+    developer_usernames: list[str] = field(default_factory=list)
 
     # Guruhlar (ixtiyoriy). Bo'lmasa xabarlar shaxsiy chatga ketadi.
     work_group_chat_id: int | None = None  # kunlik hisobot
@@ -124,13 +165,18 @@ class Config:
             )
         if not re.fullmatch(r"\d+:[\w-]{20,}", token):
             raise RuntimeError("BOT_TOKEN noto'g'ri ko'rinishda. To'g'ri namuna: 123456789:AAH... (@BotFather dan nusxa oling)")
+        owner_ids, owner_names, owner_keys = _collect(OWNER_KEY_RE)
+        dev_ids, dev_names, _ = _collect(DEV_KEY_RE)
         return cls(
             bot_token=token,
+            owner_usernames=owner_names,
+            owner_keys=owner_keys,
+            developer_usernames=dev_names,
             database_url=g("DATABASE_URL", default="sqlite+aiosqlite:///lisan.db"),
             company_tz=g("COMPANY_TZ", default="Asia/Tashkent"),
             # Eski .env lardagi ADMINS / ADMIN_IDS ham egasi (to'liq huquq) sifatida olinadi
-            owner_tg_ids=_ids(g("OWNER_TG_IDS", "OWNER_IDS", "ADMINS", "ADMIN_IDS", "ADMIN_ID", "ADMIN")),
-            developer_tg_ids=_ids(g("DEVELOPER_TG_IDS", "DEVELOPER_IDS", "DEV_IDS", "DEVELOPER_ID")),
+            owner_tg_ids=owner_ids,
+            developer_tg_ids=dev_ids,
             work_group_chat_id=_int(g("WORK_GROUP_CHAT_ID")),
             alerts_chat_id=_int(g("ALERTS_CHAT_ID")),
             support_chat_id=_int(g("SUPPORT_CHAT_ID")),

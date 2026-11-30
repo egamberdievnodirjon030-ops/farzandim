@@ -51,6 +51,7 @@ async function api(path, { method = "GET", body } = {}) {
     const err = new Error(data.error || "Xatolik");
     err.code = data.code;
     err.status = res.status;
+    err.data = data;
     throw err;
   }
   return data;
@@ -1441,6 +1442,10 @@ async function boot() {
     S.me = await api("me");
   } catch (e) {
     if (PANEL && e.status === 401) return showLogin();
+    if (e.code === "unregistered" && e.data?.setup) {
+      return gate("Bot hali sozlanmagan", `Egasi (super admin) hali yo'q. Sizning Telegram ID: ${e.data.tg_id}. `
+        + `Admin siz bo'lsangiz, bot papkasidagi .env faylida OWNER_TG_IDS=${e.data.tg_id} deb yozing va botni qayta ishga tushiring.`);
+    }
     if (e.code === "unregistered") return gate("Ro'yxatdan o'tmagansiz", "Menejeringiz yuborgan shaxsiy havola orqali botga kiring, so'ng ilovani qayta oching.");
     return gate("Ulanib bo'lmadi", e.message || "Internetni tekshirib, qayta urinib ko'ring.");
   }

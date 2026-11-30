@@ -11,7 +11,7 @@ from aiogram.types import CallbackQuery, Message, TelegramObject
 from ..domain.timeutil import utcnow
 from ..models import User
 from ..services.core import Ctx, notify_developers
-from ..services.people import by_tg
+from ..services.people import resolve
 
 log = logging.getLogger(__name__)
 
@@ -28,7 +28,8 @@ class DbMiddleware(BaseMiddleware):
         async with self.ctx.sessionmaker() as session:
             data["session"] = session
             data["ctx"] = self.ctx
-            user = await by_tg(session, tg_user.id) if tg_user else None
+            user = await resolve(session, self.ctx, tg_user.id, tg_user.full_name, tg_user.username) \
+                if tg_user and not tg_user.is_bot else None
             if user and not user.is_active:
                 user = None
             data["user"] = user

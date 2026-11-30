@@ -81,7 +81,7 @@ async def start(message: Message, command: CommandObject, session: AsyncSession,
     arg = (command.args or "").strip()
     tg = message.from_user
     if arg.startswith("login_"):
-        return await panel_login_request(message, arg[6:], session, user)
+        return await panel_login_request(message, arg[6:], session, ctx, user)
     if arg.startswith("i_"):
         bound = await people.redeem_invite(session, arg[2:], tg.id, tg.username)
         if bound is None:
@@ -93,10 +93,8 @@ async def start(message: Message, command: CommandObject, session: AsyncSession,
             return await message.answer(t("choose_lang", "uz") + " / " + t("choose_lang", "ru") + " / " +
                                         t("choose_lang", "en"), reply_markup=lang_kb())
         return await show_menu(message, user, session)
-    if user is None:
-        user = await people.bootstrap(session, ctx, tg.id, tg.full_name, tg.username)
-        if user is None:
-            return await message.answer("\n\n".join(t("not_registered", lg) for lg in LANGS))
+    if user is None:  # .env dagi egasi bo'lsa middleware allaqachon profil ochgan bo'lardi
+        return await message.answer(await people.unregistered_text(session, ctx, tg.id, tg.username))
     if arg.startswith("paid_"):
         await message.answer("✅ " + {"uz": "Rahmat! To'lov tekshirilmoqda — tasdiqlangach chek yuboriladi.",
                                       "ru": "Спасибо! Оплата проверяется — чек придёт после подтверждения.",
@@ -189,11 +187,13 @@ async def relay_reply(message: Message, session: AsyncSession, ctx: Ctx, user: U
 
 
 # ------------------------------------------------------------------ kompyuter paneliga kirish
-async def panel_login_request(message: Message, code: str, session: AsyncSession, user: User | None) -> None:
+async def panel_login_request(message: Message, code: str, session: AsyncSession, ctx: Ctx,
+                              user: User | None) -> None:
     from ...webapp import panel_auth
 
     if user is None:
-        return await message.answer("\n\n".join(t("not_registered", lg) for lg in LANGS))
+        return await message.answer(await people.unregistered_text(session, ctx, message.from_user.id,
+                                                                   message.from_user.username))
     row = await panel_auth.find_code(session, code)
     if row is None or row.used_at or row.expires_at < utcnow():
         return await message.answer("⌛️ Kod eskirgan. Kompyuterdagi sahifani yangilang va QR kodni qayta skanerlang.")
@@ -232,7 +232,8 @@ async def panel_link(message: Message, session: AsyncSession, ctx: Ctx, user: Us
     from ...webapp import panel_auth
 
     if user is None:
-        return await message.answer("\n\n".join(t("not_registered", lg) for lg in LANGS))
+        return await message.answer(await people.unregistered_text(session, ctx, message.from_user.id,
+                                                                   message.from_user.username))
     base = (ctx.config.public_base_url or f"http://127.0.0.1:{ctx.config.web_port}").rstrip("/")
     row, secret = await panel_auth.new_code(session, user=user, approved=True, ttl_min=panel_auth.LINK_TTL_MIN)
     url = f"{base}/app/auth/link?c={row.code}&s={secret}"

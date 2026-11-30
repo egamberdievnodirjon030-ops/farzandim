@@ -359,3 +359,14 @@ async def test_panel_code_expires(client, ctx, team):
         await s.commit()
     r = await client.post("/app/auth/poll", json={"code": row.code, "secret": secret})
     assert (await r.json())["status"] == "expired"
+
+
+async def test_owner_opens_mini_app_first_without_start(client, ctx):
+    # bot hali egasiz: begona odam o'z ID sini va sozlash belgisini oladi
+    status, body = await call(client, 888777666, "me")
+    assert status == 403 and body["code"] == "unregistered" and body["setup"] and body["tg_id"] == 888777666
+    # .env dagi egasi botga /start yozmasdan to'g'ridan-to'g'ri ilovani ochadi — profil o'zi ochiladi
+    status, body = await call(client, 1001, "me")
+    assert status == 200 and body["user"]["role"] == "owner"
+    status, body = await call(client, 888777666, "me")
+    assert status == 403 and not body["setup"]  # endi egasi bor — ID ko'rsatilmaydi

@@ -64,9 +64,16 @@ def endpoint(ctx: Ctx, fn: Handler, roles: tuple[str, ...] | None = None):
                 return web.json_response({"error": "JSON noto'g'ri"}, status=400)
         async with ctx.sessionmaker() as session:
             if tg_user is not None:
-                user = await people.by_tg(session, tg_user["id"])
+                name = " ".join(x for x in (tg_user.get("first_name"), tg_user.get("last_name")) if x)
+                user = await people.resolve(session, ctx, tg_user["id"], name, tg_user.get("username"))
                 if user is None or not user.is_active:
-                    return web.json_response({"error": "Ro'yxatdan o'tmagansiz", "code": "unregistered"}, status=403)
+                    owned = await people.has_owner(session)
+                    if not owned:  # konsolga ham yo'l-yo'riq chiqadi
+                        await people.unregistered_text(session, ctx, tg_user["id"], tg_user.get("username"))
+                    await session.commit()
+                    return web.json_response({"error": "Ro'yxatdan o'tmagansiz", "code": "unregistered",
+                                              "tg_id": tg_user["id"], "setup": not owned}, status=403)
+                await session.commit()  # yangi ochilgan egasi profili handler xatosida ham saqlansin
             else:
                 user = await panel_auth.user_from_cookie(session, request.cookies.get(panel_auth.COOKIE))
                 if user is None:

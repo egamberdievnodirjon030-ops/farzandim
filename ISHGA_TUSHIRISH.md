@@ -21,13 +21,16 @@ Ikki yo'l bor:
    DEVELOPER_TG_IDS=333333333           ← Nodir (xatolar va backup shu yerga)
    ```
    Saqlang (Ctrl+S), Notepad'ni yoping va **`start.bat` ni qayta bosing**.
-   Eski `.env` faylingiz bo'lsa, shunchaki shu papkaga nusxalang — `ADMINS=` va `ADMIN_IDS=` nomlari ham tushuniladi.
+   Eski `.env` faylingiz bo'lsa, shunchaki shu papkaga nusxalang — `ADMINS=`, `ADMIN_ID=`, `SUPER_ADMIN=`,
+   `OWNER_ID=`, `ADMIN_TG_ID=` kabi nomlar ham tushuniladi.
 4. Birinchi marta kutubxonalar o'rnatiladi (1–3 daqiqa, internet kerak). So'ng oynada:
    ```
    ✅ Bot ishlayapti: https://t.me/lisan_academy_bot
       Kompyuter paneli: http://localhost:8080/panel/
    ```
-5. Telegram'da botga `/start` yozing (admin ID dagi akkauntdan) → siz **egasi** bo'lasiz. Keyin `/invite` bilan xodimlarni qo'shing.
+5. Telegram'da botga istalgan xabar yozing yoki «Ilova» ni oching (admin ID dagi akkauntdan) → siz **egasi** bo'lasiz.
+   Keyin `/invite` bilan xodimlarni qo'shing. ID ni bilmasangiz — `OWNER_TG_IDS=` ni bo'sh qoldirib botni ishga
+   tushiring va `/start` yozing: bot sizga Telegram ID ingizni ko'rsatadi (oynada ham chiqadi).
 6. **Panel:** brauzerda `http://localhost:8080/panel/` → telefonda QR kodni skanerlang → botda «✅ Kirish».
 
 | Fayl | Nima qiladi |
@@ -47,6 +50,7 @@ Ikki yo'l bor:
 | `Telegram'ga ulanib bo'lmadi` | Internet yo'q yoki Telegram bloklangan — VPN yoqing |
 | `8080-port band` | `.env` ga `WEB_PORT=8081` yozing yoki botning ikkinchi oynasini yoping |
 | Bot javob bermaydi | Bitta token bilan faqat **bitta** nusxa ishlashi kerak — eski botni (boshqa kompyuter/server) to'xtating |
+| Egasi bo'lsangiz ham «menejeringiz yuborgan havola…» deydi | Bot sizni tanimadi. Botga `/start` yozing — «Sizning Telegram ID: …» chiqadi (oynada ham). Shu raqamni `.env` ga `OWNER_TG_IDS=raqam` deb yozing, `start.bat` ni yopib qayta oching. `tekshirish.bat` qaysi ID o'qilganini ko'rsatadi |
 
 ### Telefon ilovasi (Mini App) kompyuterda
 

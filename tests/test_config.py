@@ -11,7 +11,11 @@ KEYS = ["BOT_TOKEN", "TOKEN", "OWNER_TG_IDS", "ADMINS", "ADMIN_IDS", "DEVELOPER_
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch):
-    for k in KEYS:
+    import os
+
+    from lisanbot.config import DEV_KEY_RE, OWNER_KEY_RE
+
+    for k in KEYS + [k for k in os.environ if OWNER_KEY_RE.match(k.upper()) or DEV_KEY_RE.match(k.upper())]:
         monkeypatch.delenv(k, raising=False)
 
 
@@ -54,3 +58,34 @@ def test_system_env_wins_over_file(tmp_path, monkeypatch):
     monkeypatch.setenv("PUBLIC_BASE_URL", "https://bot.example.com")  # Docker/server qiymati ustun
     cfg = Config.from_env()
     assert cfg.webapp_url == "https://bot.example.com/app/" and cfg.web_host == "0.0.0.0"
+
+
+@pytest.mark.parametrize("line", ["SUPER_ADMIN=555666777", "SUPERADMIN_ID=555666777", "OWNER_ID=555666777",
+                                  "ADMIN_TG_ID=555666777", "TG_ADMIN_ID = 555666777", "ADMIN=555666777",
+                                  "ADMINS=[555666777]", "Admin_Ids='555666777'"])
+def test_any_reasonable_admin_name_works(tmp_path, monkeypatch, line):
+    (tmp_path / ".env").write_text(f"BOT_TOKEN=123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw\n{line}\n",
+                                   encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    cfg = Config.from_env()
+    assert cfg.owner_tg_ids == [555666777] and cfg.owner_keys
+
+
+def test_usernames_need_at_and_digits_inside_names_are_not_ids(tmp_path, monkeypatch):
+    (tmp_path / ".env").write_text("BOT_TOKEN=123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw\n"
+                                   "ADMINS=@Nodir2001, 111222333\nSUPER_ADMIN=222333444\n"
+                                   "OWNER=root\nADMIN_CHAT_ID=-1001234567890\nDEV_IDS=@dev_user\n",
+                                   encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    cfg = Config.from_env()
+    assert cfg.owner_tg_ids == [111222333, 222333444]  # 2001 username ichidan olinmaydi, guruh ID ham
+    assert cfg.owner_usernames == ["nodir2001"]  # "root" (@ siz) — admin emas
+    assert cfg.developer_usernames == ["dev_user"]
+
+
+def test_notepad_env_txt_is_found(tmp_path, monkeypatch):
+    (tmp_path / ".env.txt").write_text("BOT_TOKEN=123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw\n"
+                                       "OWNER_TG_IDS=444555666\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("lisanbot.config.PROJECT_ROOT", tmp_path)
+    assert Config.from_env().owner_tg_ids == [444555666]

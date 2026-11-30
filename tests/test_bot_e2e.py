@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import itertools
+from dataclasses import replace
 import re
 from datetime import datetime, timedelta
 
@@ -61,11 +62,11 @@ class Harness:
         self._u = itertools.count(1)
         self._m = itertools.count(1)
 
-    def _user(self, tg_id: int, name="User") -> TgUser:
-        return TgUser(id=tg_id, is_bot=False, first_name=name, username=f"u{tg_id}")
+    def _user(self, tg_id: int, name="User", username: str | None = None) -> TgUser:
+        return TgUser(id=tg_id, is_bot=False, first_name=name, username=username or f"u{tg_id}")
 
     async def send(self, tg_id: int, text: str | None = None, *, photo: bool = False, reply_to: int | None = None,
-                   chat_id: int | None = None) -> None:
+                   chat_id: int | None = None, username: str | None = None) -> None:
         chat = Chat(id=chat_id or tg_id, type="private" if not chat_id else "supergroup")
         kw = {}
         if photo:
@@ -74,8 +75,8 @@ class Harness:
             kw["photo"] = [PhotoSize(file_id="PHOTO_FILE", file_unique_id="u1", width=10, height=10)]
         if reply_to:
             kw["reply_to_message"] = Message(message_id=reply_to, date=datetime.now(), chat=chat)
-        msg = Message(message_id=next(self._m), date=datetime.now(), chat=chat, from_user=self._user(tg_id),
-                      text=text, **kw)
+        msg = Message(message_id=next(self._m), date=datetime.now(), chat=chat,
+                      from_user=self._user(tg_id, username=username), text=text, **kw)
         await self.dp.feed_update(self.bot, Update(update_id=next(self._u), message=msg))
 
     async def press(self, tg_id: int, data: str) -> None:
@@ -252,10 +253,52 @@ async def test_end_to_end_via_telegram(h: Harness, ctx):
 
 
 async def test_unknown_user_gets_registration_hint(h: Harness):
+    await h.send(OWNER_TG, "salom")  # egasi bor — begona odamga ID ko'rsatilmaydi
     await h.send(77777, "/start")
-    assert "Lisan Academy" in h.tg.texts(77777)[-1]
+    assert "Lisan Academy" in h.tg.texts(77777)[-1] and "77777" not in h.tg.texts(77777)[-1]
     await h.send(77777, "salom")
     assert "havola" in h.tg.texts(77777)[-1]
+
+
+async def test_owner_is_recognised_on_any_first_message(h: Harness, ctx):
+    from sqlalchemy import select
+
+    from lisanbot.models import Role, User
+
+    await h.send(OWNER_TG, "salom")  # /start shart emas
+    await h.send(OWNER_TG, "/panel")
+    assert "Panel" in h.tg.texts(OWNER_TG)[-1] or "panel" in h.tg.texts(OWNER_TG)[-1]
+    async with ctx.sessionmaker() as s:
+        u = await s.scalar(select(User).where(User.tg_id == OWNER_TG))
+        assert u.role == Role.OWNER
+
+
+async def test_bot_without_owner_shows_own_id_and_setup_hint(h: Harness, ctx, capsys):
+    ctx.config = replace(ctx.config, owner_tg_ids=[999000111])  # .env da boshqa (xato) ID
+    await h.send(55555, "/start")
+    msg = h.tg.texts(55555)[-1]
+    assert "<code>55555</code>" in msg and "OWNER_TG_IDS=55555" in msg and "99••••111" in msg
+    out = capsys.readouterr().out  # start.bat oynasida ham
+    assert "OWNER_TG_IDS=55555" in out and "999000111" in out
+
+
+async def test_owner_by_username_and_promotion_by_id(h: Harness, ctx):
+    from sqlalchemy import select
+
+    from lisanbot.models import Role, User
+
+    ctx.config = replace(ctx.config, owner_tg_ids=[], owner_usernames=["boss_user"])
+    await h.send(42424242, "/start", username="Boss_User")
+    async with ctx.sessionmaker() as s:
+        assert (await s.scalar(select(User).where(User.tg_id == 42424242))).role == Role.OWNER
+    # oldin o'qituvchi sifatida ulangan odam .env ga ID si yozilgach egasi bo'ladi
+    async with ctx.sessionmaker() as s:
+        s.add(User(tg_id=31313131, role=Role.TEACHER, full_name="Ustoz", tz="Asia/Tashkent"))
+        await s.commit()
+    ctx.config = replace(ctx.config, owner_tg_ids=[31313131])
+    await h.send(31313131, "salom")
+    async with ctx.sessionmaker() as s:
+        assert (await s.scalar(select(User).where(User.tg_id == 31313131))).role == Role.OWNER
 
 
 async def test_trial_time_is_shown_in_both_zones(h: Harness, ctx):

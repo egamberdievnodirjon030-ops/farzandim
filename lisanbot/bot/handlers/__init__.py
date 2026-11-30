@@ -4,8 +4,12 @@ from aiogram import F, Router
 from aiogram.filters import StateFilter
 from aiogram.types import Message
 
-from ...i18n import LANGS, t
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ...i18n import t
 from ...models import User
+from ...services.core import Ctx
+from ...services.people import unregistered_text
 
 
 def build_router() -> Router:
@@ -20,9 +24,10 @@ def build_router() -> Router:
     fallback = Router(name="fallback")
 
     @fallback.message(StateFilter(None), F.chat.type == "private")
-    async def unknown(message: Message, user: User | None = None) -> None:
+    async def unknown(message: Message, session: AsyncSession, ctx: Ctx, user: User | None = None) -> None:
         if user is None:
-            await message.answer("\n\n".join(t("not_registered", lg) for lg in LANGS))
+            await message.answer(await unregistered_text(session, ctx, message.from_user.id,
+                                                         message.from_user.username))
         else:
             await message.answer(t("unknown", user.lang))
 

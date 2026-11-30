@@ -36,8 +36,14 @@ async def run() -> int:
         r.line(FAIL, "Sozlamalar", str(e))
         return 1
     r.line(OK, "BOT_TOKEN berilgan")
-    r.line(OK if cfg.owner_tg_ids else FAIL, f"Egasi (OWNER_TG_IDS): {cfg.owner_tg_ids or NO}",
-           "" if cfg.owner_tg_ids else "Axmadali Telegram ID sini .env ga yozing (@userinfobot ko'rsatadi)")
+    owners = [str(x) for x in cfg.owner_tg_ids] + ["@" + x for x in cfg.owner_usernames]
+    r.line(OK if cfg.owner_tg_ids else (WARN if owners else FAIL),
+           f"Egasi (super admin): {', '.join(owners) or NO}"
+           + (f"  ← .env dagi {', '.join(cfg.owner_keys)}" if cfg.owner_keys else ""),
+           "" if cfg.owner_tg_ids else
+           ("@username ishlaydi, lekin raqamli ID ishonchliroq: OWNER_TG_IDS=123456789" if owners else
+            "Telegram ID ingizni .env ga yozing: OWNER_TG_IDS=123456789 (ID ni bilmasangiz — botni ishga "
+            "tushirib /start bosing, bot uni o'zi ko'rsatadi)"))
     r.line(OK if cfg.developer_tg_ids else WARN, f"Dasturchi (DEVELOPER_TG_IDS): {cfg.developer_tg_ids or NO}",
            "" if cfg.developer_tg_ids else "Xatolar va backup kimga borishi uchun Nodir ID sini yozing")
 

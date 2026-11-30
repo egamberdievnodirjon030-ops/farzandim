@@ -107,7 +107,7 @@ async def _serve(ctx: Ctx, bot: Bot, config: Config) -> None:
            f"   Kompyuter paneli: {local}/panel/" + (f"  ·  boshqa kompyuterdan: {config.public_base_url}/panel/"
                                                    if config.public_base_url else ""),
            f"   Telefon ilovasi (Mini App): {mini}",
-           f"   Egasi (OWNER_TG_IDS): {', '.join(map(str, config.owner_tg_ids)) or 'YOQ — .env ga yozing!'}",
+           f"   Egasi (super admin): {owners_line(config)}",
            "   To'xtatish: Ctrl+C yoki oynani yoping")
 
     stop = asyncio.Event()
@@ -183,6 +183,13 @@ async def start_tunnel(ctx: Ctx, bot: Bot):
 
 class StartupError(RuntimeError):
     """Foydalanuvchiga tushunarli xabar bilan to'xtash (traceback siz)."""
+
+
+def owners_line(config: Config) -> str:
+    owners = [str(x) for x in config.owner_tg_ids] + ["@" + x for x in config.owner_usernames]
+    if not owners:
+        return "YO'Q — .env ga OWNER_TG_IDS=<Telegram ID> yozing (ID ni bot /start da o'zi ko'rsatadi)"
+    return ", ".join(owners) + (f"  (.env: {', '.join(config.owner_keys)})" if config.owner_keys else "")
 
 
 def banner(*lines: str) -> None:
