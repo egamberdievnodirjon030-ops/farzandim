@@ -300,9 +300,13 @@ async def help_start(message: Message, user: User, state: FSMContext) -> None:
 @router.message(St.help, F.text, ~F.text.startswith("/"))
 async def help_send(message: Message, session: AsyncSession, ctx: Ctx, user: User, state: FSMContext) -> None:
     await state.clear()
+    from ..keyboards import app_kb
+
+    # botga yozilgan matn — yordam murojaati (xodimlar ilovada javob beradi); boshqa amallar ilovada
     ticket = await student_ops.open_or_append_ticket(session, ctx, user, message.text)
     policy = await get_policy(session)
-    await message.answer(t("help_opened", user.lang, id=ticket.id, sla=policy.sla_minutes.get("B", 15)))
+    await message.answer(t("help_opened", user.lang, id=ticket.id, sla=policy.sla_minutes.get("B", 15)),
+                         reply_markup=app_kb(user.lang))
 
 
 # ------------------------------------------------------------------ freeze
@@ -346,9 +350,13 @@ async def lang(message: Message, user: User) -> None:
 async def free_text(message: Message, session: AsyncSession, ctx: Ctx, user: User) -> None:
     if message.chat.type != "private":
         return
+    from ..keyboards import app_kb
+
+    # botga yozilgan matn — yordam murojaati (xodimlar ilovada javob beradi); boshqa amallar ilovada
     ticket = await student_ops.open_or_append_ticket(session, ctx, user, message.text)
     policy = await get_policy(session)
-    await message.answer(t("help_opened", user.lang, id=ticket.id, sla=policy.sla_minutes.get("B", 15)))
+    await message.answer(t("help_opened", user.lang, id=ticket.id, sla=policy.sla_minutes.get("B", 15)),
+                         reply_markup=app_kb(user.lang))
 
 
 @router.message(Command("skip"))

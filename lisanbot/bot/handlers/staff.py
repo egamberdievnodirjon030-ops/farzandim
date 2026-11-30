@@ -214,15 +214,16 @@ async def lead_lang(cb: CallbackQuery, callback_data: AdmCb, session: AsyncSessi
     if "name" not in d:
         return await cb.answer()
     lang = list(LANGS)[callback_data.id]
-    student, _ = await people.create_person(
-        session, Role.STUDENT, d["name"], user, invite=False, state=d["state"], tz=tz_for_state(d["state"]),
+    student, inv = await people.create_person(
+        session, Role.STUDENT, d["name"], user, state=d["state"], tz=tz_for_state(d["state"]),
         profession=None if d["prof"] == "-" else d["prof"], course_id=d["course_id"], goal=d["goal"],
         phone=d["phone"], tg_username=None if d["tg"] in ("-", "") else d["tg"], lang=lang,
         sales_id=user.id if user.role == Role.SALES else None)
     await cb.answer("✅")
     await cb.message.answer(
-        f"✅ Lid #{student.id} yaratildi ({student.tz}).\n\nKeyingi qadam — sinov darsi: /trial {student.id}\n"
-        f"ℹ️ {people.JOIN_RULE}: o'qituvchi yoki siz «✅ Rozi» ni bosganda havola o'zi chiqadi.")
+        f"✅ Lid #{student.id} yaratildi ({student.tz}).\n\nO'quvchiga botga kirish havolasini yuboring "
+        f"(yoki u botga o'zi kirib kontakt yuborsa — telefon raqami bo'yicha topiladi):\n"
+        f"{people.invite_link(ctx, inv)}\n\nKeyingi qadam — sinov darsi (ilovada video): /trial {student.id}")
 
 
 LEAD_UZ = {StudentStatus.LEAD: "🧲 lid", StudentStatus.TRIAL: "📅 sinov belgilangan",
@@ -244,13 +245,14 @@ async def leads(message: Message, session: AsyncSession, user: User) -> None:
         if u.status == StudentStatus.TRIAL_DONE:
             kb.append([(f"✅ {u.full_name} — rozi", TrialCb(student=u.id, v="yes").pack()),
                        ("❌ rozi emas", TrialCb(student=u.id, v="no").pack())])
-        elif u.status == StudentStatus.AGREED and not u.tg_id:
+        elif not u.tg_id:
             kb.append([(f"🔗 {u.full_name} — botga havola", TrialCb(student=u.id, v="link").pack())])
     await message.answer("🧲 <b>Lidlar</b>\n" + "\n".join(
         f"#{u.id} {esc(u.full_name)} — {LEAD_UZ.get(u.status, u.status)}"
-        f"{'' if u.tg_id or u.status != StudentStatus.AGREED else ' (botga kirmagan)'}" for u in rows) +
+        f"{'' if u.tg_id else ' (botga kirmagan)'}" for u in rows) +
         "\n\n/trial ID — sinov · /pay ID — to'lovga · /lost ID sabab\n"
-        "ℹ️ O'quvchi botga faqat sinovdan keyin, rozi bo'lgach qo'shiladi.", reply_markup=ikb(kb) if kb else None)
+        "ℹ️ Sinov darsi ilovada video orqali; to'liq bo'limlar sinovdan keyin, rozi bo'lgach ochiladi.",
+        reply_markup=ikb(kb) if kb else None)
 
 
 @router.message(Command("lost"), SALESY)
@@ -313,13 +315,14 @@ async def trial_time(message: Message, session: AsyncSession, ctx: Ctx, user: Us
                                     "\nBoshqa vaqt kiriting:")
     await state.clear()
     await message.answer(f"✅ Sinov: {fmt_local(when, student.tz)} = {fmt_local(when, ctx.tz)}, "
-                         f"o'qituvchi: {esc(teacher.full_name)}\n" + trial_link_hint(teacher))
+                         f"o'qituvchi: {esc(teacher.full_name)}\n" + trial_link_hint(teacher, student))
 
 
-def trial_link_hint(teacher: User) -> str:
-    return ("O'quvchi hali botda emas (sinovdan keyin, rozi bo'lgach qo'shiladi) — dars havolasini unga o'zingiz "
-            f"yuboring: {esc(teacher.zoom_link)}" if teacher.zoom_link else
-            f"⚠️ {esc(teacher.full_name)} ning Zoom havolasi yo'q — /zoom {teacher.id} havola meeting_id")
+def trial_link_hint(teacher: User, student: User | None = None) -> str:
+    if student is not None and student.tg_id:
+        return "O'quvchi botda — sinov darsi ilovada video orqali, bot unga eslatadi."
+    return ("O'quvchi hali botda emas — botga kirish havolasini yuboring (Lidlar → «Botga havola»). "
+            "Sinov darsi ilovada video orqali bo'ladi.")
 
 
 # ================================================================ to'lovga o'tkazish

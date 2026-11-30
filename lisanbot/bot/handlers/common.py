@@ -14,7 +14,7 @@ from ...i18n import LANGS, t
 from ...models import Role, Ticket, User
 from ...services import people, student_ops
 from ...services.core import REAL_ACTOR, Ctx, get_policy
-from ..keyboards import LangCb, LoginCb, ikb, lang_kb, staff_menu, student_menu, webapp_kb
+from ..keyboards import LangCb, LoginCb, contact_kb, ikb, lang_kb, staff_menu, student_menu, webapp_kb
 
 router = Router(name="common")
 
@@ -48,21 +48,56 @@ APP_HINT = {"uz": "Jadval, to'lov va natijalar — ilovada qulayroq:",
             "en": "Schedule, payments and progress are easier in the app:"}
 
 
+def minimal() -> bool:
+    """https manzil bor — bot faqat /start va kontakt; qolgani ilovada. Yo'q bo'lsa — eski menyular."""
+    from .. import keyboards
+
+    return bool(keyboards.WEBAPP_URL)
+
+
+def guess_lang(tg_user) -> str:
+    code = (getattr(tg_user, "language_code", None) or "uz")[:2]
+    return code if code in LANGS else "uz"
+
+
 async def show_menu(message: Message, user: User, session: AsyncSession) -> None:
     real = REAL_ACTOR.get()
     if real is not None:
         await message.answer(f"👁 Rahbar rejimi: siz hozir <b>{esc(user.full_name)}</b> "
                              f"({people.ROLE_UZ.get(user.role, user.role)}) ko'rinishidasiz.")
+    if minimal():
+        return await app_home(message, user)
     if user.role == Role.STUDENT:
         await message.answer(t("welcome", user.lang, name=esc(user.full_name)),
                              reply_markup=student_menu(user.lang))
     else:
         await message.answer(f"👋 {esc(user.full_name)} ({people.ROLE_UZ.get(user.role, user.role)})\n\n"
                              f"{HELP.get(user.role, '')}", reply_markup=staff_menu(user.role))
-    app_kb = webapp_kb(user.lang if user.role == Role.STUDENT else "uz")
-    if app_kb:
+    app_kb_ = webapp_kb(user.lang if user.role == Role.STUDENT else "uz")
+    if app_kb_:
         await message.answer(APP_HINT.get(user.lang, APP_HINT["uz"]) if user.role == Role.STUDENT
-                             else "Vazifalar, to'lovlar va hisobotlar — ilovada:", reply_markup=app_kb)
+                             else "Vazifalar, to'lovlar va hisobotlar — ilovada:", reply_markup=app_kb_)
+
+
+async def app_home(message: Message, user: User) -> None:
+    """Minimal bot: salom + «Ilovani ochish». Eski menyu tugmalari olib tashlanadi."""
+    from aiogram.types import ReplyKeyboardRemove
+
+    from ..keyboards import app_kb
+
+    lang = user.lang if user.role == Role.STUDENT else "uz"
+    if user.role == Role.STUDENT:
+        key = "lead_welcome" if not people.full_access(user) else "app_welcome"
+        text = t(key, lang, name=esc(user.full_name.split()[0] if user.full_name else ""))
+    else:
+        text = (f"👋 {esc(user.full_name)} ({people.ROLE_UZ.get(user.role, user.role)})\n"
+                f"Hamma ish ilovada: pastdagi tugma yoki chap pastdagi «Ilova».\n💻 Kompyuterda: /panel")
+    await message.answer(text, reply_markup=ReplyKeyboardRemove())
+    await message.answer("👇", reply_markup=app_kb(lang))
+
+
+async def ask_contact(message: Message, lang: str) -> None:
+    await message.answer(t("ask_contact", lang), reply_markup=contact_kb(lang))
 
 
 @router.message(Command("app"))
@@ -87,6 +122,7 @@ async def start(message: Message, command: CommandObject, session: AsyncSession,
     await state.clear()
     arg = (command.args or "").strip()
     tg = message.from_user
+    lang = user.lang if user else guess_lang(tg)
     if arg.startswith("login_"):
         return await panel_login_request(message, arg[6:], session, ctx, real_user or user)
     if arg.startswith("i_"):
@@ -94,29 +130,51 @@ async def start(message: Message, command: CommandObject, session: AsyncSession,
         if bound is None:
             if user:
                 return await show_menu(message, user, session)
-            from sqlalchemy import select
-
-            from ...models import Invite
-
-            inv = await session.scalar(select(Invite).where(Invite.token == arg[2:]))
-            owner = await session.get(User, inv.user_id) if inv else None
-            key = "invite_not_yet" if owner is not None and not people.student_can_join(owner) else "invite_invalid"
-            return await message.answer("\n\n".join(t(key, lg) for lg in LANGS))
+            await message.answer("\n\n".join(t("invite_invalid", lg) for lg in LANGS))
+            return await ask_contact(message, lang) if minimal() else None
         user = bound
+        if minimal():
+            return await (ask_contact(message, user.lang) if not user.phone else show_menu(message, user, session))
         if user.role == Role.STUDENT:
             return await message.answer(t("choose_lang", "uz") + " / " + t("choose_lang", "ru") + " / " +
                                         t("choose_lang", "en"), reply_markup=lang_kb())
         return await show_menu(message, user, session)
     if user is None:  # .env dagi egasi bo'lsa middleware allaqachon profil ochgan bo'lardi
+        if minimal() and await people.has_owner(session):
+            return await ask_contact(message, lang)  # yangi o'quvchi: kontakt -> lid -> ilovada sinov darsi
         return await message.answer(await people.unregistered_text(session, ctx, tg.id, tg.username))
     if arg.startswith("paid_"):
         await message.answer("✅ " + {"uz": "Rahmat! To'lov tekshirilmoqda — tasdiqlangach chek yuboriladi.",
                                       "ru": "Спасибо! Оплата проверяется — чек придёт после подтверждения.",
                                       "en": "Thank you! Your payment is being verified — the receipt will follow."}
                              .get(user.lang, ""))
+    if minimal():
+        if user.role == Role.STUDENT and not user.phone and REAL_ACTOR.get() is None:
+            return await ask_contact(message, user.lang)
+        return await show_menu(message, user, session)  # rozilik (qoidalar) ilovada so'raladi
     if user.role == Role.STUDENT and user.consent_at is None and REAL_ACTOR.get() is None:
         return await ask_consent(message, user, session)
     await show_menu(message, user, session)
+
+
+@router.message(F.contact)
+async def got_contact(message: Message, session: AsyncSession, ctx: Ctx, user: User | None) -> None:
+    """Botdagi ikkinchi (va oxirgi) amal: kontakt. Lid raqami bo'yicha topiladi yoki yangi lid ochiladi."""
+    from aiogram.types import ReplyKeyboardRemove
+
+    tg, c = message.from_user, message.contact
+    lang = user.lang if user else guess_lang(tg)
+    if c.user_id != tg.id:  # birovning kontakti emas, o'zinikini tugma orqali
+        return await message.answer(t("contact_not_own", lang), reply_markup=contact_kb(lang))
+    phone = c.phone_number if c.phone_number.startswith("+") else "+" + c.phone_number
+    if user is not None:
+        if not user.phone:
+            user.phone = phone[:40]
+        return await show_menu(message, user, session)
+    joined, how = await people.join_by_contact(session, ctx, tg.id, phone, tg.full_name, tg.username, lang)
+    if joined is None:
+        return await message.answer(t("staff_use_link", lang), reply_markup=ReplyKeyboardRemove())
+    await show_menu(message, joined, session)
 
 
 @router.callback_query(LangCb.filter())

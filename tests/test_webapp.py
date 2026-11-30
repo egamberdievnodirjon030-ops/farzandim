@@ -215,10 +215,8 @@ async def test_sales_flow(client, ctx, team):
     course_id = m["courses"][0]["id"]
     status, r = await call(client, tg_sales, "sales/leads", {"name": "Shahzod Ergashev", "state": "TX", "course_id": course_id,
                                                              "goal": "CDL", "phone": "+1 512 000", "tg": "@shz", "lang": "ru"})
-    assert status == 200 and r["invite"] is None and r["tz"] == "America/Chicago"  # sinovgacha havola yo'q
+    assert status == 200 and "start=i_" in r["invite"] and r["tz"] == "America/Chicago"  # lid botga darhol kira oladi
     lead_id = r["id"]
-    status, err = await call(client, tg_sales, f"sales/leads/{lead_id}/invite", {})
-    assert status == 400 and "sinov" in err["error"]
     status, bad = await call(client, tg_sales, "sales/leads", {"name": "X", "state": "ZZ", "course_id": course_id})
     assert status == 400
     when = local(utcnow() + timedelta(days=1), "America/Chicago")
@@ -229,7 +227,7 @@ async def test_sales_flow(client, ctx, team):
                              {"teacher_id": m["teachers"][0]["id"], "at": f"{when:%Y-%m-%d}T19:30"})
     assert tr2["ok"] is False and tr2["clash"]  # o'qituvchi band
     status, leads = await call(client, tg_sales, "sales/leads")
-    assert leads["leads"][0]["status"] == "trial_scheduled" and not leads["leads"][0]["can_invite"]
+    assert leads["leads"][0]["status"] == "trial_scheduled" and leads["leads"][0]["can_invite"]
     # o'qituvchi sinovdan keyin «rozi» deb belgilaydi -> lid «agreed», havola sotuvchiga
     status, out = await call(client, 2004, f"students/{lead_id}/trial-outcome", {"agreed": True})
     assert status == 200 and out["status"] == "agreed" and out["invite"] is None  # o'qituvchiga havola ko'rsatilmaydi

@@ -137,6 +137,12 @@ class Policy:
     uzs_details: str = "Karta (so'm): (kiritilmagan — /settings orqali)"
     uzs_round_to: int = 1000
 
+    # ---- Video dars (ilova ichida) ---------------------------------------------
+    video_platform: str = "app"  # app — ilova ichidagi video xona | zoom — eski tartib (o'qituvchi Zoom havolasi)
+    video_auto_record: bool = True  # dars boshlanganda yozuv o'zi yoqiladi (tekshiruv uchun)
+    video_waiting_room: bool = False  # o'quvchi o'qituvchi qabul qilguncha kutish zalida turadi
+    video_join_before_min: int = 15  # darsga necha daqiqa oldin kirish mumkin
+
     @classmethod
     def from_overrides(cls, overrides: dict[str, Any]) -> "Policy":
         p = cls()
@@ -151,6 +157,10 @@ class Policy:
 
 
 POLICY_DESCRIPTIONS: dict[str, str] = {
+    "video_platform": "Dars qayerda: app — ilova ichidagi video, zoom — Zoom havolasi",
+    "video_auto_record": "Video darsni avtomatik yozib olish (tekshiruv uchun)",
+    "video_waiting_room": "Kutish zali: o'quvchini o'qituvchi qabul qiladi",
+    "video_join_before_min": "Video darsga necha daqiqa oldin kirish mumkin",
     "first_payment_discount_pct": "Birinchi to'lov chegirmasi (%)",
     "first_payment_window_min": "Birinchi to'lov chegirma oynasi (daqiqa)",
     "max_discount_pct": "Maksimal umumiy chegirma (%)",

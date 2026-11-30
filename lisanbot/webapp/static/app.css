@@ -383,3 +383,4 @@ tr.click:hover td{background:var(--surface-2)}
 .card.report{line-height:1.55;font-size:.92rem}
 .card.report code{font-size:.85em}
 .item > .grow{flex:1;min-width:0}
+.consent-text{font-size:.92rem;line-height:1.55;margin:8px 0 14px;max-height:55vh;overflow:auto}

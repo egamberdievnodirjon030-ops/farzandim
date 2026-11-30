@@ -27,19 +27,18 @@ async def lead_with_old_link(ctx, team) -> tuple[int, str]:
         return st.id, inv.token
 
 
-async def test_lead_cannot_join_bot_before_agreement(h: Harness, ctx, team):
+async def test_lead_joins_bot_directly_and_full_access_opens_after_agreement(h: Harness, ctx, team):
     sid, token = await lead_with_old_link(ctx, team)
-    await h.send(7301, f"/start i_{token}")
-    assert "sinov darsidan keyin" in h.tg.texts(7301)[-1]
-    async with ctx.sessionmaker() as s:
-        assert (await s.get(User, sid)).tg_id is None
-    # rozi bo'ldi -> eski havola ham ishlaydi
-    await h.send(SALES_TG, f"/agree {sid}")
-    assert "start=i_" in h.tg.texts(SALES_TG)[-1]
     await h.send(7301, f"/start i_{token}")
     async with ctx.sessionmaker() as s:
         st = await s.get(User, sid)
-        assert st.tg_id == 7301 and st.status == StudentStatus.AGREED
+        assert st.tg_id == 7301 and not people.full_access(st)  # botda, lekin hozircha faqat sinov
+    await h.send(SALES_TG, f"/agree {sid}")
+    await h.flush()
+    async with ctx.sessionmaker() as s:
+        st = await s.get(User, sid)
+        assert st.status == StudentStatus.AGREED and people.full_access(st)
+    assert any("hamma imkoniyatlar ochildi" in x for x in h.tg.texts(7301))
 
 
 async def test_only_the_trial_teacher_decides_and_decline_makes_task(h: Harness, ctx, team):
@@ -60,18 +59,24 @@ async def test_only_the_trial_teacher_decides_and_decline_makes_task(h: Harness,
         assert task and task.student_id == sid
 
 
-async def test_trial_reminder_goes_to_sales_with_zoom_link(h: Harness, ctx, team):
-    sid, _ = await lead_with_old_link(ctx, team)
+async def test_trial_reminders_lead_in_bot_and_not_in_bot(h: Harness, ctx, team):
+    sid, token = await lead_with_old_link(ctx, team)
+    other, _ = await lead_with_old_link(ctx, team)
+    await h.send(7302, f"/start i_{token}")  # birinchi lid botda (rozilik hali yo'q — sinovga baribir eslatma)
     async with ctx.sessionmaker() as s:
-        teacher, st, sales = await s.get(User, team["teacher"]), await s.get(User, sid), await s.get(User, team["sales"])
-        les = await lessons.book_trial(s, ctx, st, teacher, utcnow() + timedelta(minutes=50), sales)
+        teacher, sales = await s.get(User, team["teacher"]), await s.get(User, team["sales"])
+        for i, x in enumerate((sid, other)):
+            await lessons.book_trial(s, ctx, await s.get(User, x), teacher, utcnow() + timedelta(minutes=40 + i * 70),
+                                     sales)
         await s.commit()
         await lessons.send_reminders(s, ctx, utcnow())
+        await lessons.send_reminders(s, ctx, utcnow() + timedelta(minutes=70))
         await s.commit()
         assert not await s.scalar(select(Task).where(Task.kind == "no_consent"))
-        assert isinstance(les, Lesson)
     await h.flush()
-    assert any("1 soatdan keyin sinov" in x and "zoom.us/j/1112223333" in x for x in h.tg.texts(SALES_TG))
+    assert any("1 soatdan keyin" in x and "Darsga kirish" in x for x in h.tg.texts(7302))
+    assert any("1 soatdan keyin sinov" in x and "botga kirish havolasini" in x for x in h.tg.texts(SALES_TG))
+    assert isinstance(Lesson, type)
 
 
 async def test_owner_menu_still_greets(h: Harness):

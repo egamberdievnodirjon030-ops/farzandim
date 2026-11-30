@@ -20,6 +20,55 @@ T: dict[str, dict[str, str]] = {
         "ru": "Ссылка устарела или уже использована. Попросите новую у менеджера.",
         "en": "This link has expired or was already used. Please ask your manager for a new one.",
     },
+    "ask_contact": {
+        "uz": "Assalomu alaykum! 👋 Lisan Academy ga xush kelibsiz.\nDavom etish uchun pastdagi tugma orqali telefon raqamingizni yuboring.",
+        "ru": "Здравствуйте! 👋 Добро пожаловать в Lisan Academy.\nЧтобы продолжить, отправьте номер телефона кнопкой ниже.",
+        "en": "Hello! 👋 Welcome to Lisan Academy.\nTo continue, please share your phone number with the button below.",
+    },
+    "contact_btn": {"uz": "📱 Kontaktni yuborish", "ru": "📱 Отправить контакт", "en": "📱 Share contact"},
+    "contact_not_own": {
+        "uz": "Iltimos, o'zingizning raqamingizni pastdagi tugma orqali yuboring.",
+        "ru": "Пожалуйста, отправьте свой номер кнопкой ниже.",
+        "en": "Please share your own number using the button below.",
+    },
+    "staff_use_link": {
+        "uz": "Bu raqam xodimga tegishli. Kirish uchun rahbar yuborgan shaxsiy havolani bosing.",
+        "ru": "Этот номер принадлежит сотруднику. Войдите по личной ссылке от руководителя.",
+        "en": "This number belongs to a staff member. Please use the personal link from your manager.",
+    },
+    "lead_welcome": {
+        "uz": "Rahmat, {name}! ✅\nSinov darsingiz ilova ichida, video orqali bo'ladi. Menejer vaqtini belgilaydi — bot sizga xabar beradi.",
+        "ru": "Спасибо, {name}! ✅\nПробный урок пройдёт по видео прямо в приложении. Менеджер назначит время — бот сообщит.",
+        "en": "Thank you, {name}! ✅\nYour trial lesson takes place by video right in the app. Your manager will set the time — the bot will let you know.",
+    },
+    "app_welcome": {
+        "uz": "Xush kelibsiz, {name}! Darslar (video), jadval, to'lov, materiallar va mashqlar — hammasi ilovada 👇",
+        "ru": "Добро пожаловать, {name}! Уроки (видео), расписание, оплата, материалы и задания — всё в приложении 👇",
+        "en": "Welcome, {name}! Video lessons, schedule, payments, materials and exercises — all in the app 👇",
+    },
+    "app_btn": {"uz": "📱 Ilovani ochish", "ru": "📱 Открыть приложение", "en": "📱 Open the app"},
+    "open_in_app": {"uz": "📱 Ilovada ochish", "ru": "📱 Открыть в приложении", "en": "📱 Open in the app"},
+    "join_lesson_btn": {"uz": "🎥 Darsga kirish", "ru": "🎥 Войти на урок", "en": "🎥 Join the lesson"},
+    "rem_60_app": {
+        "uz": "⏰ Darsingiz 1 soatdan keyin: {when}\nDars ilovada — vaqti kelganda «🎥 Darsga kirish» ni bosing.",
+        "ru": "⏰ Ваш урок через 1 час: {when}\nУрок в приложении — в назначенное время нажмите «🎥 Войти на урок».",
+        "en": "⏰ Your lesson starts in 1 hour: {when}\nIt's in the app — tap «🎥 Join the lesson» when it's time.",
+    },
+    "rem_15_app": {
+        "uz": "🔔 Dars 15 daqiqadan keyin boshlanadi! Kamera va mikrofonni tekshirib oling.",
+        "ru": "🔔 Урок начнётся через 15 минут! Проверьте камеру и микрофон.",
+        "en": "🔔 Your lesson starts in 15 minutes! Check your camera and microphone.",
+    },
+    "trial_booked_app": {
+        "uz": "✅ Sinov darsingiz belgilandi: {when}\nO'qituvchi: {teacher}\nDars ilovada video orqali bo'ladi — vaqti kelganda «🎥 Darsga kirish».",
+        "ru": "✅ Пробный урок назначен: {when}\nПреподаватель: {teacher}\nУрок по видео в приложении — в назначенное время нажмите «🎥 Войти на урок».",
+        "en": "✅ Your trial lesson is booked: {when}\nTeacher: {teacher}\nIt's a video lesson in the app — tap «🎥 Join the lesson» when it's time.",
+    },
+    "agreed_welcome": {
+        "uz": "🎉 Tabriklaymiz! Endi ilovada hamma imkoniyatlar ochildi: jadval, to'lov, materiallar va mashqlar.",
+        "ru": "🎉 Поздравляем! Теперь в приложении открыты все разделы: расписание, оплата, материалы и задания.",
+        "en": "🎉 Congratulations! All sections of the app are now open: schedule, payments, materials and exercises.",
+    },
     "invite_not_yet": {
         "uz": "Havolangiz sinov darsidan keyin faollashadi. Darslarga rozi bo'lganingizdan so'ng menejeringiz xabar beradi.",
         "ru": "Ссылка заработает после пробного урока — когда вы решите продолжить занятия, менеджер сообщит.",

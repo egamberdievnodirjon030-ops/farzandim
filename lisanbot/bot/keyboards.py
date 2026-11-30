@@ -92,6 +92,39 @@ def webapp_kb(lang: str = "uz", tab: str | None = None) -> InlineKeyboardMarkup 
         text=WEBAPP_LABEL.get(lang, WEBAPP_LABEL["uz"]), web_app=WebAppInfo(url=url))]])
 
 
+def app_kb(lang: str = "uz", tab: str | None = None, label_key: str = "app_btn",
+           **params: object) -> InlineKeyboardMarkup | None:
+    """Ilovani (Mini App) ochadigan inline tugma. https manzil bo'lmasa — None."""
+    if not WEBAPP_URL:
+        return None
+    from urllib.parse import urlencode
+
+    q = {k: v for k, v in {"tab": tab, **params}.items() if v is not None}
+    url = WEBAPP_URL + (("?" + urlencode(q)) if q else "")
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(label_key, lang),
+                                                                       web_app=WebAppInfo(url=url))]])
+
+
+def contact_kb(lang: str = "uz") -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text=t("contact_btn", lang), request_contact=True)]],
+                               resize_keyboard=True, one_time_keyboard=True)
+
+
+# Bildirishnomadagi bot tugmalari (callback) o'rniga — ilovaning tegishli bo'limi (bot faqat start va kontakt)
+CALLBACK_TAB = {"ls": "today", "tk": "tasks", "py": "payments", "trl": "leads", "fb": "home", "mat": "materials",
+                "ad": "tasks", "asg": "students", "ex": "exercises"}
+KEEP_CALLBACKS = ("plg",)  # kompyuter paneliga kirishni tasdiqlash botda qoladi
+
+
+def to_app_markup(markup: InlineKeyboardMarkup | None, lang: str = "uz") -> InlineKeyboardMarkup | None:
+    if markup is None or not WEBAPP_URL:
+        return markup
+    cbs = [b.callback_data for row in markup.inline_keyboard for b in row if b.callback_data]
+    if not cbs or any(cb.split(":", 1)[0] in KEEP_CALLBACKS for cb in cbs):
+        return markup
+    return app_kb(lang, CALLBACK_TAB.get(cbs[0].split(":", 1)[0]), label_key="open_in_app")
+
+
 def lang_kb() -> InlineKeyboardMarkup:
     return ikb([[(name, LangCb(code=code).pack())] for code, name in LANGS.items()])
 

@@ -31,17 +31,72 @@ async def create_person(session: AsyncSession, role: str, full_name: str, actor:
 
 
 def student_can_join(student: User) -> bool:
-    """O'quvchi botga/ilovaga faqat sinov darsidan keyin, darslarga rozi bo'lgach qo'shiladi."""
-    return student.role != Role.STUDENT or bool(student.tg_id) or student.status in StudentStatus.CAN_JOIN
+    """Lid ham botga kira oladi (kontakt yoki havola orqali) — sinov darsi ilovada video orqali o'tadi.
+
+    Ilovaning to'liq bo'limlari (jadval, to'lov, materiallar, mashqlar) esa sinovdan keyin, rozi bo'lgach ochiladi
+    (``full_access``).
+    """
+    return student.is_active
 
 
-JOIN_RULE = "O'quvchi botga sinov darsidan keyin, darslarga rozi bo'lgach qo'shiladi"
+def full_access(student: User) -> bool:
+    return student.role != Role.STUDENT or student.status in StudentStatus.CAN_JOIN
+
+
+def phone_digits(raw: str | None) -> str:
+    return "".join(ch for ch in (raw or "") if ch.isdigit())
+
+
+async def find_by_phone(session: AsyncSession, phone: str) -> User | None:
+    """Kontakt raqami bo'yicha bazadagi odam (lid sotuvchi kiritgan raqam bilan). Oxirgi 9 raqam solishtiriladi."""
+    digits = phone_digits(phone)
+    if len(digits) < 7:
+        return None
+    tail = digits[-9:]
+    rows = list(await session.scalars(select(User).where(User.phone.is_not(None), User.tg_id.is_(None),
+                                                         User.is_active.is_(True)).order_by(User.id.desc())))
+    exact = [u for u in rows if phone_digits(u.phone) == digits]
+    loose = [u for u in rows if phone_digits(u.phone).endswith(tail) and len(phone_digits(u.phone)) >= 9]
+    return (exact or loose or [None])[0]
+
+
+async def join_by_contact(session: AsyncSession, ctx: Ctx, tg_id: int, phone: str, name: str,
+                          username: str | None, lang: str) -> tuple[User | None, str]:
+    """Botga kontakt orqali kirish. Qaytaradi (foydalanuvchi, holat): matched | new_lead | staff."""
+    from .core import users_with_role
+    from .tasks import create_task
+
+    found = await find_by_phone(session, phone)
+    if found is not None and found.role != Role.STUDENT:
+        return None, "staff"  # xodim — faqat shaxsiy havola orqali (xavfsizlik)
+    if found is not None:
+        found.tg_id, found.tg_username = tg_id, username or found.tg_username
+        await audit(session, found, "user.join_contact", "user", found.id)
+        return found, "matched"
+    lead = User(role=Role.STUDENT, full_name=(name or "O'quvchi").strip()[:200], phone=phone[:40], tg_id=tg_id,
+                tg_username=username, lang=lang if lang in ("uz", "ru", "en") else "uz", status=StudentStatus.LEAD,
+                tz=ctx.tz)
+    session.add(lead)
+    await session.flush()
+    await audit(session, lead, "user.self_register", "user", lead.id)
+    text = (f"🧲 <b>Yangi lid botdan</b>: {esc(lead.full_name)}"
+            + (f" (@{esc(username)})" if username else "") + f"\n📞 {esc(lead.phone)}\n"
+            f"Kursi va shtatini to'ldiring, so'ng sinov darsini belgilang (ilova → Lidlar).")
+    for u in await users_with_role(session, Role.SALES):
+        await notify(session, u, text, dedup=f"selflead:{lead.id}")
+    await create_task(session, ctx, title=f"Yangi lid (botdan): {lead.full_name}", body=f"Telefon: {lead.phone}",
+                      group="B", kind="new_lead", assignee_role=Role.SALES, student_id=lead.id,
+                      dedup_key=f"selflead:{lead.id}", notify_now=False)
+    return lead, "new_lead"
+
+
+JOIN_RULE = "Lid botga kontakt yoki havola orqali kiradi; sinov darsi ilovada video orqali o'tadi"
 
 
 async def student_invite(session: AsyncSession, ctx: Ctx, student: User, actor: User) -> str:
     """O'quvchiga botga kirish havolasi (sinovdan keyin, rozi bo'lgach). Oldin bo'lsa — ValueError."""
     if not student_can_join(student):
-        raise ValueError(JOIN_RULE + " — avval «✅ Rozi bo'ldi» ni belgilang")
+        raise ValueError("O'quvchi o'chirilgan")
     inv = await new_invite(session, student, actor)
     return invite_link(ctx, inv)
 
@@ -67,8 +122,18 @@ async def trial_outcome(session: AsyncSession, ctx: Ctx, student: User, agreed: 
 
         await set_student_status(session, student, StudentStatus.AGREED)
     await audit(session, actor, "trial.agreed", "user", student.id, {"note": note})
-    if student.tg_id:
-        return None  # allaqachon botda
+    if student.tg_id:  # allaqachon botda — ilovada to'liq bo'limlar ochiladi
+        from ..bot.keyboards import app_kb
+        from ..i18n import t
+
+        await notify(session, student, t("agreed_welcome", student.lang), markup=app_kb(student.lang),
+                     dedup=f"agreedw:{student.id}")
+        sales = await session.get(User, student.sales_id) if student.sales_id else None
+        if sales and sales.id != actor.id:
+            await notify(session, sales, f"✅ <b>{esc(student.full_name)}</b> sinovdan keyin rozi bo'ldi "
+                                         f"(belgiladi: {esc(actor.full_name)}). Keyingi qadam — to'lovga o'tkazish.",
+                         dedup=f"agreed:{student.id}")
+        return None
     link = await student_invite(session, ctx, student, actor)
     text = (f"✅ <b>{esc(student.full_name)}</b> sinovdan keyin darslarga rozi bo'ldi "
             f"(belgiladi: {esc(actor.full_name)}).\n\nEndi botga qo'shing — shu shaxsiy havolani o'quvchiga yuboring "

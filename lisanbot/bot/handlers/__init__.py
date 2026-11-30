@@ -27,9 +27,16 @@ def build_router() -> Router:
 
     @fallback.message(StateFilter(None), F.chat.type == "private")
     async def unknown(message: Message, session: AsyncSession, ctx: Ctx, user: User | None = None) -> None:
+        from .common import app_home, ask_contact, guess_lang, minimal
+        from ...services.people import has_owner
+
         if user is None:
+            if minimal() and await has_owner(session):
+                return await ask_contact(message, guess_lang(message.from_user))
             await message.answer(await unregistered_text(session, ctx, message.from_user.id,
                                                          message.from_user.username))
+        elif minimal():
+            await app_home(message, user)  # botda boshqa amal yo'q — hammasi ilovada
         else:
             await message.answer(t("unknown", user.lang))
 

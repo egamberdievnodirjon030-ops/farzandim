@@ -69,10 +69,10 @@ async def run() -> None:
 async def _serve(ctx: Ctx, bot: Bot, config: Config) -> None:
     me = await bot.get_me()
     ctx.bot, ctx.bot_username = bot, me.username
-    await bot.set_my_commands([BotCommand(command="menu", description="Menyu"),
+    # Bot minimal: start va kontakt; qolgani ilovada (Mini App) va kompyuter panelida
+    await bot.set_my_commands([BotCommand(command="start", description="Boshlash"),
                                BotCommand(command="app", description="Ilovani ochish"),
-                               BotCommand(command="cancel", description="Bekor qilish"),
-                               BotCommand(command="help", description="Yordam")])
+                               BotCommand(command="panel", description="Kompyuterda ochish")])
     # FSM holati qisqa muddatli (bir nechta savol-javob); restartda faqat yarim qolgan dialog yo'qoladi.
     # Bir nechta nusxada ishlatilsa — aiogram RedisStorage ga almashtiring.
     dp = build_dispatcher(ctx, MemoryStorage())

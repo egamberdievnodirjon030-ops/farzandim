@@ -130,8 +130,12 @@ async def book_trial(session: AsyncSession, ctx: Ctx, student: User, teacher: Us
     await set_student_status(session, student, StudentStatus.TRIAL)
     await session.flush()
     await audit(session, actor, "trial.book", "lesson", les.id, {"teacher": teacher.id})
-    await notify(session, student, t("trial_booked", student.lang, when=fmt_local(starts_at, student.tz),
-                                     teacher=esc(teacher.full_name)))
+    use_app = policy.video_platform != "zoom"
+    from ..bot.keyboards import app_kb
+
+    await notify(session, student, t("trial_booked_app" if use_app else "trial_booked", student.lang,
+                                     when=fmt_local(starts_at, student.tz), teacher=esc(teacher.full_name)),
+                 markup=app_kb(student.lang) if use_app else None)
     await notify(session, teacher, f"🆕 Sinov darsi: {esc(student.full_name)} — "
                                    f"{fmt_local(starts_at, teacher.tz)}\nMaqsad: {esc(student.goal or '-')}")
     return les
@@ -461,48 +465,61 @@ async def can_hold(session: AsyncSession, les: Lesson, now: datetime) -> bool:
 
 
 async def send_reminders(session: AsyncSession, ctx: Ctx, now: datetime | None = None) -> int:
+    from ..bot.keyboards import app_kb
+
     now = now or utcnow()
+    use_app = (await get_policy(session)).video_platform != "zoom"
     rows = await session.scalars(
         select(Lesson).where(Lesson.status == "scheduled", Lesson.starts_at > now,
                              Lesson.starts_at <= now + timedelta(minutes=60))
     )
     n = 0
     for les in rows:
+        st = les.student
         left = (les.starts_at - now).total_seconds() / 60
         link = les.teacher.zoom_link or "—"
+        # Ilova ichidagi video dars: eslatma ostida «🎥 Darsga kirish» (Mini App shu darsni ochadi)
+        st_kb = app_kb(st.lang, label_key="join_lesson_btn", lesson=les.id) if use_app else None
+        t_kb = (app_kb("uz", label_key="join_lesson_btn", lesson=les.id) if use_app else None) \
+            or lesson_teacher_kb(les.id, les.status)
+        # Sinovga lid ham kiradi (rozilik keyin); oddiy darsga — botda va qoidalarga rozi bo'lgan o'quvchi
+        ready = bool(st.tg_id) and (les.kind == "trial" or st.consent_at is not None)
         if left > 20:
             if not await can_hold(session, les, now):
                 les.status = "cancelled"
                 les.note = "to'lov yo'q"
-                await notify(session, les.student, t("suspended", les.student.lang), dedup=f"nopay:{les.id}")
+                await notify(session, st, t("suspended", st.lang), dedup=f"nopay:{les.id}")
                 await notify(session, les.teacher, f"❌ {fmt_local(les.starts_at, les.teacher.tz)} dagi dars "
-                                                   f"bekor ({esc(les.student.full_name)} — to'lov yo'q).",
+                                                   f"bekor ({esc(st.full_name)} — to'lov yo'q).",
                              dedup=f"nopay:{les.id}")
                 continue
-            if les.student.consent_at is None and les.kind == "trial":
-                # Sinovda o'quvchi hali botda emas — havolani sotuv menejeri o'zi yuboradi
-                sales = await session.get(User, les.student.sales_id) if les.student.sales_id else None
+            if les.kind == "trial" and not st.tg_id:
+                sales = await session.get(User, st.sales_id) if st.sales_id else None
+                hint = ("O'quvchi hali botda emas — botga kirish havolasini yuboring (ilova → Lidlar → «Botga havola»), "
+                        "sinov darsiga ilovadan video orqali kiradi." if use_app else
+                        f"Dars havolasini o'quvchiga yuboring: {link}")
                 for s in [sales] if sales else await _role_users(session, Role.SALES):
-                    await notify(session, s, f"⏰ 1 soatdan keyin sinov: <b>{esc(les.student.full_name)}</b> "
-                                             f"({fmt_local(les.starts_at, les.student.tz)}).\nDars havolasini "
-                                             f"o'quvchiga yuboring: {link}", dedup=f"trialrem:{les.id}")
-            elif les.student.consent_at is None:
-                await create_task(session, ctx, title=f"Rozilik yo'q: {les.student.full_name}",
-                                  body="O'quvchi botga kirmagan / rozilik bermagan. Dars havolasi yuborilmadi.",
+                    await notify(session, s, f"⏰ 1 soatdan keyin sinov: <b>{esc(st.full_name)}</b> "
+                                             f"({fmt_local(les.starts_at, st.tz)}).\n{hint}", dedup=f"trialrem:{les.id}")
+            elif not ready:
+                await create_task(session, ctx, title=f"Rozilik yo'q: {st.full_name}",
+                                  body="O'quvchi botga kirmagan yoki ilovada qoidalarga rozilik bermagan.",
                                   group="A", kind="no_consent", student_id=les.student_id,
                                   ref=lesson_ref(les), dedup_key=f"noconsent:{les.id}", now=now)
             else:
-                n += await notify(session, les.student, t("rem_60", les.student.lang,
-                                  when=fmt_local(les.starts_at, les.student.tz), link=link), dedup=f"rem60:{les.id}")
+                text = t("rem_60_app", st.lang, when=fmt_local(les.starts_at, st.tz)) if use_app else \
+                    t("rem_60", st.lang, when=fmt_local(les.starts_at, st.tz), link=link)
+                n += await notify(session, st, text, markup=st_kb, dedup=f"rem60:{les.id}")
             await notify(session, les.teacher,
-                         f"⏰ 1 soatdan keyin: {esc(les.student.full_name)} "
+                         f"⏰ 1 soatdan keyin: {esc(st.full_name)} "
                          f"({'sinov' if les.kind == 'trial' else les.kind}) — {fmt_local(les.starts_at, les.teacher.tz)}",
-                         markup=lesson_teacher_kb(les.id, les.status), dedup=f"rem60:{les.id}")
+                         markup=t_kb, dedup=f"rem60:{les.id}")
         elif left <= 15:
-            if les.student.consent_at is not None:
-                n += await notify(session, les.student, t("rem_15", les.student.lang, link=link), dedup=f"rem15:{les.id}")
-            await notify(session, les.teacher, f"🔔 15 daqiqa: {esc(les.student.full_name)}",
-                         markup=lesson_teacher_kb(les.id, les.status), dedup=f"rem15:{les.id}")
+            if ready:
+                text = t("rem_15_app", st.lang) if use_app else t("rem_15", st.lang, link=link)
+                n += await notify(session, st, text, markup=st_kb, dedup=f"rem15:{les.id}")
+            await notify(session, les.teacher, f"🔔 15 daqiqa: {esc(st.full_name)}", markup=t_kb,
+                         dedup=f"rem15:{les.id}")
     return n
 
 

@@ -185,7 +185,7 @@ async def test_end_to_end_via_telegram(h: Harness, ctx):
         await h.send(SAL, answer)
     await h.press(SAL, AdmCb(action="llang", id=0).pack())
     assert "Lid #" in h.tg.texts(SAL)[-1]
-    assert "start=i_" not in h.tg.texts(SAL)[-1]  # sinovdan oldin botga havola berilmaydi
+    assert "start=i_" in h.tg.texts(SAL)[-1]  # lid botga to'g'ridan-to'g'ri kirishi mumkin
     sid = int(re.search(r"Lid #(\d+)", h.tg.texts(SAL)[-1]).group(1))
 
     # 3) Sinov darsi belgilash (o'quvchi vaqtida). O'quvchi hali botda emas — havolani sotuvchi yuboradi
@@ -195,11 +195,9 @@ async def test_end_to_end_via_telegram(h: Harness, ctx):
     await h.press(SAL, AdmCb(action="tteach", id=teacher.id).pack())
     when = local(utcnow() + timedelta(days=1), "America/New_York")
     await h.send(SAL, f"{when:%d.%m} {when:%H}:00")
-    assert "Sinov:" in h.tg.texts(SAL)[-1] and "https://zoom.us/j/999" in h.tg.texts(SAL)[-1]
+    assert "Sinov:" in h.tg.texts(SAL)[-1] and "video" in h.tg.texts(SAL)[-1]
     await h.flush()
     assert any("Sinov darsi: Ali Valiyev" in x for x in h.tg.texts(T))  # o'qituvchida bor
-    await h.send(SAL, "/reinvite " + str(sid))  # sinovdan oldin havola — yo'q
-    assert "start=i_" not in h.tg.texts(SAL)[-1]
 
     # Vaqt o'tdi deb hisoblaymiz: sinov darsi hozir boshlanadi
     async with ctx.sessionmaker() as s:

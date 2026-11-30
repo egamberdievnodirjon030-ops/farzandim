@@ -18,7 +18,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .domain.timeutil import local, month_key, utcnow, work_date
-from .models import JobRun, Outbox, Role
+from .bot import keyboards
+from .models import JobRun, Outbox, Role, User
 from .services import integrations, lessons, payments, reports, student_ops
 from .services.core import Ctx, enqueue, get_policy, notify_developers, notify_roles
 from .services.tasks import check_breaches
@@ -80,6 +81,10 @@ class Scheduler:
             for m in rows:
                 try:
                     markup = InlineKeyboardMarkup.model_validate(m.markup) if m.markup else None
+                    if markup is not None and keyboards.WEBAPP_URL:
+                        # bot faqat start va kontakt: amal tugmalari o'rniga — ilovaning tegishli bo'limi
+                        who = await session.scalar(select(User).where(User.tg_id == m.chat_id))
+                        markup = keyboards.to_app_markup(markup, who.lang if who and who.role == Role.STUDENT else "uz")
                     await bot.send_message(m.chat_id, m.text, reply_markup=markup)
                     m.sent_at = utcnow()
                     sent += 1

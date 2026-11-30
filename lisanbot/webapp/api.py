@@ -128,15 +128,19 @@ def _text(v: Any, name: str, limit: int = 1000, required: bool = True) -> str:
 
 
 # ================================================================ serializerlar
-def lesson_json(les: Lesson, viewer: User, now: datetime) -> dict:
+def lesson_json(les: Lesson, viewer: User, now: datetime, join_before: int = 15) -> dict:
     mins_to = (les.starts_at - now).total_seconds() / 60
     show_link = les.status in ("scheduled", "in_progress") and mins_to <= 120
+    # ilova ichidagi video xona: boshlanishidan join_before daqiqa oldin — tugaganidan 30 daqiqa keyingacha
+    room_open = les.status in ("scheduled", "in_progress") and mins_to <= join_before and \
+        now <= les.starts_at + timedelta(minutes=les.duration_min + 30)
     return {
         "id": les.id, "starts_at": iso(les.starts_at), "duration": les.duration_min, "kind": les.kind,
         "status": les.status, "late_min": les.late_min, "charged": les.charged,
         "teacher": les.teacher.full_name, "student": les.student.full_name, "student_id": les.student_id,
         "level": les.student.level, "goal": les.student.goal,
         "join_url": les.teacher.zoom_link if show_link else None,
+        "room_open": room_open or (les.status == "in_progress"),
         # sinov tugadi, o'quvchining qarori hali belgilanmagan
         "outcome_needed": les.kind == "trial" and les.status == "done" and les.student.status == StudentStatus.TRIAL_DONE,
     }
@@ -153,19 +157,29 @@ def task_json(t: Task, now: datetime) -> dict:
 async def me(session, ctx, user, request, body):
     policy = await get_policy(session)
     real = REAL_ACTOR.get() or user
+    extra = {}
+    if user.role == Role.STUDENT:
+        from ..i18n import t as tr
+
+        extra = {"full": people.full_access(user), "consent": user.consent_at is not None,
+                 "consent_text": tr("consent", user.lang, resched_h=policy.student_reschedule_min_hours,
+                                    resched_n=policy.student_reschedules_per_package,
+                                    noshow_rule=tr(f"noshow_{policy.student_no_show_policy}", user.lang))}
     return {
+        **extra,
         # rahbar boshqa odam sifatida ishlayotgan bo'lsa — kim ekani va qaytish uchun
         "acting": {"id": user.id, "name": user.full_name, "role": user.role,
                    "real_name": real.full_name} if real.id != user.id else None,
         "can_switch": people.can_act_as(real),
         "user": {"id": user.id, "name": user.full_name, "role": user.role, "lang": user.lang, "tz": user.tz,
-                 "level": user.level},
+                 "level": user.level, "status": user.status},
         "bot_username": ctx.bot_username,
         "features": {"stripe": ctx.config.stripe_enabled},
         "policy": {"resched_hours": policy.student_reschedule_min_hours,
                    "resched_per_package": policy.student_reschedules_per_package,
                    "freeze_max_days": policy.freeze_max_days, "no_show_wait": policy.no_show_wait_min,
-                   "teacher_absent_after": policy.teacher_no_show_after_min},
+                   "teacher_absent_after": policy.teacher_no_show_after_min,
+                   "video": policy.video_platform, "join_before": policy.video_join_before_min},
     }
 
 
@@ -254,6 +268,7 @@ async def student_home(session, ctx, user, request, body):
     ticket = await session.scalar(select(Ticket).where(Ticket.student_id == user.id,
                                                        Ticket.status.in_(("open", "answered")))
                                   .order_by(Ticket.id.desc()))
+    policy = await get_policy(session)
     return {
         "student": {"name": user.full_name, "level": user.level, "status": user.status, "goal": user.goal,
                     "course": user.course.name if user.course else None, "tz": user.tz},
@@ -261,14 +276,24 @@ async def student_home(session, ctx, user, request, body):
                        "course": enr.course.name, "next_due": iso(enr.next_due_at),
                        "overdue_days": billing.overdue_days(enr, now)} if enr else None,
         "balance": max(bal, 0), "debt_lessons": max(-bal, 0), "paid_lessons": paid,
-        "package_lessons": enr.days_per_week * (await get_policy(session)).weeks_per_package if enr else 0,
+        "package_lessons": enr.days_per_week * policy.weeks_per_package if enr else 0,
         "done": done, "before_after_in": max(0, 12 - done),
-        "upcoming": [lesson_json(x, user, now) for x in upcoming],
+        "upcoming": [lesson_json(x, user, now, policy.video_join_before_min) for x in upcoming],
         "recent": [lesson_json(x, user, now) for x in recent],
         "awaiting_payment": bool(awaiting), "ticket": {"id": ticket.id, "status": ticket.status} if ticket else None,
         "feedback_lesson_id": await _feedback_lesson(session, user),
         "now": iso(now),
     }
+
+
+async def student_consent(session, ctx, user, request, body):
+    """Qoidalarga rozilik (oldin botda «Roziman» edi) — endi ilovada. Faqat o'quvchining o'zi beradi."""
+    if REAL_ACTOR.get() is not None:
+        raise ApiError(403, "Rahbar rejimida o'quvchi nomidan rozilik berilmaydi")
+    if user.consent_at is None:
+        user.consent_at = utcnow()
+        await audit(session, user, "student.consent", "user", user.id)
+    return {"ok": True}
 
 
 async def student_plans(session, ctx, user, request, body):
@@ -400,7 +425,7 @@ async def teacher_lessons(session, ctx, user, request, body):
         q = q.where(Lesson.teacher_id == user.id)
     rows = list(await session.scalars(q.order_by(Lesson.starts_at).limit(120)))
     policy = await get_policy(session)
-    return {"lessons": [lesson_json(x, user, now) for x in rows], "now": iso(now),
+    return {"lessons": [lesson_json(x, user, now, policy.video_join_before_min) for x in rows], "now": iso(now),
             "no_show_wait": policy.no_show_wait_min, "late_grace": policy.late_grace_min}
 
 
@@ -555,7 +580,7 @@ async def sales_leads(session, ctx, user, request, body):
                     "trial_at": iso(trial.starts_at) if trial else None,
                     "trial_teacher": trial.teacher.full_name if trial else None,
                     "discount_deadline": iso(deadline), "created_at": iso(u.created_at),
-                    "phone": u.phone, "can_invite": people.student_can_join(u) and not u.tg_id,
+                    "phone": u.phone, "can_invite": not u.tg_id,
                     "trial_zoom": trial.teacher.zoom_link if trial else None})
     return {"leads": out}
 
@@ -571,14 +596,14 @@ async def sales_create_lead(session, ctx, user, request, body):
         raise ApiError(400, "Kurs noto'g'ri")
     lang = body.get("lang") if body.get("lang") in ("uz", "ru", "en") else "uz"
     tg = _text(body.get("tg"), "Telegram", 64, required=False).lstrip("@") or None
-    student, _ = await people.create_person(
-        session, Role.STUDENT, _text(body.get("name"), "FIO", 200), user, invite=False, state=state,
+    student, inv = await people.create_person(
+        session, Role.STUDENT, _text(body.get("name"), "FIO", 200), user, state=state,
         tz=tz_for_state(state),
         profession=_text(body.get("profession"), "Kasb", 120, required=False) or None, course_id=course.id,
         goal=_text(body.get("goal"), "Maqsad", 200, required=False) or None,
         phone=_text(body.get("phone"), "Telefon", 40, required=False) or None, tg_username=tg, lang=lang,
         sales_id=user.id if user.role == Role.SALES else None)
-    return {"id": student.id, "invite": None, "tz": student.tz, "note": people.JOIN_RULE}
+    return {"id": student.id, "invite": people.invite_link(ctx, inv), "tz": student.tz, "note": people.JOIN_RULE}
 
 
 def _parse_local(value: Any, tz: str) -> datetime:
@@ -1164,6 +1189,7 @@ def setup(app: web.Application, ctx: Ctx) -> None:
 
     st = (Role.STUDENT,)
     add("GET", "student/home", student_home, st)
+    add("POST", "student/consent", student_consent, st)
     add("GET", "student/plans", student_plans, st)
     add("POST", "student/pay", student_pay, st)
     add("GET", "student/payments", student_payments, st)
