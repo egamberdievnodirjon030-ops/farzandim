@@ -14,7 +14,7 @@ from ...i18n import LANGS, t
 from ...models import Role, Ticket, User
 from ...services import people, student_ops
 from ...services.core import Ctx, get_policy
-from ..keyboards import LangCb, ikb, lang_kb, staff_menu, student_menu, webapp_kb
+from ..keyboards import LangCb, LoginCb, ikb, lang_kb, staff_menu, student_menu, webapp_kb
 
 router = Router(name="common")
 
@@ -36,6 +36,8 @@ HELP = {
                 "/finance · /payroll · /export",
     Role.DEVELOPER: "/health · /settings · /staff · /invite",
 }
+PANEL_HINT = "\n\n💻 Kompyuterda ochish: /panel"
+HELP = {role: text + PANEL_HINT for role, text in HELP.items()}
 
 
 APP_HINT = {"uz": "Jadval, to'lov va natijalar — ilovada qulayroq:",
@@ -78,6 +80,8 @@ async def start(message: Message, command: CommandObject, session: AsyncSession,
     await state.clear()
     arg = (command.args or "").strip()
     tg = message.from_user
+    if arg.startswith("login_"):
+        return await panel_login_request(message, arg[6:], session, user)
     if arg.startswith("i_"):
         bound = await people.redeem_invite(session, arg[2:], tg.id, tg.username)
         if bound is None:
@@ -181,3 +185,60 @@ async def relay_reply(message: Message, session: AsyncSession, ctx: Ctx, user: U
         await message.answer(t("relay_sent", user.lang) if ok else t("no_enrollment", user.lang))
         if masked:
             await message.answer(t("relay_masked", user.lang))
+
+
+
+# ------------------------------------------------------------------ kompyuter paneliga kirish
+async def panel_login_request(message: Message, code: str, session: AsyncSession, user: User | None) -> None:
+    from ...webapp import panel_auth
+
+    if user is None:
+        return await message.answer("\n\n".join(t("not_registered", lg) for lg in LANGS))
+    row = await panel_auth.find_code(session, code)
+    if row is None or row.used_at or row.expires_at < utcnow():
+        return await message.answer("⌛️ Kod eskirgan. Kompyuterdagi sahifani yangilang va QR kodni qayta skanerlang.")
+    where = f"\nBrauzer: {esc((row.user_agent or '')[:60])}" if row.user_agent else ""
+    await message.answer(
+        f"💻 <b>Kompyuterda panelga kirish so'ralmoqda</b>{where}\n\n"
+        "Faqat o'zingiz ochgan sahifa bo'lsa tasdiqlang. Begona odam yuborgan QR kodni tasdiqlamang.",
+        reply_markup=ikb([[("✅ Kirish", LoginCb(action="ok", id=row.id).pack()),
+                           ("❌ Bekor", LoginCb(action="no", id=row.id).pack())]]))
+
+
+@router.callback_query(LoginCb.filter())
+async def panel_login_decide(cb: CallbackQuery, callback_data: LoginCb, session: AsyncSession,
+                             user: User | None) -> None:
+    from ...models import LoginCode
+    from ...webapp import panel_auth
+
+    row = await session.get(LoginCode, callback_data.id)
+    if user is None or row is None:
+        return await cb.answer()
+    await cb.message.edit_reply_markup(reply_markup=None)
+    if callback_data.action != "ok":
+        row.expires_at = utcnow()
+        return await cb.answer("Bekor qilindi")
+    ok = await panel_auth.approve(session, row, user)
+    await cb.answer("✅ Kompyuterda ochildi" if ok else "Kod eskirgan", show_alert=not ok)
+    if ok:
+        await cb.message.answer("✅ Panelga kirdingiz. Chiqish uchun panel chap pastidagi «Chiqish» tugmasini bosing.")
+
+
+@router.message(Command("panel"))
+async def panel_link(message: Message, session: AsyncSession, ctx: Ctx, user: User | None) -> None:
+    """Telegram Desktop dan: bir martalik havola — bosilsa brauzerda panel ochiladi."""
+    from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
+    from ...webapp import panel_auth
+
+    if user is None:
+        return await message.answer("\n\n".join(t("not_registered", lg) for lg in LANGS))
+    base = (ctx.config.public_base_url or "").rstrip("/")
+    if not base:
+        return await message.answer("Panel hali sozlanmagan (PUBLIC_BASE_URL).")
+    row, secret = await panel_auth.new_code(session, user=user, approved=True, ttl_min=panel_auth.LINK_TTL_MIN)
+    url = f"{base}/app/auth/link?c={row.code}&s={secret}"
+    await message.answer(
+        f"💻 Kompyuter paneli: {esc(base)}/panel/\nHavola {panel_auth.LINK_TTL_MIN} daqiqa amal qiladi va bir marta ishlaydi. "
+        "Uni hech kimga yubormang.",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="💻 Panelga kirish", url=url)]]))

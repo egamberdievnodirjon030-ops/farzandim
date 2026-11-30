@@ -267,3 +267,30 @@ async def test_trial_time_is_shown_in_both_zones(h: Harness, ctx):
     b = parse_local_dt("02.12 05:00 T", "America/New_York", now)
     assert a == b
     assert "19:00" in fmt_local(a, "America/New_York")
+
+
+
+async def test_panel_login_via_bot(h: Harness, ctx):
+    """Kompyuterda QR → botda /start login_<kod> → «Kirish» → kod tasdiqlanadi; /panel — havola."""
+    from lisanbot.bot.keyboards import LoginCb
+    from lisanbot.models import LoginCode
+    from lisanbot.webapp import panel_auth
+
+    ctx.config = ctx.config.__class__(**{**ctx.config.__dict__, "public_base_url": "https://bot.example.com"})
+    await h.send(OWNER_TG, "/start")
+    async with ctx.sessionmaker() as s:
+        row, _ = await panel_auth.new_code(s)
+        await s.commit()
+    await h.send(OWNER_TG, f"/start login_{row.code}")
+    assert "Kompyuterda panelga kirish" in h.tg.texts(OWNER_TG)[-1]
+    await h.press(OWNER_TG, LoginCb(action="ok", id=row.id).pack())
+    async with ctx.sessionmaker() as s:
+        fresh = await s.get(LoginCode, row.id)
+        assert fresh.approved_at is not None and fresh.user_id is not None
+    # notanish odam kod bilan kira olmaydi
+    await h.send(424242, f"/start login_{row.code}")
+    assert "havola" in h.tg.texts(424242)[-1]
+    await h.send(OWNER_TG, "/panel")
+    msg = h.tg.last(OWNER_TG)
+    url = msg.reply_markup.inline_keyboard[0][0].url
+    assert url.startswith("https://bot.example.com/app/auth/link?c=")

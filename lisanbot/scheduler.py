@@ -120,6 +120,9 @@ class Scheduler:
             await self._run("recordings", lessons.check_missing_recordings, now)
             await self._run("trial_reviews", integrations.pending_trial_reviews, now)
             await self._run("heartbeat", lambda s, c, n: integrations.heartbeat(c), now)
+            from .webapp import panel_auth
+
+            await self._run("auth_cleanup", panel_auth.cleanup, now)
         await self._run("daily", self.daily_jobs, now)
 
     async def daily_jobs(self, session: AsyncSession, ctx: Ctx, now: datetime) -> None:

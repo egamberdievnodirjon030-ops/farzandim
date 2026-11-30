@@ -288,3 +288,74 @@ def test_webapp_button_uses_inline_web_app():
         assert btn.web_app.url == url + "?tab=pay" and "приложение" in btn.text
     finally:
         keyboards.WEBAPP_URL = old
+
+
+# ------------------------------------------------------------------ kompyuter paneli: QR / havola / cookie
+async def test_panel_qr_login_flow(client, ctx, team):
+    from lisanbot.webapp import panel_auth
+
+    r = await client.get("/panel/")
+    assert r.status == 200 and "app.js" in await r.text()
+    r = await client.post("/app/auth/start")
+    st = await r.json()
+    assert st["link"].endswith("start=login_" + st["code"]) and "<svg" in st["qr"]
+    # hali tasdiqlanmagan
+    r = await client.post("/app/auth/poll", json={"code": st["code"], "secret": st["secret"]})
+    assert (await r.json())["status"] == "pending"
+    # boshqa brauzer kodni bilsa ham secret siz sessiya ololmaydi
+    r = await client.post("/app/auth/poll", json={"code": st["code"], "secret": "wrong"})
+    assert (await r.json())["status"] == "invalid"
+    # admin botda tasdiqlaydi
+    async with ctx.sessionmaker() as s:
+        row = await panel_auth.find_code(s, st["code"])
+        assert await panel_auth.approve(s, row, await s.get(User, team["admin"]))
+        await s.commit()
+    r = await client.post("/app/auth/poll", json={"code": st["code"], "secret": st["secret"]})
+    assert (await r.json())["status"] == "ok" and panel_auth.COOKIE in r.cookies
+    # cookie bilan API: X-Lisan-Panel sarlavhasi shart (CSRF)
+    r = await client.get("/app/api/me", headers={"X-Lisan-Panel": "1"})
+    assert r.status == 200 and (await r.json())["user"]["role"] == "admin"
+    r = await client.get("/app/api/me")
+    assert r.status == 401
+    # kod bir martalik
+    r = await client.post("/app/auth/poll", json={"code": st["code"], "secret": st["secret"]})
+    assert (await r.json())["status"] == "used"
+    # chiqish — sessiya serverda bekor bo'ladi
+    cookie = client.session.cookie_jar.filter_cookies(client.make_url("/"))[panel_auth.COOKIE].value
+    r = await client.post("/app/auth/logout", headers={"X-Lisan-Panel": "1"})
+    assert r.status == 200
+    r = await client.get("/app/api/me", headers={"X-Lisan-Panel": "1", "Cookie": f"{panel_auth.COOKIE}={cookie}"})
+    assert r.status == 401
+
+
+async def test_panel_magic_link_and_revocation(client, ctx, team):
+    from lisanbot.webapp import panel_auth
+
+    async with ctx.sessionmaker() as s:
+        owner = await s.get(User, team["owner"])
+        row, secret = await panel_auth.new_code(s, user=owner, approved=True, ttl_min=10)
+        await s.commit()
+    r = await client.get(f"/app/auth/link?c={row.code}&s={secret}", allow_redirects=False)
+    assert r.status == 302 and r.headers["Location"] == "/panel/"
+    r = await client.get("/app/api/finance", headers={"X-Lisan-Panel": "1"})
+    assert r.status == 200
+    r = await client.get(f"/app/auth/link?c={row.code}&s={secret}", allow_redirects=False)
+    assert r.status == 200 and "eskirgan" in await r.text()  # ikkinchi marta ishlamaydi
+    # /reinvite (Telegram akkaunt almashdi) — eski sessiya darhol yaroqsiz
+    async with ctx.sessionmaker() as s:
+        (await s.get(User, team["owner"])).tg_id = 55555
+        await s.commit()
+    r = await client.get("/app/api/finance", headers={"X-Lisan-Panel": "1"})
+    assert r.status == 401
+
+
+async def test_panel_code_expires(client, ctx, team):
+    from lisanbot.webapp import panel_auth
+
+    async with ctx.sessionmaker() as s:
+        row, secret = await panel_auth.new_code(s, ttl_min=5)
+        row.expires_at = utcnow() - timedelta(seconds=1)
+        assert not await panel_auth.approve(s, row, await s.get(User, team["admin"]))
+        await s.commit()
+    r = await client.post("/app/auth/poll", json={"code": row.code, "secret": secret})
+    assert (await r.json())["status"] == "expired"

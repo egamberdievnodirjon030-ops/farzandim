@@ -251,3 +251,93 @@ textarea.input{min-height:96px;resize:vertical}
 .gate h1{margin:0;font-size:1.3rem}
 .gate p{margin:0;color:var(--ink-2);max-width:34ch}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ======================================================================
+   Kompyuter paneli (≥960px): chap menyu, keng kontent, jadvallar, oyna formalar
+   ====================================================================== */
+.cols,.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.cards{display:flex;flex-direction:column;gap:16px}
+.split{display:flex;flex-direction:column;gap:16px}
+.toolbar{display:flex;flex-direction:column;gap:10px}
+.avatar.xs{width:34px;height:34px;border-radius:11px;font-size:.78rem}
+.boot-mark.sm{width:40px;height:40px;border-radius:13px;font-size:1.15rem;margin:0}
+.btns.nowrap{flex-wrap:nowrap;justify-content:flex-end}
+.btns.nowrap .btn{flex:0 0 auto}
+.table-wrap{padding:0;overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:.9rem}
+.tbl th{text-align:left;font-weight:600;font-size:.74rem;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--surface)}
+.tbl td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr:hover td{background:var(--surface-2)}
+.tbl .r{text-align:right}
+.kanban{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.lane{background:var(--surface-2);border-radius:var(--r-lg);padding:10px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.lane-h{display:flex;align-items:center;justify-content:space-between;padding:4px 6px}
+.lane-h .n{font-size:.78rem;font-weight:700;background:var(--surface);border-radius:99px;padding:2px 9px;color:var(--ink-2)}
+.sidebar{display:none}
+.page-title{margin:0;font-size:1.55rem;font-weight:800;letter-spacing:-.01em}
+
+@media (min-width:960px){
+  body{font-size:15px}
+  .sidebar{display:flex;flex-direction:column;gap:18px;position:fixed;inset:0 auto 0 0;width:248px;z-index:30;
+    padding:22px 14px 16px;background:var(--surface);border-right:1px solid var(--line)}
+  .side-brand{display:flex;align-items:center;gap:10px;padding:0 8px}
+  .side-brand b{font-size:1rem}
+  .side-nav{display:flex;flex-direction:column;gap:4px;flex:1;overflow-y:auto}
+  .side-nav button{border:0;background:transparent;border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:12px;
+    color:var(--ink-2);font-weight:600;font-size:.94rem;text-align:left;position:relative}
+  .side-nav button:hover{background:var(--surface-2);color:var(--ink)}
+  .side-nav button[aria-current="page"]{background:var(--brand-soft);color:var(--brand)}
+  .side-nav .badge{margin-left:auto;min-width:20px;height:20px;border-radius:99px;background:var(--bad);color:#fff;font-size:.7rem;display:grid;place-items:center;padding:0 6px;font-style:normal}
+  .side-user{display:flex;align-items:center;gap:10px;padding:10px;border-radius:16px;background:var(--surface-2)}
+  .side-user .avatar{width:38px;height:38px;border-radius:12px;font-size:.82rem}
+  .side-user b{font-size:.9rem;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
+  .side-user .icon-btn{width:36px;height:36px;box-shadow:none;background:var(--surface)}
+  .page{max-width:1320px;margin:0 0 0 248px;padding:28px 36px 48px;gap:20px}
+  .topbar.desk{padding-bottom:4px}
+  .topbar.desk .hello{font-size:.86rem}
+  .topbar .grow{flex:1;min-width:0}
+  .cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px;align-items:start}
+  .split{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:stretch}
+  .grid2.tiles{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+  .toolbar{flex-direction:row;align-items:center}
+  .toolbar .input{max-width:360px}
+  .hero .when{font-size:1.8rem}
+  .tappable:hover{filter:brightness(.98)}
+  .btn:hover{filter:brightness(1.04)}
+  .fab{bottom:28px;right:32px}
+  #toast{bottom:28px}
+  /* bottom sheet → markazdagi oyna */
+  .sheet{left:50%;top:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 48px));
+    max-height:86vh;border-radius:24px;padding:22px 24px;animation:pop .2s ease;box-shadow:0 30px 80px rgba(6,10,18,.35)}
+  .sheet .grab{display:none}
+  .slot{grid-template-columns:64px 1fr}
+}
+@media (min-width:1280px){
+  .grid2:not(.tiles):not(.field-grid){grid-template-columns:repeat(4,1fr)}
+  .cols .grid2:not(.tiles){grid-template-columns:1fr 1fr}
+}
+@keyframes pop{from{opacity:0;transform:translate(-50%,-48%) scale(.98)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+
+/* ---------- kirish sahifasi */
+.login{min-height:100vh;display:grid;grid-template-columns:1fr;gap:0}
+.login-art{display:none}
+.login-card{max-width:420px;width:100%;margin:auto;padding:36px 24px;display:flex;flex-direction:column;gap:14px;text-align:center;align-items:stretch}
+.login-card h2{margin:0;font-size:1.5rem}
+.login-card p{margin:0}
+.qr{background:#fff;border-radius:22px;padding:14px;margin:6px auto;display:grid;place-items:center;box-shadow:var(--shadow);border:1px solid var(--line)}
+.qr svg{display:block;width:220px;height:220px}
+@media (min-width:960px){
+  .login{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .login-art{display:flex;flex-direction:column;justify-content:center;gap:22px;padding:56px;color:#fff;
+    background:radial-gradient(90% 70% at 100% 0%,rgba(255,255,255,.16),rgba(255,255,255,0) 60%),linear-gradient(150deg,var(--hero-a),var(--hero-b) 60%,var(--hero-c))}
+  .login-art h1{margin:0;font-size:2.4rem;line-height:1.1;max-width:14ch}
+  .login-art ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+  .login-art li{display:flex;align-items:center;gap:12px;font-size:1.05rem}
+  .login-art li svg{background:rgba(255,255,255,.14);border-radius:10px;padding:6px;width:34px;height:34px}
+  .login-art .tiny{color:rgba(255,255,255,.75)}
+  .login-art .boot-mark{background:rgba(255,255,255,.18)}
+  .login-art .side-brand .tiny{color:rgba(255,255,255,.7)}
+}
+.sheet .grid2{grid-template-columns:1fr 1fr!important}

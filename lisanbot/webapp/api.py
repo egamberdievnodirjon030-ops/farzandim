@@ -22,6 +22,7 @@ from ..models import (
 from ..services import billing, lessons, payments, people, reports, student_ops
 from ..services.core import Ctx, audit, get_policy, notify
 from ..services.tasks import ack_task, complete_task, create_task, open_tasks_for
+from . import panel_auth
 from .auth import InitDataError, validate
 
 log = logging.getLogger(__name__)
@@ -44,13 +45,17 @@ Handler = Callable[[AsyncSession, Ctx, User, web.Request, dict], Awaitable[Any]]
 
 
 def endpoint(ctx: Ctx, fn: Handler, roles: tuple[str, ...] | None = None):
+    """Ikki xil kirish: Telegram ichida — initData imzosi; kompyuter panelida — sessiya cookie."""
     async def handler(request: web.Request) -> web.Response:
         auth = request.headers.get("Authorization", "")
-        init_data = auth[4:] if auth.startswith("tma ") else ""
-        try:
-            tg_user = validate(init_data, ctx.config.bot_token)
-        except InitDataError as e:
-            return web.json_response({"error": str(e), "code": "auth"}, status=401)
+        tg_user = None
+        if auth.startswith("tma "):
+            try:
+                tg_user = validate(auth[4:], ctx.config.bot_token)
+            except InitDataError as e:
+                return web.json_response({"error": str(e), "code": "auth"}, status=401)
+        elif request.headers.get(panel_auth.PANEL_HEADER) != "1" or not request.cookies.get(panel_auth.COOKIE):
+            return web.json_response({"error": "Kirish talab qilinadi", "code": "auth"}, status=401)
         body: dict = {}
         if request.method == "POST" and request.can_read_body:
             try:
@@ -58,9 +63,15 @@ def endpoint(ctx: Ctx, fn: Handler, roles: tuple[str, ...] | None = None):
             except Exception:  # noqa: BLE001
                 return web.json_response({"error": "JSON noto'g'ri"}, status=400)
         async with ctx.sessionmaker() as session:
-            user = await people.by_tg(session, tg_user["id"])
-            if user is None or not user.is_active:
-                return web.json_response({"error": "Ro'yxatdan o'tmagansiz", "code": "unregistered"}, status=403)
+            if tg_user is not None:
+                user = await people.by_tg(session, tg_user["id"])
+                if user is None or not user.is_active:
+                    return web.json_response({"error": "Ro'yxatdan o'tmagansiz", "code": "unregistered"}, status=403)
+            else:
+                user = await panel_auth.user_from_cookie(session, request.cookies.get(panel_auth.COOKIE))
+                if user is None:
+                    await session.commit()
+                    return web.json_response({"error": "Sessiya tugagan", "code": "auth"}, status=401)
             if roles and user.role not in roles:
                 return web.json_response({"error": "Ruxsat yo'q", "code": "forbidden"}, status=403)
             try:
@@ -780,10 +791,87 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     async def redirect(_: web.Request) -> web.Response:
         raise web.HTTPFound("/app/")
 
+    def secure(request: web.Request) -> bool:
+        return request.secure or request.headers.get("X-Forwarded-Proto") == "https" or \
+            (ctx.config.public_base_url or "").startswith("https://")
+
+    starts: dict[str, list[float]] = {}
+
+    async def auth_start(request: web.Request) -> web.Response:
+        """Kompyuter paneli: yangi QR kod. Bir IP dan 10 daqiqada ko'pi bilan 30 ta (spamdan himoya)."""
+        import time
+
+        import segno
+
+        ip = (request.headers.get("X-Forwarded-For", request.remote or "").split(",")[0].strip()) or "?"
+        now_ts = time.monotonic()
+        hits = [x for x in starts.get(ip, []) if now_ts - x < 600]
+        if len(hits) >= 30:
+            return web.json_response({"error": "Juda ko'p urinish, birozdan keyin qayta oching"}, status=429)
+        starts[ip] = hits + [now_ts]
+        if len(starts) > 5000:
+            starts.clear()
+        async with ctx.sessionmaker() as session:
+            row, secret = await panel_auth.new_code(session, request=request)
+            await session.commit()
+        link = f"https://t.me/{ctx.bot_username}?start=login_{row.code}"
+        svg = segno.make(link, error="m").svg_inline(scale=5, dark="#0e1726", border=2)
+        return web.json_response({"code": row.code, "secret": secret, "link": link, "qr": svg,
+                                  "expires_at": iso(row.expires_at), "bot": ctx.bot_username})
+
+    async def auth_poll(request: web.Request) -> web.Response:
+        try:
+            data = await request.json()
+        except Exception:  # noqa: BLE001
+            return web.json_response({"status": "invalid"}, status=400)
+        async with ctx.sessionmaker() as session:
+            status, _, cookie = await panel_auth.exchange(session, str(data.get("code", "")), str(data.get("secret", "")),
+                                                          request)
+            await session.commit()
+        resp = web.json_response({"status": status})
+        if cookie:
+            panel_auth.set_cookie(resp, cookie, secure(request))
+        return resp
+
+    async def auth_link(request: web.Request) -> web.Response:
+        """/panel buyrug'idagi bir martalik havola."""
+        async with ctx.sessionmaker() as session:
+            status, _, cookie = await panel_auth.exchange(session, request.query.get("c", ""), request.query.get("s", ""),
+                                                          request)
+            await session.commit()
+        if not cookie:
+            return web.Response(content_type="text/html", text=(
+                "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+                "<body style='font:16px system-ui;padding:40px;text-align:center'><h2>Havola eskirgan</h2>"
+                "<p>Botga <b>/panel</b> deb yozib, yangi havola oling yoki <a href='/panel/'>QR kod bilan kiring</a>.</p>"))
+        resp = web.HTTPFound("/panel/")
+        panel_auth.set_cookie(resp, cookie, secure(request))
+        raise resp
+
+    async def auth_logout(request: web.Request) -> web.Response:
+        if request.headers.get(panel_auth.PANEL_HEADER) != "1":
+            return web.json_response({"ok": False}, status=400)
+        async with ctx.sessionmaker() as session:
+            await panel_auth.revoke(session, request.cookies.get(panel_auth.COOKIE))
+            await session.commit()
+        resp = web.json_response({"ok": True})
+        panel_auth.clear_cookie(resp)
+        return resp
+
+    async def panel_redirect(_: web.Request) -> web.Response:
+        raise web.HTTPFound("/panel/")
+
     r = app.router
     r.add_get("/app", redirect)
     r.add_get("/app/", index)
+    r.add_get("/panel", panel_redirect)
+    r.add_get("/panel/", index)  # o'sha ilova — kompyuterda keng ekran va QR orqali kirish
+    r.add_get("/", panel_redirect)
     r.add_static("/app/static/", STATIC_DIR, append_version=False)
+    r.add_post("/app/auth/start", auth_start)
+    r.add_post("/app/auth/poll", auth_poll)
+    r.add_get("/app/auth/link", auth_link)
+    r.add_post("/app/auth/logout", auth_logout)
 
     def add(method: str, path: str, fn: Handler, roles: tuple[str, ...] | None = None) -> None:
         r.add_route(method, "/app/api/" + path, endpoint(ctx, fn, roles))

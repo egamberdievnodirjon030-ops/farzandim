@@ -1,0 +1,12 @@
+# Caddy Let's Encrypt sertifikatini o'zi oladi va yangilaydi.
+# Domen bo'lmasa, install.sh <server-ip>.sslip.io dan foydalanadi — u ham haqiqiy HTTPS.
+{$DOMAIN} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	reverse_proxy bot:8080
+}

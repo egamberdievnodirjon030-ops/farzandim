@@ -1,0 +1,6 @@
+# Lokal sinov uchun qo'shimcha: bot portini kompyuterga ochadi (Caddy'siz, cloudflared bilan).
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.local.yml up -d --build db bot
+services:
+  bot:
+    ports:
+      - "8080:8080"

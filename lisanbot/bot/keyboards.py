@@ -39,6 +39,11 @@ class LangCb(CallbackData, prefix="lg"):
     code: str
 
 
+class LoginCb(CallbackData, prefix="plg"):
+    action: str  # ok | no
+    id: int
+
+
 def ikb(rows: list[list[tuple[str, str]]]) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[[InlineKeyboardButton(text=txt, callback_data=cb) for txt, cb in row] for row in rows]

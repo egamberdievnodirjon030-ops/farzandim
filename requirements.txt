@@ -6,3 +6,4 @@ stripe>=12
 anthropic>=2
 openpyxl>=3.1
 tzdata>=2024.1
+segno>=1.6

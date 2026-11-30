@@ -130,6 +130,23 @@ async def demo_data(ctx: Ctx) -> None:
         await s.commit()
 
 
+async def panel_links(ctx: Ctx, base: str) -> dict[str, str]:
+    """Kompyuter paneli uchun bir martalik kirish havolalari (botdagi /panel bilan bir xil)."""
+    from lisanbot.models import User
+    from lisanbot.services.people import by_tg
+    from lisanbot.webapp import panel_auth
+
+    out = {}
+    async with ctx.sessionmaker() as s:
+        for role, tg_id in TG.items():
+            user: User | None = await by_tg(s, tg_id)
+            if user:
+                row, secret = await panel_auth.new_code(s, user=user, approved=True, ttl_min=24 * 60)
+                out[role] = f"{base}/app/auth/link?c={row.code}&s={secret}"
+        await s.commit()
+    return out
+
+
 def links(base: str) -> dict[str, str]:
     from urllib.parse import quote
 
@@ -159,10 +176,14 @@ async def main() -> None:
     await web.TCPSite(runner, "127.0.0.1", args.port).start()
     base = f"http://127.0.0.1:{args.port}"
     ls = links(base)
+    pl = await panel_links(ctx, base)
     if args.links_json:
-        Path(args.links_json).write_text(json.dumps(ls))
-    print("Mini App preview:", base, flush=True)
+        Path(args.links_json).write_text(json.dumps({**ls, **{f"panel_{k}": v for k, v in pl.items()}}))
+    print("Mini App (telefon ko'rinishi):", base, flush=True)
     for role, url in ls.items():
+        print(f"  {role:8s} {url}", flush=True)
+    print(f"\nKompyuter paneli: {base}/panel/  (QR orqali kirish botsiz ishlamaydi — quyidagi havolalardan foydalaning)")
+    for role, url in pl.items():
         print(f"  {role:8s} {url}", flush=True)
     await asyncio.Event().wait()
 

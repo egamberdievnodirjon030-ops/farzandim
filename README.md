@@ -1,5 +1,8 @@
 # Lisan Academy bot tizimi (v1.2)
 
+> **Ishga tushirish:** [ISHGA_TUSHIRISH.md](ISHGA_TUSHIRISH.md) — serverda bitta buyruq: `sudo bash deploy/install.sh`.
+> Natija: Telegram bot + bot ichidagi ilova (telefon) + kompyuter paneli `https://<domen>/panel/`.
+
 O'quvchi, o'qituvchi, administrator, sotuv menejerlari, Umida va Axmadali uchun bitta Telegram bot:
 lid → sinov darsi → to'lov → jadval → darslar → coin kassa → oylik → kunlik hisobot.
 
@@ -45,22 +48,22 @@ Bot ichida to'liq ilova: chat pastidagi «Ilova» tugmasi yoki `/app`. Har kim o
 
 ## O'rnatish
 
-1. @BotFather → yangi bot → token. Guruhlarda ishlatish uchun botni guruhga qo'shing.
-2. `cp .env.example .env` va to'ldiring. Telegram ID ni bilish: botga `/id` yozing.
-3. Ishga tushirish:
-   ```bash
-   docker compose up -d --build        # PostgreSQL + bot
-   # yoki lokal:
-   python -m venv .venv && . .venv/bin/activate
-   pip install -r requirements.txt
-   DATABASE_URL=sqlite+aiosqlite:///lisan.db BOT_TOKEN=... OWNER_TG_IDS=... python -m lisanbot
-   ```
-4. Axmadali botga `/start` yozadi (OWNER_TG_IDS dagi ID avtomatik egasi bo'ladi).
-5. `/invite` → rol → FIO → smena → havolani xodimga yuboring. Smena Toshkent vaqtida: `16:00-23:00`
-   yoki `04:00-10:00` (SLA soati shu oynada yuradi).
-6. O'qituvchilarga Zoom: `/zoom <teacher_id> https://zoom.us/j/123... 123...`
-7. To'lov rekvizitlari: `/set zelle_details Zelle: +1 ... (Lisan LLC)` va `/set uzs_details Karta: 8600 ...`
-8. Sinov darsi shabloni (8 bosqich): `/set trial_template_steps ["1. ...", "2. ...", ...]`
+Batafsil: [ISHGA_TUSHIRISH.md](ISHGA_TUSHIRISH.md). Qisqasi:
+
+```bash
+git clone -b ccr-59185881-gmsfl5 <repo> /opt/lisan && cd /opt/lisan
+sudo bash deploy/install.sh          # Docker + PostgreSQL + bot + avtomatik HTTPS (Caddy)
+docker compose exec bot python -m lisanbot.doctor   # tekshiruv
+```
+
+Stack: `docker-compose.yml` (PostgreSQL 16, bot, Caddy). Yangilash — `deploy/update.sh`, tiklash — `deploy/restore.sh`.
+
+## Kompyuter paneli
+
+`https://<domen>/panel/` — xuddi shu ilova, keng ekran uchun: chap menyu, jadvallar (o'quvchilar, to'lovlar, oyliklar),
+lidlar ustunlarda (Lid → Sinov → Sinov o'tdi), formalar oyna ko'rinishida. Kirish parolsiz:
+QR kodni telefonda skanerlab botda «✅ Kirish» bosiladi, yoki botda `/panel` — bir martalik havola.
+Sessiya 7 kun, cookie HttpOnly; chiqishda serverda bekor qilinadi; Telegram akkaunt almashsa (`/reinvite`) eski sessiya ishlamaydi.
 
 ## Rollar bo'yicha qisqa qo'llanma
 
@@ -112,7 +115,10 @@ lisanbot/
   bot/         Telegram handlerlar (rollar bo'yicha), klaviaturalar, middleware
   scheduler.py fon ishlari (eslatmalar, nazorat, kunlik reja/hisobot, backup)
   web.py       Stripe/Zoom webhooklari, /health
-  webapp/      Telegram Mini App: api.py (REST), auth.py (initData), static/ (index.html, app.css, app.js)
+  webapp/      Mini App va kompyuter paneli: api.py (REST), auth.py (initData), panel_auth.py (QR / sessiya),
+               static/ (index.html, app.css, app.js)
+  doctor.py    ishga tushirishdan keyingi tekshiruv: python -m lisanbot.doctor
+deploy/        install.sh, update.sh, restore.sh, Caddyfile
 scripts/webapp_preview.py  Mini App'ni demo ma'lumot bilan brauzerda ko'rish
 ```
 

@@ -1,0 +1,128 @@
+"""Ishga tushirishdan keyingi tekshiruv:  python -m lisanbot.doctor
+
+Har bir qatorda ✅ / ⚠️ / ❌ va nima qilish kerakligi. Biror ❌ bo'lsa chiqish kodi 1.
+"""
+from __future__ import annotations
+
+import asyncio
+import sys
+
+import aiohttp
+from sqlalchemy import func, select, text
+
+from .config import Config
+from .db import create_all, make_engine, make_sessionmaker
+
+OK, WARN, FAIL = "✅", "⚠️ ", "❌"
+
+
+class Report:
+    def __init__(self) -> None:
+        self.failed = False
+
+    def line(self, status: str, title: str, hint: str = "") -> None:
+        if status == FAIL:
+            self.failed = True
+        print(f"{status} {title}" + (f"\n     → {hint}" if hint else ""), flush=True)
+
+
+async def run() -> int:
+    r = Report()
+    print("Lisan Academy — tekshiruv\n", flush=True)
+    try:
+        cfg = Config.from_env()
+    except RuntimeError as e:
+        r.line(FAIL, "Sozlamalar", str(e))
+        return 1
+    r.line(OK, "BOT_TOKEN berilgan")
+    r.line(OK if cfg.owner_tg_ids else FAIL, f"Egasi (OWNER_TG_IDS): {cfg.owner_tg_ids or "yo'q"}",
+           "" if cfg.owner_tg_ids else "Axmadali Telegram ID sini .env ga yozing (@userinfobot ko'rsatadi)")
+    r.line(OK if cfg.developer_tg_ids else WARN, f"Dasturchi (DEVELOPER_TG_IDS): {cfg.developer_tg_ids or "yo'q"}",
+           "" if cfg.developer_tg_ids else "Xatolar va backup kimga borishi uchun Nodir ID sini yozing")
+
+    # ---- baza
+    engine = make_engine(cfg.database_url)
+    try:
+        await create_all(engine)
+        sm = make_sessionmaker(engine)
+        async with sm() as s:
+            await s.execute(text("SELECT 1"))
+            from .models import Role, User
+
+            users = await s.scalar(select(func.count(User.id)))
+            owners = await s.scalar(select(func.count(User.id)).where(User.role == Role.OWNER, User.tg_id.is_not(None)))
+        kind = "PostgreSQL" if cfg.database_url.startswith("postgresql") else "SQLite"
+        r.line(OK, f"Baza ({kind}) ulanadi — foydalanuvchilar: {users}")
+        r.line(OK if owners else WARN, "Egasi botga kirgan" if owners else "Egasi hali botga kirmagan",
+               "" if owners else "Axmadali botga /start yozsin — avtomatik egasi bo'ladi")
+        if kind == "SQLite":
+            r.line(WARN, "SQLite faqat sinov uchun", "Serverda docker compose (PostgreSQL) bilan ishga tushiring")
+    except Exception as e:  # noqa: BLE001
+        r.line(FAIL, "Bazaga ulanib bo'lmadi", f"{type(e).__name__}: {str(e)[:200]}")
+    finally:
+        await engine.dispose()
+
+    # ---- Telegram
+    from aiogram import Bot
+
+    bot = Bot(cfg.bot_token)
+    try:
+        me = await bot.get_me()
+        r.line(OK, f"Telegram: @{me.username} ({me.first_name})")
+        wh = await bot.get_webhook_info()
+        if cfg.telegram_webhook:
+            r.line(OK if wh.url else WARN, f"Webhook: {wh.url or "o'rnatilmagan"}")
+        elif wh.url:
+            r.line(WARN, f"Webhook o'rnatilgan ({wh.url}), lekin bot polling rejimida",
+                   "Bot ishga tushganda webhookni o'zi o'chiradi — bot ishlayotganini tekshiring")
+        for name, chat_id in [("Ish guruhi", cfg.work_group_chat_id), ("Ogohlantirish guruhi", cfg.alerts_chat_id),
+                              ("Yordam guruhi", cfg.support_chat_id)]:
+            if chat_id:
+                try:
+                    chat = await bot.get_chat(chat_id)
+                    r.line(OK, f"{name}: {chat.title}")
+                except Exception as e:  # noqa: BLE001
+                    r.line(FAIL, f"{name} ({chat_id}) topilmadi", f"Botni guruhga qo'shing va admin qiling. {str(e)[:120]}")
+    except Exception as e:  # noqa: BLE001
+        r.line(FAIL, "Telegram'ga ulanib bo'lmadi", f"Token to'g'rimi? Server internetga chiqadimi? {str(e)[:160]}")
+    finally:
+        await bot.session.close()
+
+    # ---- HTTPS, Mini App, panel
+    base = (cfg.public_base_url or "").rstrip("/")
+    if not base:
+        r.line(FAIL, "PUBLIC_BASE_URL yo'q", "Mini App, kompyuter paneli va webhooklar uchun https manzil kerak (DOMAIN)")
+    elif not base.startswith("https://"):
+        r.line(FAIL, f"PUBLIC_BASE_URL https emas: {base}", "Telegram Mini App faqat https bilan ochiladi")
+    else:
+        try:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as http:
+                async with http.get(base + "/health") as resp:
+                    r.line(OK if resp.status == 200 else FAIL, f"{base}/health → {resp.status}")
+                async with http.get(base + "/panel/") as resp:
+                    r.line(OK if resp.status == 200 else FAIL, f"Kompyuter paneli: {base}/panel/ → {resp.status}")
+        except Exception as e:  # noqa: BLE001
+            r.line(FAIL, f"{base} ga ulanib bo'lmadi",
+                   f"DNS server IP ga qaraganmi? 80/443 portlar ochiqmi? (docker compose logs caddy) {str(e)[:120]}")
+
+    # ---- integratsiyalar
+    print("", flush=True)
+    for name, on, hint in [
+        ("Stripe (karta to'lovi)", cfg.stripe_enabled, "STRIPE_SECRET_KEY va STRIPE_WEBHOOK_SECRET"),
+        ("Zoom (yozuv va kechikish)", cfg.zoom_enabled, "ZOOM_WEBHOOK_SECRET"),
+        ("Claude (sinov darsi tahlili)", cfg.ai_enabled, "ANTHROPIC_API_KEY"),
+        ("Tashqi monitoring", bool(cfg.healthcheck_url), "HEALTHCHECK_URL (healthchecks.io)"),
+    ]:
+        r.line(OK if on else WARN, f"{name}: {'yoqilgan' if on else "o'chiq"}", "" if on else f"Yoqish uchun: {hint}")
+
+    print("\n" + ("❌ Muammolar bor — yuqoridagi ❌ qatorlarni tuzating." if r.failed else "✅ Asosiy tekshiruvlar o'tdi."),
+          flush=True)
+    return 1 if r.failed else 0
+
+
+def main() -> None:
+    sys.exit(asyncio.run(run()))
+
+
+if __name__ == "__main__":
+    main()
