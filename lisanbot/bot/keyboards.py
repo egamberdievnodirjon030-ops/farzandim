@@ -44,6 +44,22 @@ class LoginCb(CallbackData, prefix="plg"):
     id: int
 
 
+class ActCb(CallbackData, prefix="act"):
+    """Rahbar: boshqa rol sifatida kirish. action: roles | role | pick | off"""
+    action: str
+    role: str = ""
+    id: int = 0
+    page: int = 0
+
+
+class AsgCb(CallbackData, prefix="asg"):
+    """O'quvchini o'qituvchiga biriktirish. action: pick | set | sched"""
+    action: str
+    student: int
+    teacher: int = 0
+    days: int = 0
+
+
 def ikb(rows: list[list[tuple[str, str]]]) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[[InlineKeyboardButton(text=txt, callback_data=cb) for txt, cb in row] for row in rows]
@@ -88,6 +104,17 @@ def lesson_teacher_kb(lesson_id: int, status: str) -> InlineKeyboardMarkup:
     return ikb([])
 
 
+# Rahbar boshqa rol sifatida ishlayotganda har bir menyu ostida turadi
+EXIT_ACTING = "↩️ Rahbar rejimiga qaytish"
+ROLES_BUTTON = "👁 Rollar bo'yicha kirish"
+
+
+def _acting_row() -> list[list[KeyboardButton]]:
+    from ..services.core import REAL_ACTOR
+
+    return [[KeyboardButton(text=EXIT_ACTING)]] if REAL_ACTOR.get() is not None else []
+
+
 def student_menu(lang: str) -> ReplyKeyboardMarkup:
     k = lambda key: KeyboardButton(text=t(key, lang))  # noqa: E731
     return ReplyKeyboardMarkup(
@@ -96,7 +123,7 @@ def student_menu(lang: str) -> ReplyKeyboardMarkup:
             [k("m_reschedule"), k("m_results")],
             [k("m_teacher"), k("m_help")],
             [k("m_freeze"), k("m_lang")],
-        ],
+        ] + _acting_row(),
         resize_keyboard=True,
     )
 
@@ -115,6 +142,7 @@ STAFF_BUTTONS = {
     "staff": "👤 Xodimlar",
     "settings": "⚙️ Sozlamalar",
     "report": "📈 Hisobot",
+    "roles": ROLES_BUTTON,
 }
 
 
@@ -125,11 +153,11 @@ def staff_menu(role: str) -> ReplyKeyboardMarkup:
         Role.ADMIN: [["tasks", "addtask"], ["students", "today"], ["payments", "coins"]],
         Role.SALES: [["newlead", "leads"], ["payments", "tasks"], ["coins", "addtask"]],
         Role.FINANCE: [["finance", "payroll"], ["payments", "tasks"], ["students", "addtask"], ["report"]],
-        Role.OWNER: [["finance", "payroll"], ["payments", "students"], ["staff", "settings"],
-                     ["tasks", "addtask"], ["report"]],
+        Role.OWNER: [["roles"], ["finance", "payroll"], ["payments", "students"], ["leads", "newlead"],
+                     ["staff", "settings"], ["tasks", "addtask"], ["today", "report"]],
         Role.DEVELOPER: [["staff", "report"], ["tasks", "settings"]],
     }
     rows = layout.get(role, [["tasks"]])
     return ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text=b[k]) for k in row] for row in rows], resize_keyboard=True
+        keyboard=[[KeyboardButton(text=b[k]) for k in row] for row in rows] + _acting_row(), resize_keyboard=True
     )

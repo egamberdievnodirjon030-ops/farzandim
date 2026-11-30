@@ -9,9 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..domain import rules
 from ..domain.timeutil import utcnow
-from ..models import Enrollment, Invite, Lesson, Role, StudentStatus, User
+from ..models import Course, Enrollment, Invite, Lesson, Role, StudentStatus, User
 from ..textutil import esc
-from .core import Ctx, audit, get_policy
+from .core import Ctx, audit, get_policy, get_setting, notify, put_setting
 
 INVITE_TTL_DAYS = 14
 
@@ -177,3 +177,131 @@ def student_card(student: User, viewer: User) -> str:
     if student.risk_reasons:
         lines.append("⚠️ " + "; ".join(student.risk_reasons))
     return "\n".join(lines)
+
+
+# ================================================================ rahbar istalgan rol sifatida
+ROLE_UZ = {Role.OWNER: "Rahbar", Role.FINANCE: "Moliya", Role.SALES: "Sotuv", Role.ADMIN: "Administrator",
+           Role.TEACHER: "O'qituvchi", Role.STUDENT: "O'quvchi", Role.DEVELOPER: "Dasturchi"}
+SWITCH_ROLES = (Role.ADMIN, Role.SALES, Role.FINANCE, Role.TEACHER, Role.STUDENT, Role.DEVELOPER)
+
+
+def can_act_as(real: User | None) -> bool:
+    return real is not None and real.role == Role.OWNER and real.is_active
+
+
+def _act_key(real: User) -> str:
+    return f"act_as:{real.id}"
+
+
+async def acting_target(session: AsyncSession, real: User | None) -> User | None:
+    """Rahbar hozir kim sifatida ishlayapti (bot va ilova uchun bitta holat). Yo'q bo'lsa None."""
+    if not can_act_as(real):
+        return None
+    value = await get_setting(session, _act_key(real))
+    target_id = value.get("id") if isinstance(value, dict) else None
+    if not target_id:
+        return None
+    target = await session.get(User, target_id)
+    if target is None or not target.is_active or target.id == real.id or target.role == Role.OWNER:
+        return None
+    return target
+
+
+async def set_acting(session: AsyncSession, real: User, target: User | None) -> None:
+    if not can_act_as(real):
+        raise ValueError("Faqat rahbar boshqa rol sifatida kira oladi")
+    if target is not None and (target.role == Role.OWNER or not target.is_active):
+        raise ValueError("Bu foydalanuvchi sifatida kirib bo'lmaydi")
+    await put_setting(session, _act_key(real), {"id": target.id} if target else None, real)
+    await audit(session, real, "owner.act_as" if target else "owner.act_as_end", "user", target.id if target else None,
+                {"role": target.role} if target else None)
+
+
+async def role_counts(session: AsyncSession) -> dict[str, int]:
+    rows = await session.execute(select(User.role, func.count(User.id)).where(User.is_active.is_(True))
+                                 .group_by(User.role))
+    counts = {r: int(n) for r, n in rows}
+    return {r: counts.get(r, 0) for r in SWITCH_ROLES}
+
+
+async def people_in_role(session: AsyncSession, role: str, q: str = "", limit: int = 50,
+                         offset: int = 0) -> list[User]:
+    stmt = select(User).where(User.role == role, User.is_active.is_(True))
+    if q.strip():
+        like = f"%{q.strip()}%"
+        stmt = stmt.where(or_(User.full_name.ilike(like), User.tg_username.ilike(like),
+                              User.id == (int(q) if q.strip().isdigit() else -1)))
+    return list(await session.scalars(stmt.order_by(User.full_name, User.id).offset(offset).limit(limit)))
+
+
+# ================================================================ o'quvchini o'qituvchiga biriktirish
+class NeedDays(ValueError):
+    """O'quvchida hali yozilish (paket) yo'q — haftasiga necha kun ekanini so'rash kerak."""
+
+
+async def teacher_loads(session: AsyncSession) -> dict[int, int]:
+    rows = await session.execute(select(Enrollment.teacher_id, func.count(Enrollment.id)).where(
+        Enrollment.teacher_id.is_not(None), Enrollment.status != "ended").group_by(Enrollment.teacher_id))
+    return {int(t): int(n) for t, n in rows}
+
+
+def can_assign(actor: User, has_teacher: bool) -> bool:
+    """Birinchi biriktirish — administrator ham; almashtirish — rahbar yoki moliya (Umida) qarori."""
+    if actor.role in (Role.OWNER, Role.FINANCE):
+        return True
+    return actor.role == Role.ADMIN and not has_teacher
+
+
+async def assign_teacher(session: AsyncSession, ctx: Ctx, student: User, teacher: User, actor: User,
+                         days: int | None = None, now: datetime | None = None) -> tuple[Enrollment, int]:
+    """O'quvchini o'qituvchiga bog'laydi. Qaytaradi (yozilish, o'tkazilgan kelgusi darslar soni).
+
+    Yozilish bo'lmasa — yaratiladi (kurs va haftasiga kunlar kerak). Bor bo'lsa — o'qituvchi almashadi va
+    kelgusi rejadagi darslar yangi o'qituvchiga o'tadi (vaqti to'qnashsa — hech narsa o'zgarmaydi).
+    """
+    from . import lessons
+    from .payments import create_enrollment, current_enrollment
+
+    now = now or utcnow()
+    if student.role != Role.STUDENT:
+        raise ValueError("O'quvchi topilmadi")
+    if teacher.role != Role.TEACHER or not teacher.is_active:
+        raise ValueError("O'qituvchi topilmadi")
+    enr = await current_enrollment(session, student.id)
+    if not can_assign(actor, bool(enr and enr.teacher_id)):
+        raise ValueError("O'qituvchini almashtirish — rahbar yoki moliya menejeri qarori")
+    if enr is None:
+        course = await session.get(Course, student.course_id) if student.course_id else None
+        if course is None:
+            raise ValueError("O'quvchining kursi ko'rsatilmagan")
+        if days is None:
+            raise NeedDays("Haftasiga necha kun?")
+        if not 1 <= days <= 6:
+            raise ValueError("Haftasiga 1–6 kun bo'lishi kerak")
+        enr = await create_enrollment(session, ctx, student, course, days, teacher, actor)
+        await notify(session, teacher, f"🆕 Yangi o'quvchi: {esc(student.full_name)} — jadval tez orada tuziladi.",
+                     dedup=f"assign:{enr.id}:{teacher.id}")
+        return enr, 0
+    if enr.teacher_id == teacher.id:
+        return enr, 0
+    future = list(await session.scalars(select(Lesson).where(
+        Lesson.enrollment_id == enr.id, Lesson.status == "scheduled", Lesson.starts_at > now)))
+    for les in future:
+        clash = await lessons.conflicts(session, teacher.id, -1, [les.starts_at], les.duration_min,
+                                        exclude_ids={x.id for x in future})
+        if clash:
+            raise ValueError(f"{teacher.full_name} shu vaqtlarda band — avval jadvalni o'zgartiring "
+                             f"(«Jadval tuzish» da o'qituvchini va vaqtni birga tanlang)")
+    old = await session.get(User, enr.teacher_id) if enr.teacher_id else None
+    enr.teacher_rate_cents = await teacher_rate_for(session, teacher)
+    enr.teacher_id = teacher.id
+    for les in future:
+        les.teacher_id = teacher.id
+    await audit(session, actor, "enrollment.assign", "enrollment", enr.id,
+                {"from": old.id if old else None, "to": teacher.id, "moved": len(future)})
+    await notify(session, teacher, f"🆕 Yangi o'quvchi: {esc(student.full_name)} — {enr.schedule or 'jadval tez orada'}",
+                 dedup=f"assign:{enr.id}:{teacher.id}")
+    if old:
+        await notify(session, old, f"ℹ️ {esc(student.full_name)} boshqa o'qituvchiga o'tkazildi.",
+                     dedup=f"unassign:{enr.id}:{old.id}:{teacher.id}")
+    return enr, len(future)

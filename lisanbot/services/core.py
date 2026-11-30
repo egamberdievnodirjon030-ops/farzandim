@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Iterable
@@ -72,8 +73,15 @@ async def put_setting(session: AsyncSession, key: str, value: Any, actor: User |
 
 
 # ------------------------------------------------------------------ audit
+# Rahbar boshqa odam (rol) sifatida ishlayotganda — haqiqiy rahbar. Faqat shu holatda o'rnatiladi.
+REAL_ACTOR: ContextVar[User | None] = ContextVar("REAL_ACTOR", default=None)
+
+
 async def audit(session: AsyncSession, actor: User | None, action: str, entity: str,
                 entity_id: int | None, data: dict | None = None) -> None:
+    real = REAL_ACTOR.get()
+    if real is not None and (actor is None or actor.id != real.id):
+        data = {**(data or {}), "by_owner": real.id}  # kim aslida bajargani jurnalda qoladi
     session.add(AuditLog(actor_id=actor.id if actor else None, action=action, entity=entity,
                          entity_id=entity_id, data=data))
 

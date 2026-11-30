@@ -167,6 +167,33 @@ So'ng o'zi: Docker'ni o'rnatadi, PostgreSQL + bot + HTTPS'ni ishga tushiradi, te
    cd /opt/lisan && docker compose up -d
    ```
 
+## 5a. O'quvchini o'qituvchiga bog'lash
+
+O'qituvchi avval `/invite` → **O'qituvchi** bilan qo'shilgan va havola orqali botga kirgan bo'lishi kerak.
+
+**Eng oson yo'l (bot):** **«👥 O'quvchilar»** tugmasi → ro'yxat ostida o'qituvchisi yo'q o'quvchilar uchun
+**«👩‍🏫 Ism → biriktirish»** tugmalari → o'qituvchini tanlang (yonida — hozir nechta o'quvchisi bor) →
+paket hali bo'lmasa, haftasiga necha kun → **«📅 Jadval tuzish»** → `Du 19:00, Ch 19:00, Ju 19:00`
+(o'quvchi vaqtida). Tayyor: darslar o'qituvchining «Bugungi darslar» va ilovasida chiqadi.
+Istalgan o'quvchi kartasi: `/s Ali` yoki `/s 12` → **«O'qituvchiga biriktirish»** / **«O'qituvchini almashtirish»**.
+
+**Ilovada / kompyuter panelida:** **O'quvchilar** → **«O'qituvchisiz»** filtri → o'quvchini bosing → o'qituvchini
+tanlang → **Biriktirish** → jadval oynasi o'zi ochiladi. Lidlar kartasida ham **«O'qituvchi»** tugmasi bor.
+
+Kim qila oladi: birinchi marta biriktirish — administrator, moliya, rahbar; **almashtirish** — faqat moliya
+yoki rahbar. Almashtirilganda kelgusi darslar yangi o'qituvchiga o'tadi (u band bo'lsa — rad etiladi va sabab
+ko'rsatiladi). Odatiy oqim: Lid → Sinov darsi (o'qituvchi shu yerda tanlanadi) → To'lovga o'tkazish → to'lov
+tasdiqlanadi → administratorga «Jadval tuzish» vazifasi.
+
+## 5b. Rahbar — istalgan rol sifatida kirish
+
+Botda **«👁 Rollar bo'yicha kirish»** (yoki `/as`) → rol → odam. Shundan keyin bot, telefon ilovasi va
+kompyuter paneli **o'sha odam ko'rinishida** ochiladi: uning menyulari, tugmalari va ma'lumotlari ishlaydi
+(o'qituvchi sifatida darsni boshlash, administrator sifatida jadval tuzish va h.k.). Har bir amal jurnalda
+rahbar nomi bilan ham yoziladi. Qaytish: pastdagi **«↩️ Rahbar rejimiga qaytish»**, ilovadagi binafsha
+paneldagi **«Qaytish»** yoki `/as off`. Tezkor: `/as 12` (ID — `/staff` yoki o'quvchilar ro'yxatidan).
+O'quvchi nomidan rozilik («Roziman») berilmaydi — uni faqat o'quvchining o'zi beradi.
+
 ## 6. Ilova va panel
 
 - **Telefonda:** bot chatining pastida **«Ilova»** tugmasi (yoki `/app`). Har kim o'z roliga mos ekranni ko'radi.

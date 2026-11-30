@@ -341,3 +341,22 @@ textarea.input{min-height:96px;resize:vertical}
   .login-art .side-brand .tiny{color:rgba(255,255,255,.7)}
 }
 .sheet .grid2{grid-template-columns:1fr 1fr!important}
+
+/* ---- rahbar: boshqa odam ko'rinishida ishlash */
+.acting-bar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 12px;border-radius:16px;
+  background:linear-gradient(135deg,#7c3aed,#4f46e5);color:#fff;box-shadow:0 10px 24px rgba(79,70,229,.28)}
+.acting-bar b{color:#fff}
+.acting-bar .tiny{color:rgba(255,255,255,.82)}
+.acting-bar .btn{background:rgba(255,255,255,.16);color:#fff;flex:none}
+.acting-bar .btn.white{background:#fff;color:#4f46e5}
+.acting-bar .grow{flex:1;min-width:0}
+.acting-bar .ab-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:520px){.acting-bar{padding:8px 8px 8px 12px;gap:8px}.acting-bar .tiny,.acting-bar .ab-l{display:none}
+  .acting-bar .btn.sm{min-height:34px;padding:7px 10px}}
+.method .grow{flex:1;min-width:0}
+.side-act{border:1px dashed var(--line);background:transparent;border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:12px;
+  color:var(--ink-2);font-weight:600;font-size:.92rem;margin:0 0 10px;width:100%;text-align:left}
+.side-act:hover{background:var(--brand-soft);color:var(--brand);border-color:var(--brand)}
+.click{cursor:pointer}
+tr.click:hover td{background:var(--surface-2)}
+.item.click:active{opacity:.7}

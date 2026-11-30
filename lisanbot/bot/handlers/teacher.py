@@ -38,7 +38,7 @@ async def _own_lesson(session: AsyncSession, user: User, lesson_id: int) -> Less
     return les
 
 
-@router.message(StateFilter(None), F.text == STAFF_BUTTONS["today"], HasRole(Role.TEACHER, Role.ADMIN))
+@router.message(StateFilter(None), F.text == STAFF_BUTTONS["today"], HasRole(Role.TEACHER, Role.ADMIN, Role.OWNER))
 async def today(message: Message, session: AsyncSession, user: User) -> None:
     now = utcnow()
     q = select(Lesson).where(Lesson.starts_at >= now - timedelta(hours=3), Lesson.starts_at <= now + timedelta(hours=24))
@@ -60,7 +60,8 @@ async def today(message: Message, session: AsyncSession, user: User) -> None:
             reply_markup=kb if kb.inline_keyboard else None)
 
 
-@router.callback_query(LessonCb.filter(F.action.in_({"start", "finish", "noshow"})), HasRole(Role.TEACHER, Role.ADMIN))
+@router.callback_query(LessonCb.filter(F.action.in_({"start", "finish", "noshow"})),
+                       HasRole(Role.TEACHER, Role.ADMIN, Role.OWNER))
 async def lesson_action(cb: CallbackQuery, callback_data: LessonCb, session: AsyncSession, ctx: Ctx, user: User) -> None:
     les = await _own_lesson(session, user, callback_data.id)
     if les is None:

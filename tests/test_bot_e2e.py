@@ -164,7 +164,7 @@ async def test_end_to_end_via_telegram(h: Harness, ctx):
     T, ADM, SAL, FIN, STU = 501, 502, 503, 504, 505
     # 1) Egasi botga kiradi (bootstrap) va xodimlarni taklif qiladi
     await h.send(OWNER_TG, "/start")
-    assert "owner" in h.tg.texts(OWNER_TG)[-1]
+    assert "(Rahbar)" in h.tg.texts(OWNER_TG)[-1]
     await _invite(h, 0, "Malika Teacher", "16:00-23:00", T)
     await _invite(h, 1, "Nozima", "-", ADM)
     await _invite(h, 2, "Durdona", "-", SAL)

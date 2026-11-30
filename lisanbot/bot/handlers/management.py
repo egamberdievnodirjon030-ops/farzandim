@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...domain.policy import POLICY_DESCRIPTIONS, Policy
 from ...domain.pricing import money
 from ...domain.timeutil import month_key, parse_shifts, utcnow, work_date
-from ...models import Course, Enrollment, JobRun, Lesson, Outbox, Payout, Role, User
+from ...models import Course, Enrollment, JobRun, Outbox, Payout, Role, User
 from ...services import coins, payments, people, reports
 from ...services.core import Ctx, audit, get_policy, notify, put_setting, set_policy_value
 from ..keyboards import STAFF_BUTTONS, AdmCb, ikb
@@ -89,27 +89,27 @@ async def payroll_decide(cb: CallbackQuery, callback_data: AdmCb, session: Async
     await cb.message.answer(await reports.payroll_text(session, ctx, period))
 
 
-@router.message(Command("assign"), FIN)
+@router.message(Command("assign"), HasRole(Role.OWNER, Role.FINANCE, Role.ADMIN))
 async def assign_teacher(message: Message, command: CommandObject, session: AsyncSession, ctx: Ctx, user: User) -> None:
-    """O'qituvchini almashtirish — Umida qaror qiladi (15-bo'lim)."""
+    """O'qituvchi biriktirish/almashtirish. Oson yo'li: /s <o'quvchi> → «O'qituvchiga biriktirish» tugmasi."""
     parts = (command.args or "").split()
     if len(parts) != 2 or not all(p.isdigit() for p in parts):
-        return await message.answer("/assign <enrollment_id> <teacher_id>")
-    enr = await session.get(Enrollment, int(parts[0]))
+        return await message.answer("/assign &lt;o'quvchi_id&gt; &lt;o'qituvchi_id&gt;\n"
+                                    "Osonroq: «👥 O'quvchilar» yoki /s &lt;ism&gt; → «👩‍🏫 O'qituvchiga biriktirish»")
+    first = await session.get(User, int(parts[0]))
+    if first is not None and first.role != Role.STUDENT:  # eski tartib: /assign <enrollment_id> <teacher_id>
+        enr = await session.get(Enrollment, int(parts[0]))
+        first = enr.student if enr else None
     teacher = await session.get(User, int(parts[1]))
-    if enr is None or teacher is None or teacher.role != Role.TEACHER:
+    if first is None or teacher is None:
         return await message.answer("Topilmadi")
-    old = enr.teacher_id
-    enr.teacher_rate_cents = await people.teacher_rate_for(session, teacher)
-    enr.teacher_id = teacher.id
-    for les in await session.scalars(select(Lesson).where(Lesson.enrollment_id == enr.id, Lesson.status == "scheduled",
-                                                          Lesson.starts_at > utcnow())):
-        les.teacher_id = teacher.id
-    await audit(session, user, "enrollment.assign", "enrollment", enr.id, {"from": old, "to": teacher.id})
-    await notify(session, teacher, f"🆕 Yangi o'quvchi: {esc(enr.student.full_name)} — {enr.schedule or '-'}")
-    if old:
-        await notify(session, await session.get(User, old), f"ℹ️ {esc(enr.student.full_name)} boshqa o'qituvchiga o'tkazildi.")
-    await message.answer(f"✅ O'qituvchi almashtirildi: {esc(teacher.full_name)} (stavka ${enr.teacher_rate_cents / 100:g})")
+    try:
+        enr, moved = await people.assign_teacher(session, ctx, first, teacher, user, days=3)
+    except ValueError as e:
+        return await message.answer(f"❌ {esc(str(e))}")
+    await message.answer(f"✅ {esc(first.full_name)} → {esc(teacher.full_name)} "
+                         f"(stavka ${enr.teacher_rate_cents / 100:g}{f', {moved} ta dars o‘tkazildi' if moved else ''})"
+                         + ("" if enr.schedule else f"\nJadval: /schedule {enr.id}"))
 
 
 @router.message(StateFilter(None), F.text == B["report"], HasRole(Role.OWNER, Role.FINANCE, Role.DEVELOPER))

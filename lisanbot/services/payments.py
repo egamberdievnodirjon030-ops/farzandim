@@ -48,7 +48,7 @@ async def create_enrollment(session: AsyncSession, ctx: Ctx, student: User, cour
     else:
         enr.course_id = course.id
         enr.days_per_week = days_per_week
-        if teacher and enr.teacher_id != teacher.id:
+        if teacher and enr.teacher_id is None:  # qo'lda biriktirilgan o'qituvchi sinov o'qituvchisi bilan almashmaydi
             enr.teacher_id = teacher.id
             enr.teacher_rate_cents = rate
     await session.flush()

@@ -9,9 +9,9 @@ from aiogram.filters import BaseFilter
 from aiogram.types import CallbackQuery, Message, TelegramObject
 
 from ..domain.timeutil import utcnow
-from ..models import User
-from ..services.core import Ctx, notify_developers
-from ..services.people import resolve
+from ..models import Role, User
+from ..services.core import REAL_ACTOR, Ctx, notify_developers
+from ..services.people import acting_target, resolve
 
 log = logging.getLogger(__name__)
 
@@ -28,13 +28,17 @@ class DbMiddleware(BaseMiddleware):
         async with self.ctx.sessionmaker() as session:
             data["session"] = session
             data["ctx"] = self.ctx
-            user = await resolve(session, self.ctx, tg_user.id, tg_user.full_name, tg_user.username) \
+            real = await resolve(session, self.ctx, tg_user.id, tg_user.full_name, tg_user.username) \
                 if tg_user and not tg_user.is_bot else None
-            if user and not user.is_active:
-                user = None
-            data["user"] = user
-            if user and (user.last_seen_at is None or utcnow() - user.last_seen_at > timedelta(minutes=10)):
-                user.last_seen_at = utcnow()
+            if real and not real.is_active:
+                real = None
+            # Rahbar boshqa odam sifatida ishlayotgan bo'lsa — handlerlar o'sha odamni ko'radi
+            target = await acting_target(session, real) if real else None
+            data["user"] = target or real
+            data["real_user"] = real
+            token = REAL_ACTOR.set(real if target else None)
+            if real and (real.last_seen_at is None or utcnow() - real.last_seen_at > timedelta(minutes=10)):
+                real.last_seen_at = utcnow()
             try:
                 result = await handler(event, data)
                 await session.commit()
@@ -55,6 +59,15 @@ class DbMiddleware(BaseMiddleware):
                 elif isinstance(event, CallbackQuery):
                     await event.answer("⚠️ Xatolik", show_alert=True)
                 return None
+            finally:
+                REAL_ACTOR.reset(token)
+
+
+class RealOwner(BaseFilter):
+    """Haqiqiy rahbar (boshqa rol sifatida ishlayotgan bo'lsa ham)."""
+
+    async def __call__(self, event: TelegramObject, real_user: User | None = None) -> bool:
+        return real_user is not None and real_user.role == Role.OWNER
 
 
 class HasRole(BaseFilter):

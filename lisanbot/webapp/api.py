@@ -20,7 +20,7 @@ from ..models import (
     Course, Enrollment, Feedback, Lesson, Outbox, Payment, Payout, Role, StudentStatus, Task, Ticket, User,
 )
 from ..services import billing, lessons, payments, people, reports, student_ops
-from ..services.core import Ctx, audit, get_policy, notify
+from ..services.core import REAL_ACTOR, Ctx, audit, get_policy, notify
 from ..services.tasks import ack_task, complete_task, create_task, open_tasks_for
 from . import panel_auth
 from .auth import InitDataError, validate
@@ -44,8 +44,13 @@ def iso(dt: datetime | None) -> str | None:
 Handler = Callable[[AsyncSession, Ctx, User, web.Request, dict], Awaitable[Any]]
 
 
-def endpoint(ctx: Ctx, fn: Handler, roles: tuple[str, ...] | None = None):
-    """Ikki xil kirish: Telegram ichida — initData imzosi; kompyuter panelida — sessiya cookie."""
+def endpoint(ctx: Ctx, fn: Handler, roles: tuple[str, ...] | None = None,
+             real_roles: tuple[str, ...] | None = None):
+    """Ikki xil kirish: Telegram ichida — initData imzosi; kompyuter panelida — sessiya cookie.
+
+    Rahbar boshqa odam sifatida ishlayotgan bo'lsa, handler o'sha odamni oladi (``roles`` ham shunga qarab);
+    ``real_roles`` — haqiqiy akkauntga qarab tekshiriladi (masalan, rol almashtirishning o'zi).
+    """
     async def handler(request: web.Request) -> web.Response:
         auth = request.headers.get("Authorization", "")
         tg_user = None
@@ -79,8 +84,14 @@ def endpoint(ctx: Ctx, fn: Handler, roles: tuple[str, ...] | None = None):
                 if user is None:
                     await session.commit()
                     return web.json_response({"error": "Sessiya tugagan", "code": "auth"}, status=401)
-            if roles and user.role not in roles:
+            real = user
+            target = await people.acting_target(session, real)
+            user = target or real
+            if real_roles and real.role not in real_roles:
                 return web.json_response({"error": "Ruxsat yo'q", "code": "forbidden"}, status=403)
+            if not real_roles and roles and user.role not in roles:
+                return web.json_response({"error": "Ruxsat yo'q", "code": "forbidden"}, status=403)
+            token = REAL_ACTOR.set(real if target else None)
             try:
                 result = await fn(session, ctx, user, request, body)
                 await session.commit()
@@ -94,6 +105,8 @@ def endpoint(ctx: Ctx, fn: Handler, roles: tuple[str, ...] | None = None):
                 await session.rollback()
                 log.exception("webapp api error")
                 return web.json_response({"error": "Server xatosi", "code": "server"}, status=500)
+            finally:
+                REAL_ACTOR.reset(token)
         return web.json_response(result if result is not None else {"ok": True})
     return handler
 
@@ -135,7 +148,12 @@ def task_json(t: Task, now: datetime) -> dict:
 # ================================================================ umumiy
 async def me(session, ctx, user, request, body):
     policy = await get_policy(session)
+    real = REAL_ACTOR.get() or user
     return {
+        # rahbar boshqa odam sifatida ishlayotgan bo'lsa — kim ekani va qaytish uchun
+        "acting": {"id": user.id, "name": user.full_name, "role": user.role,
+                   "real_name": real.full_name} if real.id != user.id else None,
+        "can_switch": people.can_act_as(real),
         "user": {"id": user.id, "name": user.full_name, "role": user.role, "lang": user.lang, "tz": user.tz,
                  "level": user.level},
         "bot_username": ctx.bot_username,
@@ -476,15 +494,18 @@ async def students_list(session, ctx, user, request, body):
     if q:
         rows = await people.search_students(session, q, 40, sales_id=user.id if user.role == Role.SALES else None)
     else:
-        rows = list(await session.scalars(select(User).where(
-            User.role == Role.STUDENT, User.status.in_(StudentStatus.RETAINED + (StudentStatus.SUSPENDED,)))
-            .order_by(User.full_name).limit(300)))
+        stmt = select(User).where(User.role == Role.STUDENT,
+                                  User.status.notin_((StudentStatus.LOST, StudentStatus.ENDED)))
+        if user.role == Role.SALES:
+            stmt = stmt.where(User.sales_id == user.id)
+        rows = list(await session.scalars(stmt.order_by(User.full_name).limit(300)))
     order = {"high": 0, "medium": 1, "low": 2}
     rows = sorted(rows, key=lambda u: (order.get(u.risk_level, 3), u.full_name))
     out = []
     for u in rows[:120]:
         enr = await payments.current_enrollment(session, u.id)
         item = {"id": u.id, "name": u.full_name, "status": u.status, "risk": u.risk_level,
+                "teacher": enr.teacher.full_name if enr and enr.teacher else None,
                 "reasons": u.risk_reasons or [], "level": u.level, "course": u.course.name if u.course else None,
                 "balance": await billing.balance(session, enr.id) if enr else None,
                 "next_due": iso(enr.next_due_at) if enr else None,
@@ -619,6 +640,77 @@ async def sales_invite(session, ctx, user, request, body):
         raise ApiError(400, "O'quvchi allaqachon botda")
     inv = await people.new_invite(session, st, user)
     return {"invite": people.invite_link(ctx, inv)}
+
+
+# ================================================================ rahbar: rollar bo'yicha kirish
+async def act_roles(session, ctx, user, request, body):
+    counts = await people.role_counts(session)
+    return {"roles": [{"role": r, "name": people.ROLE_UZ[r], "count": counts[r]} for r in people.SWITCH_ROLES]}
+
+
+async def act_people(session, ctx, user, request, body):
+    role = request.query.get("role", "")
+    if role not in people.SWITCH_ROLES:
+        raise ApiError(400, "Rol noto'g'ri")
+    rows = await people.people_in_role(session, role, request.query.get("q", ""), limit=60)
+    return {"people": [{"id": u.id, "name": u.full_name, "role": u.role, "in_bot": bool(u.tg_id),
+                        "status": u.status, "extra": u.shift if u.role != Role.STUDENT else
+                        (u.course.name if u.course else None)} for u in rows]}
+
+
+async def act_set(session, ctx, user, request, body):
+    real = REAL_ACTOR.get() or user
+    target = None
+    if body.get("id"):
+        target = await session.get(User, _int(body["id"], "id"))
+        if target is None:
+            raise ApiError(404, "Topilmadi")
+    await people.set_acting(session, real, target)
+    return {"ok": True}
+
+
+# ================================================================ o'quvchi kartasi: o'qituvchi biriktirish
+async def _student(session, user, sid: int) -> User:
+    st = await session.get(User, sid)
+    if st is None or st.role != Role.STUDENT or (user.role == Role.SALES and st.sales_id != user.id):
+        raise ApiError(404, "O'quvchi topilmadi")
+    return st
+
+
+async def student_detail(session, ctx, user, request, body):
+    st = await _student(session, user, _int(request.match_info["id"], "id"))
+    enr = await payments.current_enrollment(session, st.id)
+    loads = await people.teacher_loads(session)
+    real = REAL_ACTOR.get() or user
+    out = {"id": st.id, "name": st.full_name, "status": st.status, "course": st.course.name if st.course else None,
+           "has_course": bool(st.course_id), "level": st.level, "tz": st.tz, "in_bot": bool(st.tg_id),
+           "enrollment": None,
+           "teachers": [{"id": x.id, "name": x.full_name, "shift": x.shift, "load": loads.get(x.id, 0)}
+                        for x in await people.teachers(session)],
+           "can_assign": people.can_assign(user, bool(enr and enr.teacher_id)),
+           "can_schedule": user.role in (Role.ADMIN, Role.OWNER),
+           "can_act": people.can_act_as(real) and real.id == user.id}
+    if user.role in Role.CONTACT_VIEWERS:
+        out["phone"], out["tg"] = st.phone, st.tg_username
+    if enr:
+        out["enrollment"] = {"id": enr.id, "status": enr.status, "days": enr.days_per_week, "schedule": enr.schedule,
+                             "teacher_id": enr.teacher_id, "teacher": enr.teacher.full_name if enr.teacher else None,
+                             "balance": await billing.balance(session, enr.id), "next_due": iso(enr.next_due_at)}
+    return out
+
+
+async def student_assign(session, ctx, user, request, body):
+    st = await _student(session, user, _int(request.match_info["id"], "id"))
+    teacher = await session.get(User, _int(body.get("teacher_id"), "teacher_id"))
+    if teacher is None:
+        raise ApiError(404, "O'qituvchi topilmadi")
+    days = _int(body["days"], "days") if body.get("days") else None
+    try:
+        enr, moved = await people.assign_teacher(session, ctx, st, teacher, user, days=days)
+    except people.NeedDays:
+        raise ApiError(400, "Haftasiga necha kun dars bo'lishini tanlang", "need_days") from None
+    return {"ok": True, "enrollment_id": enr.id, "teacher": teacher.full_name, "moved": moved,
+            "needs_schedule": not enr.schedule}
 
 
 async def admin_enrollment(session, ctx, user, request, body):
@@ -880,10 +972,17 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     r.add_get("/app/auth/link", auth_link)
     r.add_post("/app/auth/logout", auth_logout)
 
-    def add(method: str, path: str, fn: Handler, roles: tuple[str, ...] | None = None) -> None:
-        r.add_route(method, "/app/api/" + path, endpoint(ctx, fn, roles))
+    def add(method: str, path: str, fn: Handler, roles: tuple[str, ...] | None = None,
+            real_roles: tuple[str, ...] | None = None) -> None:
+        r.add_route(method, "/app/api/" + path, endpoint(ctx, fn, roles, real_roles))
 
     add("GET", "me", me)
+    own = (Role.OWNER,)
+    add("GET", "as/roles", act_roles, real_roles=own)
+    add("GET", "as/people", act_people, real_roles=own)
+    add("POST", "as", act_set, real_roles=own)
+    add("GET", "students/{id}", student_detail, OFFICE)
+    add("POST", "students/{id}/teacher", student_assign, (Role.OWNER, Role.FINANCE, Role.ADMIN))
     add("POST", "me/lang", set_lang)
     add("GET", "coins", coins_view, OFFICE + (Role.TEACHER,))
     add("GET", "tasks", tasks_list, OFFICE + (Role.TEACHER,))

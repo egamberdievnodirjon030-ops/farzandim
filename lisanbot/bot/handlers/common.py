@@ -13,7 +13,7 @@ from ...domain.timeutil import utcnow
 from ...i18n import LANGS, t
 from ...models import Role, Ticket, User
 from ...services import people, student_ops
-from ...services.core import Ctx, get_policy
+from ...services.core import REAL_ACTOR, Ctx, get_policy
 from ..keyboards import LangCb, LoginCb, ikb, lang_kb, staff_menu, student_menu, webapp_kb
 
 router = Router(name="common")
@@ -24,13 +24,16 @@ HELP = {
                   "O'quvchiga yozish: darslar ro'yxatidagi ✉️ tugmasi. Javob — Reply.",
     Role.SALES: "➕ Yangi lid · 🧲 Lidlar · /trial &lt;id&gt; — sinov darsi\n/pay &lt;id&gt; — to'lovga o'tkazish\n"
                 "/s &lt;ism|tel&gt; — qidirish · /installment_request &lt;id&gt; — bo'lib to'lash so'rovi",
-    Role.ADMIN: "📋 Vazifalar · /verify — yozuvsiz darslar · /debtors — qarzdorlar · /risk\n"
+    Role.ADMIN: "👩‍🏫 Yangi o'quvchini o'qituvchiga bog'lash: 👥 O'quvchilar → tugma · jadval: /s &lt;ism&gt;\n"
+                "📋 Vazifalar · /verify — yozuvsiz darslar · /debtors — qarzdorlar · /risk\n"
                 "/schedule &lt;enr_id&gt; · /move &lt;so'rov_id&gt; · /reject_move &lt;id&gt; · /lesson &lt;id&gt;\n"
                 "/close &lt;ticket_id&gt; · /fx &lt;kurs&gt; · /tz &lt;id&gt; &lt;zona&gt; · /zoom &lt;teacher_id&gt; &lt;link&gt; &lt;meeting_id&gt;\n"
                 "/s &lt;qidiruv&gt; · /export",
     Role.FINANCE: "📊 /finance [YYYY-MM] · 🧾 /payroll [YYYY-MM] · /payroll_close YYYY-MM\n"
-                  "/assign &lt;enr_id&gt; &lt;teacher_id&gt; — o'qituvchini almashtirish · /export · /s",
-    Role.OWNER: "⚙️ /settings · /set &lt;kalit&gt; &lt;qiymat&gt; · /price &lt;kurs&gt; &lt;$&gt; · /discount &lt;id&gt; &lt;%&gt;\n"
+                  "O'qituvchi biriktirish/almashtirish: 👥 O'quvchilar yoki /s &lt;ism&gt; → tugma · /export",
+    Role.OWNER: "👁 «Rollar bo'yicha kirish» — istalgan xodim yoki o'quvchi ko'rinishida ishlash (/as)\n"
+                "👩‍🏫 O'quvchini o'qituvchiga bog'lash: 👥 O'quvchilar yoki /s &lt;ism&gt; → «O'qituvchiga biriktirish»\n"
+                "⚙️ /settings · /set &lt;kalit&gt; &lt;qiymat&gt; · /price &lt;kurs&gt; &lt;$&gt; · /discount &lt;id&gt; &lt;%&gt;\n"
                 "/invite — xodim qo'shish · /staff · /result &lt;teacher_id&gt; &lt;student_id&gt; — $10 natija bonusi\n"
                 "/target &lt;sales_id&gt; &lt;coin&gt; · /installment &lt;id&gt; &lt;oy&gt; &lt;1-qism $&gt; [stripe|zelle|uzs]\n"
                 "/finance · /payroll · /export",
@@ -46,12 +49,16 @@ APP_HINT = {"uz": "Jadval, to'lov va natijalar — ilovada qulayroq:",
 
 
 async def show_menu(message: Message, user: User, session: AsyncSession) -> None:
+    real = REAL_ACTOR.get()
+    if real is not None:
+        await message.answer(f"👁 Rahbar rejimi: siz hozir <b>{esc(user.full_name)}</b> "
+                             f"({people.ROLE_UZ.get(user.role, user.role)}) ko'rinishidasiz.")
     if user.role == Role.STUDENT:
         await message.answer(t("welcome", user.lang, name=esc(user.full_name)),
                              reply_markup=student_menu(user.lang))
     else:
-        await message.answer(f"👋 {esc(user.full_name)} ({user.role})\n\n{HELP.get(user.role, '')}",
-                             reply_markup=staff_menu(user.role))
+        await message.answer(f"👋 {esc(user.full_name)} ({people.ROLE_UZ.get(user.role, user.role)})\n\n"
+                             f"{HELP.get(user.role, '')}", reply_markup=staff_menu(user.role))
     app_kb = webapp_kb(user.lang if user.role == Role.STUDENT else "uz")
     if app_kb:
         await message.answer(APP_HINT.get(user.lang, APP_HINT["uz"]) if user.role == Role.STUDENT
@@ -76,12 +83,12 @@ async def ask_consent(message: Message, user: User, session: AsyncSession) -> No
 
 @router.message(CommandStart())
 async def start(message: Message, command: CommandObject, session: AsyncSession, ctx: Ctx, user: User | None,
-                state: FSMContext) -> None:
+                state: FSMContext, real_user: User | None = None) -> None:
     await state.clear()
     arg = (command.args or "").strip()
     tg = message.from_user
     if arg.startswith("login_"):
-        return await panel_login_request(message, arg[6:], session, ctx, user)
+        return await panel_login_request(message, arg[6:], session, ctx, real_user or user)
     if arg.startswith("i_"):
         bound = await people.redeem_invite(session, arg[2:], tg.id, tg.username)
         if bound is None:
@@ -100,7 +107,7 @@ async def start(message: Message, command: CommandObject, session: AsyncSession,
                                       "ru": "Спасибо! Оплата проверяется — чек придёт после подтверждения.",
                                       "en": "Thank you! Your payment is being verified — the receipt will follow."}
                              .get(user.lang, ""))
-    if user.role == Role.STUDENT and user.consent_at is None:
+    if user.role == Role.STUDENT and user.consent_at is None and REAL_ACTOR.get() is None:
         return await ask_consent(message, user, session)
     await show_menu(message, user, session)
 
@@ -111,7 +118,7 @@ async def set_lang(cb: CallbackQuery, callback_data: LangCb, session: AsyncSessi
         return await cb.answer()
     user.lang = callback_data.code if callback_data.code in LANGS else "uz"
     await cb.answer("✅")
-    if user.role == Role.STUDENT and user.consent_at is None:
+    if user.role == Role.STUDENT and user.consent_at is None and REAL_ACTOR.get() is None:
         return await ask_consent(cb.message, user, session)
     await show_menu(cb.message, user, session)
 
@@ -120,6 +127,8 @@ async def set_lang(cb: CallbackQuery, callback_data: LangCb, session: AsyncSessi
 async def consent(cb: CallbackQuery, session: AsyncSession, user: User | None) -> None:
     if user is None:
         return await cb.answer()
+    if REAL_ACTOR.get() is not None:  # rozilikni faqat o'quvchining o'zi beradi
+        return await cb.answer("Rahbar rejimida o'quvchi nomidan rozilik berilmaydi", show_alert=True)
     if user.consent_at is None:
         user.consent_at = utcnow()
     await cb.answer("✅")
@@ -207,7 +216,8 @@ async def panel_login_request(message: Message, code: str, session: AsyncSession
 
 @router.callback_query(LoginCb.filter())
 async def panel_login_decide(cb: CallbackQuery, callback_data: LoginCb, session: AsyncSession,
-                             user: User | None) -> None:
+                             user: User | None, real_user: User | None = None) -> None:
+    user = real_user or user  # panelga doim haqiqiy akkaunt bilan kiriladi
     from ...models import LoginCode
     from ...webapp import panel_auth
 
@@ -225,10 +235,12 @@ async def panel_login_decide(cb: CallbackQuery, callback_data: LoginCb, session:
 
 
 @router.message(Command("panel"))
-async def panel_link(message: Message, session: AsyncSession, ctx: Ctx, user: User | None) -> None:
-    """Telegram Desktop dan: bir martalik havola — bosilsa brauzerda panel ochiladi."""
+async def panel_link(message: Message, session: AsyncSession, ctx: Ctx, user: User | None,
+                     real_user: User | None = None) -> None:
+    """Telegram Desktop dan: bir martalik havola — bosilsa brauzerda panel ochiladi (doim haqiqiy akkaunt)."""
     from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
+    user = real_user or user
     from ...webapp import panel_auth
 
     if user is None:

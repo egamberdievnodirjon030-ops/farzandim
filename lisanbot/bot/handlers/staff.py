@@ -468,9 +468,15 @@ async def schedule_start(message: Message, command: CommandObject, session: Asyn
             [[(x.full_name, AdmCb(action="steach", id=x.id).pack())] for x in ts]))
     await state.set_state(S.schedule)
     await state.update_data(enr_id=enr.id)
-    await message.answer(f"{esc(enr.student.full_name)} — haftasiga {enr.days_per_week} kun.\n"
-                         f"Jadval <b>o'quvchi vaqtida ({enr.tz})</b>: «Du 19:00, Ch 19:00, Ju 19:00»\n"
-                         f"Hozirgi: {enr.schedule or '-'}")
+    await message.answer(schedule_prompt(enr))
+
+
+def schedule_prompt(enr: Enrollment) -> str:
+    example = ", ".join(["Du 19:00", "Ch 19:00", "Ju 19:00", "Se 19:00", "Pa 19:00", "Sh 10:00"][:enr.days_per_week])
+    return (f"📅 <b>{esc(enr.student.full_name)}</b> — haftasiga {enr.days_per_week} kun"
+            f"{f', o‘qituvchi: {esc(enr.teacher.full_name)}' if enr.teacher else ''}.\n"
+            f"Kun va soatlarni <b>o'quvchi vaqtida ({enr.tz})</b> yozing, masalan:\n<code>{example}</code>\n"
+            f"Kunlar: Du Se Ch Pa Ju Sh Ya · Hozirgi: {esc(enr.schedule or '-')} · Bekor: /cancel")
 
 
 @router.callback_query(AdmCb.filter(F.action == "steach"), ADMINS)
@@ -642,34 +648,48 @@ async def freeze_decide(cb: CallbackQuery, callback_data: AdmCb, session: AsyncS
 
 # ================================================================ qidiruv, qarzdorlar, xavf, ticket
 @router.message(Command("s"), OFFICE)
-async def search(message: Message, command: CommandObject, session: AsyncSession, user: User) -> None:
+async def search(message: Message, command: CommandObject, session: AsyncSession, user: User,
+                 real_user: User | None = None) -> None:
+    from .roles import send_student_card
+
     q = (command.args or "").strip()
     if not q:
-        return await message.answer("/s <ism | telefon | id>")
-    rows = await people.search_students(session, q)
+        return await message.answer("/s <ism | telefon | id> — o'quvchi kartasi (o'qituvchi biriktirish, jadval)")
+    rows = await people.search_students(session, q, sales_id=user.id if user.role == Role.SALES else None)
     if not rows:
         return await message.answer("Topilmadi")
     for st in rows[:5]:
-        enr = await payments.current_enrollment(session, st.id)
-        extra = ""
-        if enr:
-            bal = await billing.balance(session, enr.id)
-            extra = (f"\nYozilish #{enr.id}: {enr.status}, {enr.days_per_week} kun, jadval: {enr.schedule or '-'}"
-                     f"\nQolgan darslar: {bal} · Keyingi to'lov: {fmt_local(enr.next_due_at, user.tz) if enr.next_due_at else '-'}")
-        await message.answer(people.student_card(st, user) + extra)
+        await send_student_card(message, session, st, user, real_user)
 
 
 @router.message(StateFilter(None), F.text == B["students"], OFFICE)
-async def students_btn(message: Message, session: AsyncSession) -> None:
-    rows = list(await session.scalars(select(User).where(User.role == Role.STUDENT,
-                                                         User.status.in_(StudentStatus.RETAINED + (StudentStatus.SUSPENDED,)))
-                                      .order_by(User.full_name).limit(200)))
+async def students_btn(message: Message, session: AsyncSession, user: User) -> None:
+    from ..keyboards import AsgCb
+
+    stmt = select(User).where(User.role == Role.STUDENT, User.status.notin_((StudentStatus.LOST, StudentStatus.ENDED)))
+    if user.role == Role.SALES:
+        stmt = stmt.where(User.sales_id == user.id)
+    rows = list(await session.scalars(stmt.order_by(User.full_name).limit(300)))
+    teacher_of = {e.student_id: e.teacher for e in await session.scalars(
+        select(Enrollment).where(Enrollment.status != "ended", Enrollment.student_id.in_([u.id for u in rows] or [0])))}
     order = {"high": 0, "medium": 1, "low": 2}
-    rows = sorted(rows, key=lambda u: order.get(u.risk_level, 3))[:40]
+    rows = sorted(rows, key=lambda u: (u.id in teacher_of and teacher_of[u.id] is not None,
+                                       order.get(u.risk_level, 3), u.full_name))[:40]
+    if not rows:
+        return await message.answer("O'quvchi yo'q. Yangi o'quvchi: «➕ Yangi lid»")
     icon = {"high": "🔴", "medium": "🟡", "low": "🟢"}
-    await message.answer("👥 <b>O'quvchilar</b>\n" + "\n".join(
-        f"{icon.get(u.risk_level, '⚪️')} #{u.id} {esc(u.full_name)} — {u.status}" for u in rows) +
-        "\n\nBatafsil: /s <id>" if rows else "O'quvchi yo'q")
+    lines = [f"{icon.get(u.risk_level, '⚪️')} #{u.id} {esc(u.full_name)} — {u.status} · "
+             + (f"👩‍🏫 {esc(teacher_of[u.id].full_name)}" if teacher_of.get(u.id) else "⚠️ o'qituvchisiz")
+             for u in rows]
+    free = [u for u in rows if not teacher_of.get(u.id)]
+    kb = None
+    if free and people.can_assign(user, False):
+        kb = ikb([[(f"👩‍🏫 {u.full_name} → biriktirish", AsgCb(action="pick", student=u.id).pack())]
+                  for u in free[:10]])
+    await message.answer("👥 <b>O'quvchilar</b>\n" + "\n".join(lines) +
+                         "\n\nKarta (o'qituvchi, jadval, to'lov): /s &lt;id&gt;"
+                         + ("\n⬇️ O'qituvchisi yo'qlarni shu yerning o'zida biriktiring:" if kb else ""),
+                         reply_markup=kb)
 
 
 @router.message(Command("debtors"), OFFICE)
