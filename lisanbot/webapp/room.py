@@ -495,7 +495,7 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     files_root = Path(ctx.config.materials_dir) / "room"
 
     async def chat_file(request: web.Request) -> web.Response:
-        from ..services.materials import MAX_BYTES, new_disk_name
+        from ..services.materials import max_bytes, new_disk_name
 
         got = _q(request)
         if not got:
@@ -511,10 +511,10 @@ def setup(app: web.Application, ctx: Ctx) -> None:
         with dest.open("wb") as fh:
             while chunk := await part.read_chunk(256 * 1024):
                 size += len(chunk)
-                if size > MAX_BYTES:
+                if size > max_bytes(ctx):
                     fh.close()
                     dest.unlink(missing_ok=True)
-                    return web.json_response({"error": "Fayl 20 MB dan katta"}, status=413)
+                    return web.json_response({"error": f"Fayl {ctx.config.upload_max_mb} MB dan katta"}, status=413)
                 fh.write(chunk)
         return web.json_response({"url": f"/app/room/f?p={rel}", "name": part.filename[:200], "size": size,
                                   "mime": part.headers.get("Content-Type", "")[:100]})

@@ -62,7 +62,8 @@ def endpoint(ctx: Ctx, fn: Handler, roles: tuple[str, ...] | None = None,
         elif request.headers.get(panel_auth.PANEL_HEADER) != "1" or not request.cookies.get(panel_auth.COOKIE):
             return web.json_response({"error": "Kirish talab qilinadi", "code": "auth"}, status=401)
         body: dict = {}
-        if request.method == "POST" and request.can_read_body and not request.content_type.startswith("multipart/"):
+        if request.method == "POST" and request.can_read_body and \
+                request.content_type in ("application/json", "text/plain", ""):
             try:
                 body = await request.json()
             except Exception:  # noqa: BLE001
@@ -744,7 +745,8 @@ async def materials_list(session, ctx, user, request, body):
     from ..services import materials
 
     rows = await materials.visible_for(session, user)
-    out = [dict(materials.describe(m), can_delete=materials.can_delete(user, m)) for m in rows]
+    out = [dict(materials.describe(m), can_delete=materials.can_delete(user, m), file_url=materials.file_link(ctx, m))
+           for m in rows]
     students = []
     if user.role == Role.TEACHER:
         students = [{"id": u.id, "name": u.full_name} for u in await materials.teacher_students(session, user.id)]
@@ -754,11 +756,47 @@ async def materials_list(session, ctx, user, request, body):
                                User.status.in_(StudentStatus.RETAINED + (StudentStatus.SUSPENDED, StudentStatus.AGREED)))
             .order_by(User.full_name).limit(300))]
     return {"materials": out, "students": students, "can_upload": user.role in (Role.TEACHER, Role.ADMIN, Role.OWNER),
-            "max_mb": 20}
+            "max_mb": ctx.config.upload_max_mb, "chunk_mb": materials.CHUNK_MAX // 1048576}
+
+
+def _part_path(ctx, user, uid: str):
+    import re as _re
+    from pathlib import Path
+
+    if not _re.fullmatch(r"[a-f0-9]{12,32}", uid or ""):
+        raise ApiError(400, "Yuklash identifikatori noto'g'ri")
+    return Path(ctx.config.materials_dir) / "tmp" / f"{user.id}-{uid}.part"
+
+
+async def material_chunk(session, ctx, user, request, body):
+    """Katta fayl bo'laklab yuklanadi (har biri 16 MB gacha): tunnel/proksi cheklovi va uzilishlarga chidamli."""
+    from ..services import materials
+
+    part = _part_path(ctx, user, request.query.get("uid", ""))
+    seq = _int(request.query.get("seq"), "seq")
+    part.parent.mkdir(parents=True, exist_ok=True)
+    marker = part.with_suffix(".seq")
+    done = int(marker.read_text() or 0) if marker.exists() else 0
+    if seq <= done:
+        return {"ok": True, "dup": True, "size": part.stat().st_size if part.exists() else 0}
+    if seq != done + 1:
+        raise ApiError(409, f"Bo'laklar tartibi buzildi (kutilgan {done + 1})")
+    have = part.stat().st_size if part.exists() else 0
+    limit, size = materials.max_bytes(ctx), 0
+    with part.open("ab") as fh:
+        async for chunk in request.content.iter_chunked(256 * 1024):
+            size += len(chunk)
+            if size > materials.CHUNK_MAX or have + size > limit:
+                fh.truncate(have)
+                raise ApiError(413, f"Fayl {ctx.config.upload_max_mb} MB dan katta")
+            fh.write(chunk)
+    marker.write_text(str(seq))
+    return {"ok": True, "size": have + size}
 
 
 async def material_upload(session, ctx, user, request, body):
-    """multipart: student_id (0 = hamma o'quvchilarim), title, file  — yoki JSON: student_id, title, url/text."""
+    """multipart: student_id (0 = hamma o'quvchilarim), title, file  — yoki JSON: student_id, title, url/text,
+    yoki JSON upload={uid,name,mime} — bo'laklab yuklangan katta fayl."""
     from pathlib import Path
 
     from ..services import materials
@@ -766,8 +804,20 @@ async def material_upload(session, ctx, user, request, body):
     fields: dict[str, str] = {}
     saved: tuple[str, str, str, int] | None = None  # (nisbiy yo'l, asl nom, mime, hajm)
     root = Path(ctx.config.materials_dir)
+    limit = materials.max_bytes(ctx)
     try:
-        if request.content_type.startswith("multipart/"):
+        up = body.get("upload") if isinstance(body.get("upload"), dict) else None
+        if up:
+            part = _part_path(ctx, user, str(up.get("uid", "")))
+            if not part.exists() or part.stat().st_size == 0:
+                raise ApiError(400, "Fayl yuklanmagan — qaytadan urinib ko'ring")
+            name = str(up.get("name") or "fayl")[:200]
+            rel = materials.new_disk_name(name)
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            part.replace(root / rel)
+            part.with_suffix(".seq").unlink(missing_ok=True)
+            saved = (rel, name, str(up.get("mime") or "")[:100], (root / rel).stat().st_size)
+        if not up and request.content_type.startswith("multipart/"):
             reader = await request.multipart()
             async for part in reader:
                 if part.name == "file" and part.filename:
@@ -778,14 +828,16 @@ async def material_upload(session, ctx, user, request, body):
                     with dest.open("wb") as fh:
                         while chunk := await part.read_chunk(256 * 1024):
                             size += len(chunk)
-                            if size > materials.MAX_BYTES:
-                                raise ApiError(413, "Fayl 20 MB dan katta — kattaroq videoni havola qilib yuboring")
+                            if size > limit:
+                                fh.close()
+                                (root / rel).unlink(missing_ok=True)
+                                raise ApiError(413, f"Fayl {ctx.config.upload_max_mb} MB dan katta")
                             fh.write(chunk)
                     saved = (rel, part.filename, part.headers.get("Content-Type", ""), size)
                 elif part.name:
                     fields[part.name] = (await part.text())[:4000]
-        else:
-            fields = {k: str(v) for k, v in body.items() if v is not None}
+        if not request.content_type.startswith("multipart/"):
+            fields = {k: str(v) for k, v in body.items() if v is not None and k != "upload"}
         sid = int(fields.get("student_id") or 0)
         student = await session.get(User, sid) if sid else None
         if sid and student is None:
@@ -829,9 +881,14 @@ async def material_file(session, ctx, user, request, body):
     from ..services import materials
 
     m = await _material(session, user, request)
+    path = materials.disk_path(ctx, m)
+    if path is not None:
+        resp = web.FileResponse(path)
+        resp.headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(m.file_name or path.name)}"
+        return resp
     got = await materials.file_bytes(ctx, m)
     if got is None:
-        raise ApiError(404, "Fayl yo'q")
+        raise ApiError(404, "Fayl yo'q — botdagi «Botda ochish» orqali oling")
     data, name = got
     return web.Response(body=data, content_type=m.mime or "application/octet-stream", headers={
         "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}", "Cache-Control": "private, no-store"})
@@ -1179,9 +1236,42 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     async def panel_redirect(_: web.Request) -> web.Response:
         raise web.HTTPFound("/panel/")
 
+    async def material_link(request: web.Request) -> web.StreamResponse:
+        """Imzolangan havola (6 soat): katta fayl ham xotiraga olinmay, bo'lib-bo'lib (Range) beriladi."""
+        from urllib.parse import quote
+
+        from ..models import Material
+        from ..services import materials
+        from .room import verify
+
+        mid = request.match_info["id"]
+        got = verify(ctx.config.bot_token, "mat", request.query.get("k", ""))
+        if not got or got[0] != mid:
+            return web.Response(status=403, text="Havola eskirgan — ilovadan qayta oching")
+        async with ctx.sessionmaker() as s:
+            m = await s.get(Material, int(mid))
+        if m is None or m.deleted_at:
+            return web.Response(status=404, text="Material topilmadi")
+        name = quote(m.file_name or f"material-{m.id}")
+        inline = (m.mime or "").startswith(("video/", "audio/", "image/", "application/pdf")) and not request.query.get("dl")
+        disp = f"{'inline' if inline else 'attachment'}; filename*=UTF-8''{name}"
+        path = materials.disk_path(ctx, m)
+        if path is not None:
+            resp = web.FileResponse(path)
+            resp.headers["Content-Disposition"] = disp
+            if m.mime:
+                resp.content_type = m.mime
+            return resp
+        got_bytes = await materials.file_bytes(ctx, m)
+        if got_bytes is None:
+            return web.Response(status=404, text="Fayl serverda yo'q — botdan oling")
+        return web.Response(body=got_bytes[0], content_type=m.mime or "application/octet-stream",
+                            headers={"Content-Disposition": disp})
+
     r = app.router
     r.add_get("/app", redirect)
     r.add_get("/app/", index)
+    r.add_get("/app/m/{id}", material_link)
     r.add_get("/panel", panel_redirect)
     r.add_get("/panel/", index)  # o'sha ilova — kompyuterda keng ekran va QR orqali kirish
     r.add_get("/", panel_redirect)
@@ -1209,6 +1299,7 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     add("POST", "lessons/{id}/room", lesson_room)
     add("GET", "lessons/{id}/recordings", lesson_recordings, (Role.OWNER, Role.ADMIN, Role.FINANCE, Role.TEACHER))
     add("GET", "materials", materials_list, (Role.TEACHER, Role.STUDENT, Role.ADMIN, Role.OWNER, Role.FINANCE))
+    add("POST", "materials/chunk", material_chunk, (Role.TEACHER, Role.ADMIN, Role.OWNER))
     add("POST", "materials", material_upload, (Role.TEACHER, Role.ADMIN, Role.OWNER))
     add("GET", "materials/{id}/file", material_file)
     add("POST", "materials/{id}/send", material_send)

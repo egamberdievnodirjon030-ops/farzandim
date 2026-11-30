@@ -158,8 +158,8 @@ async def submit(session, ctx, user, request, body):
                     with dest.open("wb") as fh:
                         while chunk := await part.read_chunk(256 * 1024):
                             size += len(chunk)
-                            if size > materials.MAX_BYTES:
-                                raise _err(413, "Fayl 20 MB dan katta")
+                            if size > materials.max_bytes(ctx):
+                                raise _err(413, f"Fayl {ctx.config.upload_max_mb} MB dan katta")
                             fh.write(chunk)
                     written.append(dest)
                     files[part.name[5:]] = {"file": rel, "name": part.filename[:200],

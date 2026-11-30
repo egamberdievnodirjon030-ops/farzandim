@@ -259,8 +259,12 @@ O'quvchi nomidan rozilik («Roziman») berilmaydi — uni faqat o'quvchining o'z
 
 ## 5g. Dars materiallari
 
-O'qituvchi PDF, Word, rasm, audio, video (20 MB gacha), havola yoki matn yuklaydi — o'quvchiga botda darhol
-boradi va ilovadagi **«Materiallar»** bo'limida saqlanadi.
+O'qituvchi PDF, Word, rasm, audio, video (**500 MB gacha** — `.env` dagi `UPLOAD_MAX_MB` bilan o'zgartiriladi),
+havola yoki matn yuklaydi — o'quvchiga botda darhol boradi va ilovadagi **Mashqlar → Materiallar** bo'limida
+saqlanadi. Katta fayl bo'laklab yuklanadi (foiz ko'rinadi, internet uzilsa o'sha bo'lakdan davom etadi).
+50 MB dan katta faylni bot Telegram'da yubora olmaydi — o'quvchiga «Ilovada ochish» tugmasi boradi, ilovada
+video/audio darhol o'ynaydi, hujjat yuklab olinadi. Botga to'g'ridan-to'g'ri yuborilgan fayl uchun Telegram
+chegarasi — 2 GB.
 
 - **Botda:** «📚 Materiallar» → faylni yoki havolani yuboring (izoh yozsangiz — material nomi bo'ladi) →
   kimga: bitta o'quvchi yoki «Hamma o'quvchilarimga».

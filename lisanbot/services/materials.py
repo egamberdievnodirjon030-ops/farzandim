@@ -21,7 +21,14 @@ from ..textutil import esc
 from .core import Ctx, audit
 
 log = logging.getLogger(__name__)
-MAX_BYTES = 20 * 1024 * 1024  # Telegram bot getFile chegarasi
+MAX_BYTES = 500 * 1024 * 1024  # standart chegara; haqiqiysi — max_bytes(ctx) (UPLOAD_MAX_MB)
+BOT_SEND_LIMIT = 50 * 1024 * 1024  # bot Telegram'ga shundan katta faylni yubora olmaydi — ilova havolasi boradi
+BOT_DOWNLOAD_LIMIT = 20 * 1024 * 1024  # botga yuborilgan faylni server shu hajmgacha yuklab ola oladi
+CHUNK_MAX = 16 * 1024 * 1024  # bo'laklab yuklashda bitta bo'lak
+
+
+def max_bytes(ctx: Ctx) -> int:
+    return max(1, int(ctx.config.upload_max_mb or 500)) * 1024 * 1024
 ACTIVE_ENR = ("active", "frozen", "pending_schedule", "suspended")
 KINDS = ("document", "photo", "audio", "video", "voice", "link", "text")
 ICON = {"document": "📄", "photo": "🖼", "audio": "🎧", "voice": "🎙", "video": "🎬", "link": "🔗", "text": "📝"}
@@ -129,6 +136,14 @@ async def send_to(session: AsyncSession, ctx: Ctx, m: Material, chat_id: int, ca
             path = disk_path(ctx, m)
             if path is None:
                 return False
+            if path.stat().st_size > BOT_SEND_LIMIT:
+                # Telegram boti 50 MB dan katta faylni yubora olmaydi — ilovada ochiladi (u yerda to'liq hajmda)
+                from ..bot.keyboards import app_kb
+
+                size_mb = path.stat().st_size / 1048576
+                await bot.send_message(chat_id, f"{caption}\n📦 {size_mb:.0f} MB — ilovada oching (Mashqlar → Materiallar).",
+                                       reply_markup=app_kb("uz", "study", label_key="open_in_app"))
+                return True
             src = FSInputFile(path, filename=m.file_name or path.name)
         method = {"photo": bot.send_photo, "audio": bot.send_audio, "video": bot.send_video,
                   "voice": bot.send_voice}.get(m.kind, bot.send_document)
@@ -176,14 +191,20 @@ def new_disk_name(original: str | None) -> str:
 
 
 async def file_bytes(ctx: Ctx, m: Material) -> tuple[bytes, str] | None:
-    """Panel orqali yuklab olish uchun: diskdan yoki Telegram'dan."""
-    path = disk_path(ctx, m)
-    if path is not None:
-        return path.read_bytes(), m.file_name or path.name
-    if m.tg_file_id and ctx.bot is not None:
+    """Faqat botga yuborilgan (diskda yo'q) kichik fayllar uchun: Telegram'dan olib berish (20 MB gacha)."""
+    if disk_path(ctx, m) is None and m.tg_file_id and ctx.bot is not None and (m.size or 0) <= BOT_DOWNLOAD_LIMIT:
         buf = await ctx.bot.download(m.tg_file_id)
         return (buf.read() if buf else b""), m.file_name or f"material-{m.id}"
     return None
+
+
+def file_link(ctx: Ctx, m: Material, ttl: int = 6 * 3600) -> str | None:
+    """Diskdagi faylga imzolangan havola: brauzer o'zi yuklaydi/o'ynatadi (katta fayl xotiraga olinmaydi)."""
+    if disk_path(ctx, m) is None and not (m.tg_file_id and (m.size or 0) <= BOT_DOWNLOAD_LIMIT):
+        return None
+    from ..webapp.room import sign
+
+    return f"/app/m/{m.id}?k=" + sign(ctx.config.bot_token, "mat", str(m.id), ttl)
 
 
 def describe(m: Material) -> dict:
@@ -191,5 +212,6 @@ def describe(m: Material) -> dict:
             "file_name": m.file_name, "size": m.size, "url": m.url, "text": m.text,
             "author": m.author.full_name, "author_id": m.author_id,
             "student": m.student.full_name if m.student else None, "student_id": m.student_id,
-            "created_at": m.created_at.isoformat(timespec="seconds") + "Z", "has_file": bool(m.tg_file_id or m.file_path)}
+            "created_at": m.created_at.isoformat(timespec="seconds") + "Z", "has_file": bool(m.tg_file_id or m.file_path),
+            "mime": m.mime, "bot_ok": bool(m.tg_file_id) or (m.size or 0) <= BOT_SEND_LIMIT}
 

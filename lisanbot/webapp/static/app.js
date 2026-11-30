@@ -1120,13 +1120,56 @@ function ebRender() {
 }
 
 // ================================================================== DARS MATERIALLARI
+const isMedia = (m) => /^(video|audio)\//.test(m.mime || "") || ["video", "audio", "voice"].includes(m.kind);
+function matButtons(m) {
+  if (!m.has_file) return "";
+  const out = [];
+  if (m.file_url && (isMedia(m) || /^image\//.test(m.mime || "") || m.kind === "photo")) out.push(`<button class="btn soft sm" data-act="mat-view" data-id="${m.id}">${icon("play", 16)} Ko'rish</button>`);
+  if (PANEL) {
+    if (m.file_url) out.push(`<a class="btn soft sm" href="${esc(m.file_url)}&dl=1" download="${esc(m.file_name || m.title)}">${icon("upload", 16)} Yuklab olish</a>`);
+    else out.push(`<span class="tiny">Telegram'da (botdan oling)</span>`);
+  } else {
+    if (m.bot_ok) out.push(`<button class="btn soft sm" data-act="mat-send" data-id="${m.id}">${icon("send", 16)} Botda ochish</button>`);
+    if (m.file_url && !m.bot_ok) out.push(`<button class="btn soft sm" data-act="mat-open" data-id="${m.id}">${icon("upload", 16)} Yuklab olish</button>`);
+  }
+  return out.join("");
+}
+const findMat = (id) => (S.data.study?.mat || S.data.materials)?.materials.find((x) => x.id === +id);
+
+// Katta fayl: bo'laklab (8 MB) yuklash — uzilsa shu bo'lakni qayta yuboradi, foiz ko'rsatiladi
+async function uploadChunked(file, onProgress) {
+  const uid = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const CH = 8 * 1048576;
+  const auth = PANEL ? { "X-Lisan-Panel": "1" } : { Authorization: "tma " + INIT_DATA };
+  let seq = 0;
+  for (let off = 0; off < file.size; off += CH) {
+    seq += 1;
+    const part = file.slice(off, off + CH);
+    for (let attempt = 0; ; attempt++) {
+      let res;
+      try {
+        res = await fetch(`/app/api/materials/chunk?uid=${uid}&seq=${seq}`, { method: "POST", credentials: "same-origin",
+          headers: { ...auth, "Content-Type": "application/octet-stream" }, body: part });
+      } catch (e) { res = null; }
+      if (res && res.ok) break;
+      if (res && res.status < 500 && res.status !== 409) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.error || "Yuklab bo'lmadi");
+      }
+      if (attempt >= 4) throw new Error("Internet uzildi — qayta urinib ko'ring");
+      await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+    }
+    onProgress(Math.min(1, (off + part.size) / file.size));
+  }
+  return uid;
+}
 const fmtSize = (n) => (!n ? "" : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
 SCREENS.materials = {
   load: () => api("materials"),
   fab: (d) => (d.can_upload ? `<button class="fab" data-act="mat-new" aria-label="Material yuklash">${icon("upload", 26)}</button>` : ""),
   view(d) {
     const student = S.me.user.role === "student";
-    const intro = d.can_upload ? `<div class="banner brand"><span>${icon("book", 18)}</span><div class="grow tiny">PDF, Word, rasm, audio, video (20 MB gacha) yoki havola yuklang — o'quvchiga botda darhol boradi va shu yerda saqlanadi. Botdan ham bo'ladi: «📚 Materiallar» tugmasi.</div></div>` : "";
+    const intro = d.can_upload ? `<div class="banner brand"><span>${icon("book", 18)}</span><div class="grow tiny">PDF, Word, rasm, audio, video (${d.max_mb} MB gacha) yoki havola yuklang — o'quvchiga botda darhol boradi va shu yerda saqlanadi. Faylni botga to'g'ridan-to'g'ri yuborsangiz ham bo'ladi (Telegram chegarasi — 2 GB).</div></div>` : "";
     if (!d.materials.length) return `${intro}<div class="card">${empty("book", student ? t("tab_materials") : "Material yo'q", student ? "" : "Pastdagi tugma bilan yuklang")}</div>`;
     const item = (m) => `<div class="item mat-item">
       <div class="ic mat-ic">${m.icon}</div>
@@ -1135,8 +1178,7 @@ SCREENS.materials = {
         ${m.kind === "text" ? `<div class="mat-text">${esc(m.text || "")}</div>` : ""}</div>
       <div class="btns mat-btns">
         ${m.kind === "link" ? `<button class="btn soft sm" data-act="open-url" data-url="${esc(m.url)}">${icon("share", 16)} Ochish</button>` : ""}
-        ${m.has_file ? (PANEL ? `<button class="btn soft sm" data-act="mat-dl" data-id="${m.id}" data-name="${esc(m.file_name || m.title)}">${icon("upload", 16)} Yuklab olish</button>`
-          : `<button class="btn soft sm" data-act="mat-send" data-id="${m.id}">${icon("send", 16)} Botda ochish</button>`) : ""}
+        ${matButtons(m)}
         ${m.can_delete ? `<button class="btn plain sm" data-act="mat-del" data-id="${m.id}" aria-label="O'chirish">${icon("trash", 16)}</button>` : ""}
       </div></div>`;
     return `${intro}<div class="card"><div class="list">${d.materials.map(item).join("")}</div></div>`;
@@ -1667,41 +1709,53 @@ const A = {
     if (await run(() => api(`tickets/${el.dataset.id}/close`, { method: "POST" }), "✅ Murojaat yopildi")) load("tasks", true);
   },
   "mat-new": () => {
-    const d = S.data.materials;
-    if (!d) return;
+    const d = S.data.study?.mat || S.data.materials;
+    if (!d) return toast("Yuklanmoqda… bir soniyadan keyin qayta bosing");
     S.sel.matMode = "file";
     const opts = (S.me.user.role === "teacher" ? `<option value="0">👥 Hamma o'quvchilarim</option>` : "") + d.students.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
     if (!opts) return toast("Sizga hali o'quvchi biriktirilmagan");
     openSheet(`<h3>${icon("upload", 20)} Material yuklash</h3>
       <div class="field"><label for="mt-to">Kimga</label><select class="input" id="mt-to">${opts}</select></div>
       <div class="seg" id="mt-mode">${[["file", "Fayl"], ["url", "Havola"], ["text", "Matn"]].map(([k, n]) => `<button data-act="mat-mode" data-v="${k}" aria-pressed="${k === "file"}">${n}</button>`).join("")}</div>
-      <div class="field" data-mode="file"><label for="mt-file">Fayl (${d.max_mb} MB gacha)</label><input class="input" id="mt-file" type="file"></div>
+      <div class="field" data-mode="file"><label for="mt-file">Fayl (${d.max_mb} MB gacha — PDF, Word, rasm, audio, video)</label><input class="input" id="mt-file" type="file"></div>
+      <div id="mt-prog" hidden><div class="bar"><i style="width:0%"></i></div><div class="tiny" id="mt-pct">0%</div></div>
       <div class="field" data-mode="url" hidden><label for="mt-url">Havola</label><input class="input" id="mt-url" type="url" placeholder="https://…"></div>
       <div class="field" data-mode="text" hidden><label for="mt-text">Matn</label><textarea class="input" id="mt-text" placeholder="Uyga vazifa, so'zlar ro'yxati…"></textarea></div>
       <div class="field"><label for="mt-title">Nomi (ixtiyoriy)</label><input class="input" id="mt-title" placeholder="Masalan: 5-dars — so'zlar"></div>
       <div id="mt-err"></div>
       <button class="btn primary block" data-act="sheet-submit">${icon("send", 18)} Yuklash va yuborish</button>`);
     S.sheetSubmit = async () => {
-      const fd = new FormData();
-      fd.append("student_id", $("#mt-to").value);
-      fd.append("title", $("#mt-title").value.trim());
+      const to = $("#mt-to").value, title = $("#mt-title").value.trim();
       const mode = S.sel.matMode;
+      const btn = document.querySelector('#sheet-root [data-act="sheet-submit"]');
+      const busy = (txt) => { if (btn) { btn.disabled = !!txt; btn.textContent = txt || "Yuklash va yuborish"; } };
+      let body = { student_id: to, title };
       if (mode === "file") {
         const f = $("#mt-file").files[0];
         if (!f) return toast("Faylni tanlang");
-        if (f.size > d.max_mb * 1048576) return toast(`Fayl ${d.max_mb} MB dan katta — havola qilib yuboring`);
-        fd.append("file", f, f.name);
+        if (!f.size) return toast("Fayl bo'sh");
+        if (f.size > d.max_mb * 1048576) return toast(`Fayl ${d.max_mb} MB dan katta`);
+        $("#mt-prog").hidden = false;
+        busy("Yuklanmoqda… 0%");
+        try {
+          const uid = await uploadChunked(f, (p) => {
+            const pct = Math.round(p * 100);
+            const bar = document.querySelector("#mt-prog .bar i"); if (bar) bar.style.width = pct + "%";
+            const t = $("#mt-pct"); if (t) t.textContent = `${pct}% · ${fmtSize(Math.round(f.size * p))} / ${fmtSize(f.size)}`;
+            busy(`Yuklanmoqda… ${pct}%`);
+          });
+          body = { ...body, upload: { uid, name: f.name, mime: f.type || "" } };
+        } catch (e) { busy(""); haptic("error"); return toast(e.message); }
       } else if (mode === "url") {
         if (!$("#mt-url").value.trim()) return toast("Havolani kiriting");
-        fd.append("url", $("#mt-url").value.trim());
+        body.url = $("#mt-url").value.trim();
       } else {
         if (!$("#mt-text").value.trim()) return toast("Matnni yozing");
-        fd.append("text", $("#mt-text").value.trim());
+        body.text = $("#mt-text").value.trim();
       }
-      const btn = document.querySelector('#sheet-root [data-act="sheet-submit"]');
-      if (btn) { btn.disabled = true; btn.textContent = "Yuklanmoqda…"; }
-      const r = await run(() => upload("materials", fd), (x) => `✅ Yuklandi · botda yetkazildi ${x.delivered}/${x.total}`);
-      if (btn) { btn.disabled = false; btn.textContent = "Yuklash va yuborish"; }
+      busy("Saqlanmoqda…");
+      const r = await run(() => api("materials", { method: "POST", body }), (x) => `✅ Yuklandi · botda yetkazildi ${x.delivered}/${x.total}`);
+      busy("");
       if (!r) return;
       closeSheet(true); load(S.tab, true);
     };
@@ -1711,6 +1765,23 @@ const A = {
     document.querySelectorAll("#mt-mode button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === S.sel.matMode)));
     document.querySelectorAll("#sheet-root [data-mode]").forEach((f) => { f.hidden = f.dataset.mode !== S.sel.matMode; });
     haptic("select");
+  },
+  "mat-view": (el) => {
+    const m = findMat(el.dataset.id);
+    if (!m?.file_url) return;
+    const player = /^audio\//.test(m.mime || "") || ["audio", "voice"].includes(m.kind) ? `<audio controls autoplay src="${esc(m.file_url)}" style="width:100%"></audio>`
+      : /^image\//.test(m.mime || "") || m.kind === "photo" ? `<img src="${esc(m.file_url)}" alt="" style="width:100%;border-radius:14px">`
+      : `<video controls autoplay playsinline src="${esc(m.file_url)}" style="width:100%;border-radius:14px;background:#000"></video>`;
+    openSheet(`<h3>${esc(m.title)}</h3>${player}<div class="tiny">${esc([m.file_name, fmtSize(m.size)].filter(Boolean).join(" · "))}</div>`);
+  },
+  "mat-open": (el) => {
+    const m = findMat(el.dataset.id);
+    if (!m?.file_url) return;
+    const url = location.origin + m.file_url + "&dl=1";
+    if (tg?.downloadFile && tg.isVersionAtLeast?.("8.0")) {
+      try { return tg.downloadFile({ url, file_name: m.file_name || m.title }); } catch (_) { /* eski klient */ }
+    }
+    openLink(url);
   },
   "mat-send": async (el) => { await run(() => api(`materials/${el.dataset.id}/send`, { method: "POST" }), "📨 Botda yuborildi — chatni oching"); },
   "mat-dl": async (el) => {

@@ -127,6 +127,7 @@ class Config:
     backup_dir: str = "backups"
     materials_dir: str = "materials"  # o'qituvchi yuklagan dars materiallari (ilova/panel orqali)
     recordings_dir: str = "recordings"  # ilova ichidagi video darslar yozuvi
+    upload_max_mb: int = 500  # material, mashq javobi va chatdagi fayl hajmi chegarasi (MB)
     # Video dars uchun TURN (mobil internet/qattiq NAT orqasida ham ulanish uchun). Bittasini sozlang:
     turn_urls: list[str] = field(default_factory=list)  # turn:bot.lisan.uz:3478?transport=udp, ...
     turn_username: str | None = None  # doimiy login/parol (masalan metered.ca)
@@ -205,6 +206,7 @@ class Config:
             backup_dir=g("BACKUP_DIR", default="backups"),
             materials_dir=g("MATERIALS_DIR", default="materials"),
             recordings_dir=g("RECORDINGS_DIR", default="recordings"),
+            upload_max_mb=_int(g("UPLOAD_MAX_MB")) or 500,
             turn_urls=[u.strip() for u in re.split(r"[,\s]+", g("TURN_URLS") or "") if u.strip()],
             turn_username=g("TURN_USERNAME"),
             turn_password=g("TURN_PASSWORD"),

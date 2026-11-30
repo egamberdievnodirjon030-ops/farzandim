@@ -76,8 +76,6 @@ async def teacher_file(message: Message, session: AsyncSession, user: User, stat
         kind, f, name = "voice", message.voice, None
     else:
         kind, f, name = "document", message.document, message.document.file_name
-    if (getattr(f, "file_size", 0) or 0) > materials.MAX_BYTES:
-        return await message.answer("❌ Fayl 20 MB dan katta. Kattaroq videoni havola (YouTube, Drive) qilib yuboring.")
     title = (message.caption or "").strip() or materials.title_from(name, {"photo": "Rasm", "voice": "Ovozli xabar",
                                                                             "video": "Video", "audio": "Audio"}
                                                                     .get(kind, "Material"))

@@ -121,3 +121,58 @@ async def test_app_upload_list_download_delete(client, ctx, team, tmp_path):
     status, lst = await call(client, 7501, "materials")
     assert [m["title"] for m in lst["materials"]] == ["Kitob"]
     assert not list((tmp_path / "mat").rglob("*.pdf"))  # fayl ham o'chdi
+
+
+async def test_chunked_big_upload_signed_download_and_big_delivery(client, ctx, team, tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from aiogram.methods import SendMessage
+
+    from lisanbot.bot import keyboards
+    from lisanbot.bot.telegram import make_bot
+    from lisanbot.services import materials as mats
+
+    ctx.config = replace(ctx.config, materials_dir=str(tmp_path / "mat"), upload_max_mb=3)
+    tg = e2e.FakeTelegram()
+    ctx.bot = make_bot("123456:TEST", session=tg)
+    monkeypatch.setattr(mats, "BOT_SEND_LIMIT", 1024 * 1024)  # sinov uchun: 1 MB dan kattasi «ilovada oching»
+    monkeypatch.setattr(keyboards, "WEBAPP_URL", "https://lisan.example/app/")
+    sid = await student_of_teacher(ctx, team, 7521)
+    auth = {"Authorization": "tma " + init_for(TEACHER_TG)}
+    uid = "0123456789abcdef0123"
+    parts = [b"a" * 1_000_000, b"b" * 1_000_000, b"c" * 500_000]
+    for seq, data in enumerate(parts, 1):
+        r = await client.post(f"/app/api/materials/chunk?uid={uid}&seq={seq}", data=data,
+                              headers={**auth, "Content-Type": "application/octet-stream"})
+        assert r.status == 200, await r.text()
+    r = await client.post(f"/app/api/materials/chunk?uid={uid}&seq=2", data=b"zzz",
+                          headers={**auth, "Content-Type": "application/octet-stream"})
+    assert (await r.json())["dup"]  # qayta yuborilgan bo'lak qo'shilmaydi
+    r = await client.post(f"/app/api/materials/chunk?uid={uid}&seq=5", data=b"z",
+                          headers={**auth, "Content-Type": "application/octet-stream"})
+    assert r.status == 409
+    status, res = await call(client, TEACHER_TG, "materials", {"student_id": sid, "title": "Dars videosi",
+                                                               "upload": {"uid": uid, "name": "lesson.mp4", "mime": "video/mp4"}})
+    assert status == 200 and res["delivered"] == 1, res
+    # 1 MB dan katta — bot fayl emas, ilova tugmasini yuboradi
+    sent = [m for m in tg.calls if isinstance(m, SendMessage) and m.chat_id == 7521]
+    assert sent and "ilovada oching" in sent[-1].text and sent[-1].reply_markup.inline_keyboard[0][0].web_app
+    status, lst = await call(client, 7521, "materials")
+    m = lst["materials"][0]
+    assert m["size"] == 2_500_000 and m["kind"] == "video" and not m["bot_ok"] and m["file_url"].startswith(f"/app/m/{m['id']}?k=")
+    r = await client.get(m["file_url"])
+    assert r.status == 200 and len(await r.read()) == 2_500_000 and r.headers["Content-Disposition"].startswith("inline")
+    r = await client.get(m["file_url"], headers={"Range": "bytes=0-99"})
+    assert r.status == 206 and await r.read() == b"a" * 100  # video o'ynatgich uchun bo'lib-bo'lib
+    r = await client.get(f"/app/m/{m['id']}?k=bad")
+    assert r.status == 403
+    # chegara: 3 MB
+    uid2 = "fedcba9876543210fedc"
+    r = await client.post(f"/app/api/materials/chunk?uid={uid2}&seq=1", data=b"x" * 2_000_000,
+                          headers={**auth, "Content-Type": "application/octet-stream"})
+    r = await client.post(f"/app/api/materials/chunk?uid={uid2}&seq=2", data=b"x" * 2_000_000,
+                          headers={**auth, "Content-Type": "application/octet-stream"})
+    assert r.status == 413 and "3 MB" in (await r.json())["error"]
+    r = await client.post(f"/app/api/materials/chunk?uid={uid2}&seq=1", data=b"x",
+                          headers={"Authorization": "tma " + init_for(7521), "Content-Type": "application/octet-stream"})
+    assert r.status == 403  # o'quvchi material yuklamaydi
