@@ -2,13 +2,15 @@
 from __future__ import annotations
 
 import itertools
+from html.parser import HTMLParser
 from dataclasses import replace
 import re
 from datetime import datetime, timedelta
 
 import pytest
-from aiogram import Bot
+from aiogram.client.default import Default
 from aiogram.client.session.base import BaseSession
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import AnswerCallbackQuery, GetMe, SendDocument, SendMessage, SendPhoto
 from aiogram.types import CallbackQuery, Chat, Message, Update
 from aiogram.types import User as TgUser
@@ -20,7 +22,48 @@ from lisanbot.main import build_dispatcher
 from lisanbot.models import Enrollment, Lesson, Payment, Role, User
 from lisanbot.scheduler import Scheduler
 
+from lisanbot.bot.telegram import html_guard, make_bot
+
 from .conftest import OWNER_TG
+
+
+ALLOWED_TAGS = {"b", "strong", "i", "em", "u", "ins", "s", "strike", "del", "span", "tg-spoiler", "a", "tg-emoji",
+                "code", "pre", "blockquote"}
+
+
+class _TgHtml(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stack: list[str] = []
+        self.error: str | None = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in ALLOWED_TAGS:
+            self.error = self.error or f'Unsupported start tag "{tag}"'
+        self.stack.append(tag)
+
+    def handle_endtag(self, tag):
+        if not self.stack or self.stack[-1] != tag:
+            self.error = self.error or f'Unmatched end tag "{tag}"'
+        else:
+            self.stack.pop()
+
+
+def check_html(bot, method) -> None:
+    pm = getattr(method, "parse_mode", None)
+    if isinstance(pm, Default):
+        pm = bot.default[pm.name]
+    if pm != "HTML":
+        return
+    for field in ("text", "caption"):
+        value = getattr(method, field, None)
+        if isinstance(value, str):
+            p = _TgHtml()
+            p.feed(value)
+            p.close()
+            err = p.error or (f"Can't find end tag corresponding to start tag {p.stack[-1]}" if p.stack else None)
+            if err:
+                raise TelegramBadRequest(method, f"Bad Request: can't parse entities: {err}")
 
 
 class FakeTelegram(BaseSession):
@@ -30,6 +73,7 @@ class FakeTelegram(BaseSession):
         self._ids = itertools.count(1000)
 
     async def make_request(self, bot, method, timeout=None):
+        check_html(bot, method)  # haqiqiy Telegram kabi: noto'g'ri HTML — TelegramBadRequest
         self.calls.append(method)
         if isinstance(method, GetMe):
             return TgUser(id=1, is_bot=True, first_name="Lisan", username="lisan_test_bot")
@@ -99,10 +143,12 @@ class Harness:
 @pytest.fixture
 async def h(ctx):
     tg = FakeTelegram()
-    bot = Bot("123456:TEST", session=tg)
+    bot = make_bot("123456:TEST", session=tg)  # ishlab chiqarishdagi kabi: HTML + HtmlGuard
     ctx.bot = bot
     dp = build_dispatcher(ctx)
-    return Harness(ctx, bot, dp, tg)
+    yield Harness(ctx, bot, dp, tg)
+    # hech bir xabar Telegram tomonidan "can't parse entities" bilan rad etilmasligi kerak
+    assert html_guard(bot).failures == []
 
 
 async def _invite(h: Harness, role_index: int, name: str, shift: str, tg_id: int) -> None:
@@ -337,3 +383,36 @@ async def test_panel_login_via_bot(h: Harness, ctx):
     msg = h.tg.last(OWNER_TG)
     url = msg.reply_markup.inline_keyboard[0][0].url
     assert url.startswith("https://bot.example.com/app/auth/link?c=")
+
+
+def test_safe_html_keeps_tags_and_escapes_placeholders():
+    from lisanbot.textutil import html_to_plain, safe_html
+
+    s = safe_html('<b>Taklif</b>\nZoom: /zoom 5 <havola> <meeting_id> & 3 < 4 &amp; <a href="https://x.y">x</a>')
+    assert s == ('<b>Taklif</b>\nZoom: /zoom 5 &lt;havola&gt; &lt;meeting_id&gt; &amp; 3 &lt; 4 &amp; '
+                 '<a href="https://x.y">x</a>')
+    assert safe_html("/lost <id> <sabab>") == "/lost &lt;id&gt; &lt;sabab&gt;"  # <s...> teg emas
+    assert html_to_plain("<b>a</b> &lt;id&gt;") == "a <id>"
+
+
+async def test_broken_html_is_resent_as_plain_text(h: Harness):
+    await h.bot.send_message(OWNER_TG, "<b>yopilmagan teg")  # dasturdagi xato — foydalanuvchiga baribir yetadi
+    last = h.tg.last(OWNER_TG)
+    assert last.text == "yopilmagan teg" and last.parse_mode is None
+    guard = html_guard(h.bot)
+    assert len(guard.failures) == 1
+    guard.failures.clear()
+
+
+async def test_every_command_without_arguments_answers_without_error(h: Harness):
+    import pathlib
+
+    src = "".join(p.read_text(encoding="utf-8") for p in pathlib.Path("lisanbot/bot/handlers").glob("*.py"))
+    commands = sorted(set(re.findall(r'Command\("([a-z_]+)"', src)) - {"start"})
+    assert len(commands) > 15
+    await h.send(OWNER_TG, "/start")
+    for cmd in commands:
+        await h.send(OWNER_TG, "/" + cmd)
+        await h.send(OWNER_TG, "/cancel") if "cancel" in commands else None
+    everything = [getattr(m, "text", None) or "" for m in h.tg.calls]
+    assert not [x for x in everything if "Xatolik" in x or "xatosi" in x]

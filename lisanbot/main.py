@@ -8,7 +8,6 @@ import signal
 import sys
 
 from aiogram import Bot, Dispatcher
-from aiogram.client.default import DefaultBotProperties
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import BotCommand, MenuButtonWebApp, WebAppInfo
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler
@@ -17,6 +16,7 @@ from sqlalchemy import select
 
 from .bot.handlers import build_router
 from .bot.middlewares import DbMiddleware
+from .bot.telegram import make_bot
 from .config import Config
 from .db import create_all, make_engine, make_sessionmaker
 from .models import Course
@@ -58,7 +58,7 @@ async def run() -> None:
     ctx = Ctx(config=config, sessionmaker=make_sessionmaker(engine))
     await seed(ctx)
 
-    bot = Bot(config.bot_token, default=DefaultBotProperties(parse_mode="HTML", link_preview_is_disabled=True))
+    bot = make_bot(config.bot_token)
     try:
         await _serve(ctx, bot, config)
     finally:
