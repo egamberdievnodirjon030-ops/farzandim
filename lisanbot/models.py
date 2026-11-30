@@ -509,3 +509,28 @@ class Submission(Base):
 
     exercise: Mapped[Exercise] = relationship(lazy="joined")
     student: Mapped[User] = relationship(foreign_keys=[student_id], lazy="joined")
+
+
+class RoomEvent(Base):
+    """Video dars xonasiga kirish/chiqish (davomat va nizolar uchun)."""
+    __tablename__ = "room_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))  # join | leave
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class Recording(Base):
+    """Ilova ichidagi video dars yozuvi (o'qituvchi brauzerida yoziladi, bo'lak-bo'lak yuklanadi)."""
+    __tablename__ = "recordings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id"), index=True)
+    uploader_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    rid: Mapped[str] = mapped_column(String(32), unique=True)
+    path: Mapped[str] = mapped_column(String(255))
+    mime: Mapped[str | None] = mapped_column(String(60))
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    duration_s: Mapped[int] = mapped_column(Integer, default=0)
+    done: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

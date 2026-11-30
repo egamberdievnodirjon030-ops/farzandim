@@ -126,6 +126,14 @@ class Config:
     tunnel_protocol: str = "auto"  # auto (avval http2, keyin quic) | http2 | quic
     backup_dir: str = "backups"
     materials_dir: str = "materials"  # o'qituvchi yuklagan dars materiallari (ilova/panel orqali)
+    recordings_dir: str = "recordings"  # ilova ichidagi video darslar yozuvi
+    # Video dars uchun TURN (mobil internet/qattiq NAT orqasida ham ulanish uchun). Bittasini sozlang:
+    turn_urls: list[str] = field(default_factory=list)  # turn:bot.lisan.uz:3478?transport=udp, ...
+    turn_username: str | None = None  # doimiy login/parol (masalan metered.ca)
+    turn_password: str | None = None
+    turn_secret: str | None = None  # coturn --static-auth-secret (docker-compose dagi turn xizmati)
+    cloudflare_turn_key_id: str | None = None  # Cloudflare Realtime TURN (bepul 1 TB/oy)
+    cloudflare_turn_api_token: str | None = None
 
     @property
     def tunnel_wanted(self) -> bool:
@@ -196,4 +204,11 @@ class Config:
             tunnel_protocol=(g("TUNNEL_PROTOCOL", default="auto") or "auto").lower(),
             backup_dir=g("BACKUP_DIR", default="backups"),
             materials_dir=g("MATERIALS_DIR", default="materials"),
+            recordings_dir=g("RECORDINGS_DIR", default="recordings"),
+            turn_urls=[u.strip() for u in re.split(r"[,\s]+", g("TURN_URLS") or "") if u.strip()],
+            turn_username=g("TURN_USERNAME"),
+            turn_password=g("TURN_PASSWORD"),
+            turn_secret=g("TURN_SECRET"),
+            cloudflare_turn_key_id=g("CLOUDFLARE_TURN_KEY_ID"),
+            cloudflare_turn_api_token=g("CLOUDFLARE_TURN_API_TOKEN"),
         )

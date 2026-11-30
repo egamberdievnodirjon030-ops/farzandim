@@ -26,12 +26,15 @@ services:
       WEB_PORT: "8080"
       BACKUP_DIR: /app/backups
       MATERIALS_DIR: /app/materials
+      RECORDINGS_DIR: /app/recordings
+      TURN_SECRET: ${TURN_SECRET:-}  # pastdagi turn xizmati bilan bir xil sir (video darslar)
     depends_on:
       db:
         condition: service_healthy
     volumes:
       - ./backups:/app/backups
       - ./materials:/app/materials
+      - ./recordings:/app/recordings
     restart: unless-stopped
     logging:
       driver: json-file
@@ -50,6 +53,30 @@ services:
       - caddy_config:/config
     depends_on:
       - bot
+    restart: unless-stopped
+
+  # Video darslar uchun TURN: o'quvchi va o'qituvchi to'g'ridan-to'g'ri ulana olmasa (mobil internet, qattiq NAT),
+  # video shu server orqali o'tadi. Portlar: 3478 (udp/tcp) va 49160-49250/udp — install.sh / update.sh ochadi.
+  turn:
+    image: coturn/coturn:4.6
+    network_mode: host
+    command:
+      - -n
+      - --log-file=stdout
+      - --no-cli
+      - --fingerprint
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49250
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET:?TURN_SECRET .env faylida kerak (deploy/update.sh o'zi qo'shadi)}
+      - --realm=${DOMAIN}
+      - --external-ip=$$(detect-external-ip)
+      - --no-multicast-peers
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
     restart: unless-stopped
 
 volumes:

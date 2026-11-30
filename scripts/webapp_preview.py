@@ -75,9 +75,9 @@ async def demo_data(ctx: Ctx) -> None:
             s.add(Lesson(student_id=ali.id, teacher_id=mk[Role.TEACHER].id, enrollment_id=enr.id,
                          starts_at=now - timedelta(days=11 - i * 2, minutes=13), status=st,
                          charged=st != "cancelled", recording="missing" if i > 3 else "confirmed"))
-        # bugun 2 soatdan keyin dars
+        # 5 daqiqadan keyin dars — «Darsga kirish» (ilova ichidagi video) ochiq
         s.add(Lesson(student_id=ali.id, teacher_id=mk[Role.TEACHER].id, enrollment_id=enr.id,
-                     starts_at=(now + timedelta(minutes=95)).replace(second=0, microsecond=0), status="scheduled"))
+                     starts_at=(now + timedelta(minutes=5)).replace(second=0, microsecond=0), status="scheduled"))
         await s.flush()
         await billing.recompute_due(s, enr, now)
         # baholash so'rovi yuborilgan dars (Mini App'da «Darsni baholang» banneri)

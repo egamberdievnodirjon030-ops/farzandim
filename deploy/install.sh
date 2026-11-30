@@ -39,6 +39,7 @@ else
   read -rp "  Domen (masalan bot.lisan.uz; bo'sh qoldirsangiz: ${IP}.sslip.io): " DOMAIN
   DOMAIN="${DOMAIN:-${IP}.sslip.io}"
   PGPASS="$(openssl rand -hex 16)"
+  TURNSECRET="$(openssl rand -hex 24)"
   umask 077
   cat > "$ROOT/.env" <<ENV
 # ---- Asosiy (install.sh yaratdi $(date +%F))
@@ -48,6 +49,8 @@ DEVELOPER_TG_IDS=${DEV_IDS}
 DOMAIN=${DOMAIN}
 POSTGRES_PASSWORD=${PGPASS}
 COMPANY_TZ=Asia/Tashkent
+# Video darslar uchun TURN (docker-compose dagi turn xizmati)
+TURN_SECRET=${TURNSECRET}
 
 # ---- Guruhlar (botni guruhga qo'shib, guruhda /id yozing)
 WORK_GROUP_CHAT_ID=
@@ -77,10 +80,13 @@ else
 fi
 if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then
   ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; ok "ufw: 80 va 443 ochildi"
+  ufw allow 3478 >/dev/null; ufw allow 49160:49250/udp >/dev/null; ok "ufw: video (TURN) portlari ochildi"
 fi
 
 say "4/5 Ishga tushirish (birinchi marta 3–5 daqiqa)"
-mkdir -p "$ROOT/backups" "$ROOT/materials" && chown 10001:10001 "$ROOT/backups" "$ROOT/materials"
+grep -q '^TURN_SECRET=.' "$ROOT/.env" || echo "TURN_SECRET=$(openssl rand -hex 24)" >> "$ROOT/.env"
+mkdir -p "$ROOT/backups" "$ROOT/materials" "$ROOT/recordings"
+chown 10001:10001 "$ROOT/backups" "$ROOT/materials" "$ROOT/recordings"
 docker compose up -d --build
 ok "Konteynerlar ishga tushdi"
 

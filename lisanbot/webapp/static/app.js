@@ -717,7 +717,8 @@ function teacherActions(l, onHero = false) {
   const btnCls = onHero ? "btn btn-white" : "btn primary";
   const ghost = onHero ? "btn btn-ghost-w" : "btn plain";
   const out = [];
-  if (l.join_url) out.push(`<button class="${ghost}" data-act="open-url" data-url="${esc(l.join_url)}">${icon("video", 18)} Zoom</button>`);
+  if (S.me.policy.video !== "zoom" && l.room_open) out.push(`<button class="${btnCls}" data-act="room-join" data-id="${l.id}">${icon("video", 18)} Darsga kirish</button>`);
+  else if (l.join_url) out.push(`<button class="${ghost}" data-act="open-url" data-url="${esc(l.join_url)}">${icon("video", 18)} Zoom</button>`);
   if (l.status === "scheduled") {
     if (mins <= 15) out.push(`<button class="${btnCls}" data-act="tc-do" data-a="start" data-id="${l.id}">${icon("play", 18)} Dars boshlandi</button>`);
     const wait = S.data.today?.no_show_wait ?? 15;
@@ -1485,6 +1486,19 @@ const A = {
     toast("↩️ O'z rejimingizga qaytdingiz");
   },
   "st-open": (el) => studentSheet(+el.dataset.id),
+  // Video dars: imzolangan havola bilan xona sahifasiga (Telegram ichida ham, brauzerda ham)
+  "room-join": async (el) => {
+    const r = await run(() => api(`lessons/${el.dataset.id}/room`, { method: "POST" }));
+    if (r) location.href = r.url;
+  },
+  "rec-view": async (el) => {
+    const d = await run(() => api(`lessons/${el.dataset.id}/recordings`));
+    if (!d) return;
+    openSheet(`<h3>${icon("video", 20)} Dars yozuvi</h3>${d.recordings.length ? d.recordings.map((x) => `<div class="card flat">
+      <video controls preload="metadata" src="${esc(x.url)}" style="width:100%;border-radius:12px;background:#000"></video>
+      <div class="tiny">${Math.round(x.duration / 60)} daqiqa · ${(x.size / 1048576).toFixed(1)} MB · ${esc(fmtDate(x.created_at, false))} ${fmtTime(x.created_at)}${x.done ? "" : " · yuklanmoqda…"}</div></div>`).join("")
+      : empty("video", "Yozuv yo'q", "Ilovadagi video darslar avtomatik yoziladi")}`);
+  },
   "ex-open": (el) => exOpen(+el.dataset.id),
   "ex-manage": (el) => exManage(+el.dataset.id),
   "sub-open": (el) => subOpen(+el.dataset.id),
@@ -1892,6 +1906,7 @@ const A = {
           <button class="btn plain sm" data-act="ls-admin" data-a="teacher_noshow" data-id="${l.id}">O'qituvchi kelmadi</button>` : ""}
         ${["scheduled", "in_progress"].includes(l.status) ? `<button class="btn bad sm" data-act="ls-admin" data-a="cancel" data-id="${l.id}">Bekor (hisobsiz)</button>` : ""}
         ${l.status === "done" ? `<button class="btn soft sm" data-act="ls-admin" data-a="verify" data-id="${l.id}">${icon("check", 16)} Yozuv tasdiqlandi</button>` : ""}
+        ${l.has_rec ? `<button class="btn soft sm" data-act="rec-view" data-id="${l.id}">${icon("video", 16)} Yozuvni ko'rish</button>` : ""}
         <button class="btn plain sm" data-act="st-open" data-id="${l.student_id}">${icon("users", 16)} O'quvchi</button></div></div>` : ""}
       <div class="btns">${S.me.user.role === "teacher" ? `<button class="btn plain" data-act="tc-msg" data-id="${l.student_id}" data-name="${esc(l.student)}">${icon("msg", 18)} Yozish</button>` : ""}
       ${l.status === "scheduled" && minsUntil(l.starts_at) > 0 && S.me.user.role === "teacher" ? `<button class="btn plain" data-act="tc-resched" data-id="${l.id}">${icon("swap", 18)} Ko'chirish</button>` : ""}</div>`);

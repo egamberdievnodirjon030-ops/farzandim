@@ -141,6 +141,7 @@ def lesson_json(les: Lesson, viewer: User, now: datetime, join_before: int = 15)
         "level": les.student.level, "goal": les.student.goal,
         "join_url": les.teacher.zoom_link if show_link else None,
         "room_open": room_open or (les.status == "in_progress"),
+        "has_rec": bool(les.recording_url and les.recording_url.startswith("rec:")),
         # sinov tugadi, o'quvchining qarori hali belgilanmagan
         "outcome_needed": les.kind == "trial" and les.status == "done" and les.student.status == StudentStatus.TRIAL_DONE,
     }
@@ -709,6 +710,35 @@ async def sales_invite(session, ctx, user, request, body):
     return {"invite": await people.student_invite(session, ctx, st, user)}
 
 
+# ================================================================ video dars (ilova ichida)
+async def lesson_room(session, ctx, user, request, body):
+    """«Darsga kirish»: video xona havolasi (imzolangan token — Telegram ichida ham, brauzerda ham ochiladi)."""
+    from .room import access, room_token
+
+    les = await session.get(Lesson, _int(request.match_info["id"], "id"))
+    if les is None:
+        raise ApiError(404, "Dars topilmadi")
+    try:
+        role = access(user, les, await get_policy(session), utcnow())
+    except PermissionError as e:
+        raise ApiError(403, str(e)) from None
+    url = f"/room/?t={room_token(ctx.config.bot_token, les.id, user.id)}"
+    base = (ctx.config.public_base_url or f"{request.scheme}://{request.host}").rstrip("/")
+    return {"url": url, "abs_url": base + url, "role": role}
+
+
+async def lesson_recordings(session, ctx, user, request, body):
+    from ..models import Recording
+    from .room import rec_link
+
+    les = await session.get(Lesson, _int(request.match_info["id"], "id"))
+    if les is None or (user.role == Role.TEACHER and les.teacher_id != user.id):
+        raise ApiError(404, "Dars topilmadi")
+    rows = await session.scalars(select(Recording).where(Recording.lesson_id == les.id).order_by(Recording.id))
+    return {"recordings": [{"id": r.id, "size": r.size, "duration": r.duration_s, "done": r.done,
+                            "created_at": iso(r.created_at), "url": rec_link(ctx.config.bot_token, r.id)} for r in rows]}
+
+
 # ================================================================ dars materiallari
 async def materials_list(session, ctx, user, request, body):
     from ..services import materials
@@ -1176,6 +1206,8 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     add("GET", "as/roles", act_roles, real_roles=own)
     add("GET", "as/people", act_people, real_roles=own)
     add("POST", "as", act_set, real_roles=own)
+    add("POST", "lessons/{id}/room", lesson_room)
+    add("GET", "lessons/{id}/recordings", lesson_recordings, (Role.OWNER, Role.ADMIN, Role.FINANCE, Role.TEACHER))
     add("GET", "materials", materials_list, (Role.TEACHER, Role.STUDENT, Role.ADMIN, Role.OWNER, Role.FINANCE))
     add("POST", "materials", material_upload, (Role.TEACHER, Role.ADMIN, Role.OWNER))
     add("GET", "materials/{id}/file", material_file)

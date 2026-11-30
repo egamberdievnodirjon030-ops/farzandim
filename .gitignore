@@ -6,5 +6,6 @@ __pycache__/
 *.sqlite3
 backups/
 materials/
+recordings/
 .pytest_cache/
 tools/

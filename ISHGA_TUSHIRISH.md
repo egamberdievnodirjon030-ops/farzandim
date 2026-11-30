@@ -167,24 +167,70 @@ So'ng o'zi: Docker'ni o'rnatadi, PostgreSQL + bot + HTTPS'ni ishga tushiradi, te
    cd /opt/lisan && docker compose up -d
    ```
 
-## 5a. Yangi o'quvchi: lid → sinov → rozi → botga qo'shish
+## 5a. Bot — faqat «Start» va kontakt; hammasi ilovada
 
-O'quvchi botga (ilovaga) **faqat sinov darsidan keyin, darslarga rozi bo'lgach** qo'shiladi. Unga qadar u faqat
-o'qituvchida bo'ladi.
+Bot endi juda oddiy: **/start → «📱 Kontaktni yuborish» → «📱 Ilovani ochish»**. Qolgan hamma ish ilovada
+(telefonda — chat pastidagi «Ilova» tugmasi, kompyuterda — `/panel`). Eski menyu tugmalari o'zi olib tashlanadi.
+Bildirishnomalardagi tugmalar ham ilovaning kerakli bo'limini ochadi. Botga yozilgan oddiy matn — yordam
+murojaati bo'ladi (xodimlar ilovada javob beradi). *Ilova https manzilsiz ishlamaydi — u holda bot eski
+menyulari bilan ishlayveradi.*
 
-1. **Lid** — sotuv menejeri «➕ Yangi lid» (ilovada: Lidlar → «+»). Havola berilmaydi.
-2. **Sinov darsi** — `/trial ID` yoki ilovada «Sinov». O'qituvchi o'z darslarida ko'radi. O'quvchi hali botda
-   emas, shuning uchun sinov havolasini (o'qituvchining Zoom havolasi) sotuvchi o'zi yuboradi — bot uni
-   belgilash paytida va darsdan 1 soat oldin sotuvchiga beradi.
-3. **Qaror** — sinov tugagach o'qituvchiga «O'quvchi darslarda davom etishga rozimi?» tugmalari keladi:
-   **✅ Rozi** yoki **❌ Rozi emas**. Sotuvchi ham belgilashi mumkin: Lidlar → kartadagi tugma yoki `/agree ID`.
-4. **Rozi bo'lsa** — sotuvchiga o'quvchining shaxsiy havolasi keladi. U havolani o'quvchiga yuboradi, o'quvchi
-   botga kiradi, so'ng «To'lovga o'tkazish». («To'lovga o'tkazish» ni bosish ham «rozi» hisoblanadi.)
-   Rozi bo'lmasa — sotuvchiga «qayta gaplashing» vazifasi qo'yiladi.
+## 5b. Yangi o'quvchi: lid → botga kiradi → ilovada sinov darsi → rozi → to'liq ilova
 
-Sinovdan oldin eski havola bilan kirmoqchi bo'lgan o'quvchiga bot «havolangiz sinovdan keyin faollashadi» deydi.
+1. **Lid botga o'zi keladi** — reklama/havola orqali botga kiradi va kontaktini yuboradi. Raqami sotuvchi
+   kiritgan lidga mos kelsa — o'sha lidga bog'lanadi; bo'lmasa yangi lid ochiladi va sotuvchilarga xabar +
+   vazifa boradi. Yoki sotuvchi lid yaratib, shaxsiy havolani yuboradi.
+2. **Sinov darsi** — sotuvchi belgilaydi (ilova → Lidlar → «Sinov»). O'quvchi ilovada faqat sinov darsini
+   ko'radi va vaqti kelganda **«🎥 Darsga kirish»** — dars ilovaning o'zida, video orqali.
+3. **Qaror** — sinov tugagach o'qituvchi (yoki sotuvchi) **«✅ Rozi»** / **«❌ Rozi emas»** ni bosadi.
+4. **Rozi bo'lsa** — o'quvchiga ilovaning hamma bo'limlari ochiladi (jadval, to'lov, mashqlar, materiallar),
+   birinchi ochilganda qoidalarga «Roziman» so'raladi. Keyin «To'lovga o'tkazish».
 
-## 5b. O'quvchini o'qituvchiga bog'lash
+## 5c. Video darslar (Zoom o'rniga)
+
+Darsga kirish: ilovadagi **«🎥 Darsga kirish»** (o'quvchi — boshlanishidan 15 daqiqa oldin, o'qituvchi —
+1 soat oldin) yoki bot eslatmasidagi tugma. Telegram ichida ham, kompyuter brauzerida ham ishlaydi; telefon
+Telegram'i kamerani bermasa — «Brauzerda ochish».
+
+| Imkoniyat | Qanday |
+|---|---|
+| Kirishdan oldin tekshiruv | kamera ko'rinishi, mikrofon darajasi, kamera/mikrofon/dinamik tanlash |
+| Asosiy | mikrofon, kamera, oldi/orqa kamerani almashtirish, ekranni ulashish (kompyuterda) |
+| Muloqot | chat (fayl yuborish bilan), qo'l ko'tarish ✋, reaksiyalar 👏, umumiy **doska** (chizish, ranglar, o'chirg'ich) |
+| Ko'rinish | spiker / galereya, pin, o'zini yashirish, oynadek ko'rsatish, kichik oyna (PiP), to'liq ekran, fonni xiralashtirish |
+| O'qituvchi | darsni boshlash/yakunlash (hamma uchun), hammani yoki bittasini ovozsiz qilish, chiqarib yuborish, **kutish zali** (qabul qilish/rad etish) |
+| Yozuv | dars boshlanganda o'qituvchi brauzerida avtomatik yoziladi (REC hammaga ko'rinadi) va serverga yuklanadi — dars shu bilan tasdiqlanadi; administrator dars kartasida «Yozuvni ko'rish» |
+| Avtomatika | o'qituvchi va o'quvchi kirganda dars o'zi «boshlandi»; kim qachon kirib-chiqqani yoziladi; kechikish hisoblanadi; internet uzilsa — o'zi qayta ulanadi; aloqa sifati ko'rsatiladi |
+
+Sozlamalar (ilova → Sozlamalar): `video_platform` (`app` yoki eski `zoom`), `video_auto_record`,
+`video_waiting_room`, `video_join_before_min`. Yozuvlar `recordings` papkasida saqlanadi (1 soatlik dars ≈ 200 MB)
+— diskdagi joyni kuzating, eskilarini vaqti-vaqti bilan boshqa joyga ko'chiring.
+
+**Mobil internet uchun TURN.** Video to'g'ridan-to'g'ri o'qituvchi va o'quvchi o'rtasida yuradi. Ba'zi mobil
+tarmoqlarda bu bloklanadi — shunda TURN server kerak:
+- **Serverda (docker)** — o'zi o'rnatiladi (`turn` xizmati, `TURN_SECRET` ni install/update skripti yaratadi,
+  3478 va 49160–49250/udp portlari ochiladi).
+- **Kompyuterda** — Cloudflare TURN (bepul, oyiga 1 TB): dash.cloudflare.com → Realtime → TURN → yangi kalit →
+  `.env` ga `CLOUDFLARE_TURN_KEY_ID=` va `CLOUDFLARE_TURN_API_TOKEN=`.
+
+## 5d. Mashqlar (test, yozma, ovozli, kreativ)
+
+O'qituvchi ilovada **Mashqlar → «+»**: nomi, ko'rsatma, kimga (bitta o'quvchi yoki hammasi), qaysi materialga
+tegishli, muddat va savollar:
+
+| Savol turi | Tekshiruv |
+|---|---|
+| **Test** (variantlar, bittasi to'g'ri) | avtomatik |
+| **Qisqa javob** (bir nechta to'g'ri javob `|` bilan; harf katta-kichikligi va oxirgi nuqta farq qilmaydi) | avtomatik |
+| **Yozma** (matn) | o'qituvchi baholaydi |
+| **Ovozli** (o'quvchi ilovada yozib yuboradi) | o'qituvchi tinglab baholaydi |
+| **Fayl / rasm** (daftardagi ish, loyiha, video) | o'qituvchi baholaydi |
+
+«E'lon qilish» bosilgach o'quvchiga botda xabar boradi. O'quvchi ilovada bajaradi → test qismi darhol
+hisoblanadi → o'qituvchiga «tekshiring» xabari → o'qituvchi har savolga ball va izoh qo'yadi yoki «Qayta
+bajarishga» qaytaradi. To'g'ri javoblar o'quvchiga faqat baholangandan keyin ko'rinadi.
+
+## 5e. O'quvchini o'qituvchiga bog'lash
 
 O'qituvchi avval `/invite` → **O'qituvchi** bilan qo'shilgan va havola orqali botga kirgan bo'lishi kerak.
 
@@ -202,7 +248,7 @@ yoki rahbar. Almashtirilganda kelgusi darslar yangi o'qituvchiga o'tadi (u band 
 ko'rsatiladi). Odatiy oqim: Lid → Sinov darsi (o'qituvchi shu yerda tanlanadi) → To'lovga o'tkazish → to'lov
 tasdiqlanadi → administratorga «Jadval tuzish» vazifasi.
 
-## 5c. Rahbar — istalgan rol sifatida kirish
+## 5f. Rahbar — istalgan rol sifatida kirish
 
 Botda **«👁 Rollar bo'yicha kirish»** (yoki `/as`) → rol → odam. Shundan keyin bot, telefon ilovasi va
 kompyuter paneli **o'sha odam ko'rinishida** ochiladi: uning menyulari, tugmalari va ma'lumotlari ishlaydi
@@ -211,7 +257,7 @@ rahbar nomi bilan ham yoziladi. Qaytish: pastdagi **«↩️ Rahbar rejimiga qay
 paneldagi **«Qaytish»** yoki `/as off`. Tezkor: `/as 12` (ID — `/staff` yoki o'quvchilar ro'yxatidan).
 O'quvchi nomidan rozilik («Roziman») berilmaydi — uni faqat o'quvchining o'zi beradi.
 
-## 5d. Dars materiallari
+## 5g. Dars materiallari
 
 O'qituvchi PDF, Word, rasm, audio, video (20 MB gacha), havola yoki matn yuklaydi — o'quvchiga botda darhol
 boradi va ilovadagi **«Materiallar»** bo'limida saqlanadi.
@@ -224,7 +270,7 @@ boradi va ilovadagi **«Materiallar»** bo'limida saqlanadi.
 Panel orqali yuklangan fayllar `materials` papkasida saqlanadi (serverda — `/opt/lisan/materials`). Uni ham
 `lisan.db` bilan birga zaxiralab qo'ying.
 
-## 5e. Admin panel — botdagi hamma narsa
+## 5h. Admin panel — botdagi hamma narsa
 
 Kompyuter panelida (`/panel`) chap menyuda, telefonda — pastdagi **«Yana»** ichida:
 

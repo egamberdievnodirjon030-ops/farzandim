@@ -175,7 +175,14 @@ async def finish_lesson(session: AsyncSession, ctx: Ctx, les: Lesson, now: datet
                                 f"Dars {minutes} daqiqa davom etdi (min {policy.min_lesson_minutes})."),
                           group="C", kind="short_lesson", severity="yellow", ref=lesson_ref(les),
                           dedup_key=f"short:{les.id}", student_id=les.student_id)
-    les.recording = "pending" if ctx.config.zoom_enabled else "missing"
+    use_app = policy.video_platform != "zoom"
+    les.recording = "pending" if (ctx.config.zoom_enabled or (use_app and policy.video_auto_record)) else "missing"
+    if les.recording_url and les.recording_url.startswith("rec:"):  # ilova yozuvi dars tugashidan oldin yuklangan
+        from ..models import Recording
+
+        rec = await session.get(Recording, int(les.recording_url[4:]))
+        if rec is not None and rec.done and rec.duration_s >= 300:
+            await recording_confirmed(session, ctx, les, les.recording_url, None)
     if les.kind == "trial":
         await _after_trial(session, ctx, les, now)
         return "ok"

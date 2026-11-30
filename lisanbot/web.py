@@ -67,6 +67,9 @@ def build_app(ctx: Ctx) -> web.Application:
     from .webapp.api import setup as setup_webapp
 
     setup_webapp(app, ctx)
+    from .webapp.room import setup as setup_room
+
+    setup_room(app, ctx)  # ilova ichidagi video dars
     app.router.add_get("/health", health)
     app.router.add_post("/webhooks/stripe", stripe_hook)
     app.router.add_post("/webhooks/zoom", zoom_hook)
