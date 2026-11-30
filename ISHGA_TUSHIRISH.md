@@ -1,5 +1,60 @@
 # Ishga tushirish — bosqichma-bosqich
 
+Ikki yo'l bor:
+
+- **A. O'z kompyuteringizda (Windows, `start.bat`)** — 5 daqiqa, sinash va kundalik ish uchun. Kompyuter o'chsa bot ham to'xtaydi.
+- **B. Serverda (doimiy, 24/7)** — pastdagi 0–9-qadamlar. Telefon ilovasi (Mini App), Stripe va Zoom faqat shunda ishlaydi (https kerak).
+
+---
+
+## A. Kompyuterda ishga tushirish (Windows)
+
+1. **Python** o'rnating: https://www.python.org/downloads/ → Python 3.12 → o'rnatish oynasida
+   **«Add python.exe to PATH»** belgisini albatta qo'ying.
+2. **Loyihani yuklab oling:** GitHub → `egamberdievnodirjon030-ops/farzandim` → branch `ccr-59185881-gmsfl5` →
+   **Code → Download ZIP** → biror papkaga oching (masalan `C:\LisanBot`).
+3. **`start.bat` ni ikki marta bosing.** Birinchi marta `.env` faylini yaratib, Notepad'da ochadi. Yozing:
+   ```
+   BOT_TOKEN=123456789:AAH...           ← @BotFather bergan token
+   OWNER_TG_IDS=111111111,222222222     ← adminlar Telegram ID lari (@userinfobot ko'rsatadi)
+   DEVELOPER_TG_IDS=333333333           ← Nodir (xatolar va backup shu yerga)
+   ```
+   Saqlang (Ctrl+S), Notepad'ni yoping va **`start.bat` ni qayta bosing**.
+   Eski `.env` faylingiz bo'lsa, shunchaki shu papkaga nusxalang — `ADMINS=` va `ADMIN_IDS=` nomlari ham tushuniladi.
+4. Birinchi marta kutubxonalar o'rnatiladi (1–3 daqiqa, internet kerak). So'ng oynada:
+   ```
+   ✅ Bot ishlayapti: https://t.me/lisan_academy_bot
+      Kompyuter paneli: http://localhost:8080/panel/
+   ```
+5. Telegram'da botga `/start` yozing (admin ID dagi akkauntdan) → siz **egasi** bo'lasiz. Keyin `/invite` bilan xodimlarni qo'shing.
+6. **Panel:** brauzerda `http://localhost:8080/panel/` → telefonda QR kodni skanerlang → botda «✅ Kirish».
+
+| Fayl | Nima qiladi |
+|---|---|
+| `start.bat` | botni ishga tushiradi (kerak bo'lsa Python muhitini va kutubxonalarni o'rnatadi) |
+| `tekshirish.bat` | token, admin ID, baza va Telegram ulanishini tekshiradi |
+| `.env` | token va ID lar (hech kimga yubormang) |
+| `lisan.db` | baza — shu fayl. Nusxasini saqlab qo'ying; bot har kuni `backups\` ga ham nusxa oladi |
+
+**Muammolar (kompyuterda):**
+
+| Oynada | Yechim |
+|---|---|
+| `Python topilmadi` | Python'ni qayta o'rnating, «Add python.exe to PATH» ni belgilang |
+| `.env faylida BOT_TOKEN yo'q` | `.env` ni Notepad'da oching, `BOT_TOKEN=` dan keyin tokenni yozing |
+| `Telegram tokenni qabul qilmadi` | Token xato — @BotFather → `/mybots` → bot → API Token dan qayta nusxalang |
+| `Telegram'ga ulanib bo'lmadi` | Internet yo'q yoki Telegram bloklangan — VPN yoqing |
+| `8080-port band` | `.env` ga `WEB_PORT=8081` yozing yoki botning ikkinchi oynasini yoping |
+| Bot javob bermaydi | Bitta token bilan faqat **bitta** nusxa ishlashi kerak — eski botni (boshqa kompyuter/server) to'xtating |
+
+> Kompyuterda telefon ilovasi (Mini App) o'chiq bo'ladi — Telegram faqat https manzil bilan ochadi.
+> Sinash uchun: `cloudflared tunnel --url http://localhost:8080` bergan `https://...trycloudflare.com` ni
+> `.env` dagi `PUBLIC_BASE_URL=` ga yozing va `start.bat` ni qayta ishga tushiring.
+
+---
+
+# B. Serverda ishga tushirish (doimiy)
+
 Natija: Telegram bot + bot ichidagi ilova (telefon) + kompyuter paneli (`https://<domen>/panel/`).
 Hammasi bitta serverda, avtomatik HTTPS bilan. Taxminan **30 daqiqa**.
 

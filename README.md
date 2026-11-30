@@ -1,6 +1,7 @@
 # Lisan Academy bot tizimi (v1.2)
 
-> **Ishga tushirish:** [ISHGA_TUSHIRISH.md](ISHGA_TUSHIRISH.md) — serverda bitta buyruq: `sudo bash deploy/install.sh`.
+> **Kompyuterda (Windows):** `start.bat` ni ikki marta bosing → `.env` ga `BOT_TOKEN` va `OWNER_TG_IDS` ni yozing → qayta bosing.
+> **Serverda:** `sudo bash deploy/install.sh`. Batafsil: [ISHGA_TUSHIRISH.md](ISHGA_TUSHIRISH.md).
 > Natija: Telegram bot + bot ichidagi ilova (telefon) + kompyuter paneli `https://<domen>/panel/`.
 
 O'quvchi, o'qituvchi, administrator, sotuv menejerlari, Umida va Axmadali uchun bitta Telegram bot:

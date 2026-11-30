@@ -14,6 +14,7 @@ from .config import Config
 from .db import create_all, make_engine, make_sessionmaker
 
 OK, WARN, FAIL = "✅", "⚠️ ", "❌"
+NO, NOT_SET, ON_TXT, OFF_TXT = "yo'q", "o'rnatilmagan", "yoqilgan", "o'chiq"
 
 
 class Report:
@@ -35,9 +36,9 @@ async def run() -> int:
         r.line(FAIL, "Sozlamalar", str(e))
         return 1
     r.line(OK, "BOT_TOKEN berilgan")
-    r.line(OK if cfg.owner_tg_ids else FAIL, f"Egasi (OWNER_TG_IDS): {cfg.owner_tg_ids or "yo'q"}",
+    r.line(OK if cfg.owner_tg_ids else FAIL, f"Egasi (OWNER_TG_IDS): {cfg.owner_tg_ids or NO}",
            "" if cfg.owner_tg_ids else "Axmadali Telegram ID sini .env ga yozing (@userinfobot ko'rsatadi)")
-    r.line(OK if cfg.developer_tg_ids else WARN, f"Dasturchi (DEVELOPER_TG_IDS): {cfg.developer_tg_ids or "yo'q"}",
+    r.line(OK if cfg.developer_tg_ids else WARN, f"Dasturchi (DEVELOPER_TG_IDS): {cfg.developer_tg_ids or NO}",
            "" if cfg.developer_tg_ids else "Xatolar va backup kimga borishi uchun Nodir ID sini yozing")
 
     # ---- baza
@@ -71,7 +72,7 @@ async def run() -> int:
         r.line(OK, f"Telegram: @{me.username} ({me.first_name})")
         wh = await bot.get_webhook_info()
         if cfg.telegram_webhook:
-            r.line(OK if wh.url else WARN, f"Webhook: {wh.url or "o'rnatilmagan"}")
+            r.line(OK if wh.url else WARN, f"Webhook: {wh.url or NOT_SET}")
         elif wh.url:
             r.line(WARN, f"Webhook o'rnatilgan ({wh.url}), lekin bot polling rejimida",
                    "Bot ishga tushganda webhookni o'zi o'chiradi — bot ishlayotganini tekshiring")
@@ -91,7 +92,8 @@ async def run() -> int:
     # ---- HTTPS, Mini App, panel
     base = (cfg.public_base_url or "").rstrip("/")
     if not base:
-        r.line(FAIL, "PUBLIC_BASE_URL yo'q", "Mini App, kompyuter paneli va webhooklar uchun https manzil kerak (DOMAIN)")
+        r.line(WARN, f"Lokal rejim: panel faqat shu kompyuterda — http://localhost:{cfg.web_port}/panel/",
+               "Telefon ilovasi (Mini App), Stripe va Zoom uchun serverga https manzil bilan o'rnating (ISHGA_TUSHIRISH.md)")
     elif not base.startswith("https://"):
         r.line(FAIL, f"PUBLIC_BASE_URL https emas: {base}", "Telegram Mini App faqat https bilan ochiladi")
     else:
@@ -113,7 +115,7 @@ async def run() -> int:
         ("Claude (sinov darsi tahlili)", cfg.ai_enabled, "ANTHROPIC_API_KEY"),
         ("Tashqi monitoring", bool(cfg.healthcheck_url), "HEALTHCHECK_URL (healthchecks.io)"),
     ]:
-        r.line(OK if on else WARN, f"{name}: {'yoqilgan' if on else "o'chiq"}", "" if on else f"Yoqish uchun: {hint}")
+        r.line(OK if on else WARN, f"{name}: {ON_TXT if on else OFF_TXT}", "" if on else f"Yoqish uchun: {hint}")
 
     print("\n" + ("❌ Muammolar bor — yuqoridagi ❌ qatorlarni tuzating." if r.failed else "✅ Asosiy tekshiruvlar o'tdi."),
           flush=True)
@@ -121,6 +123,11 @@ async def run() -> int:
 
 
 def main() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     sys.exit(asyncio.run(run()))
 
 

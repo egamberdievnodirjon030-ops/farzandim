@@ -233,12 +233,15 @@ async def panel_link(message: Message, session: AsyncSession, ctx: Ctx, user: Us
 
     if user is None:
         return await message.answer("\n\n".join(t("not_registered", lg) for lg in LANGS))
-    base = (ctx.config.public_base_url or "").rstrip("/")
-    if not base:
-        return await message.answer("Panel hali sozlanmagan (PUBLIC_BASE_URL).")
+    base = (ctx.config.public_base_url or f"http://127.0.0.1:{ctx.config.web_port}").rstrip("/")
     row, secret = await panel_auth.new_code(session, user=user, approved=True, ttl_min=panel_auth.LINK_TTL_MIN)
     url = f"{base}/app/auth/link?c={row.code}&s={secret}"
-    await message.answer(
-        f"💻 Kompyuter paneli: {esc(base)}/panel/\nHavola {panel_auth.LINK_TTL_MIN} daqiqa amal qiladi va bir marta ishlaydi. "
-        "Uni hech kimga yubormang.",
-        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="💻 Panelga kirish", url=url)]]))
+    note = (f"Havola {panel_auth.LINK_TTL_MIN} daqiqa amal qiladi va bir marta ishlaydi. Uni hech kimga yubormang.")
+    if base.startswith("https://"):
+        return await message.answer(
+            f"💻 Kompyuter paneli: {esc(base)}/panel/\n{note}",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="💻 Panelga kirish", url=url)]]))
+    # Lokal (https siz) rejim: Telegram localhost havolasini tugmaga qo'ymaydi — matn sifatida beramiz
+    await message.answer(f"💻 Bot shu kompyuterda ishlayapti. Quyidagi havolani <b>shu kompyuterdagi</b> brauzerga "
+                         f"nusxalab oching:\n\n<code>{esc(url)}</code>\n\n{note}\n"
+                         f"Yoki brauzerda {esc(base)}/panel/ ni ochib, QR kodni telefonda skanerlang.")

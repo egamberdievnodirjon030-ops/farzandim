@@ -5,6 +5,7 @@ import asyncio
 import hashlib
 import logging
 import signal
+import sys
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
@@ -96,8 +97,19 @@ async def _serve(ctx: Ctx, bot: Bot, config: Config) -> None:
                               drop_pending_updates=False)
     runner = web.AppRunner(app)
     await runner.setup()
-    await web.TCPSite(runner, config.web_host, config.web_port).start()
+    try:
+        await web.TCPSite(runner, config.web_host, config.web_port).start()
+    except OSError as e:
+        raise StartupError(f"{config.web_port}-port band ({e.strerror}). .env ga WEB_PORT=8081 deb yozing "
+                           "yoki botning boshqa nusxasi ochiq bo'lsa, uni yoping.") from e
     log.info("web server %s:%s, bot @%s", config.web_host, config.web_port, me.username)
+    local = f"http://{'localhost' if config.web_host in ('127.0.0.1', '0.0.0.0') else config.web_host}:{config.web_port}"
+    panel = (config.public_base_url.rstrip("/") if config.public_base_url else local) + "/panel/"
+    banner(f"✅ Bot ishlayapti: https://t.me/{me.username}",
+           f"   Kompyuter paneli: {panel}",
+           "   Telefon ilovasi (Mini App): " + (config.webapp_url or "o'chiq — https manzil kerak (PUBLIC_BASE_URL)"),
+           f"   Egasi (OWNER_TG_IDS): {', '.join(map(str, config.owner_tg_ids)) or 'YOQ — .env ga yozing!'}",
+           "   To'xtatish: Ctrl+C yoki oynani yoping")
 
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
@@ -123,8 +135,36 @@ async def _serve(ctx: Ctx, bot: Bot, config: Config) -> None:
         await runner.cleanup()
 
 
+class StartupError(RuntimeError):
+    """Foydalanuvchiga tushunarli xabar bilan to'xtash (traceback siz)."""
+
+
+def banner(*lines: str) -> None:
+    print("\n" + "\n".join(lines) + "\n", flush=True)
+
+
 def main() -> None:
-    asyncio.run(run())
+    # Windows konsolida o'zbekcha belgilar va emoji xato bermasin
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+    from aiogram.exceptions import TelegramNetworkError, TelegramUnauthorizedError
+
+    try:
+        asyncio.run(run())
+    except KeyboardInterrupt:
+        banner("Bot to'xtatildi.")
+    except TelegramUnauthorizedError:
+        banner("❌ Telegram tokenni qabul qilmadi. .env dagi BOT_TOKEN ni @BotFather dan qayta nusxalang.")
+        sys.exit(1)
+    except TelegramNetworkError as e:
+        banner(f"❌ Telegram'ga ulanib bo'lmadi: {e}", "   Internetni tekshiring (VPN/proksi kerak bo'lishi mumkin).")
+        sys.exit(1)
+    except RuntimeError as e:  # sozlama xatolari (.env)
+        banner(f"❌ {e}")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

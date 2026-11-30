@@ -7,17 +7,48 @@ Biznes siyosatlari (narxlar, chegirmalar, jarimalar) bu yerda EMAS — ular baza
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+def load_env_file(path: str | Path | None = None) -> Path | None:
+    """``.env`` faylni o'qiydi: avval joriy papkadan, keyin loyiha papkasidan.
+
+    Kompyuterda ``start.bat`` bilan ishga tushirganda token va ID lar shu fayldan olinadi.
+    Tizimda allaqachon o'rnatilgan o'zgaruvchilar (Docker, server) ustun turadi.
+    """
+    from dotenv import load_dotenv
+
+    candidates = [Path(path)] if path else [Path.cwd() / ".env", PROJECT_ROOT / ".env"]
+    for p in candidates:
+        if p.is_file():
+            load_dotenv(p, override=False, encoding="utf-8-sig")  # Notepad BOM qo'shsa ham o'qiydi
+            return p
+    return None
+
+
+def _get(*names: str, default: str | None = None) -> str | None:
+    """Bir nechta nomdan birinchi bo'sh bo'lmaganini oladi (eski .env nomlari ham ishlaydi)."""
+    for n in names:
+        v = os.environ.get(n)
+        if v is not None and v.strip() != "":
+            return v.strip().strip('"').strip("'")
+    return default
 
 
 def _ids(raw: str | None) -> list[int]:
+    """'123, 456' · '123;456' · '[123, 456]' · '123 456' — hammasi ishlaydi."""
     if not raw:
         return []
-    return [int(x) for x in raw.replace(";", ",").split(",") if x.strip()]
+    return [int(x) for x in re.findall(r"-?\d{3,}", raw)]
 
 
 def _int(raw: str | None) -> int | None:
-    return int(raw) if raw and raw.strip() else None
+    m = re.search(r"-?\d+", raw or "")
+    return int(m.group(0)) if m else None
 
 
 @dataclass(frozen=True)
@@ -70,29 +101,36 @@ class Config:
         return bool(self.anthropic_api_key)
 
     @classmethod
-    def from_env(cls) -> "Config":
-        e = os.environ.get
-        token = e("BOT_TOKEN")
+    def from_env(cls, env_file: str | Path | None = None) -> "Config":
+        load_env_file(env_file)
+        g = _get
+        token = g("BOT_TOKEN", "TOKEN", "TELEGRAM_BOT_TOKEN", "TELEGRAM_TOKEN", "API_TOKEN")
         if not token:
-            raise RuntimeError("BOT_TOKEN muhit o'zgaruvchisi berilmagan (.env.example ga qarang)")
+            raise RuntimeError(
+                ".env faylida BOT_TOKEN yo'q. .env ni oching va BOT_TOKEN=123456:ABC... qatorini yozing "
+                "(token @BotFather dan olinadi)."
+            )
+        if not re.fullmatch(r"\d+:[\w-]{20,}", token):
+            raise RuntimeError("BOT_TOKEN noto'g'ri ko'rinishda. To'g'ri namuna: 123456789:AAH... (@BotFather dan nusxa oling)")
         return cls(
             bot_token=token,
-            database_url=e("DATABASE_URL", "sqlite+aiosqlite:///lisan.db"),
-            company_tz=e("COMPANY_TZ", "Asia/Tashkent"),
-            owner_tg_ids=_ids(e("OWNER_TG_IDS")),
-            developer_tg_ids=_ids(e("DEVELOPER_TG_IDS")),
-            work_group_chat_id=_int(e("WORK_GROUP_CHAT_ID")),
-            alerts_chat_id=_int(e("ALERTS_CHAT_ID")),
-            support_chat_id=_int(e("SUPPORT_CHAT_ID")),
-            web_host=e("WEB_HOST", "0.0.0.0"),
-            web_port=int(e("WEB_PORT", "8080")),
-            public_base_url=e("PUBLIC_BASE_URL"),
-            telegram_webhook=e("TELEGRAM_WEBHOOK", "0") in ("1", "true", "yes"),
-            stripe_secret_key=e("STRIPE_SECRET_KEY"),
-            stripe_webhook_secret=e("STRIPE_WEBHOOK_SECRET"),
-            zoom_webhook_secret=e("ZOOM_WEBHOOK_SECRET"),
-            anthropic_api_key=e("ANTHROPIC_API_KEY"),
-            anthropic_model=e("ANTHROPIC_MODEL", "claude-opus-5-5"),
-            healthcheck_url=e("HEALTHCHECK_URL"),
-            backup_dir=e("BACKUP_DIR", "backups"),
+            database_url=g("DATABASE_URL", default="sqlite+aiosqlite:///lisan.db"),
+            company_tz=g("COMPANY_TZ", default="Asia/Tashkent"),
+            # Eski .env lardagi ADMINS / ADMIN_IDS ham egasi (to'liq huquq) sifatida olinadi
+            owner_tg_ids=_ids(g("OWNER_TG_IDS", "OWNER_IDS", "ADMINS", "ADMIN_IDS", "ADMIN_ID", "ADMIN")),
+            developer_tg_ids=_ids(g("DEVELOPER_TG_IDS", "DEVELOPER_IDS", "DEV_IDS", "DEVELOPER_ID")),
+            work_group_chat_id=_int(g("WORK_GROUP_CHAT_ID")),
+            alerts_chat_id=_int(g("ALERTS_CHAT_ID")),
+            support_chat_id=_int(g("SUPPORT_CHAT_ID")),
+            web_host=g("WEB_HOST", default="0.0.0.0" if g("PUBLIC_BASE_URL") else "127.0.0.1"),
+            web_port=_int(g("WEB_PORT")) or 8080,
+            public_base_url=g("PUBLIC_BASE_URL"),
+            telegram_webhook=(g("TELEGRAM_WEBHOOK", default="0") or "0").lower() in ("1", "true", "yes"),
+            stripe_secret_key=g("STRIPE_SECRET_KEY"),
+            stripe_webhook_secret=g("STRIPE_WEBHOOK_SECRET"),
+            zoom_webhook_secret=g("ZOOM_WEBHOOK_SECRET"),
+            anthropic_api_key=g("ANTHROPIC_API_KEY"),
+            anthropic_model=g("ANTHROPIC_MODEL", default="claude-opus-5-5"),
+            healthcheck_url=g("HEALTHCHECK_URL"),
+            backup_dir=g("BACKUP_DIR", default="backups"),
         )
