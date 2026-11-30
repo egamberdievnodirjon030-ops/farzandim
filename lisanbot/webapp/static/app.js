@@ -313,8 +313,8 @@ function tabsFor(role) {
   const more = tb("more", "grid", "Yana");
   switch (role) {
     case "student": return S.me.full === false ? [tb("home", "home", t("tab_home")), tb("profile", "user", t("tab_profile"))]
-      : [tb("home", "home", t("tab_home")), tb("schedule", "calendar", t("tab_schedule")), tb("exercises", "pen", t("tab_exercises")), tb("materials", "book", t("tab_materials")), tb("pay", "card", t("tab_pay")), tb("profile", "user", t("tab_profile"))];
-    case "teacher": return [tb("today", "calendar", "Darslar"), tb("students", "users", "O'quvchilar"), tb("materials", "book", "Materiallar"), tb("wallet", "wallet", "Kassa"), tb("tasks", "tasks", "Vazifalar")];
+      : [tb("home", "home", t("tab_home")), tb("schedule", "calendar", t("tab_schedule")), tb("study", "pen", t("tab_exercises")), tb("pay", "card", t("tab_pay")), tb("profile", "user", t("tab_profile"))];
+    case "teacher": return [tb("today", "calendar", "Darslar"), tb("students", "users", "O'quvchilar"), tb("study", "pen", "Mashqlar"), tb("wallet", "wallet", "Kassa"), tb("tasks", "tasks", "Vazifalar")];
     case "admin": return [tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), tb("students", "users", "O'quvchilar"), tb("today", "calendar", "Darslar"), more];
     case "sales": return [tb("leads", "bolt", "Lidlar"), tb("payments", "inbox", "To'lovlar"), tb("students", "users", "O'quvchilar"), tb("tasks", "tasks", "Vazifalar"), more];
     case "finance": return [tb("dash", "chart", "Moliya"), tb("payroll", "coin", "Oyliklar"), tb("payments", "inbox", "To'lovlar"), tb("tasks", "tasks", "Vazifalar"), more];
@@ -329,12 +329,12 @@ function navFor(role) {
   const people = tb("people", "user", "Xodimlar"), settings = tb("settings", "cog", "Sozlamalar"), report = tb("report", "file", "Hisobot");
   switch (role) {
     case "owner": return [tb("dash", "chart", "Moliya"), tb("overview", "home", "Nazorat"), tb("payments", "inbox", "To'lovlar"), tb("payroll", "coin", "Oyliklar"),
-      tb("students", "users", "O'quvchilar"), tb("leads", "bolt", "Lidlar"), tb("today", "calendar", "Darslar"), tb("verify", "shield", "Tekshiruv"), tb("materials", "book", "Materiallar"),
+      tb("students", "users", "O'quvchilar"), tb("leads", "bolt", "Lidlar"), tb("today", "calendar", "Darslar"), tb("verify", "shield", "Tekshiruv"), tb("study", "pen", "Mashq va materiallar"),
       tb("tasks", "tasks", "Vazifalar"), people, report, settings];
     case "finance": return [tb("dash", "chart", "Moliya"), tb("payroll", "coin", "Oyliklar"), tb("payments", "inbox", "To'lovlar"), tb("overview", "home", "Nazorat"),
       tb("students", "users", "O'quvchilar"), tb("leads", "bolt", "Lidlar"), tb("tasks", "tasks", "Vazifalar"), people, report, settings];
     case "admin": return [tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), tb("today", "calendar", "Darslar"), tb("verify", "shield", "Tekshiruv"),
-      tb("students", "users", "O'quvchilar"), tb("leads", "bolt", "Lidlar"), tb("materials", "book", "Materiallar"), tb("payments", "inbox", "To'lovlar"), tb("wallet", "wallet", "Kassa"), people, settings];
+      tb("students", "users", "O'quvchilar"), tb("leads", "bolt", "Lidlar"), tb("study", "pen", "Mashq va materiallar"), tb("payments", "inbox", "To'lovlar"), tb("wallet", "wallet", "Kassa"), people, settings];
     case "sales": return [tb("leads", "bolt", "Lidlar"), tb("payments", "inbox", "To'lovlar"), tb("students", "users", "O'quvchilar"), tb("tasks", "tasks", "Vazifalar"), tb("wallet", "wallet", "Kassa")];
     case "developer": return [tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), tb("students", "users", "O'quvchilar"), people, report, settings];
     default: return tabsFor(role);
@@ -913,6 +913,211 @@ SCREENS.report = {
   },
 };
 
+// ================================================================== MASHQ VA MATERIALLAR
+const EX_TYPES = { choice: "Test", short: "Qisqa javob", text: "Yozma", audio: "Ovozli javob", file: "Fayl / rasm" };
+const EX_ST = { draft: ["Qoralama", "grey"], published: ["E'lon qilingan", "ok"], closed: ["Yopiq", "violet"] };
+SCREENS.study = {
+  load: async () => { const [ex, mat] = await Promise.all([api("exercises"), api("materials")]); return { ex, mat }; },
+  fab: (d) => ((S.filter.study || "ex") === "ex" ? (d.ex.can_create ? `<button class="fab" data-act="ex-new" aria-label="Mashq yaratish">${icon("plus", 26)}</button>` : "")
+    : SCREENS.materials.fab(d.mat)),
+  view(d) {
+    const seg = S.filter.study || "ex";
+    const student = S.me.user.role === "student";
+    const tabs = `<div class="seg" style="margin-bottom:4px">${[["ex", student ? t("tab_exercises") : "Mashqlar"], ["mat", t("tab_materials")]].map(([k, n]) =>
+      `<button data-act="filter" data-k="study" data-v="${k}" aria-pressed="${seg === k}">${esc(n)}</button>`).join("")}</div>`;
+    return tabs + (seg === "mat" ? SCREENS.materials.view(d.mat) : exList(d.ex));
+  },
+};
+
+function exList(d) {
+  const student = S.me.user.role === "student";
+  if (!d.exercises.length) {
+    return `<div class="card">${empty("pen", student ? "Hozircha mashq yo'q" : "Mashq yo'q", student ? "O'qituvchi mashq berganda shu yerda chiqadi" : "Pastdagi «+» bilan test, yozma yoki ovozli mashq yarating")}</div>`;
+  }
+  const mineSt = (m) => (!m ? pill("brand", "Yangi") : m.status === "graded" ? pill("ok", `${m.score}/${m.max_score}`) : m.status === "returned" ? pill("bad", "Qayta bajaring") : pill("gold", "Tekshirilmoqda"));
+  return `<div class="card"><div class="list">${d.exercises.map((x) => {
+    const late = x.due_at && new Date(x.due_at).getTime() < Date.now() && (!x.mine || x.mine.status === "returned");
+    const sub = student ? [x.author, x.due_at ? "muddat " + fmtDate(x.due_at, false) + " " + fmtTime(x.due_at) : "", `${x.count} savol`].filter(Boolean).join(" · ")
+      : [x.student ? "→ " + x.student : "→ hamma o'quvchilar", `${x.count} savol · ${x.max_score} ball`, x.stats ? `${x.stats.submitted}/${x.stats.assigned} topshirdi` : "",
+        x.stats && x.stats.to_grade ? `⏳ ${x.stats.to_grade} tekshiruv` : "", x.stats && x.stats.avg !== null ? `o'rtacha ${x.stats.avg}` : ""].filter(Boolean).join(" · ");
+    return `<div class="item click" data-act="${student ? "ex-open" : "ex-manage"}" data-id="${x.id}"><div class="ic mat-ic">📝</div>
+      <div class="grow"><div class="t">${esc(x.title)}</div><div class="s">${esc(sub)}</div>${x.material ? `<div class="s">📎 ${esc(x.material.title)}</div>` : ""}</div>
+      <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">${student ? mineSt(x.mine) : pill(EX_ST[x.status][1], EX_ST[x.status][0])}${late ? pill("bad", "muddat o'tdi") : ""}</div></div>`;
+  }).join("")}</div></div>`;
+}
+
+// Auth bilan faylni olib, brauzer URL ga aylantirish (audio/rasm ko'rish uchun)
+async function authBlobUrl(path) {
+  const auth = PANEL ? { "X-Lisan-Panel": "1" } : { Authorization: "tma " + INIT_DATA };
+  const res = await fetch("/app/api/" + path, { credentials: "same-origin", headers: auth });
+  if (!res.ok) throw new Error("Fayl ochilmadi");
+  return URL.createObjectURL(await res.blob());
+}
+
+function materialBtn(m) {
+  if (!m) return "";
+  return m.kind === "link" ? `<button class="btn soft sm" data-act="open-url" data-url="${esc(m.url)}">📎 ${esc(m.title)}</button>`
+    : PANEL ? `<button class="btn soft sm" data-act="mat-dl" data-id="${m.id}" data-name="${esc(m.title)}">📎 ${esc(m.title)}</button>`
+    : `<button class="btn soft sm" data-act="mat-send" data-id="${m.id}">📎 ${esc(m.title)}</button>`;
+}
+
+// ---------------------------------------------------------------- o'quvchi: mashqni bajarish
+async function exOpen(id) {
+  const d = await run(() => api(`exercises/${id}`));
+  if (!d) return;
+  const mine = d.mine;
+  const head = `<h3>${esc(d.title)}</h3><div class="tiny">${esc([d.author, `${d.max_score} ball`, d.due_at ? "muddat " + fmtDate(d.due_at, false) + " " + fmtTime(d.due_at) : ""].filter(Boolean).join(" · "))}</div>
+    ${d.instructions ? `<div class="card flat" style="white-space:pre-wrap">${esc(d.instructions)}</div>` : ""}${d.material ? `<div class="btns">${materialBtn(d.material)}</div>` : ""}`;
+  if (mine && mine.status !== "returned") {
+    const res = d.questions.map((q, i) => {
+      const a = mine.answers?.[q.id];
+      const ok = mine.marks?.[q.id];
+      const shown = q.type === "choice" ? (q.options[a] ?? "—") : (a && a.file) ? `📎 ${a.name}` : (a ?? "—");
+      const verdict = q.type in { choice: 1, short: 1 } ? (mine.status === "graded" ? (ok ? pill("ok", `+${q.points}`) : pill("bad", "0")) : "")
+        : mine.status === "graded" ? pill("brand", `${mine.manual?.[q.id] ?? 0}/${q.points}`) : pill("gold", "tekshirilmoqda");
+      const right = mine.status === "graded" && !ok && q.type === "choice" ? `<div class="tiny" style="color:var(--ok)">To'g'ri: ${esc(q.options[q.answer])}</div>`
+        : mine.status === "graded" && !ok && q.type === "short" ? `<div class="tiny" style="color:var(--ok)">To'g'ri: ${esc((q.accept || []).join(" / "))}</div>` : "";
+      return `<div class="card flat"><div class="between"><b>${i + 1}. ${esc(q.prompt)}</b>${verdict}</div><div style="white-space:pre-wrap">${esc(String(shown))}</div>${right}</div>`;
+    }).join("");
+    return openSheet(`${head}<div class="banner ${mine.status === "graded" ? "ok" : ""}"><span>${icon(mine.status === "graded" ? "check" : "clock", 18)}</span><div class="grow">${mine.status === "graded"
+      ? `<b>Natija: ${mine.score}/${mine.max_score}</b>` : `<b>Topshirildi</b> — o'qituvchi tekshirmoqda (test qismi: ${mine.auto_score})`}${mine.comment ? `<div class="tiny">💬 ${esc(mine.comment)}</div>` : ""}</div></div>${res}`);
+  }
+  S.sel.exAns = {};
+  S.sel.exRec = {};
+  S.sel.exQ = d.questions;
+  const prev = mine?.answers || {};
+  const qhtml = d.questions.map((q, i) => {
+    const label = `<div class="between"><b>${i + 1}. ${esc(q.prompt)}</b><span class="tiny">${q.points} ball</span></div>`;
+    if (q.type === "choice") {
+      if (prev[q.id] !== undefined) S.sel.exAns[q.id] = prev[q.id];
+      return `<div class="card flat">${label}<div class="opts" data-qid="${q.id}">${q.options.map((o, k) => `<button class="method" data-act="ex-pick" data-q="${q.id}" data-v="${k}" aria-pressed="${prev[q.id] === k}">${esc(o)}</button>`).join("")}</div></div>`;
+    }
+    if (q.type === "short") return `<div class="card flat">${label}<input class="input" data-exa="${q.id}" value="${esc(prev[q.id] ?? "")}" autocomplete="off"></div>`;
+    if (q.type === "text") return `<div class="card flat">${label}<textarea class="input" data-exa="${q.id}" rows="5" placeholder="Javobingizni yozing…">${esc(prev[q.id] ?? "")}</textarea></div>`;
+    if (q.type === "audio") return `<div class="card flat">${label}<div class="rec" id="rec-${q.id}">${recUi(q.id, prev[q.id])}</div></div>`;
+    return `<div class="card flat">${label}${prev[q.id]?.file ? `<div class="tiny">Avvalgi fayl: ${esc(prev[q.id].name)} (yangisini tanlamasangiz — shu qoladi)</div>` : ""}
+      <input class="input" type="file" data-exf="${q.id}" accept="image/*,application/pdf,.doc,.docx,.ppt,.pptx,audio/*,video/*"></div>`;
+  }).join("");
+  openSheet(`${head}${mine?.status === "returned" ? `<div class="banner bad"><span>${icon("swap", 18)}</span><div class="grow"><b>O'qituvchi qayta bajarishni so'radi</b>${mine.comment ? `<div class="tiny">💬 ${esc(mine.comment)}</div>` : ""}</div></div>` : ""}
+    ${qhtml}<div id="ex-err"></div><button class="btn primary block" data-act="ex-submit" data-id="${d.id}">${icon("send", 18)} Topshirish</button>`);
+}
+
+function recUi(qid, prev) {
+  const r = S.sel.exRec?.[qid];
+  if (r?.state === "rec") return `<button class="btn bad" data-act="rec-stop" data-q="${qid}">${icon("stop", 18)} To'xtatish <b class="num" data-since="${r.since}">00:00</b></button>`;
+  if (r?.url) return `<audio controls src="${r.url}"></audio><button class="btn plain sm" data-act="rec-start" data-q="${qid}">${icon("refresh", 16)} Qayta yozish</button>`;
+  return `<button class="btn soft" data-act="rec-start" data-q="${qid}">🎙 Ovoz yozish</button>${prev?.file ? `<div class="tiny">Avvalgi yozuv saqlangan — yangisini yozmasangiz shu qoladi</div>` : ""}`;
+}
+
+async function recStart(qid) {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find((m) => window.MediaRecorder?.isTypeSupported?.(m)) || "";
+    const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    const chunks = [];
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    rec.onstop = () => {
+      stream.getTracks().forEach((tr) => tr.stop());
+      const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+      S.sel.exRec[qid] = { state: "done", blob, url: URL.createObjectURL(blob), ext: (rec.mimeType || "").includes("mp4") ? "m4a" : "webm" };
+      const box = $("#rec-" + qid); if (box) box.innerHTML = recUi(qid);
+    };
+    rec.start();
+    S.sel.exRec[qid] = { state: "rec", rec, since: new Date().toISOString() };
+    const box = $("#rec-" + qid); if (box) box.innerHTML = recUi(qid);
+    tick();
+  } catch (e) {
+    toast("Mikrofonga ruxsat bering (yoki faylni «Fayl» orqali yuboring)");
+  }
+}
+
+// ---------------------------------------------------------------- o'qituvchi: mashqni boshqarish va baholash
+async function exManage(id) {
+  const [d, subs] = await Promise.all([run(() => api(`exercises/${id}`)), run(() => api(`exercises/${id}/submissions`))]);
+  if (!d || !subs) return;
+  const stPill = (x) => (x.status === "graded" ? pill("ok", `${x.score}/${x.max_score}`) : x.status === "returned" ? pill("bad", "qaytarildi") : pill("gold", "tekshirish kerak"));
+  openSheet(`<h3>${esc(d.title)}</h3>
+    <div class="tiny">${esc([d.student ? "→ " + d.student : "→ hamma o'quvchilar", `${d.count} savol · ${d.max_score} ball`, d.due_at ? "muddat " + fmtDate(d.due_at, false) : "", EX_ST[d.status][0]].filter(Boolean).join(" · "))}</div>
+    <div class="btns" style="margin:10px 0">${d.can_edit ? `${d.status === "draft" ? `<button class="btn primary sm" data-act="ex-do" data-a="publish" data-id="${d.id}">${icon("send", 16)} E'lon qilish</button>` : ""}
+      ${!subs.submissions.length ? `<button class="btn soft sm" data-act="ex-edit" data-id="${d.id}">${icon("pen", 16)} Tahrirlash</button>` : ""}
+      ${d.status === "published" ? `<button class="btn plain sm" data-act="ex-do" data-a="close" data-id="${d.id}">Yopish</button>` : d.status === "closed" ? `<button class="btn plain sm" data-act="ex-do" data-a="reopen" data-id="${d.id}">Qayta ochish</button>` : ""}
+      <button class="btn plain sm" data-act="ex-copy" data-id="${d.id}">${icon("copy", 16)} Nusxa</button>
+      <button class="btn bad sm" data-act="ex-do" data-a="delete" data-id="${d.id}">${icon("trash", 16)}</button>` : ""}</div>
+    <h2 class="sec">Topshirganlar<small>${subs.submissions.length}</small></h2>
+    ${subs.submissions.length ? `<div class="list">${subs.submissions.map((x) => `<button class="method" data-act="sub-open" data-id="${x.id}" style="margin-bottom:8px"><div class="avatar xs">${esc(initials(x.student))}</div>
+      <div class="grow"><b>${esc(x.student)}</b><div class="tiny">${esc(fmtDate(x.submitted_at, false))} ${fmtTime(x.submitted_at)}${x.attempts > 1 ? ` · ${x.attempts}-urinish` : ""}</div></div>${stPill(x)}</button>`).join("")}</div>`
+      : `<div class="tiny">Hali hech kim topshirmagan.</div>`}
+    ${subs.not_submitted.length ? `<div class="tiny" style="margin-top:8px">Topshirmaganlar: ${esc(subs.not_submitted.map((x) => x.name).join(", "))}</div>` : ""}
+    <h2 class="sec">Savollar</h2>${d.questions.map((q, i) => `<div class="card flat"><div class="between"><b>${i + 1}. ${esc(q.prompt)}</b>${pill("grey", EX_TYPES[q.type])}</div>
+      ${q.type === "choice" ? q.options.map((o, k) => `<div class="tiny">${k === q.answer ? "✅" : "▫️"} ${esc(o)}</div>`).join("") : q.type === "short" ? `<div class="tiny">✅ ${esc(q.accept.join(" / "))}</div>` : ""}</div>`).join("")}`);
+}
+
+async function subOpen(id) {
+  const d = await run(() => api(`submissions/${id}`));
+  if (!d) return;
+  const s = d.submission;
+  S.sel.gradeQ = d.questions;
+  const rows = d.questions.map((q, i) => {
+    const a = s.answers[q.id];
+    let body;
+    if (q.type === "choice") body = `${esc(q.options[a] ?? "—")} ${s.marks[q.id] ? pill("ok", "+" + q.points) : pill("bad", "0")}${!s.marks[q.id] ? `<div class="tiny" style="color:var(--ok)">To'g'ri: ${esc(q.options[q.answer])}</div>` : ""}`;
+    else if (q.type === "short") body = `${esc(a ?? "—")} ${s.marks[q.id] ? pill("ok", "+" + q.points) : pill("bad", "0")}${!s.marks[q.id] ? `<div class="tiny" style="color:var(--ok)">Kutilgan: ${esc(q.accept.join(" / "))}</div>` : ""}`;
+    else if (q.type === "text") body = `<div style="white-space:pre-wrap">${esc(a ?? "—")}</div>`;
+    else body = a?.file ? `<div class="sub-file" data-sub="${s.id}" data-q="${q.id}" data-mime="${esc(a.mime || "")}" data-name="${esc(a.name)}"><span class="tiny">Yuklanmoqda…</span></div>` : "—";
+    const grade = q.type in { text: 1, audio: 1, file: 1 } && d.can_grade ? `<div class="row" style="gap:8px;margin-top:6px"><span class="tiny">Ball</span>
+      <input class="input" type="number" min="0" max="${q.points}" data-gp="${q.id}" value="${s.manual?.[q.id] ?? ""}" style="max-width:90px"><span class="tiny">/ ${q.points}</span></div>` : "";
+    return `<div class="card flat"><b>${i + 1}. ${esc(q.prompt)}</b> ${pill("grey", EX_TYPES[q.type])}<div style="margin-top:6px">${body}</div>${grade}</div>`;
+  }).join("");
+  openSheet(`<h3>${esc(s.student)} · ${esc(d.exercise.title)}</h3>
+    <div class="tiny">Test qismi: ${s.auto_score} · jami ${s.max_score} ball${s.status === "graded" ? ` · baho: ${s.score}` : ""}</div>${rows}
+    ${d.can_grade ? `<div class="field"><label for="gr-c">Izoh o'quvchiga</label><textarea class="input" id="gr-c" rows="3">${esc(s.comment || "")}</textarea></div>
+    <div class="btns"><button class="btn plain" data-act="sub-grade" data-id="${s.id}" data-r="1">${icon("swap", 18)} Qayta bajarishga</button>
+    <button class="btn primary" data-act="sub-grade" data-id="${s.id}">${icon("check", 18)} Baholash</button></div>` : ""}`);
+  document.querySelectorAll(".sub-file").forEach(async (el) => {
+    try {
+      const url = await authBlobUrl(`submissions/${el.dataset.sub}/file/${el.dataset.q}`);
+      const m = el.dataset.mime;
+      el.innerHTML = m.startsWith("audio/") || el.dataset.name.match(/\.(webm|m4a|mp3|ogg|wav)$/i) ? `<audio controls src="${url}"></audio>`
+        : m.startsWith("image/") ? `<img src="${url}" alt="" style="max-width:100%;border-radius:12px">`
+        : m.startsWith("video/") ? `<video controls src="${url}" style="max-width:100%;border-radius:12px"></video>`
+        : `<a class="btn soft sm" href="${url}" download="${esc(el.dataset.name)}">📎 ${esc(el.dataset.name)}</a>`;
+    } catch (e) { el.textContent = e.message; }
+  });
+}
+
+// ---------------------------------------------------------------- o'qituvchi: mashq tuzish
+const blankQ = (type) => ({ type, prompt: "", points: type in { choice: 1, short: 1 } ? 1 : 5, options: type === "choice" ? ["", ""] : undefined, answer: type === "choice" ? 0 : undefined, accept: type === "short" ? "" : undefined });
+function exBuilder(base) {
+  const d = S.data.study?.ex || { students: [], materials: [] };
+  S.sel.exb = base;
+  const teacher = S.me.user.role === "teacher";
+  openSheet(`<h3>${icon("pen", 20)} ${base.id ? "Mashqni tahrirlash" : "Yangi mashq"}</h3>
+    <div class="field"><label for="eb-title">Nomi</label><input class="input" id="eb-title" data-exb="title" value="${esc(base.title || "")}" placeholder="Masalan: 5-dars — so'zlar testi"></div>
+    <div class="field"><label for="eb-ins">Ko'rsatma (ixtiyoriy)</label><textarea class="input" id="eb-ins" data-exb="instructions" rows="3" placeholder="Materialni o'qing va savollarga javob bering">${esc(base.instructions || "")}</textarea></div>
+    <div class="grid2"><div class="field"><label for="eb-to">Kimga</label><select class="input" id="eb-to" data-exb="student_id">${teacher ? `<option value="">👥 Hamma o'quvchilarim</option>` : ""}${d.students.map((x) => `<option value="${x.id}" ${x.id === base.student_id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>
+    <div class="field"><label for="eb-mat">Material</label><select class="input" id="eb-mat" data-exb="material_id"><option value="">—</option>${d.materials.map((m) => `<option value="${m.id}" ${m.id === base.material_id ? "selected" : ""}>${esc(m.title)}</option>`).join("")}</select></div></div>
+    <div class="field"><label for="eb-due">Muddat (ixtiyoriy)</label><input class="input" id="eb-due" type="datetime-local" data-exb="due_at" value="${esc(base.due_at || "")}"></div>
+    <h2 class="sec">Savollar</h2><div id="eb-qs"></div>
+    <div class="add-q">${Object.entries(EX_TYPES).map(([k, n]) => `<button class="btn soft sm" data-act="eb-add" data-t="${k}">${icon("plus", 14)} ${esc(n)}</button>`).join("")}</div>
+    <div id="eb-err"></div>
+    <div class="btns" style="margin-top:12px"><button class="btn plain" data-act="eb-save">Qoralama</button><button class="btn primary" data-act="eb-save" data-p="1">${icon("send", 18)} E'lon qilish</button></div>`);
+  ebRender();
+}
+function ebRender() {
+  const qs = S.sel.exb.questions;
+  $("#eb-qs").innerHTML = qs.map((q, i) => `<div class="card flat eb-q">
+    <div class="between"><b>${i + 1}. ${esc(EX_TYPES[q.type])}</b><div class="row" style="gap:6px"><input class="input" type="number" min="1" max="100" data-q="${i}" data-f="points" value="${q.points}" style="width:70px" title="Ball"><button class="icon-btn" data-act="eb-del" data-i="${i}" aria-label="O'chirish">${icon("trash", 16)}</button></div></div>
+    <textarea class="input" rows="2" data-q="${i}" data-f="prompt" placeholder="${q.type === "audio" ? "Masalan: O'zingiz haqingizda 1 daqiqa gapiring" : q.type === "file" ? "Masalan: Daftaringizdagi mashqni rasmga olib yuboring" : "Savol matni"}">${esc(q.prompt)}</textarea>
+    ${q.type === "choice" ? `<div class="tiny">To'g'ri variantni belgilang:</div>${q.options.map((o, k) => `<div class="row" style="gap:8px;margin-top:6px">
+      <button class="radio" data-act="eb-ans" data-i="${i}" data-k="${k}" aria-pressed="${q.answer === k}" aria-label="To'g'ri javob"></button>
+      <input class="input" data-q="${i}" data-o="${k}" value="${esc(o)}" placeholder="${k + 1}-variant">${q.options.length > 2 ? `<button class="icon-btn" data-act="eb-odel" data-i="${i}" data-k="${k}" aria-label="Variantni o'chirish">${icon("x", 14)}</button>` : ""}</div>`).join("")}
+      ${q.options.length < 8 ? `<button class="btn plain sm" data-act="eb-oadd" data-i="${i}" style="margin-top:6px">${icon("plus", 14)} Variant</button>` : ""}`
+    : q.type === "short" ? `<input class="input" data-q="${i}" data-f="accept" value="${esc(q.accept || "")}" placeholder="To'g'ri javob(lar): went | had gone">
+      <div class="tiny">Bir nechta to'g'ri javobni | bilan ajrating. Katta-kichik harf va oxirgi nuqta farq qilmaydi.</div>`
+    : `<div class="tiny">O'qituvchi tekshiradi: ${q.type === "text" ? "o'quvchi matn yozadi" : q.type === "audio" ? "o'quvchi ilovada ovoz yozib yuboradi" : "o'quvchi rasm yoki fayl yuklaydi"}.</div>`}
+  </div>`).join("") || `<div class="tiny">Pastdagi tugmalar bilan savol qo'shing.</div>`;
+}
+
 // ================================================================== DARS MATERIALLARI
 const fmtSize = (n) => (!n ? "" : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
 SCREENS.materials = {
@@ -1251,8 +1456,16 @@ async function studentSheet(id) {
     </div>`);
 }
 
+function ebSync() {
+  const b = S.sel.exb;
+  if (!b) return;
+  document.querySelectorAll("#sheet-root [data-exb]").forEach((i) => { b[i.dataset.exb] = i.dataset.exb.endsWith("_id") ? (i.value ? +i.value : null) : i.value; });
+  document.querySelectorAll("#sheet-root [data-q][data-f]").forEach((i) => { b.questions[+i.dataset.q][i.dataset.f] = i.value; });
+  document.querySelectorAll("#sheet-root [data-q][data-o]").forEach((i) => { b.questions[+i.dataset.q].options[+i.dataset.o] = i.value; });
+}
+
 const A = {
-  tab: (el) => { if (S.sheet) closeSheet(true); go(el.dataset.tab); },
+  tab: (el) => { if (S.sheet) closeSheet(true); go(el.dataset.tab === "materials" || el.dataset.tab === "exercises" ? "study" : el.dataset.tab); },
   "act-open": () => actSheet(),
   "act-switch": () => actSheet(),
   "act-role": (el) => {
@@ -1272,6 +1485,89 @@ const A = {
     toast("↩️ O'z rejimingizga qaytdingiz");
   },
   "st-open": (el) => studentSheet(+el.dataset.id),
+  "ex-open": (el) => exOpen(+el.dataset.id),
+  "ex-manage": (el) => exManage(+el.dataset.id),
+  "sub-open": (el) => subOpen(+el.dataset.id),
+  "ex-new": () => exBuilder({ title: "", instructions: "", student_id: null, material_id: null, due_at: "", questions: [blankQ("choice")] }),
+  "ex-edit": async (el) => {
+    const d = await run(() => api(`exercises/${el.dataset.id}`));
+    if (d) exBuilder({ id: d.id, title: d.title, instructions: d.instructions, student_id: d.student_id, material_id: d.material?.id || null,
+      due_at: d.due_at ? d.due_at.slice(0, 16) : "", questions: d.questions.map((q) => ({ ...q, accept: q.accept ? q.accept.join(" | ") : undefined })) });
+  },
+  "ex-copy": async (el) => {
+    const d = await run(() => api(`exercises/${el.dataset.id}`));
+    if (d) exBuilder({ title: d.title + " (nusxa)", instructions: d.instructions, student_id: null, material_id: d.material?.id || null, due_at: "",
+      questions: d.questions.map((q) => ({ ...q, accept: q.accept ? q.accept.join(" | ") : undefined })) });
+  },
+  "eb-add": (el) => { ebSync(); S.sel.exb.questions.push(blankQ(el.dataset.t)); ebRender(); haptic("select"); },
+  "eb-del": (el) => { ebSync(); S.sel.exb.questions.splice(+el.dataset.i, 1); ebRender(); },
+  "eb-oadd": (el) => { ebSync(); S.sel.exb.questions[+el.dataset.i].options.push(""); ebRender(); },
+  "eb-odel": (el) => {
+    ebSync();
+    const q = S.sel.exb.questions[+el.dataset.i], k = +el.dataset.k;
+    q.options.splice(k, 1);
+    if (q.answer >= q.options.length || q.answer === k) q.answer = 0;
+    ebRender();
+  },
+  "eb-ans": (el) => { ebSync(); S.sel.exb.questions[+el.dataset.i].answer = +el.dataset.k; ebRender(); haptic("select"); },
+  "eb-save": async (el) => {
+    ebSync();
+    const b = S.sel.exb;
+    const body = { id: b.id, title: b.title, instructions: b.instructions, student_id: b.student_id || null, material_id: b.material_id || null,
+      due_at: b.due_at ? new Date(b.due_at).toISOString() : null, publish: el.dataset.p === "1",
+      questions: b.questions.map((q) => ({ type: q.type, prompt: q.prompt, points: +q.points || 1, options: q.options, answer: q.answer, accept: q.accept })) };
+    try {
+      const r = await api("exercises", { method: "POST", body });
+      haptic("success");
+      toast(body.publish ? `✅ E'lon qilindi · ${r.notified} o'quvchiga xabar` : "✅ Qoralama saqlandi");
+      closeSheet(true);
+      load("study", true);
+    } catch (e) {
+      haptic("error");
+      $("#eb-err").innerHTML = `<div class="banner bad"><span>${icon("alert", 18)}</span><div class="grow">${esc(e.message)}</div></div>`;
+    }
+  },
+  "ex-do": async (el) => {
+    const a = el.dataset.a;
+    if (a === "delete" && !(await confirmDialog("Mashq o'chirilsinmi? O'quvchilar ham ko'rmaydi."))) return;
+    const r = await run(() => api(`exercises/${el.dataset.id}/${a}`, { method: "POST" }), a === "publish" ? (x) => `✅ E'lon qilindi · ${x.notified} o'quvchiga xabar` : "✅");
+    if (r) { closeSheet(true); load("study", true); }
+  },
+  "ex-pick": (el) => {
+    S.sel.exAns[el.dataset.q] = +el.dataset.v;
+    el.parentElement.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === el)));
+    haptic("select");
+  },
+  "rec-start": (el) => recStart(el.dataset.q),
+  "rec-stop": (el) => { const r = S.sel.exRec[el.dataset.q]; if (r?.rec && r.rec.state !== "inactive") r.rec.stop(); },
+  "ex-submit": async (el) => {
+    const fd = new FormData();
+    const answers = { ...S.sel.exAns };
+    document.querySelectorAll("#sheet-root [data-exa]").forEach((i) => { if (i.value.trim()) answers[i.dataset.exa] = i.value.trim(); });
+    document.querySelectorAll("#sheet-root [data-exf]").forEach((i) => { if (i.files[0]) fd.append("file_" + i.dataset.exf, i.files[0], i.files[0].name); });
+    for (const [qid, r] of Object.entries(S.sel.exRec || {})) if (r.blob) fd.append("file_" + qid, r.blob, `ovoz-${qid}.${r.ext}`);
+    fd.append("answers", JSON.stringify(answers));
+    el.disabled = true; el.textContent = "Yuborilmoqda…";
+    try {
+      const r = await upload(`exercises/${el.dataset.id}/submit`, fd);
+      haptic("success");
+      toast(r.status === "graded" ? `✅ Natija: ${r.score}/${r.max_score}` : "✅ Topshirildi — o'qituvchi tekshiradi");
+      closeSheet(true);
+      load("study", true);
+    } catch (e) {
+      haptic("error");
+      el.disabled = false; el.textContent = "Topshirish";
+      $("#ex-err").innerHTML = `<div class="banner bad"><span>${icon("alert", 18)}</span><div class="grow">${esc(e.message)}</div></div>`;
+    }
+  },
+  "sub-grade": async (el) => {
+    const points = {};
+    document.querySelectorAll("#sheet-root [data-gp]").forEach((i) => { points[i.dataset.gp] = +i.value || 0; });
+    const returned = el.dataset.r === "1";
+    const r = await run(() => api(`submissions/${el.dataset.id}/grade`, { method: "POST", body: { points, comment: $("#gr-c").value, returned } }),
+      (x) => (returned ? "🔁 Qayta bajarishga qaytarildi" : `✅ Baholandi: ${x.score}`));
+    if (r) { closeSheet(true); load("study", true); }
+  },
   "consent-ok": async () => {
     if (await run(() => api("student/consent", { method: "POST" }))) { S.me.consent = true; closeSheet(true); toast("✅"); }
   },
@@ -1393,7 +1689,7 @@ const A = {
       const r = await run(() => upload("materials", fd), (x) => `✅ Yuklandi · botda yetkazildi ${x.delivered}/${x.total}`);
       if (btn) { btn.disabled = false; btn.textContent = "Yuklash va yuborish"; }
       if (!r) return;
-      closeSheet(true); load("materials", true);
+      closeSheet(true); load(S.tab, true);
     };
   },
   "mat-mode": (el) => {
@@ -1415,7 +1711,7 @@ const A = {
   },
   "mat-del": async (el) => {
     if (!(await confirmDialog("Material o'chirilsinmi? O'quvchilar ro'yxatidan ham olib tashlanadi."))) return;
-    if (await run(() => api(`materials/${el.dataset.id}/delete`, { method: "POST" }), "🗑 O'chirildi")) load("materials", true);
+    if (await run(() => api(`materials/${el.dataset.id}/delete`, { method: "POST" }), "🗑 O'chirildi")) load(S.tab, true);
   },
   "trial-out": async (el) => {
     const agreed = el.dataset.v === "1";
@@ -1983,7 +2279,10 @@ async function boot() {
   S.wide = wideMq.matches;
   const start = new URLSearchParams(location.search).get("tab") || hashParams.get("tab");
   const tabs = [...new Set([...navFor(S.me.user.role), ...tabsFor(S.me.user.role)].map((x) => x.id))];
-  go(start && tabs.includes(start) ? start : navNow()[0].id);
+  const alias = { materials: "study", exercises: "study", today: S.me.user.role === "student" ? "home" : "today", payments: S.me.user.role === "student" ? "pay" : "payments" };
+  const want = alias[start] && !tabs.includes(start) ? alias[start] : start;
+  if (start === "materials") S.filter.study = "mat";
+  go(want && tabs.includes(want) ? want : navNow()[0].id);
   if (S.me.user.role === "student" && S.me.full && !S.me.consent && !S.me.acting) setTimeout(consentSheet, 400);
   const lessonParam = new URLSearchParams(location.search).get("lesson");
   if (lessonParam && A["room-join"]) A["room-join"]({ dataset: { id: lessonParam } });

@@ -461,3 +461,51 @@ class Material(Base):
 
     author: Mapped[User] = relationship(foreign_keys=[author_id], lazy="joined")
     student: Mapped[User | None] = relationship(foreign_keys=[student_id], lazy="joined")
+
+
+class Exercise(Base):
+    """Mashq: o'qituvchi materiallar bo'yicha yaratadi. Savollar: choice/short (avtomatik), text/audio/file (qo'lda).
+
+    student_id bo'sh — muallif o'qituvchining hamma joriy o'quvchilari uchun.
+    """
+    __tablename__ = "exercises"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    student_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    material_id: Mapped[int | None] = mapped_column(ForeignKey("materials.id"))
+    title: Mapped[str] = mapped_column(String(200))
+    instructions: Mapped[str | None] = mapped_column(Text)
+    questions: Mapped[list] = mapped_column(JSON, default=list)
+    max_score: Mapped[int] = mapped_column(Integer, default=0)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime)
+    status: Mapped[str] = mapped_column(String(10), default="draft", index=True)  # draft | published | closed
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    author: Mapped[User] = relationship(foreign_keys=[author_id], lazy="joined")
+    student: Mapped[User | None] = relationship(foreign_keys=[student_id], lazy="joined")
+    material: Mapped[Material | None] = relationship(lazy="joined")
+
+
+class Submission(Base):
+    """O'quvchining mashq javobi. Bitta mashqqa bitta topshiriq (qaytarilsa — qayta topshiradi)."""
+    __tablename__ = "submissions"
+    __table_args__ = (UniqueConstraint("exercise_id", "student_id", name="uq_submission"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    exercise_id: Mapped[int] = mapped_column(ForeignKey("exercises.id"), index=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    answers: Mapped[dict] = mapped_column(JSON, default=dict)  # {qid: javob | {"file": yo'l, "name", "mime", "size"}}
+    auto_score: Mapped[int] = mapped_column(Integer, default=0)
+    manual: Mapped[dict] = mapped_column(JSON, default=dict)  # {qid: ball} — o'qituvchi qo'ygan
+    score: Mapped[int | None] = mapped_column(Integer)
+    max_score: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(10), default="submitted", index=True)  # submitted | graded | returned
+    comment: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, default=1)
+    submitted_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    graded_at: Mapped[datetime | None] = mapped_column(DateTime)
+    graded_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+    exercise: Mapped[Exercise] = relationship(lazy="joined")
+    student: Mapped[User] = relationship(foreign_keys=[student_id], lazy="joined")

@@ -1169,6 +1169,9 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     from .admin_api import register as register_admin
 
     register_admin(add)
+    from .exercise_api import register as register_exercises
+
+    register_exercises(add)
     own = (Role.OWNER,)
     add("GET", "as/roles", act_roles, real_roles=own)
     add("GET", "as/people", act_people, real_roles=own)

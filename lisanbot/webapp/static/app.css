@@ -384,3 +384,13 @@ tr.click:hover td{background:var(--surface-2)}
 .card.report code{font-size:.85em}
 .item > .grow{flex:1;min-width:0}
 .consent-text{font-size:.92rem;line-height:1.55;margin:8px 0 14px;max-height:55vh;overflow:auto}
+
+/* ---- mashqlar */
+.add-q{display:flex;flex-wrap:wrap;gap:6px}
+.add-q .btn{flex:0 0 auto}
+.eb-q{display:flex;flex-direction:column;gap:8px}
+.radio{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);background:var(--surface);flex:none;padding:0}
+.radio[aria-pressed="true"]{border-color:var(--ok);background:radial-gradient(circle,var(--ok) 0 45%,transparent 50%)}
+.opts{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.rec{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.rec audio{max-width:100%}
