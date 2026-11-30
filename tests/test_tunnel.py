@@ -1,8 +1,9 @@
-"""Avtomatik https tunnel: soxta cloudflared bilan (haqiqiy Cloudflare'ga ulanmaydi)."""
+"""Avtomatik https tunnel: soxta cloudflared / ssh bilan (haqiqiy tarmoqqa ulanmaydi)."""
 from __future__ import annotations
 
 import asyncio
 import io
+import json
 import stat
 import sys
 import tarfile
@@ -15,71 +16,144 @@ from aiohttp.test_utils import TestServer
 from lisanbot import tunnel as tn
 from lisanbot.config import Config
 
-
-def fake_cloudflared(tmp_path, *, urls=("https://alpha-one.trycloudflare.com",), exit_after: float | None = None,
-                     silent: bool = False):
-    """Har ishga tushishda keyingi URL ni chiqaradigan soxta dastur (counter faylda)."""
-    script = tmp_path / "fake_cf.py"
-    counter = tmp_path / "count"
-    script.write_text(textwrap.dedent(f"""
-        import sys, time, pathlib
-        c = pathlib.Path({str(counter)!r})
-        n = int(c.read_text()) if c.exists() else 0
-        c.write_text(str(n + 1))
-        urls = {list(urls)!r}
-        print("INF Thank you for trying Cloudflare Tunnel", file=sys.stderr, flush=True)
-        if not {silent!r}:
-            print("INF |  " + urls[min(n, len(urls) - 1)] + "  |", file=sys.stderr, flush=True)
-        time.sleep({exit_after if exit_after is not None else 30})
-    """))
-    wrapper = tmp_path / "cloudflared"
-    wrapper.write_text(f"#!/bin/sh\nexec {sys.executable} {script} \"$@\"\n")
-    wrapper.chmod(wrapper.stat().st_mode | stat.S_IXUSR)
-    return wrapper, counter
-
-
 pytestmark = pytest.mark.skipif(sys.platform.startswith("win"), reason="soxta dastur sh orqali")
 
+REG = "INF Registered tunnel connection connIndex=0 location=fra08 protocol=http2"
+EDGE_ERR = ('ERR Unable to establish connection with Cloudflare edge error="DialContext error: '
+            'dial tcp 198.41.192.7:7844: i/o timeout" connIndex=0')
 
-async def test_quick_tunnel_url_and_command(tmp_path):
-    binary, _ = fake_cloudflared(tmp_path)
-    t = tn.Tunnel(8080, binary, url_timeout=10)
-    assert t.command()[-2:] == ["--url", "http://127.0.0.1:8080"]
+
+def fake_program(tmp_path, name: str, runs: list[dict]):
+    """Har ishga tushishda ``runs[n]`` ni bajaradigan soxta dastur: satrlar chiqaradi, kutadi, kod bilan chiqadi."""
+    plan = tmp_path / f"{name}.json"
+    plan.write_text(json.dumps(runs))
+    counter, argv_log = tmp_path / f"{name}.count", tmp_path / f"{name}.argv"
+    script = tmp_path / f"{name}.py"
+    script.write_text(textwrap.dedent(f"""
+        import json, pathlib, sys, time
+        c = pathlib.Path({str(counter)!r}); n = int(c.read_text()) if c.exists() else 0; c.write_text(str(n + 1))
+        with open({str(argv_log)!r}, "a") as f: f.write(json.dumps(sys.argv[1:]) + "\\n")
+        runs = json.loads(pathlib.Path({str(plan)!r}).read_text())
+        r = runs[min(n, len(runs) - 1)]
+        for line in r.get("out", []):
+            print(line, file=sys.stderr, flush=True)
+            time.sleep(0.02)
+        time.sleep(r.get("sleep", 30))
+        sys.exit(r.get("exit", 0))
+    """))
+    wrapper = tmp_path / name
+    wrapper.write_text(f"#!/bin/sh\nexec {sys.executable} {script} \"$@\"\n")
+    wrapper.chmod(wrapper.stat().st_mode | stat.S_IXUSR)
+    return wrapper, argv_log
+
+
+def argv_runs(path) -> list[list[str]]:
+    return [json.loads(x) for x in path.read_text().splitlines()] if path.exists() else []
+
+
+class Collector:
+    def __init__(self):
+        self.msgs: list[str] = []
+        self.urls: list[str] = []
+        self.got = asyncio.Event()
+
+    def say(self, m: str) -> None:
+        self.msgs.append(m)
+
+    async def on_url(self, url: str) -> None:
+        self.urls.append(url)
+        self.got.set()
+
+
+# ------------------------------------------------------------------ Cloudflare: muvaffaqiyat faqat ro'yxatdan o'tgach
+async def test_cloudflared_ready_only_after_registration(tmp_path):
+    cf, argv = fake_program(tmp_path, "cloudflared", [
+        {"out": ["INF Requesting new quick Tunnel on trycloudflare.com...",
+                 "INF |  https://alpha-one.trycloudflare.com  |", REG], "sleep": 30}])
+    c = Collector()
+    t = tn.Tunnel(8080, [tn.CloudflaredProvider(cf, "http2")], on_url=c.on_url, say=c.say, connect_timeout=10)
     try:
-        assert await t.start() == "https://alpha-one.trycloudflare.com"
+        assert await t.start(wait=10) == "https://alpha-one.trycloudflare.com"
+        assert c.urls == ["https://alpha-one.trycloudflare.com"]
+        assert argv_runs(argv)[0][:5] == ["tunnel", "--no-autoupdate", "--protocol", "http2", "--url"]
     finally:
         await t.stop()
-    assert t.proc.returncode is not None  # jarayon yopildi
-    t2 = tn.Tunnel(8080, binary, token="TOKEN", protocol="http2")
-    assert t2.command()[1:] == ["tunnel", "--no-autoupdate", "--protocol", "http2", "run", "--token", "TOKEN"]
+    assert t.proc.returncode is not None
 
 
-async def test_restart_gives_new_url(tmp_path):
-    binary, _ = fake_cloudflared(tmp_path, urls=("https://first-a.trycloudflare.com", "https://second-b.trycloudflare.com"),
-                                 exit_after=0.5)
-    seen: list[str] = []
-    got = asyncio.Event()
-
-    async def on_url(url: str) -> None:
-        seen.append(url)
-        got.set()
-
-    t = tn.Tunnel(8080, binary, on_url=on_url, url_timeout=10, restart_delay=0.1)
+# ------------------------------------------------------------------ foydalanuvchi holati: manzil chiqadi, lekin 7844 yopiq
+async def test_edge_blocked_is_explained_and_falls_back_to_ssh(tmp_path):
+    cf, cf_argv = fake_program(tmp_path, "cloudflared", [
+        {"out": ["INF |  https://dead-url.trycloudflare.com  |", EDGE_ERR, "ERR Serve tunnel error"], "sleep": 0.2,
+         "exit": 1}])
+    ssh, ssh_argv = fake_program(tmp_path, "ssh", [
+        {"out": ["Welcome to localhost.run!", "abcd1234.lhr.life tunneled with tls termination, https://abcd1234.lhr.life"],
+         "sleep": 30}])
+    c = Collector()
+    providers = [tn.CloudflaredProvider(cf, "http2"), tn.CloudflaredProvider(cf, "quic"),
+                 tn.LocalhostRunProvider(ssh, known_hosts=tmp_path / "kh")]
+    t = tn.Tunnel(8080, providers, on_url=c.on_url, say=c.say, connect_timeout=5, backoff=(0.05,))
     try:
-        assert await t.start() == "https://first-a.trycloudflare.com"
-        await asyncio.wait_for(got.wait(), 15)
-        assert seen == ["https://second-b.trycloudflare.com"] and t.url == seen[0]
+        assert await t.start(wait=20) == "https://abcd1234.lhr.life"
+    finally:
+        await t.stop()
+    # o'lik trycloudflare manzil «Ilova» tugmasiga qo'yilmadi
+    assert c.urls == ["https://abcd1234.lhr.life"]
+    text = "\n".join(c.msgs)
+    assert "7844" in text and "i/o timeout" in text  # sabab va asl xato satri oynada
+    assert text.count("Cloudflare (http2)") >= 1 and "Cloudflare (quic)" in text
+    assert [r[3] for r in argv_runs(cf_argv)] == ["http2", "quic"]
+    assert "nokey@localhost.run" in argv_runs(ssh_argv)[0] and "80:127.0.0.1:8080" in argv_runs(ssh_argv)[0]
+
+
+async def test_disconnect_reconnects_with_new_url(tmp_path):
+    cf, _ = fake_program(tmp_path, "cloudflared", [
+        {"out": ["INF |  https://first-a.trycloudflare.com  |", REG], "sleep": 0.4, "exit": 1},
+        {"out": ["INF |  https://second-b.trycloudflare.com  |", REG], "sleep": 30}])
+    c = Collector()
+    t = tn.Tunnel(8080, [tn.CloudflaredProvider(cf, "http2")], on_url=c.on_url, say=c.say, connect_timeout=5,
+                  backoff=(0.05,))
+    try:
+        await t.start(wait=10)
+        for _ in range(100):
+            if len(c.urls) == 2:
+                break
+            await asyncio.sleep(0.1)
+        assert c.urls == ["https://first-a.trycloudflare.com", "https://second-b.trycloudflare.com"]
+        assert any("uzildi" in m for m in c.msgs)
     finally:
         await t.stop()
 
 
-async def test_no_url_gives_clear_error(tmp_path):
-    binary, _ = fake_cloudflared(tmp_path, silent=True, exit_after=0.3)
-    t = tn.Tunnel(8080, binary, url_timeout=5)
-    with pytest.raises(tn.TunnelError, match="7844"):
-        await t.start()
+async def test_keeps_trying_in_background(tmp_path):
+    cf, _ = fake_program(tmp_path, "cloudflared", [
+        {"out": [EDGE_ERR], "sleep": 0.1, "exit": 1},
+        {"out": [EDGE_ERR], "sleep": 0.1, "exit": 1},
+        {"out": ["INF |  https://late-c.trycloudflare.com  |", REG], "sleep": 30}])
+    c = Collector()
+    t = tn.Tunnel(8080, [tn.CloudflaredProvider(cf, "http2")], on_url=c.on_url, say=c.say, connect_timeout=5,
+                  backoff=(0.3,))
+    try:
+        assert await t.start(wait=0.2) is None  # bot kutmaydi, ishlayveradi
+        await asyncio.wait_for(c.got.wait(), 15)
+        assert c.urls == ["https://late-c.trycloudflare.com"]
+        # bir xil xato oynada bir marta to'liq chiqadi
+        assert sum(m.startswith("⚠️") and "7844" in m for m in c.msgs) == 1
+    finally:
+        await t.stop()
 
 
+def test_diagnose_messages():
+    assert "7844" in tn.diagnose([EDGE_ERR])[0]
+    assert "UDP" in tn.diagnose(['ERR Failed to dial a quic connection error="failed to dial to edge with quic: '
+                                 'timeout: no recent network activity"'])[0]
+    assert "10–15" in tn.diagnose(['ERR failed to request quick Tunnel: 429 Too Many Requests'])[0]
+    assert "Antivirus" in tn.diagnose(["ERR x509: certificate signed by unknown authority"])[0]
+    hint, errs = tn.diagnose(["INF something", "ERR weird thing happened"])
+    assert "dasturchiga" in hint and errs == ["ERR weird thing happened"]
+
+
+# ------------------------------------------------------------------ yuklab olish va sozlamalar
 def test_asset_names():
     assert tn.asset_name("win32", "AMD64") == "cloudflared-windows-amd64.exe"
     assert tn.asset_name("win32", "ARM64") == "cloudflared-windows-amd64.exe"
@@ -90,9 +164,9 @@ def test_asset_names():
 
 async def test_download_plain_and_tgz(tmp_path):
     buf = io.BytesIO()
+    payload = b"#!/bin/sh\necho mac\n"
     with tarfile.open(fileobj=buf, mode="w:gz") as tar:
         info = tarfile.TarInfo("cloudflared")
-        payload = b"#!/bin/sh\necho mac\n"
         info.size = len(payload)
         tar.addfile(info, io.BytesIO(payload))
 
@@ -119,39 +193,52 @@ async def test_download_plain_and_tgz(tmp_path):
         await server.close()
 
 
+async def test_build_providers_order(tmp_path, monkeypatch):
+    cf, _ = fake_program(tmp_path, "cloudflared", [{"sleep": 0}])
+    ssh, _ = fake_program(tmp_path, "ssh", [{"sleep": 0}])
+    monkeypatch.setenv("CLOUDFLARED_PATH", str(cf))
+    monkeypatch.setattr(tn, "find_ssh", lambda: ssh)
+    names = [p.name for p in await tn.build_providers("auto", "auto")]
+    assert names == ["Cloudflare (http2)", "Cloudflare (quic)", "localhost.run (ssh)"]
+    assert [p.name for p in await tn.build_providers("auto", "quic")][0] == "Cloudflare (quic)"
+    assert [p.name for p in await tn.build_providers("ssh")] == ["localhost.run (ssh)"]
+    assert [p.name for p in await tn.build_providers("auto", token="T")] == ["Cloudflare (http2)", "Cloudflare (quic)"]
+
+
 def test_tunnel_wanted():
-    assert Config(bot_token="1:x").tunnel_wanted  # lokal — tunnel kerak
+    assert Config(bot_token="1:x").tunnel_wanted  # kompyuter — tunnel kerak
     assert not Config(bot_token="1:x", public_base_url="https://bot.example.com").tunnel_wanted  # server
     assert not Config(bot_token="1:x", tunnel="off").tunnel_wanted
     assert Config(bot_token="1:x", public_base_url="https://lisan.uz", cloudflare_tunnel_token="T").tunnel_wanted
 
 
+# ------------------------------------------------------------------ bot ishga tushishi bilan birga
+class FakeBot:
+    def __init__(self):
+        self.menu = None
+
+    async def set_chat_menu_button(self, menu_button):
+        self.menu = menu_button
+
+
 async def test_startup_sets_menu_button_to_tunnel_url(tmp_path, ctx, monkeypatch):
-    """main.start_tunnel + apply_public_url: «Ilova» tugmasi tunnel manziliga o'rnatiladi."""
     from lisanbot import main
     from lisanbot.bot import keyboards
 
-    binary, _ = fake_cloudflared(tmp_path, urls=("https://gamma-c.trycloudflare.com",))
-    monkeypatch.setenv("CLOUDFLARED_PATH", str(binary))
+    cf, _ = fake_program(tmp_path, "cloudflared", [{"out": ["INF |  https://gamma-c.trycloudflare.com  |", REG]}])
+
+    async def providers(*a, **kw):
+        return [tn.CloudflaredProvider(cf, "http2")]
 
     async def reachable(url, timeout=45):
         return True
 
+    monkeypatch.setattr(tn, "build_providers", providers)
     monkeypatch.setattr(tn, "wait_reachable", reachable)
-
-    class FakeBot:
-        def __init__(self):
-            self.menu = None
-
-        async def set_chat_menu_button(self, menu_button):
-            self.menu = menu_button
-
-    bot = FakeBot()
-    old = keyboards.WEBAPP_URL
+    bot, old = FakeBot(), keyboards.WEBAPP_URL
     try:
         t = await main.start_tunnel(ctx, bot)
-        assert t is not None and ctx.config.public_base_url == "https://gamma-c.trycloudflare.com"
-        await main.apply_public_url(ctx, bot)
+        assert ctx.config.public_base_url == "https://gamma-c.trycloudflare.com"
         assert bot.menu.web_app.url == "https://gamma-c.trycloudflare.com/app/"
         assert keyboards.webapp_kb("uz").inline_keyboard[0][0].web_app.url == "https://gamma-c.trycloudflare.com/app/"
         await t.stop()
@@ -159,11 +246,23 @@ async def test_startup_sets_menu_button_to_tunnel_url(tmp_path, ctx, monkeypatch
         keyboards.WEBAPP_URL = old
 
 
-async def test_startup_continues_when_tunnel_fails(tmp_path, ctx, monkeypatch, capsys):
+async def test_startup_continues_when_tunnel_cannot_connect(tmp_path, ctx, monkeypatch, capsys):
     from lisanbot import main
 
-    binary, _ = fake_cloudflared(tmp_path, silent=True, exit_after=0.2)
-    monkeypatch.setenv("CLOUDFLARED_PATH", str(binary))
-    assert await main.start_tunnel(ctx, object()) is None
-    assert "Bot ishlayveradi" in capsys.readouterr().out
+    cf, _ = fake_program(tmp_path, "cloudflared", [{"out": [EDGE_ERR], "sleep": 0.1, "exit": 1}])
+
+    async def providers(*a, **kw):
+        return [tn.CloudflaredProvider(cf, "http2")]
+
+    monkeypatch.setattr(tn, "build_providers", providers)
+    orig = tn.Tunnel.start
+
+    async def quick_start(self, wait=70):
+        return await orig(self, wait=0.5)
+
+    monkeypatch.setattr(tn.Tunnel, "start", quick_start)
+    t = await main.start_tunnel(ctx, FakeBot())
+    out = capsys.readouterr().out
+    assert t is not None and "fonda urinishda davom etadi" in out
     assert ctx.config.public_base_url is None
+    await t.stop()

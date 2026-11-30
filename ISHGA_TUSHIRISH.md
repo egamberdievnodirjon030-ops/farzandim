@@ -64,9 +64,13 @@ Shundan so'ng telefonda bot chatining pastidagi **«Ilova»** tugmasi ishlaydi.
 - Birinchi marta `cloudflared` dasturi (`tools\` papkasiga, ~30 MB) yuklab olinadi.
 - Manzil har ishga tushganda o'zgaradi — «Ilova» tugmasi o'zi yangilanadi. Eski xabarlardagi «📱 Ilovani ochish»
   tugmalari ishlamay qolsa, chat pastidagi «Ilova» tugmasini yoki `/app` ni bosing.
-- Tunnel ochilmasa: ofis/o'quv markazi Wi-Fi Cloudflare'ga (7844-port) chiqishni yopgan bo'lishi mumkin —
-  telefon internetiga (hotspot) ulaning yoki `.env` ga `TUNNEL_PROTOCOL=http2` yozing. Bot baribir ishlayveradi,
-  faqat ilova o'chiq bo'ladi.
+- Tunnel ulanmasa, bot sababini oynada yozadi va o'zi boshqa usulni sinaydi: Cloudflare (http2) → Cloudflare (quic) →
+  localhost.run (Windows'dagi `ssh` orqali). Urinishlar orasidagi kutish asta-sekin oshadi (5 s … 5 daqiqa),
+  ulangan zahoti «Ilova» tugmasi o'zi yoqiladi. Bot bu vaqtda ham ishlayveradi.
+- Ko'p uchraydigan sabab: tarmoq Cloudflare'ning 7844-portini yopgan (ofis/o'quv markazi Wi-Fi, ba'zi provayderlar).
+  Telefon internetiga (hotspot) ulanish yoki VPN yordam beradi. Oynadagi `⚠️ Tunnel ... ulanmadi` satrini va
+  uning ostidagi `ERR ...` satrini dasturchiga yuboring.
+
 - Bu tezkor tunnel sinov va kichik yuklama uchun. Doimiy manzil uchun: Cloudflare akkaunti → Zero Trust → Tunnels →
   token → `.env` ga `CLOUDFLARE_TUNNEL_TOKEN=` va `PUBLIC_BASE_URL=https://sizning-domen`, yoki B-yo'l (server).
 - Stripe va Zoom webhooklari doimiy manzil talab qiladi — ular uchun server yoki doimiy tunnel kerak.

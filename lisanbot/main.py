@@ -149,38 +149,36 @@ async def apply_public_url(ctx: Ctx, bot: Bot) -> None:
 
 
 async def start_tunnel(ctx: Ctx, bot: Bot):
-    """cloudflared ni ishga tushiradi va PUBLIC_BASE_URL ni tunnel manziliga almashtiradi. Xato bo'lsa — bot ishlayveradi."""
+    """Telefon ilovasi uchun https tunnel. Fonda ishlaydi; ulanmasa ham bot ishlayveradi va tunnel urinishda davom etadi."""
     from dataclasses import replace
 
     from . import tunnel as tn
 
     cfg = ctx.config
     try:
-        binary = await tn.ensure_binary()
-
-        async def on_new_url(url: str) -> None:
-            ctx.config = replace(ctx.config, public_base_url=url)
-            await tn.wait_reachable(url, timeout=30)
-            await apply_public_url(ctx, bot)
-            log.info("Tunnel manzili yangilandi: %s", url)
-
-        t = tn.Tunnel(cfg.web_port, binary, token=cfg.cloudflare_tunnel_token, on_url=on_new_url,
-                      protocol=cfg.tunnel_protocol)
-        print("🔐 Telefon ilovasi uchun https tunnel ochilmoqda (Cloudflare)...", flush=True)
-        url = await t.start()
-        if url:  # vaqtinchalik (trycloudflare) manzil
-            ctx.config = replace(cfg, public_base_url=url)
-            if not await tn.wait_reachable(url):
-                log.warning("Tunnel manzili hali javob bermayapti: %s — bir necha soniyada ochilishi kerak", url)
-        elif not (cfg.public_base_url or "").startswith("https://"):
-            log.warning("CLOUDFLARE_TUNNEL_TOKEN bilan PUBLIC_BASE_URL=https://... ham yozilishi kerak")
-        return t
+        providers = await tn.build_providers(cfg.tunnel, cfg.tunnel_protocol, cfg.cloudflare_tunnel_token)
     except tn.TunnelError as e:
         banner(f"⚠️  {e}", "   Bot ishlayveradi, faqat telefon ilovasi (Mini App) o'chiq bo'ladi.")
-    except Exception as e:  # noqa: BLE001
-        log.exception("tunnel")
-        banner(f"⚠️  Tunnel ochilmadi: {e}", "   Bot ishlayveradi, faqat telefon ilovasi (Mini App) o'chiq bo'ladi.")
-    return None
+        return None
+
+    async def on_new_url(url: str) -> None:
+        ctx.config = replace(ctx.config, public_base_url=url)
+        if not await tn.wait_reachable(url, timeout=30):
+            log.warning("Tunnel manzili hali javob bermayapti: %s", url)
+        await apply_public_url(ctx, bot)
+        if ctx.extra.get("tunnel_announced"):
+            print(f"📱 Telefon ilovasi yangi manzilda: {ctx.config.webapp_url} («Ilova» tugmasi yangilandi)", flush=True)
+        ctx.extra["tunnel_announced"] = True
+
+    t = tn.Tunnel(cfg.web_port, providers, on_url=on_new_url)
+    print("🔐 Telefon ilovasi uchun https tunnel ochilmoqda: " + " → ".join(p.name for p in providers), flush=True)
+    url = await t.start()
+    if not url and not cfg.cloudflare_tunnel_token:
+        banner("⚠️  Tunnel hozircha ulanmadi — bot ishlayveradi, tunnel fonda urinishda davom etadi.",
+               "   Ulangan zahoti «Ilova» tugmasi o'zi yoqiladi. Telefon internetiga (hotspot) ulanish odatda yordam beradi.")
+    elif cfg.cloudflare_tunnel_token and not (cfg.public_base_url or "").startswith("https://"):
+        log.warning("CLOUDFLARE_TUNNEL_TOKEN bilan PUBLIC_BASE_URL=https://... ham yozilishi kerak")
+    return t
 
 
 class StartupError(RuntimeError):

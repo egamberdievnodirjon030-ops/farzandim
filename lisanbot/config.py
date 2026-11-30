@@ -82,7 +82,7 @@ class Config:
     # Kompyuterda https: auto — PUBLIC_BASE_URL https bo'lmasa cloudflared tunnel o'zi ochiladi; off — o'chiq
     tunnel: str = "auto"
     cloudflare_tunnel_token: str | None = None  # doimiy manzil uchun (Cloudflare Zero Trust → Tunnels)
-    tunnel_protocol: str = "auto"  # auto | http2 | quic
+    tunnel_protocol: str = "auto"  # auto (avval http2, keyin quic) | http2 | quic
     backup_dir: str = "backups"
 
     @property
