@@ -139,6 +139,81 @@ async def demo_data(ctx: Ctx) -> None:
         await s.commit()
 
 
+async def demo_marketing(ctx: Ctx) -> None:
+    """Marketing paneli uchun: 30 kunlik Instagram/Facebook anketalari jadvali, boshqa manbalar va Quo qo'ng'iroqlari."""
+    import random
+
+    from lisanbot.models import LeadFeed, PhoneCall, User
+    from lisanbot.services import leadfeed
+
+    rnd = random.Random(7)
+    now = utcnow()
+    first = ["Aziz", "Dilshod", "Nodira", "Sardor", "Madina", "Javohir", "Zarina", "Otabek", "Feruza", "Bekzod", "Laylo", "Rustam",
+             "Shoira", "Ulug'bek", "Kamila", "Timur", "Sevara", "Anvar", "Mohira", "Islom"]
+    last = ["Karimov", "Yusupova", "Rahimov", "Toshpo'latova", "Qodirov", "Saidova", "Nazarov", "Ismoilova", "Abdullayev", "Ergasheva"]
+    camps = [("Truck CDL — dekabr", "Erkaklar 25-45", "Video: yo'l belgilari"), ("Truck CDL — dekabr", "Erkaklar 25-45", "Karusel: 3 oyda CDL"),
+             ("Nursing NCLEX", "Ayollar 22-40", "Video: hamshira bo'lish"), ("Umumiy ingliz tili", "Barcha AQSh", "Rasm: bepul sinov")]
+    lines = ["id\tcreated_time\tad_name\tadset_name\tcampaign_name\tform_name\tplatform\tfull_name\tphone_number\tqaysi_kurs_kerak?\tingliz_tili_darajangiz?"]
+    n = 0
+    for day in range(29, -1, -1):
+        for _ in range(max(0, int(rnd.gauss(3.2 + (29 - day) * 0.06, 1.4)))):
+            n += 1
+            c, a_s, ad = rnd.choices(camps, weights=[5, 3, 3, 2])[0]
+            at = now - timedelta(days=day, hours=rnd.randint(0, 20), minutes=rnd.randint(0, 59))
+            lines.append("\t".join([f"l:{9000 + n}", at.strftime("%Y-%m-%dT%H:%M:%S+0000"), ad, a_s, c, "Bepul sinov darsi",
+                                     rnd.choice(["ig", "ig", "ig", "fb"]), f"{rnd.choice(first)} {rnd.choice(last)}",
+                                     f"p:+1{rnd.randint(2012000000, 9899999999)}", "CDL" if "Truck" in c else "NCLEX" if "Nursing" in c else "Umumiy",
+                                     rnd.choice(["boshlang'ich", "o'rta", "yaxshi"])]))
+    data = ("\n".join(lines)).encode("utf-16")
+    async with ctx.sessionmaker() as s:
+        owner = await s.scalar(select(User).where(User.role == Role.OWNER))
+        sales = await s.scalar(select(User).where(User.role == Role.SALES))
+        feed = LeadFeed(title="Instagram — dekabr kampaniyasi", url="https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/edit#gid=0",
+                        source="Instagram", created_by_id=owner.id, import_existing=True)
+        s.add(feed)
+        await s.flush()
+        await leadfeed.sync(s, ctx, feed, data=data)
+        studs = list(await s.scalars(select(User).where(User.source == "Instagram")))
+        for u in studs:
+            u.created_at = u.created_at  # anketa vaqti LeadRow da
+        from lisanbot.models import LeadRow
+
+        rows = {r.student_id: r for r in await s.scalars(select(LeadRow).where(LeadRow.feed_id == feed.id))}
+        for u in studs:
+            r = rows.get(u.id)
+            if r and r.submitted_at:
+                u.created_at = r.submitted_at
+            if rnd.random() < 0.86:
+                u.sales_id, u.claimed_at = sales.id, u.created_at + timedelta(minutes=rnd.randint(1, 9))
+                u.contacted_at = u.created_at + timedelta(minutes=rnd.choice([3, 6, 9, 12, 18, 25, 40, 95]))
+                if rnd.random() < 0.62:
+                    u.reached_at = u.contacted_at + timedelta(minutes=rnd.randint(0, 300))
+                    if rnd.random() < 0.45:
+                        u.status = rnd.choice([StudentStatus.TRIAL_DONE, StudentStatus.AGREED, StudentStatus.ACTIVE, StudentStatus.ACTIVE])
+            for _ in range(rnd.choice([0, 1, 1, 2, 3])):
+                at = u.created_at + timedelta(minutes=rnd.randint(2, 2000))
+                if at > now:
+                    continue
+                missed = rnd.random() < 0.18
+                out = not missed and rnd.random() < 0.8
+                dur = 0 if missed else rnd.randint(25, 640)
+                s.add(PhoneCall(quo_id=f"AC{u.id}{rnd.randint(1000, 9999)}", direction="outgoing" if out else "incoming",
+                                status="no-answer" if missed else "completed", our_number="+12125550199", client_number=u.phone,
+                                student_id=u.id, staff_id=None if missed else sales.id, started_at=at, duration_s=dur or None,
+                                completed_at=at + timedelta(seconds=dur),
+                                summary="Mijoz CDL imtihoniga 3 oyda tayyorlanmoqchi. Kechqurun 19:00 dan keyin qulay.\nKeyingi qadamlar: payshanba kuni sinov darsi"
+                                if dur > 200 else None))
+        for src, k in [("Telegram", 14), ("Tavsiya", 6), ("TikTok", 5)]:
+            for _ in range(k):
+                u, _inv = await people.create_person(s, Role.STUDENT, f"{rnd.choice(first)} {rnd.choice(last)}", sales, state="NY",
+                                                     tz="America/New_York", source=src, phone=f"+1{rnd.randint(2012000000, 9899999999)}")
+                u.created_at = now - timedelta(days=rnd.randint(0, 29), hours=rnd.randint(0, 20))
+                u.sales_id, u.claimed_at = sales.id, u.created_at
+                if rnd.random() < 0.8:
+                    u.contacted_at = u.created_at + timedelta(minutes=rnd.randint(2, 60))
+        await s.commit()
+
+
 async def panel_links(ctx: Ctx, base: str) -> dict[str, str]:
     """Kompyuter paneli uchun bir martalik kirish havolalari (botdagi /panel bilan bir xil)."""
     from lisanbot.models import User
@@ -184,6 +259,7 @@ async def main() -> None:
         ctx.extra["local_panel"] = f"http://localhost:{args.port}"
     await seed(ctx)
     await demo_data(ctx)
+    await demo_marketing(ctx)
     runner = web.AppRunner(build_app(ctx))
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", args.port).start()

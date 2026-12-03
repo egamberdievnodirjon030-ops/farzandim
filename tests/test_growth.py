@@ -343,6 +343,12 @@ async def test_growth_api(ctx, team, monkeypatch):
         sid = await new_lead(ctx, team, sales_id=team["sales"])
         status, c = await call(client, 2002, f"students/{sid}/contact")
         assert status == 200 and c == {"calls": [], "origin": [], "quo": False}
+        async with ctx.sessionmaker() as s:  # lidlar ro'yxatida qo'ng'iroqlar soni ko'rinadi
+            s.add(PhoneCall(quo_id="ACX1", direction="outgoing", status="completed", client_number="+19175550111",
+                            student_id=sid, started_at=utcnow(), duration_s=60))
+            await s.commit()
+        status, ls = await call(client, 2002, "sales/leads")
+        assert status == 200 and next(x for x in ls["leads"] if x["id"] == sid)["calls"] == 1
         status, _ = await call(client, 1001, f"leadfeeds/{fid}/delete", {})
         status, lst = await call(client, 1001, "leadfeeds")
         assert lst["feeds"] == []

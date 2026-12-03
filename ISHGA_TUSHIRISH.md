@@ -514,10 +514,50 @@ o'qituvchi chiqqandan keyin o'quvchi bilan 1 soatgacha gaplashish; boshqa meneje
 
 **O'quvchi** — Profil → **«Shikoyat yozish»** (faqat Axmadali va Umida ko'radi); dars yozuvini so'rash.
 
-**Hali tashqi qaror kutayotganlar:** IP telefoniya va qo'ng'iroq yozuvlari (provayder tanlanmagan — shuning uchun
-«sinovdan keyingi suhbat AI tahlili» ham hozircha yo'q), Meta/WhatsApp tasdiqlari, AQSh shtatlarida qo'ng'iroq
-yozuviga rozilikning yuridik tekshiruvi. Xodimlar ilovasidagi matnlar (o'zbekcha interfeys) kodda — tahrirlanadigan
+**Hali tashqi qaror kutayotganlar:** Quo hisobini ochish va kalitlarni `.env` ga yozish (5k-bo'lim),
+Meta/WhatsApp tasdiqlari, AQSh shtatlarida qo'ng'iroq yozuviga rozilikning yuridik tekshiruvi (Quo'da yozuvni
+yoqishdan oldin — ba'zi shtatlarda ikkala tomon roziligi kerak). Xodimlar ilovasidagi matnlar (o'zbekcha interfeys) kodda — tahrirlanadigan
 matnlar o'quvchiga boradigan bot/ilova xabarlari.
+
+## 5j. Instagram anketalari — lidlar jadvali va Marketing bo'limi
+
+Targetolog Instagram/Facebook anketalarini Google Sheets jadvaliga yig'adi (Meta «Lead Ads» → Google Sheets,
+Zapier yoki Make orqali). Jadval havolasini panelga bir marta ulaysiz — keyin hammasi o'zi:
+
+1. Google Sheets'da: **«Ulashish» → «Umumiy kirish» → «Havolaga ega har kim» → «Ko'ruvchi»**. Havolani nusxalang.
+   (Google Docs — matn hujjati bo'lmasin, aynan **Sheets** jadvali kerak. Excel/CSV havolasi ham bo'ladi.)
+2. Panel → **Marketing** → pastda **«Jadval ulash»** → havolani qo'ying → **«Ochish»**. Bot ustunlarni o'zi
+   taniydi (ism, telefon, sana, kampaniya, reklama...). Noto'g'ri tanisa — «Ustunlar moslashuvi» da tanlang.
+3. «Jadvaldagi hozirgi qatorlarni ham lid qilish» — belgilasangiz eski anketalar ham lid bo'ladi; belgilamasangiz
+   faqat bundan keyingi anketalar lid bo'ladi, eskilari faqat statistikaga yoziladi. **«Ulash»**.
+
+Shundan keyin bot jadvalni **har 5 daqiqada** tekshiradi. Yangi anketa → yangi lid (manbasi «Instagram»,
+kampaniyasi bilan) → sotuv menejerlariga vazifa va xabar. Raqami bazada bor bo'lsa — takror lid yaratilmaydi;
+yo'qotilgan o'quvchi qaytib anketa to'ldirsa — menejerga «qaytdi» vazifasi chiqadi. Jadval ochilmay qolsa
+(yopib qo'yilsa) Axmadali va Umidaga bir marta xabar keladi.
+
+**Marketing** bo'limida (Axmadali, Umida, Nodir): 7/30/90 kun yoki oy bo'yicha — lidlar soni va o'tgan davrga
+nisbatan o'zgarishi, kunlik grafik (manbalar kesimida), voronka (lid → bog'lanildi → gaplashildi → sinov → to'lov),
+manba/kampaniya/reklama to'plami/reklama/forma kesimida jadval, sotuv menejerlari (birinchi javob tezligi,
+me'yor ichida bog'langanlar, konversiya), qo'ng'iroqlar. Oy tanlansa — reklama xarajati bo'yicha lid narxi (CPL)
+va o'quvchi narxi (CAC); xarajat «LTV va reklama» bo'limida kiritiladi.
+
+## 5k. IP telefoniya — Quo
+
+Quo (avvalgi nomi OpenPhone) ulangach har bir qo'ng'iroq lid kartasiga o'zi yoziladi: kim, qachon, qancha
+gaplashdi, yozuv, Quo'ning qisqa xulosasi va suhbat matni. Menejerning birinchi qo'ng'irog'i «birinchi aloqa»
+hisoblanadi (javob tezligi shundan o'lchanadi), javobsiz kiruvchi qo'ng'iroqqa esa 15 daqiqalik vazifa chiqadi.
+
+1. Quo → **Settings → API** → «Generate API key». Serverdagi `.env` ga: `QUO_API_KEY=...`
+2. Quo → **Settings → Webhooks** → «Create webhook»: URL `https://<domen>/webhooks/quo`, hodisalar:
+   `call.completed`, `call.recording.completed`, `call.summary.completed`, `call.transcript.completed`.
+3. Webhook ochilgach uning **Signing secret** ini `.env` ga: `QUO_WEBHOOK_SECRET=...`, so'ng
+   `docker compose up -d`.
+4. Panel → **Sozlamalar** → «IP telefoniya — Quo» → **«Ulanishni tekshirish»**. Quo foydalanuvchilari
+   chiqadi — har birini xodimga bog'lang (ismi bir xil bo'lsa o'zi bog'lanadi).
+5. Quo'dagi webhook sahifasida «Send test event» bosing — panelda «Oxirgi hodisa» yangilanadi.
+
+Kalitlarni chatga yoki boshqa joyga yozmang — faqat serverdagi `.env` ga.
 
 ## 6. Ilova va panel
 
@@ -551,6 +591,7 @@ matnlar o'quvchiga boradigan bot/ilova xabarlari.
 - **Zoom:** Marketplace → Webhook ilova → Secret Token → `ZOOM_WEBHOOK_SECRET`; URL `https://<domen>/webhooks/zoom`;
   hodisalar `meeting.participant_joined`, `recording.completed`, `recording.transcript_completed`.
 - **Claude (sinov darsi tahlili):** `ANTHROPIC_API_KEY`.
+- **Quo (IP telefoniya):** `QUO_API_KEY`, `QUO_WEBHOOK_SECRET` — 5k-bo'lim.
 - **Monitoring:** healthchecks.io'da check yarating → `HEALTHCHECK_URL`. Bot to'xtasa Nodirga SMS/email keladi.
 
 ## 9. Muammolar

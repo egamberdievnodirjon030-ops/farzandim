@@ -92,6 +92,15 @@ URL: `https://<PUBLIC_BASE_URL>/webhooks/zoom`. Hodisalar: `meeting.participant_
 
 **Claude (sinov tahlili).** `ANTHROPIC_API_KEY`. Model: `claude-opus-5-5` (`ANTHROPIC_MODEL` bilan o'zgartiriladi).
 
+**Quo (IP telefoniya).** `QUO_API_KEY`, `QUO_WEBHOOK_SECRET`. Webhook: `https://<PUBLIC_BASE_URL>/webhooks/quo`,
+hodisalar: `call.completed`, `call.recording.completed`, `call.summary.completed`, `call.transcript.completed`.
+Qo'ng'iroq raqam bo'yicha lidga bog'lanadi, birinchi chiquvchi qo'ng'iroq «birinchi aloqa» hisoblanadi, javobsiz
+kiruvchiga menejerga vazifa chiqadi. Imzo ikkala formatda tekshiriladi (`openphone-signature` va standard-webhooks).
+
+**Lidlar jadvali (Instagram anketalari).** Panel → Marketing → «Jadval ulash»: Google Sheets havolasi (ochiq,
+«ko'ruvchi»). Har 5 daqiqada o'qiladi (`lead_feeds`, `lead_rows`), ustunlar avtomatik taniladi, takrorlar raqam
+bo'yicha chiqariladi. Marketing bo'limi: lidlar dinamikasi, manba/kampaniya kesimi, voronka, menejerlar tezligi.
+
 **Monitoring.** healthchecks.io da check yarating → `HEALTHCHECK_URL`. Bot har 10 daqiqada ping yuboradi;
 ping kelmay qolsa (bot to'xtagan) servis Nodirga SMS/email yuboradi. `GET /health` — Docker healthcheck.
 

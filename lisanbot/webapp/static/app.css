@@ -311,6 +311,7 @@ textarea.input{min-height:96px;resize:vertical}
 .split{display:flex;flex-direction:column;gap:14px}
 .toolbar{display:flex;flex-direction:column;gap:10px}
 .avatar.xs{width:30px;height:30px;border-radius:8px;font-size:.74rem}
+.avatar.sm{width:36px;height:36px;border-radius:9px;font-size:.8rem}
 .boot-mark.sm{width:30px;height:30px;border-radius:8px;font-size:.92rem;margin:0}
 .btns.nowrap{flex-wrap:nowrap;justify-content:flex-end}
 .btns.nowrap .btn{flex:0 0 auto}
@@ -339,9 +340,9 @@ textarea.input{min-height:96px;resize:vertical}
   .side-brand b{font-size:.95rem;letter-spacing:-.015em}
   .side-brand .tiny{font-size:.74rem}
   .side-nav{display:flex;flex-direction:column;gap:1px;flex:1;overflow-y:auto;margin:0 -4px;padding:0 4px;scrollbar-width:thin}
-  .side-group{font-size:.72rem;font-weight:500;color:var(--ink-3);padding:14px 10px 4px}
+  .side-group{font-size:.72rem;font-weight:500;color:var(--ink-3);padding:12px 10px 3px}
   .side-group:first-child{padding-top:4px}
-  .side-nav button{border:0;background:transparent;border-radius:6px;padding:6px 10px;display:flex;align-items:center;gap:10px;min-height:32px;
+  .side-nav button{border:0;background:transparent;border-radius:6px;padding:5px 10px;display:flex;align-items:center;gap:10px;min-height:30px;
     color:var(--ink-2);font-weight:450;font-size:.9rem;text-align:left;position:relative}
   .side-nav button svg{width:17px;height:17px;color:var(--ink-3);flex:none}
   .side-nav button:hover{background:var(--surface-2);color:var(--ink)}
@@ -377,6 +378,7 @@ textarea.input{min-height:96px;resize:vertical}
   .sheet{left:50%;top:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 48px));
     max-height:86vh;border-radius:14px;padding:20px 22px;animation:pop .18s ease;box-shadow:var(--shadow-pop);background:var(--surface);border:1px solid var(--line)}
   .sheet.wide{width:min(820px,calc(100vw - 48px))}
+  .sheet.wide .inner{max-width:none}
   .sheet .grab{display:none}
   .sheet .card{background:var(--bg)}
   .slot{grid-template-columns:60px 1fr}
@@ -605,17 +607,17 @@ tr.click:hover td{background:var(--surface-2)}
 .key span{display:inline-flex;align-items:center;gap:6px}
 .key i{width:9px;height:9px;border-radius:2px;display:inline-block}
 .tip{position:absolute;z-index:5;pointer-events:none;background:var(--surface);border:1px solid var(--line-2);border-radius:var(--r-sm);box-shadow:var(--shadow-pop);
-  padding:8px 10px;font-size:.8rem;min-width:150px;transform:translate(-50%,calc(-100% - 10px))}
+  padding:8px 10px;font-size:.8rem;min-width:150px}
 .tip .th{color:var(--ink-3);font-size:.74rem;margin-bottom:4px}
 .tip .tr{display:flex;align-items:center;gap:8px;line-height:1.6}
 .tip .tr i{width:10px;height:2px;border-radius:1px;display:inline-block;flex:none}
 .tip .tr span{color:var(--ink-2);flex:1}
 .tip .tr b{font-variant-numeric:tabular-nums;font-weight:600}
 
-.funnel{display:flex;flex-direction:column;gap:10px}
+.funnel{display:flex;flex-direction:column;gap:12px;margin-top:4px}
 .fstep{display:grid;grid-template-columns:120px minmax(0,1fr) 86px;gap:12px;align-items:center;font-size:.86rem}
 .fstep .lbl{color:var(--ink-2)}
-.fstep .trk{height:22px;background:var(--surface-2);border-radius:4px;overflow:hidden}
+.fstep .trk{height:24px;background:var(--surface-2);border-radius:4px;overflow:hidden}
 .fstep .trk i{display:block;height:100%;background:var(--series-1);border-radius:0 4px 4px 0;min-width:2px}
 .fstep .val{text-align:right;font-variant-numeric:tabular-nums}
 .fstep .val small{color:var(--ink-3);margin-left:4px}
@@ -652,3 +654,12 @@ details.more summary{cursor:pointer;color:var(--ink-2);font-size:.84rem;list-sty
 details.more summary::-webkit-details-marker{display:none}
 details.more summary::before{content:"▸";display:inline-block;width:14px;color:var(--ink-3)}
 details.more[open] summary::before{content:"▾"}
+.card h3{font-size:.95rem;font-weight:600;margin:0;display:flex;align-items:center;gap:8px;letter-spacing:-.01em}
+.card h3 svg{color:var(--ink-3)}
+@media (max-width:599px){.hide-sm{display:none}}
+@media (max-width:599px){.feed{flex-wrap:wrap}.feed .btns{width:100%;padding-left:46px}}
+.risk-k{display:flex;flex-wrap:wrap;gap:4px 12px}
+.risk-k > span{display:inline-flex;align-items:center;gap:5px}
+.tiny.opt{display:flex;align-items:center;gap:6px}
+.tiny.opt i{width:13px;flex:none}
+.tiny.opt.right{color:var(--ok)}

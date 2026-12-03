@@ -534,7 +534,7 @@ async def stats(session: AsyncSession, ctx: Ctx, period: str = "30d", source: st
 
     total = summarize(cur)
 
-    # ---- kunlik dinamika (eng ko'p lid bergan 5 ta manba alohida, qolgani «Boshqa»)
+    # ---- kunlik dinamika (eng ko'p lid bergan 5 ta manba alohida, qolganlari bitta ustunda)
     day0 = local(start, tz).date()
     last = min(local(end - timedelta(seconds=1), tz).date(), local(now, tz).date())
     day_list = [(day0 + timedelta(days=i)).isoformat() for i in range(max(1, min(120, (last - day0).days + 1)))]
@@ -549,12 +549,13 @@ async def stats(session: AsyncSession, ctx: Ctx, period: str = "30d", source: st
             if e["sid"] and fl.get(e["sid"], {}).get("paid"):
                 paid_day[d] += 1
     top = [s_ for s_, _ in sorted(per_source.items(), key=lambda kv: -kv[1])][:5]
-    keys = top + (["Boshqa"] if len(per_source) > len(top) else [])
+    rest = "Qolgan manbalar"  # «Boshqa» degan haqiqiy manba bilan adashmasin
+    keys = top + ([rest] if len(per_source) > len(top) else [])
 
     def split(day: dict[str, int]) -> dict[str, int]:
         out = {s_: day.get(s_, 0) for s_ in top}
-        if "Boshqa" in keys:
-            out["Boshqa"] = sum(v for s_, v in day.items() if s_ not in top)
+        if rest in keys:
+            out[rest] = sum(v for s_, v in day.items() if s_ not in top)
         return out
 
     series = [{"day": d, "total": sum(by_day[d].values()), "paid": paid_day.get(d, 0), "by": split(by_day[d])}
@@ -614,7 +615,7 @@ async def stats(session: AsyncSession, ctx: Ctx, period: str = "30d", source: st
             "cpl": spend // total["leads"] if spend and total["leads"] else None,
             "cac": spend // total["paid"] if spend and total["paid"] else None,
             "calls": calls, "quo": {"enabled": ctx.config.quo_enabled}, "feeds": feed_list,
-            "sla_min": p.sla_lead_take_min + p.sla_contact_min}
+            "sla_min": p.sla_lead_take_min + p.sla_contact_min, "source_order": list(p.lead_sources or [])}
 
 
 async def _policy(session: AsyncSession):
