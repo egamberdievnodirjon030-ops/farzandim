@@ -174,6 +174,7 @@ async def me(session, ctx, user, request, body):
         "acting": {"id": user.id, "name": user.full_name, "role": user.role,
                    "real_name": real.full_name} if real.id != user.id else None,
         "can_switch": people.can_act_as(real),
+        "act_roles": list(people.act_roles_for(real)),
         "user": {"id": user.id, "name": user.full_name, "role": user.role, "lang": user.lang, "tz": user.tz,
                  "level": user.level, "status": user.status},
         "bot_username": ctx.bot_username,
@@ -962,12 +963,14 @@ async def material_delete(session, ctx, user, request, body):
 # ================================================================ rahbar: rollar bo'yicha kirish
 async def act_roles(session, ctx, user, request, body):
     counts = await people.role_counts(session)
-    return {"roles": [{"role": r, "name": people.ROLE_UZ[r], "count": counts[r]} for r in people.SWITCH_ROLES]}
+    allowed = people.act_roles_for(REAL_ACTOR.get() or user)
+    return {"roles": [{"role": r, "name": people.ROLE_UZ[r], "count": counts[r]} for r in people.SWITCH_ROLES
+                      if r in allowed]}
 
 
 async def act_people(session, ctx, user, request, body):
     role = request.query.get("role", "")
-    if role not in people.SWITCH_ROLES:
+    if role not in people.act_roles_for(REAL_ACTOR.get() or user):
         raise ApiError(400, "Rol noto'g'ri")
     rows = await people.people_in_role(session, role, request.query.get("q", ""), limit=60)
     return {"people": [{"id": u.id, "name": u.full_name, "role": u.role, "in_bot": bool(u.tg_id),
@@ -1006,7 +1009,7 @@ async def student_detail(session, ctx, user, request, body):
                         for x in await people.teachers(session)],
            "can_assign": people.can_assign(user, bool(enr and enr.teacher_id)),
            "can_schedule": user.role in (Role.ADMIN, Role.OWNER),
-           "can_act": people.can_act_as(real) and real.id == user.id}
+           "can_act": Role.STUDENT in people.act_roles_for(real) and real.id == user.id}
     if user.role in Role.CONTACT_VIEWERS:
         out["phone"], out["tg"] = st.phone, st.tg_username
     if enr:
@@ -1339,7 +1342,10 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     from .ops_api import register as register_ops
 
     register_ops(add)
-    own = (Role.OWNER,)
+    from .mgmt_api import register as register_mgmt
+
+    register_mgmt(add)
+    own = (Role.OWNER, Role.FINANCE)  # Umida — faqat administrator o'rnida (people.ACT_ALLOWED)
     add("GET", "as/roles", act_roles, real_roles=own)
     add("GET", "as/people", act_people, real_roles=own)
     add("POST", "as", act_set, real_roles=own)

@@ -239,8 +239,11 @@ async def confirm_payment(session: AsyncSession, ctx: Ctx, p: Payment, actor: Us
                              status="confirmed", when=now)
     if student.sales_id and await _first_purchase_closed(session, p):
         sales = await session.get(User, student.sales_id)
+        # Zelle va so'm — Axmadali tekshirmaguncha bonus «kutilmoqda» (tushum ham hisoblanmaydi)
+        held = await _unaudited_manual(session, student.id)
         await coins.add_coin(session, ctx, sales, policy.sales_bonus_cents, "sales", f"student:{student.id}",
-                             status="confirmed", when=now)
+                             status="pending" if held else "confirmed", when=now,
+                             note="Axmadali to'lovni tekshirgach tasdiqlanadi" if held else None)
 
     # Chek
     bal = await billing.balance(session, enr.id)
@@ -286,11 +289,29 @@ async def reject_payment(session: AsyncSession, ctx: Ctx, p: Payment, actor: Use
     await audit(session, actor, "payment.reject", "payment", p.id, {"reason": reason})
 
 
+MANUAL_METHODS = ("zelle", "uzs")
+
+
+async def _unaudited_manual(session: AsyncSession, student_id: int) -> bool:
+    """O'quvchining Axmadali hali tekshirmagan Zelle/so'm to'lovi bormi."""
+    return bool(await session.scalar(select(Payment.id).where(
+        Payment.student_id == student_id, Payment.status == "confirmed", Payment.method.in_(MANUAL_METHODS),
+        Payment.amount_cents > 0, Payment.audited_at.is_(None)).limit(1)))
+
+
 async def audit_payment(session: AsyncSession, ctx: Ctx, p: Payment, owner: User, ok: bool, note: str | None = None) -> None:
+    """Axmadali tekshiruvi. «Tekshirildi» — Zelle/so'm to'lovi tushumga kiradi, sotuv bonusi tasdiqlanadi.
+    «Muammo» — to'lov tekshirilmagan bo'lib qoladi (Umidaga qizil vazifa), keyin qayta tekshiriladi."""
     p.audited_by_id = owner.id
-    p.audited_at = utcnow()
     p.audit_note = note
-    if not ok:
+    if ok:
+        p.audited_at = utcnow()
+        await session.flush()
+        if not await _unaudited_manual(session, p.student_id):
+            await coins.confirm_ref(session, f"student:{p.student_id}", ("sales",))
+        await close_by_ref(session, f"pay:{p.id}", owner, "Axmadali tekshirdi")
+    else:
+        p.audited_at = None
         await create_task(session, ctx, title=f"To'lov #{p.id} da muammo (Axmadali)",
                           body=note or "Axmadali to'lovni qayta tekshirishni so'radi.", group="D", kind="payment_issue",
                           severity="red", assignee_role=Role.FINANCE, ref=f"pay:{p.id}", student_id=p.student_id,

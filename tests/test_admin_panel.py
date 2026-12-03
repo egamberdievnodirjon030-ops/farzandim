@@ -115,6 +115,8 @@ async def test_settings_export_report_lesson_admin(client, ctx, team):
     status, _ = await call(client, ADMIN, "settings/fx", {"rate": "12 850"})
     assert status == 200
     r = await client.get("/app/api/export", headers={"Authorization": "tma " + init_for(FIN)})
+    assert r.status == 403  # bazani yuklab olish — faqat Axmadali
+    r = await client.get("/app/api/export", headers={"Authorization": "tma " + init_for(OWNER)})
     assert r.status == 200 and (await r.read())[:2] == b"PK"  # xlsx (zip)
     status, rep = await call(client, OWNER, "report")
     assert status == 200 and rep["html"]

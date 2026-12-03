@@ -305,8 +305,18 @@ ROLE_UZ = {Role.OWNER: "Rahbar", Role.FINANCE: "Moliya", Role.SALES: "Sotuv", Ro
 SWITCH_ROLES = (Role.ADMIN, Role.SALES, Role.FINANCE, Role.TEACHER, Role.STUDENT, Role.DEVELOPER)
 
 
+# Kim kim sifatida kira oladi: Axmadali — hamma rol; Umida — administrator ishlamasa, uning o'rniga (vaqtincha)
+ACT_ALLOWED: dict[str, tuple[str, ...]] = {Role.OWNER: SWITCH_ROLES, Role.FINANCE: (Role.ADMIN,)}
+
+
+def act_roles_for(real: User | None) -> tuple[str, ...]:
+    if real is None or not real.is_active:
+        return ()
+    return ACT_ALLOWED.get(real.role, ())
+
+
 def can_act_as(real: User | None) -> bool:
-    return real is not None and real.role == Role.OWNER and real.is_active
+    return bool(act_roles_for(real))
 
 
 def _act_key(real: User) -> str:
@@ -322,7 +332,7 @@ async def acting_target(session: AsyncSession, real: User | None) -> User | None
     if not target_id:
         return None
     target = await session.get(User, target_id)
-    if target is None or not target.is_active or target.id == real.id or target.role == Role.OWNER:
+    if target is None or not target.is_active or target.id == real.id or target.role not in act_roles_for(real):
         return None
     return target
 
@@ -330,10 +340,12 @@ async def acting_target(session: AsyncSession, real: User | None) -> User | None
 async def set_acting(session: AsyncSession, real: User, target: User | None) -> None:
     if not can_act_as(real):
         raise ValueError("Faqat rahbar boshqa rol sifatida kira oladi")
-    if target is not None and (target.role == Role.OWNER or not target.is_active):
-        raise ValueError("Bu foydalanuvchi sifatida kirib bo'lmaydi")
+    if target is not None and (target.role not in act_roles_for(real) or not target.is_active):
+        raise ValueError("Bu foydalanuvchi sifatida kirib bo'lmaydi" if real.role == Role.OWNER else
+                         "Umida faqat administrator o'rnida ishlay oladi")
     await put_setting(session, _act_key(real), {"id": target.id} if target else None, real)
-    await audit(session, real, "owner.act_as" if target else "owner.act_as_end", "user", target.id if target else None,
+    who = "owner" if real.role == Role.OWNER else real.role
+    await audit(session, real, f"{who}.act_as" if target else f"{who}.act_as_end", "user", target.id if target else None,
                 {"role": target.role} if target else None)
 
 

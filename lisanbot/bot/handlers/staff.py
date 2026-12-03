@@ -804,7 +804,7 @@ async def set_zoom(message: Message, command: CommandObject, session: AsyncSessi
     await message.answer(f"✅ {esc(tch.full_name)}: Zoom saqlandi (meeting id: {tch.zoom_meeting_id or '-'})")
 
 
-@router.message(Command("export"), HasRole(Role.ADMIN, Role.FINANCE, Role.OWNER))
+@router.message(Command("export"), HasRole(Role.OWNER))  # bazani yuklab olish — faqat Axmadali
 async def export(message: Message, command: CommandObject, session: AsyncSession, ctx: Ctx, user: User) -> None:
     period = (command.args or "").strip() or month_key(utcnow(), ctx.tz)
     data = await reports.export_xlsx(session, ctx, period, finance=user.role in Role.FINANCE_VIEWERS)

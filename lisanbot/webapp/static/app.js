@@ -163,6 +163,7 @@ const T = {
     msg_masked: "Kontakt ma'lumoti yashirildi — aloqa faqat bot orqali", language: "Til", rules: "Qoidalar",
     rule_resched: "Darsni kamida {h} soat oldin ko'chirish mumkin, paketda {n} martagacha",
     rule_refund: "To'lov qaytarilmaydi — o'rniga freeze yoki o'qituvchini almashtirish",
+    complain: "Shikoyat yozish", complain_sub: "Shikoyatingizni faqat rahbariyat o'qiydi va ko'rib chiqadi.", complain_ph: "Nima bo'ldi? Batafsil yozing…", complain_ok: "✅ Shikoyatingiz rahbariyatga yuborildi", send: "Yuborish",
     rule_contact: "O'qituvchi bilan aloqa faqat bot orqali", rule_record: "Darslar sifat uchun yozib olinadi",
     timezone: "Vaqt zonasi", course: "Kurs", goal: "Maqsad", copied: "Nusxa olindi", copy: "Nusxa",
     send_receipt: "Chekni botga yuborish", receipt_s: "To'lagach skrinshotni bot chatiga rasm qilib yuboring",
@@ -200,6 +201,7 @@ const T = {
     msg_masked: "Контакты скрыты — связь только через бота", language: "Язык", rules: "Правила",
     rule_resched: "Перенос минимум за {h} ч, до {n} раз за пакет",
     rule_refund: "Оплата не возвращается — заморозка или смена преподавателя",
+    complain: "Оставить жалобу", complain_sub: "Жалобу читает и рассматривает только руководство.", complain_ph: "Что случилось? Опишите подробно…", complain_ok: "✅ Жалоба отправлена руководству", send: "Отправить",
     rule_contact: "Связь с преподавателем только через бота", rule_record: "Уроки записываются для контроля качества",
     timezone: "Часовой пояс", course: "Курс", goal: "Цель", copied: "Скопировано", copy: "Копировать",
     send_receipt: "Отправить чек в бот", receipt_s: "После оплаты отправьте скриншот в чат бота как фото",
@@ -237,6 +239,7 @@ const T = {
     msg_masked: "Contact details were hidden — communication is only via the bot", language: "Language", rules: "Rules",
     rule_resched: "Reschedule at least {h} h ahead, up to {n} times per package",
     rule_refund: "Payments are non-refundable — freeze or a teacher change instead",
+    complain: "File a complaint", complain_sub: "Only management reads and reviews your complaint.", complain_ph: "What happened? Please describe…", complain_ok: "✅ Your complaint was sent to management", send: "Send",
     rule_contact: "Contact your teacher only through the bot", rule_record: "Lessons are recorded for quality control",
     timezone: "Time zone", course: "Course", goal: "Goal", copied: "Copied", copy: "Copy",
     send_receipt: "Send receipt to the bot", receipt_s: "After paying, send the screenshot to the bot chat as a photo",
@@ -330,9 +333,11 @@ function navFor(role) {
   switch (role) {
     case "owner": return [tb("dash", "chart", "Moliya"), tb("overview", "home", "Nazorat"), tb("payments", "inbox", "To'lovlar"), tb("payroll", "coin", "Oyliklar"),
       tb("students", "users", "O'quvchilar"), tb("leads", "bolt", "Lidlar"), tb("today", "calendar", "Darslar"), tb("verify", "shield", "Tekshiruv"), tb("study", "pen", "Mashq va materiallar"),
-      tb("tasks", "tasks", "Vazifalar"), tb("ops", "grid", "Ish jarayonlari"), people, report, settings];
+      tb("tasks", "tasks", "Vazifalar"), tb("ops", "grid", "Ish jarayonlari"), tb("analytics", "chart", "LTV va reklama"), tb("complaints", "alert", "Shikoyatlar"),
+      tb("convos", "msg", "Yozishmalar"), tb("texts", "pen", "Xabar matnlari"), people, report, settings];
     case "finance": return [tb("dash", "chart", "Moliya"), tb("payroll", "coin", "Oyliklar"), tb("payments", "inbox", "To'lovlar"), tb("overview", "home", "Nazorat"),
-      tb("students", "users", "O'quvchilar"), tb("leads", "bolt", "Lidlar"), tb("tasks", "tasks", "Vazifalar"), tb("ops", "grid", "Ish jarayonlari"), people, report, settings];
+      tb("students", "users", "O'quvchilar"), tb("leads", "bolt", "Lidlar"), tb("tasks", "tasks", "Vazifalar"), tb("ops", "grid", "Ish jarayonlari"),
+      tb("analytics", "chart", "LTV va reklama"), tb("complaints", "alert", "Shikoyatlar"), tb("convos", "msg", "Yozishmalar"), tb("texts", "pen", "Xabar matnlari"), people, report, settings];
     case "admin": return [tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), tb("today", "calendar", "Darslar"), tb("verify", "shield", "Tekshiruv"),
       tb("students", "users", "O'quvchilar"), tb("leads", "bolt", "Lidlar"), tb("study", "pen", "Mashq va materiallar"), tb("ops", "grid", "Ish jarayonlari"), tb("payments", "inbox", "To'lovlar"), tb("wallet", "wallet", "Kassa"), people, settings];
     case "sales": return [tb("leads", "bolt", "Lidlar"), tb("payments", "inbox", "To'lovlar"), tb("students", "users", "O'quvchilar"), tb("tasks", "tasks", "Vazifalar"), tb("wallet", "wallet", "Kassa")];
@@ -385,7 +390,7 @@ function sidebar() {
     <div class="side-brand"><div class="boot-mark sm">L</div><div><b>Lisan Academy</b><div class="tiny">Boshqaruv paneli</div></div></div>
     <nav class="side-nav" aria-label="Menyu">${navNow().map((x) => `<button data-act="tab" data-tab="${x.id}" ${S.tab === x.id ? 'aria-current="page"' : ""}>
       ${icon(x.ic, 20)}<span>${esc(x.label)}</span>${badges[x.id] ? `<i class="badge">${badges[x.id]}</i>` : ""}</button>`).join("")}</nav>
-    ${S.me.can_switch ? `<button class="side-act" data-act="act-open">${icon("eye", 20)}<span>Rollar bo'yicha kirish</span></button>` : ""}
+    ${S.me.can_switch ? `<button class="side-act" data-act="act-open">${icon("eye", 20)}<span>${actLabel()}</span></button>` : ""}
     <div class="side-user"><div class="avatar">${esc(initials(u.name))}</div><div class="grow"><b>${esc(u.name)}</b><div class="tiny">${esc(ROLE_NAMES[u.role] || u.role)}</div></div>
       ${PANEL ? `<button class="icon-btn" data-act="logout" title="Chiqish" aria-label="Chiqish">${icon("logout", 18)}</button>` : ""}</div>
   </aside>`;
@@ -679,7 +684,8 @@ SCREENS.profile = {
       ${[["swap", t("rule_resched", { h: p.resched_hours, n: p.resched_per_package })], ["video", t("rule_record")], ["msg", t("rule_contact")], ["shield", t("rule_refund")]]
         .map(([ic, txt]) => `<div class="item"><div class="ic" style="background:var(--surface-2)">${icon(ic, 18)}</div><div class="grow s" style="font-size:.88rem;color:var(--ink)">${esc(txt)}</div></div>`).join("")}
     </div></div>
-    <button class="btn soft block" data-act="st-help">${icon("help", 18)} ${esc(t("help"))}</button>`;
+    <button class="btn soft block" data-act="st-help">${icon("help", 18)} ${esc(t("help"))}</button>
+    <button class="btn plain block" data-act="st-complain">${icon("alert", 18)} ${esc(t("complain"))}</button>`;
   },
 };
 
@@ -779,7 +785,7 @@ SCREENS.more = {
   view() {
     const items = moreItems();
     return `<div class="more-grid">${items.map((x) => `<button class="more-tile" data-act="tab" data-tab="${x.id}"><span class="ic">${icon(x.ic, 22)}</span><b>${esc(x.label)}</b></button>`).join("")}</div>
-      ${S.me.can_switch ? `<button class="btn plain block" data-act="act-open">${icon("eye", 18)} Rollar bo'yicha kirish</button>` : ""}`;
+      ${S.me.can_switch ? `<button class="btn plain block" data-act="act-open">${icon("eye", 18)} ${actLabel()}</button>` : ""}`;
   },
 };
 
@@ -851,7 +857,7 @@ async function personSheet(id) {
     <div class="card flat">${info.map(([k, v]) => `<div class="between"><span class="muted">${esc(k)}</span><b style="text-align:right;word-break:break-all">${esc(v)}</b></div>`).join("")}</div>
     <div class="act-list">${acts.map((a) => `<button class="method${PERSON_ACTIONS[a].danger ? " danger" : ""}" data-act="person-do" data-a="${a}">${icon(PERSON_ACTIONS[a].ic, 18)}<span class="grow">${esc(PERSON_ACTIONS[a].label)}</span></button>`).join("") || `<div class="tiny">Bu odam uchun sizda amal yo'q.</div>`}</div>
     <div class="btns" style="margin-top:8px">${p.role === "student" ? `<button class="btn soft" data-act="st-open" data-id="${p.id}">${icon("users", 18)} O'qituvchi va jadval</button>` : ""}
-      ${S.me.can_switch && !S.me.acting && p.role !== "owner" && p.active ? `<button class="btn plain" data-act="act-pick" data-id="${p.id}">${icon("eye", 18)} Uning ko'zi bilan</button>` : ""}</div>`);
+      ${S.me.can_switch && !S.me.acting && (S.me.act_roles || []).includes(p.role) && p.active ? `<button class="btn plain" data-act="act-pick" data-id="${p.id}">${icon("eye", 18)} Uning ko'zi bilan</button>` : ""}</div>`);
 }
 
 async function personDo(a) {
@@ -891,14 +897,15 @@ SCREENS.settings = {
     const groups = {};
     d.policy.forEach((x) => { (groups[group(x.key)] ||= []).push(x); });
     const val = (x) => (x.type === "bool" ? (x.value ? "Ha" : "Yo'q") : x.type === "json" ? JSON.stringify(x.value) : String(x.value ?? ""));
-    const canExport = ["owner", "finance", "admin"].includes(S.me.user.role);
+    const canExport = S.me.user.role === "owner"; // bazani yuklab olish — faqat Axmadali
     const h = d.health;
     return `${canExport ? `<div class="card"><div class="between"><b>${icon("file", 18)} Excel eksport</b><span class="tiny">Google Sheets ga import qilish mumkin</span></div>
         <div class="row" style="gap:8px;margin-top:8px"><input class="input" id="ex-period" type="month" value="${S.period}" style="max-width:200px">
         <button class="btn primary" data-act="export">${icon("upload", 18)} ${PANEL ? "Yuklab olish" : "Botga yuborish"}</button></div></div>` : ""}
       ${d.can_fx ? `<div class="card"><div class="between"><b>💱 Dollar kursi</b><span class="tiny">${d.fx.rate ? `1$ = ${d.fx.rate} so'm · ${esc(d.fx.date || "")} · ${esc(d.fx.source || "")}` : "o'rnatilmagan"}</span></div>
         <div class="row" style="gap:8px;margin-top:8px"><input class="input" id="fx-rate" inputmode="decimal" placeholder="12850" value="${d.fx.rate || ""}" style="max-width:200px"><button class="btn soft" data-act="fx-save">${icon("check", 18)} Saqlash</button></div></div>` : ""}
-      <h2 class="sec">Kurslar va narxlar<small>1 dars uchun</small></h2>
+      <h2 class="sec">Kurslar va narxlar<small>1 dars uchun · yopiq ro'yxat</small></h2>
+      ${d.can_edit ? `<button class="btn soft sm" data-act="course-new" style="margin-bottom:6px">${icon("plus", 16)} Yangi kurs</button>` : ""}
       <div class="card"><div class="list">${d.courses.map((c) => `<div class="item"><div class="grow"><div class="t">${esc(c.name)} <span class="tiny">${esc(c.code)}</span></div>${c.active ? "" : `<div class="s">nofaol</div>`}</div>
         <b class="num">${money(c.price)}</b>${d.can_edit ? `<button class="btn soft sm" data-act="price-edit" data-id="${c.id}">O'zgartirish</button>` : ""}</div>`).join("")}</div></div>
       ${Object.entries(groups).map(([g, items]) => `<h2 class="sec">${esc(g)}<small>${items.length}</small></h2><div class="card"><div class="list">${items.map((x) => `
@@ -944,6 +951,124 @@ SCREENS.ops = {
         <div id="imp-res"></div></section></div>
       <div class="col"><section class="card"><h3>${icon("msg", 18)} Yo'qotilgan o'quvchilarga oylik xabar</h3>
         <div class="tiny">Yo'qotilganidan keyin 6 oy davomida oyiga bitta foydali xabar. Administrator yozadi, Umida tasdiqlaydi. Bot har kuni o'zi yuboradi.</div>${wb}</section></div></div>`;
+  },
+};
+
+// ================================================================== AXMADALI VA UMIDA: tahlil, shikoyatlar, yozishmalar, matnlar
+const isOwner = () => S.me.user.role === "owner";
+const pct = (x) => (x === null || x === undefined ? "—" : x + "%");
+const roas = (x) => (x === null || x === undefined ? "—" : "×" + x);
+const srcName = (x) => (x === "—" ? "Manba ko'rsatilmagan" : x);
+const LTV_DIMS = [["source", "Manba"], ["course", "Kurs"], ["sales", "Sotuv menejeri"], ["teacher", "O'qituvchi"]];
+SCREENS.analytics = {
+  load: async () => { const [ltv, ads] = await Promise.all([api("analytics/ltv"), api("analytics/ads?period=" + S.period)]); return { ltv, ads }; },
+  view(d) {
+    const L = d.ltv, A = d.ads;
+    const dim = S.filter.ltvdim || "source";
+    const rows = L.by[dim] || [];
+    const target = L.target ? `${money(L.target)} · ${L.ltv >= L.target ? "✅ bajarilmoqda" : "⚠️ past"}` : L.suggest_target ? "belgilash vaqti keldi (2 oydan ko'p o'lchandi)" : `hali belgilanmagan — bot ${L.observed_days} kundan beri o'lchayapti`;
+    const ltvRows = rows.length ? (S.wide ? table([LTV_DIMS.find((x) => x[0] === dim)[1], ["O'quvchi", "r"], ["Tushum", "r"], ["Foyda", "r"], ["LTV", "r"], ["LTV (foyda)", "r"], ["O'rt. oy", "r"]],
+      rows.map((r) => `<tr><td><b>${esc(r.key)}</b></td><td class="r">${r.students}</td><td class="r num">${money(r.revenue)}</td><td class="r num">${money(r.profit)}</td><td class="r num"><b>${money(r.ltv)}</b></td><td class="r num">${money(r.ltv_profit)}</td><td class="r">${r.months}</td></tr>`))
+      : `<div class="card"><div class="list">${rows.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.key)}</div><div class="s">${r.students} o'quvchi · ${r.months} oy · tushum ${money(r.revenue)}</div></div>
+        <div style="text-align:right"><div class="amt">${money(r.ltv)}</div><div class="tiny">foyda ${money(r.ltv_profit)}</div></div></div>`).join("")}</div></div>`)
+      : `<div class="card">${empty("chart", "Hali ma'lumot yo'q", "Tasdiqlangan (va Zelle/so'm uchun — tekshirilgan) to'lovlar kerak")}</div>`;
+    const adRows = A.rows.length ? (S.wide ? table(["Manba", ["Xarajat", "r"], ["Lid", "r"], ["Sinov", "r"], ["To'lagan", "r"], ["Konv.", "r"], ["Tushum", "r"], ["CPL", "r"], ["CAC", "r"], ["ROAS", "r"]],
+      A.rows.map((r) => `<tr><td><b>${esc(srcName(r.source))}</b></td><td class="r num">${r.spend ? money(r.spend) : "—"}</td><td class="r">${r.leads}</td><td class="r">${r.trials}</td><td class="r">${r.paid}</td><td class="r">${pct(r.conv)}</td>
+        <td class="r num">${money(r.revenue)}</td><td class="r num">${r.cpl ? money(r.cpl) : "—"}</td><td class="r num">${r.cac ? money(r.cac) : "—"}</td><td class="r"><b>${roas(r.roas)}</b></td></tr>`))
+      : `<div class="card"><div class="list">${A.rows.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(srcName(r.source))}</div>
+        <div class="s">xarajat ${r.spend ? money(r.spend) : "—"} · lid ${r.leads} · sinov ${r.trials} · to'lagan ${r.paid} (${pct(r.conv)})</div>
+        <div class="s">CPL ${r.cpl ? money(r.cpl) : "—"} · CAC ${r.cac ? money(r.cac) : "—"}</div></div>
+        <div style="text-align:right"><div class="amt">${money(r.revenue)}</div><div class="tiny">ROAS ${roas(r.roas)}</div></div></div>`).join("")}</div></div>`)
+      : `<div class="card">${empty("chart", "Bu oyda reklama ma'lumoti yo'q")}</div>`;
+    return `<section class="hero"><div class="label">${icon("chart", 16)} LTV — bitta o'quvchidan jami tushum</div>
+      <div class="when num" style="font-size:2.1rem">${money(L.ltv)}</div>
+      <div class="meta"><span class="glass">Foyda bo'yicha ${money(L.ltv_profit)}</span><span class="glass">${L.students} o'quvchi</span><span class="glass">Maqsad: ${esc(target)}</span></div>
+      ${isOwner() ? `<div class="btns"><button class="btn btn-white sm" data-act="ltv-target">${icon("star", 16)} LTV maqsadini belgilash</button></div>` : ""}</section>
+    <div class="chips">${LTV_DIMS.map(([k, n]) => `<button class="chip" data-act="filter" data-k="ltvdim" data-v="${k}" aria-pressed="${dim === k}">${n}</button>`).join("")}</div>
+    ${ltvRows}
+    <h2 class="sec">Reklama hisoboti<small>CAC = xarajat ÷ birinchi to'lov · ROAS = tushum ÷ xarajat</small></h2>
+    ${periodNav()}
+    <div class="grid2 tiles"><div class="card stat"><span class="k">Reklama xarajati</span><span class="v">${money(A.total_spend)}</span></div>
+      <div class="card stat"><span class="k">Shu manbalardan tushum</span><span class="v">${money(A.total_revenue)}</span><span class="tiny">ROAS ${roas(A.roas)}</span></div></div>
+    ${adRows}
+    <div class="card"><b>${icon("plus", 16)} Xarajat qo'shish (${esc(A.period)})</b>
+      <div class="row wrap" style="gap:8px;margin-top:8px"><select class="input" id="ad-src" style="max-width:200px">${A.sources.map((x) => `<option>${esc(x)}</option>`).join("")}</select>
+        <input class="input" id="ad-usd" inputmode="decimal" placeholder="$ summa" style="max-width:140px"><input class="input" id="ad-note" placeholder="Izoh (ixtiyoriy)" style="max-width:240px">
+        <button class="btn primary" data-act="ads-add">${icon("check", 18)} Qo'shish</button></div>
+      ${A.spend.length ? `<div class="list" style="margin-top:8px">${A.spend.map((x) => `<div class="item"><div class="grow"><div class="t">${esc(x.source)} · ${money(x.amount)}</div>${x.note ? `<div class="s">${esc(x.note)}</div>` : ""}</div>
+        <button class="btn plain sm" data-act="ads-del" data-id="${x.id}" aria-label="O'chirish">${icon("trash", 16)}</button></div>`).join("")}</div>` : ""}</div>`;
+  },
+};
+
+SCREENS.complaints = {
+  load: () => api("complaints"),
+  view(d) {
+    const f = S.filter.cmp || "open";
+    const list = d.items.filter((x) => f === "all" || x.status === f);
+    const cnt = (k) => d.items.filter((x) => k === "all" || x.status === k).length;
+    return `<div class="tiny" style="margin-bottom:6px">Shikoyatlar faqat Axmadali va Umidaga tushadi — administrator va boshqalar ko'rmaydi.</div>
+    <div class="chips">${[["open", "Ochiq"], ["resolved", "Hal qilingan"], ["all", "Hammasi"]].map(([k, n]) => `<button class="chip" data-act="filter" data-k="cmp" data-v="${k}" aria-pressed="${f === k}">${n}<span class="n">${cnt(k)}</span></button>`).join("")}</div>
+    ${list.length ? `<div class="cards">${list.map((x) => `<article class="card task ${x.status === "open" ? "red" : ""}">
+      <div class="head"><span class="dot"></span><div class="title">${esc(x.student)} <span class="tiny">#${x.id} · ${esc(fmtDate(x.created_at, false))} ${fmtTime(x.created_at)}</span></div></div>
+      <div class="body">${esc(x.text)}</div>
+      ${x.note ? `<div class="tiny">✅ ${esc(x.resolved_by || "")}: ${esc(x.note)}</div>` : ""}
+      <div class="btns"><button class="btn plain sm" data-act="st-open" data-id="${x.student_id}">${icon("users", 16)} O'quvchi</button>
+        <button class="btn plain sm" data-act="cv-open" data-id="${x.student_id}">${icon("msg", 16)} Yozishmalar</button>
+        ${x.status === "open" ? `<button class="btn ok sm" data-act="cmp-resolve" data-id="${x.id}">${icon("check", 16)} Hal qilindi</button>` : ""}</div></article>`).join("")}</div>`
+      : `<div class="card">${empty("msg", f === "open" ? "Ochiq shikoyat yo'q" : "Shikoyat yo'q")}</div>`}`;
+  },
+};
+
+SCREENS.convos = {
+  load: () => api("conversations?q=" + encodeURIComponent(S.filter.cvq || "")),
+  view(d) {
+    return `<div class="tiny" style="margin-bottom:6px">O'quvchining o'qituvchi bilan yozishmasi, murojaatlari, video dars chati va dars yozuvlari. Har bir ochilish jurnalga yoziladi.</div>
+    <input class="input" id="cv-q" type="search" placeholder="O'quvchi ismi…" value="${esc(S.filter.cvq || "")}" data-input="cv-search">
+    ${d.items.length ? `<div class="card"><div class="list">${d.items.map((x) => `<div class="item click" data-act="cv-open" data-id="${x.id}"><div class="avatar xs">${esc(initials(x.name))}</div>
+      <div class="grow"><div class="t">${esc(x.name)}</div><div class="s">${x.messages} xabar${x.last_at ? " · " + esc(fmtDate(x.last_at, false)) + " " + fmtTime(x.last_at) : ""}</div></div>
+      ${x.flagged ? pill("bad", "kontakt") : ""}${icon("eye", 18)}</div>`).join("")}</div></div>`
+      : `<div class="card">${empty("msg", "Yozishma topilmadi")}</div>`}`;
+  },
+};
+
+const CV_CH = { teacher: ["O'qituvchi bilan", "brand"], support: ["Murojaat", "gold"], room: ["Video dars chati", "violet"] };
+async function cvOpen(id) {
+  const d = await run(() => api(`conversations/${id}`));
+  if (!d) return;
+  const me = d.student.name;
+  openSheet(`<h3>${icon("msg", 20)} ${esc(me)}</h3><div class="tiny">Ko'rganingiz jurnalga yozildi.</div>
+    ${d.recordings.length ? `<div class="card flat"><b>${icon("video", 16)} Dars yozuvlari</b>${d.recordings.map((r) => `<div class="between"><span>${esc(r.lesson)} · ${r.kind === "trial" ? "sinov" : "dars"} · ${Math.round(r.duration / 60)} daq</span>
+      <button class="btn soft sm" data-act="open-url" data-url="${esc(r.url)}">${icon("play", 14)}</button></div>`).join("")}</div>` : ""}
+    <div class="chat-log" style="max-height:55vh;overflow:auto;display:flex;flex-direction:column;gap:6px">${d.items.length ? d.items.map((m) => {
+      const mine = m.role === "student";
+      return `<div class="card flat" style="padding:8px 10px;${mine ? "" : "background:var(--brand-soft)"}">
+        <div class="between"><b class="tiny">${esc(m.from)}</b>${pill(CV_CH[m.channel][1], CV_CH[m.channel][0])}</div>
+        <div style="white-space:pre-wrap;word-break:break-word">${esc(m.text)}</div>
+        <div class="tiny">${esc(fmtDate(m.at, false))} ${fmtTime(m.at)}${m.lesson ? " · dars " + esc(m.lesson) : ""}${m.masked ? " · ⚠️ kontakt yashirildi" : ""}${m.flagged ? " · 🚩" : ""}</div></div>`;
+    }).join("") : empty("msg", "Yozishma yo'q")}</div>
+    ${d.tickets.length ? `<div class="tiny">Murojaatlar: ${d.tickets.map((x) => `#${x.id} (${esc(x.status)})`).join(", ")}</div>` : ""}`);
+}
+
+SCREENS.texts = {
+  load: () => api("texts"),
+  view(d) {
+    const lang = S.filter.txlang || "uz";
+    const f = S.filter.tx || (d.pending ? "pending" : "all");
+    const q = (S.filter.txq || "").toLowerCase();
+    const rows = d.items.filter((x) => !x.locked && x.lang === lang && (f === "all" || (f === "pending" && x.pending_id) || (f === "changed" && x.active))
+      && (!q || x.key.toLowerCase().includes(q) || x.default.toLowerCase().includes(q) || (x.active || "").toLowerCase().includes(q)));
+    const cnt = (k) => d.items.filter((x) => !x.locked && x.lang === lang && (k === "all" || (k === "pending" && x.pending_id) || (k === "changed" && x.active))).length;
+    return `<div class="tiny" style="margin-bottom:6px">${isOwner() ? "Siz o'zgartirgan matn darhol kuchga kiradi. Umida o'zgartirganlarini shu yerda tasdiqlaysiz." : "O'zgartirganingiz Axmadali tasdiqlagach kuchga kiradi. Narx va chegirma matnlarini faqat Axmadali o'zgartiradi."} {…} — bot o'zi qo'yadigan qiymatlar (ism, summa) — ularni o'chirmang.</div>
+    <div class="seg" style="margin-bottom:6px">${[["uz", "O'zbekcha"], ["ru", "Русский"], ["en", "English"]].map(([k, n]) => `<button data-act="filter" data-k="txlang" data-v="${k}" aria-pressed="${lang === k}">${n}</button>`).join("")}</div>
+    <div class="chips">${[["pending", "Tasdiq kutmoqda"], ["changed", "O'zgartirilgan"], ["all", "Hammasi"]].map(([k, n]) => `<button class="chip" data-act="filter" data-k="tx" data-v="${k}" aria-pressed="${f === k}">${n}<span class="n">${cnt(k)}</span></button>`).join("")}</div>
+    <input class="input" id="tx-q" type="search" placeholder="Qidirish…" value="${esc(S.filter.txq || "")}" data-input="tx-search">
+    ${rows.length ? `<div class="cards">${rows.map((x) => `<article class="card">
+      <div class="between"><code class="tiny">${esc(x.key)}</code><span>${x.price ? pill("gold", "narx") : ""}${x.active ? pill("ok", "o'zgartirilgan") : ""}</span></div>
+      <div style="white-space:pre-wrap;margin-top:4px">${esc(x.active || x.default)}</div>
+      ${x.pending ? `<div class="banner" style="margin-top:6px"><div class="grow"><b class="tiny">Tasdiq kutmoqda:</b><div style="white-space:pre-wrap">${esc(x.pending)}</div></div></div>` : ""}
+      <div class="btns">${x.can_edit ? `<button class="btn soft sm" data-act="tx-edit" data-k="${esc(x.key)}" data-l="${x.lang}">${icon("pen", 16)} Tahrirlash</button>` : ""}
+        ${x.pending_id && d.can_approve ? `<button class="btn ok sm" data-act="tx-decide" data-id="${x.pending_id}" data-v="1">${icon("check", 16)} Tasdiqlash</button><button class="btn bad sm" data-act="tx-decide" data-id="${x.pending_id}" data-v="0">Rad</button>` : ""}</div></article>`).join("")}</div>`
+      : `<div class="card">${empty("pen", f === "pending" ? "Tasdiq kutayotgan matn yo'q" : "Topilmadi")}</div>`}`;
   },
 };
 
@@ -1260,6 +1385,7 @@ SCREENS.tasks = {
         : x.kind === "availability" && ref[0] === "avail" && canManage() ? `<button class="btn soft sm" data-act="avail-review">${icon("clock", 16)} Ko'rib chiqish</button>`
         : x.kind === "rec_share" && ref[0] === "recshare" && canManage() ? `<button class="btn soft sm" data-act="rec-share" data-id="${ref[1]}" data-v="1">${icon("eye", 16)} Yozuvni ochish</button>`
         : x.kind === "import_check" ? `<button class="btn soft sm" data-act="tab" data-tab="students">${icon("users", 16)} O'quvchilar</button>`
+        : x.kind === "churn" && x.student_id && ["owner", "finance"].includes(S.me.user.role) ? `<button class="btn soft sm" data-act="st-open" data-id="${x.student_id}">${icon("snow", 16)} Freeze / o'qituvchi</button><button class="btn plain sm" data-act="cv-open" data-id="${x.student_id}">${icon("msg", 16)} Yozishmalar</button>`
         : x.student_id && x.kind !== "schedule" ? `<button class="btn plain sm" data-act="st-open" data-id="${x.student_id}">${icon("users", 16)} O'quvchi</button>` : "";
       return `<article class="card task ${x.severity}">
       <div class="head"><span class="dot"></span><div class="title">${esc(x.title)}</div>${x.due_at ? `<span class="sla" data-until="${x.due_at}">--:--</span>` : ""}</div>
@@ -1425,6 +1551,7 @@ SCREENS.dash = {
       <div class="label">${icon("chart", 16)} Tushum · ${d.payments} to'lov</div>
       <div class="when num" style="font-size:2.1rem">${money(d.gross)}</div>
       <div class="meta"><span class="glass">Foyda ${money(d.profit)}</span><span class="glass">Marja ${margin}%</span>${d.unaudited ? `<span class="glass">⚠️ ${d.unaudited} tekshirilmagan</span>` : ""}</div>
+      ${d.held ? `<div class="meta"><span class="glass">⏳ Zelle/so'm ${money(d.held)} — Axmadali tekshirgach tushumga qo'shiladi</span></div>` : ""}
       <div class="meta">${Object.entries(d.by_method).map(([k, v]) => `<span class="glass">${esc(k)}: ${money(v)}</span>`).join("")}</div>
     </section>
     <div class="card"><b>Cho'ntaklar</b>
@@ -1486,16 +1613,19 @@ function textSheet({ title, sub = "", placeholder = "", button, extra = "", onSu
   S.sheetSubmit = onSubmit;
 }
 
-// ------------------------------------------------------------------ rahbar: rollar bo'yicha kirish
+// ------------------------------------------------------------------ rahbar: rollar bo'yicha kirish (Umida — faqat administrator o'rnida)
+const actLabel = () => ((S.me.act_roles || []).length === 1 ? "Administrator o'rnida ishlash" : "Rollar bo'yicha kirish");
 const ACT_ROLES = [["teacher", "O'qituvchi"], ["student", "O'quvchi"], ["admin", "Admin"], ["sales", "Sotuv"], ["finance", "Moliya"], ["developer", "Dasturchi"]];
 async function actSheet() {
-  S.sel.actRole = S.sel.actRole || "teacher";
+  const allowed = S.me.act_roles || [];
+  if (!allowed.includes(S.sel.actRole)) S.sel.actRole = allowed.includes("teacher") ? "teacher" : allowed[0];
   const roles = await run(() => api("as/roles"));
   if (!roles) return;
   const count = Object.fromEntries(roles.roles.map((r) => [r.role, r.count]));
-  openSheet(`<h3>${icon("eye", 20)} Rollar bo'yicha kirish</h3>
-    <div class="muted">Tanlangan odam ko'rinishida ishlaysiz: uning menyulari, tugmalari va ma'lumotlari. Bot, ilova va panel — hammasida. Har bir amal jurnalda siz nomingizdan ham yoziladi.</div>
-    <div class="chips" id="act-roles">${ACT_ROLES.map(([k, n]) => `<button class="chip" data-act="act-role" data-v="${k}" aria-pressed="${S.sel.actRole === k}">${n}<span class="n">${count[k] ?? 0}</span></button>`).join("")}</div>
+  const onlyAdmin = allowed.length === 1 && allowed[0] === "admin";
+  openSheet(`<h3>${icon("eye", 20)} ${onlyAdmin ? "Administrator o'rnida ishlash" : "Rollar bo'yicha kirish"}</h3>
+    <div class="muted">${onlyAdmin ? "Administrator ishlamasa — uning vazifalarini vaqtincha o'zingiz bajarasiz. " : ""}Tanlangan odam ko'rinishida ishlaysiz: uning menyulari, tugmalari va ma'lumotlari. Bot, ilova va panel — hammasida. Har bir amal jurnalda siz nomingizdan ham yoziladi.</div>
+    <div class="chips" id="act-roles">${ACT_ROLES.filter(([k]) => allowed.includes(k)).map(([k, n]) => `<button class="chip" data-act="act-role" data-v="${k}" aria-pressed="${S.sel.actRole === k}">${n}<span class="n">${count[k] ?? 0}</span></button>`).join("")}</div>
     <input class="input" id="act-q" type="search" placeholder="Ism yoki ID…" data-input="act-search">
     <div id="act-list" class="list" style="max-height:46vh;overflow:auto">${skeleton()}</div>
     ${S.me.acting ? `<button class="btn soft block" data-act="act-exit">${icon("logout", 18)} O'z rejimimga qaytish</button>` : ""}`);
@@ -1738,6 +1868,63 @@ const A = {
         if (await run(() => api("settings/price", { method: "POST", body: { course_id: c.id, usd: $("#sheet-text").value } }), "✅ Narx saqlandi")) { closeSheet(true); load("settings", true); }
       } });
   },
+  "course-new": () => {
+    openSheet(`<h3>${icon("plus", 20)} Yangi kurs</h3><div class="muted">Kurslar yopiq ro'yxat — faqat siz qo'shasiz.</div>
+      <div class="field"><label>Nomi</label><input class="input" id="cn-name" placeholder="IELTS Preparation"></div>
+      <div class="field"><label>Kod (lotincha, bo'sh joysiz)</label><input class="input" id="cn-code" placeholder="ielts"></div>
+      <div class="field"><label>1 dars narxi ($)</label><input class="input" id="cn-usd" inputmode="decimal" placeholder="12"></div>
+      <button class="btn primary block" data-act="sheet-submit">${icon("check", 18)} Qo'shish</button>`);
+    S.sheetSubmit = async () => {
+      if (await run(() => api("settings/course", { method: "POST", body: { name: $("#cn-name").value, code: $("#cn-code").value, usd: $("#cn-usd").value } }), "✅ Kurs qo'shildi")) { closeSheet(true); load("settings", true); }
+    };
+  },
+  "ltv-target": () => {
+    const L = S.data.analytics?.ltv;
+    textSheet({ title: "LTV maqsadi ($)", sub: `Hozirgi LTV: ${money(L?.ltv || 0)} · bot ${L?.observed_days || 0} kundan beri o'lchayapti. 0 — maqsad yo'q.`, button: "Saqlash",
+      input: `<input class="input" id="sheet-text" inputmode="decimal" value="${L?.target ? L.target / 100 : ""}" placeholder="600">`,
+      async onSubmit() {
+        const v = Number(($("#sheet-text").value || "0").replace(",", "."));
+        if (Number.isNaN(v) || v < 0) return toast("Raqam kiriting");
+        if (await run(() => api("settings/policy", { method: "POST", body: { key: "ltv_target_cents", value: Math.round(v * 100) } }), "✅ LTV maqsadi saqlandi")) { closeSheet(true); load("analytics", true); }
+      } });
+  },
+  "ads-add": async () => {
+    const body = { period: S.period, source: $("#ad-src").value, usd: $("#ad-usd").value, note: $("#ad-note").value };
+    if (await run(() => api("analytics/ads", { method: "POST", body }), "✅ Xarajat qo'shildi")) load("analytics", true);
+  },
+  "ads-del": async (el) => {
+    if (!confirm("Xarajat yozuvini o'chirasizmi?")) return;
+    if (await run(() => api(`analytics/ads/${el.dataset.id}/delete`, { method: "POST" }), "🗑 O'chirildi")) load("analytics", true);
+  },
+  "cmp-resolve": (el) => textSheet({ title: "Shikoyat qanday hal qilindi?", placeholder: "Masalan: o'qituvchi bilan gaplashildi, 1 dars bepul qo'shildi", button: "Saqlash",
+    async onSubmit() {
+      if (await run(() => api(`complaints/${el.dataset.id}/resolve`, { method: "POST", body: { note: $("#sheet-text").value } }), "✅ Hal qilindi")) { closeSheet(true); load("complaints", true); }
+    } }),
+  "cv-open": (el) => cvOpen(el.dataset.id),
+  "tx-edit": (el) => {
+    const x = S.data.texts.items.find((r) => r.key === el.dataset.k && r.lang === el.dataset.l);
+    if (!x) return;
+    const ph = [...new Set((x.default.match(/\{[a-z_0-9]+\}/g) || []))];
+    openSheet(`<h3>${icon("pen", 20)} <code>${esc(x.key)}</code> · ${esc(x.lang)}</h3>
+      <div class="tiny">Asl matn:</div><div class="card flat" style="white-space:pre-wrap">${esc(x.default)}</div>
+      ${ph.length ? `<div class="tiny">Bot o'zi qo'yadigan qiymatlar: ${ph.map((p) => `<code>${esc(p)}</code>`).join(" ")}</div>` : ""}
+      <textarea class="input" id="tx-text" rows="6" maxlength="4000">${esc(x.pending || x.active || x.default)}</textarea>
+      <div class="btns"><button class="btn primary" data-act="sheet-submit">${icon("check", 18)} ${isOwner() ? "Saqlash" : "Tasdiqlashga yuborish"}</button>
+        ${x.active ? `<button class="btn plain" data-act="tx-reset">Asl matnga qaytarish</button>` : ""}</div>`);
+    const save = async (text) => {
+      if (await run(() => api("texts", { method: "POST", body: { key: x.key, lang: x.lang, text } }), (r) => "✅ " + r.message)) { closeSheet(true); load("texts", true); }
+    };
+    S.sheetSubmit = () => save($("#tx-text").value);
+    S.txReset = () => save("");
+  },
+  "tx-reset": () => S.txReset?.(),
+  "tx-decide": async (el) => {
+    if (await run(() => api(`texts/${el.dataset.id}/decide`, { method: "POST", body: { approve: el.dataset.v === "1" } }), el.dataset.v === "1" ? "✅ Tasdiqlandi — kuchga kirdi" : "Rad etildi")) load("texts", true);
+  },
+  "st-complain": () => textSheet({ title: t("complain"), sub: esc(t("complain_sub")), placeholder: t("complain_ph"), button: t("send"),
+    async onSubmit() {
+      if (await run(() => api("complaints", { method: "POST", body: { text: $("#sheet-text").value } }), t("complain_ok"))) closeSheet(true);
+    } }),
   "fx-save": async () => {
     if (await run(() => api("settings/fx", { method: "POST", body: { rate: $("#fx-rate").value } }), "✅ Kurs saqlandi")) load("settings", true);
   },
@@ -2502,6 +2689,23 @@ document.addEventListener("change", async (e) => {
 let searchTimer = null;
 let actTimer = null;
 document.addEventListener("input", (e) => {
+  if (e.target.dataset.input === "tx-search") {
+    S.filter.txq = e.target.value;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { const pos = e.target.selectionStart; render(); const q = $("#tx-q"); if (q) { q.focus(); q.setSelectionRange(pos, pos); } }, 250);
+    return;
+  }
+  if (e.target.dataset.input === "cv-search") {
+    S.filter.cvq = e.target.value;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(async () => {
+      const pos = e.target.selectionStart;
+      await load("convos", true);
+      const q = $("#cv-q");
+      if (q) { q.focus(); q.setSelectionRange(pos, pos); }
+    }, 350);
+    return;
+  }
   if (e.target.dataset.input === "act-search") {
     clearTimeout(actTimer);
     actTimer = setTimeout(actList, 300);

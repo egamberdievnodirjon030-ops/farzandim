@@ -17,7 +17,7 @@ from ...services import billing, payments, people
 from ...services.core import REAL_ACTOR, Ctx
 from ...textutil import esc
 from ..keyboards import EXIT_ACTING, ROLES_BUTTON, ActCb, AsgCb, TrialCb, ikb
-from ..middlewares import HasRole, RealOwner
+from ..middlewares import CanAct, HasRole
 
 router = Router(name="roles")
 PAGE = 8
@@ -27,10 +27,10 @@ ASSIGNERS = HasRole(Role.OWNER, Role.FINANCE, Role.ADMIN)
 
 
 # ================================================================ rol almashtirish
-async def _roles_kb(session: AsyncSession):
+async def _roles_kb(session: AsyncSession, real: User):
     counts = await people.role_counts(session)
     rows = [[(f"{ROLE_ICON[r]} {people.ROLE_UZ[r]} · {counts[r]}", ActCb(action="role", role=r).pack())]
-            for r in people.SWITCH_ROLES]
+            for r in people.SWITCH_ROLES if r in people.act_roles_for(real)]
     return ikb(rows)
 
 
@@ -50,7 +50,7 @@ async def _enter(message: Message, session: AsyncSession, real: User, target: Us
     await show_menu(message, target, session)
 
 
-@router.message(Command("as"), RealOwner())
+@router.message(Command("as"), CanAct())
 async def as_cmd(message: Message, command: CommandObject, session: AsyncSession, real_user: User,
                  state: FSMContext) -> None:
     await state.clear()
@@ -59,34 +59,36 @@ async def as_cmd(message: Message, command: CommandObject, session: AsyncSession
         return await _enter(message, session, real_user, None)
     if arg.isdigit():
         target = await session.get(User, int(arg))
-        if target is None or target.role == Role.OWNER or not target.is_active:
+        if target is None or target.role not in people.act_roles_for(real_user) or not target.is_active:
             return await message.answer("Bunday faol foydalanuvchi yo'q (ID ni xodimlar/o'quvchilar ro'yxatidan oling)")
         return await _enter(message, session, real_user, target)
     await message.answer("👁 <b>Qaysi rol sifatida kirasiz?</b>\nRolni, so'ng odamni tanlang. "
-                         "Tezroq: /as &lt;ID&gt; · qaytish: /as off", reply_markup=await _roles_kb(session))
+                         "Tezroq: /as &lt;ID&gt; · qaytish: /as off", reply_markup=await _roles_kb(session, real_user))
 
 
-@router.message(F.text == ROLES_BUTTON, RealOwner())
+@router.message(F.text == ROLES_BUTTON, CanAct())
 async def roles_button(message: Message, session: AsyncSession, real_user: User, state: FSMContext) -> None:
     await state.clear()
     await message.answer("👁 <b>Qaysi rol sifatida kirasiz?</b>\nRolni, so'ng odamni tanlang. "
-                         "Tezroq: /as &lt;ID&gt; · qaytish: /as off", reply_markup=await _roles_kb(session))
+                         "Tezroq: /as &lt;ID&gt; · qaytish: /as off", reply_markup=await _roles_kb(session, real_user))
 
 
-@router.message(F.text == EXIT_ACTING, RealOwner())
+@router.message(F.text == EXIT_ACTING, CanAct())
 async def exit_button(message: Message, session: AsyncSession, real_user: User, state: FSMContext) -> None:
     await state.clear()
     await _enter(message, session, real_user, None)
 
 
-@router.callback_query(ActCb.filter(), RealOwner())
+@router.callback_query(ActCb.filter(), CanAct())
 async def act_cb(cb: CallbackQuery, callback_data: ActCb, session: AsyncSession, real_user: User,
                  state: FSMContext) -> None:
     d = callback_data
     if d.action == "roles":
         await cb.answer()
-        return await cb.message.edit_reply_markup(reply_markup=await _roles_kb(session))
+        return await cb.message.edit_reply_markup(reply_markup=await _roles_kb(session, real_user))
     if d.action == "role":
+        if d.role not in people.act_roles_for(real_user):
+            return await cb.answer("Ruxsat yo'q", show_alert=True)
         rows = await people.people_in_role(session, d.role, limit=PAGE + 1, offset=d.page * PAGE)
         if not rows and d.page == 0:
             return await cb.answer(f"{people.ROLE_UZ.get(d.role, d.role)} rolida hali hech kim yo'q. "
@@ -103,7 +105,7 @@ async def act_cb(cb: CallbackQuery, callback_data: ActCb, session: AsyncSession,
         return await cb.message.edit_reply_markup(reply_markup=ikb(kb + [nav]))
     if d.action == "pick":
         target = await session.get(User, d.id)
-        if target is None or target.role == Role.OWNER or not target.is_active:
+        if target is None or target.role not in people.act_roles_for(real_user) or not target.is_active:
             return await cb.answer("Topilmadi", show_alert=True)
         await state.clear()
         await cb.answer("👁 " + target.full_name)
@@ -139,7 +141,7 @@ def student_kb(student: User, enr: Enrollment | None, viewer: User, real: User |
     if enr and enr.teacher_id and viewer.role in (Role.ADMIN, Role.OWNER):
         rows.append([("📅 Jadval tuzish" if not enr.schedule else "📅 Jadvalni o'zgartirish",
                       AsgCb(action="sched", student=student.id).pack())])
-    if people.can_act_as(real) and real.id == viewer.id:
+    if Role.STUDENT in people.act_roles_for(real) and real.id == viewer.id:
         rows.append([("👁 Uning ko'zi bilan ko'rish", ActCb(action="pick", id=student.id).pack())])
     return ikb(rows) if rows else None
 

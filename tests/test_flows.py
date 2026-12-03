@@ -69,7 +69,19 @@ async def test_full_sales_to_lessons_flow(ctx, team):
         assert not any((o.dedup_key or "").startswith(f"sales:{st.id}:f") and o.sent_at is None
                        for o in await s.scalars(select(Outbox)))  # sotuv eslatmalari bekor
         sales_coin = await s.scalar(select(CoinEntry).where(CoinEntry.user_id == sales.id, CoinEntry.kind == "sales"))
-        assert sales_coin.amount_cents == 500 and sales_coin.status == "confirmed"
+        # Zelle — Axmadali tekshirmaguncha bonus kutilmoqda va tushum hisoblanmaydi
+        assert sales_coin.amount_cents == 500 and sales_coin.status == "pending"
+        period = month_key(p.confirmed_at, ctx.tz)
+        fin = await reports.finance_numbers(s, ctx, period)
+        assert fin["gross"] == 0 and fin["held"] == 12960
+        owner = await s.get(User, team["owner"])
+        await payments.audit_payment(s, ctx, p, owner, False, "chek aniq emas")
+        assert sales_coin.status == "pending" and p.audited_at is None
+        assert await s.scalar(select(Task).where(Task.kind == "payment_issue", Task.status == "open"))
+        await payments.audit_payment(s, ctx, p, owner, True)
+        assert sales_coin.status == "confirmed" and p.audited_at is not None
+        assert (await reports.finance_numbers(s, ctx, period))["gross"] == 12960
+        assert await s.scalar(select(Task).where(Task.kind == "payment_issue", Task.status == "open")) is None
         assert await s.scalar(select(Task).where(Task.kind == "schedule", Task.status == "open"))
 
         # --- jadval (administrator)

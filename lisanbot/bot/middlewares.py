@@ -70,6 +70,15 @@ class RealOwner(BaseFilter):
         return real_user is not None and real_user.role == Role.OWNER
 
 
+class CanAct(BaseFilter):
+    """Boshqa odam sifatida kira oladigan haqiqiy akkaunt: Axmadali (hamma rol) yoki Umida (administrator)."""
+
+    async def __call__(self, event: TelegramObject, real_user: User | None = None) -> bool:
+        from ..services.people import can_act_as
+
+        return can_act_as(real_user)
+
+
 class HasRole(BaseFilter):
     def __init__(self, *roles: str):
         self.roles = roles

@@ -39,6 +39,9 @@ async def seed(ctx: Ctx) -> None:
             if code not in existing:
                 s.add(Course(code=code, name=name, price_cents=cents))
         await s.commit()
+        from .services.mgmt import load_overrides
+
+        await load_overrides(s)  # Umida/Axmadali tahrirlagan xabar matnlari
 
 
 def build_dispatcher(ctx: Ctx, storage=None) -> Dispatcher:

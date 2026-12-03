@@ -404,12 +404,28 @@ T: dict[str, dict[str, str]] = {
 }
 
 
+# Umida/Axmadali tahrirlagan matnlar: (kalit, til) -> matn. Ishga tushganda va har tasdiqdan keyin bazadan yuklanadi.
+OVERRIDES: dict[tuple[str, str], str] = {}
+
+
+def is_locked(key: str) -> bool:
+    """Tugma matnlari — bot ularni matn bo'yicha taniydi, shuning uchun tahrirlanmaydi."""
+    return key.startswith(("m_", "btn_")) or key.endswith("_btn") or key == "choose_lang"
+
+
 def t(key: str, lang: str | None = "uz", **kw: object) -> str:
     row = T.get(key)
     if row is None:
         return key
-    s = row.get(lang or "uz") or row["uz"]
-    return s.format(**kw) if kw else s
+    lang = lang if lang in row else "uz"
+    base = row[lang]
+    s = OVERRIDES.get((key, lang), base) if OVERRIDES and not is_locked(key) else base
+    if not kw:
+        return s
+    try:
+        return s.format(**kw)
+    except (KeyError, IndexError, ValueError):  # tahrirlangan matnda xato bo'lsa — asl matn
+        return base.format(**kw)
 
 
 def all_variants(key: str) -> set[str]:

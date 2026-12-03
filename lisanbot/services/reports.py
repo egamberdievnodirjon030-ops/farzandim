@@ -21,6 +21,11 @@ from .core import Ctx, audit, get_policy, get_setting, users_with_role
 from .tasks import admin_kpi
 
 
+def counted(p: Payment) -> bool:
+    """Tushumga kiradimi: Stripe — darhol; Zelle va so'm — Axmadali tekshirgach."""
+    return p.status == "confirmed" and (p.method not in ("zelle", "uzs") or p.audited_at is not None)
+
+
 def period_bounds(period: str, tz: str) -> tuple[datetime, datetime]:
     y, m = map(int, period.split("-"))
     start = local_to_utc(date(y, m, 1), time(0, 0), tz)
@@ -47,10 +52,11 @@ async def daily_report(session: AsyncSession, ctx: Ctx, wd: date) -> str:
     lstat = dict((await session.execute(
         select(Lesson.status, func.count(Lesson.id)).where(Lesson.starts_at >= start, Lesson.starts_at < end)
         .group_by(Lesson.status))).all())
-    pays = int(await session.scalar(select(func.count(Payment.id)).where(
-        Payment.confirmed_at >= start, Payment.confirmed_at < end, Payment.status == "confirmed")) or 0)
-    pay_sum = int(await session.scalar(select(func.coalesce(func.sum(Payment.amount_cents), 0)).where(
-        Payment.confirmed_at >= start, Payment.confirmed_at < end, Payment.status == "confirmed")) or 0)
+    day_pays = list(await session.scalars(select(Payment).where(
+        Payment.confirmed_at >= start, Payment.confirmed_at < end, Payment.status == "confirmed")))
+    pays = len(day_pays)
+    pay_sum = sum(p.amount_cents for p in day_pays if counted(p))
+    held = sum(p.amount_cents for p in day_pays if not counted(p))
     from .sales import crm_stats
 
     crm = await crm_stats(session, start, end)
@@ -62,7 +68,8 @@ async def daily_report(session: AsyncSession, ctx: Ctx, wd: date) -> str:
         f"Reja: <b>{pct}%</b> yopildi ({len(done)}/{total}), muddatida: {len(on_time)}",
         f"Darslar: ✅ {lstat.get('done', 0)} · 🚫 o'quvchi kelmadi {lstat.get('no_show_student', 0)} · "
         f"🙋 o'qituvchi kelmadi {lstat.get('no_show_teacher', 0)} · ❌ bekor {lstat.get('cancelled', 0)}",
-        f"To'lovlar: {pays} ta tasdiqlandi, jami <b>{money(pay_sum)}</b> · Qizil xabarlar: {red}",
+        f"To'lovlar: {pays} ta tasdiqlandi, jami <b>{money(pay_sum)}</b>"
+        + (f" (+{money(held)} Zelle/so'm — Axmadali tekshiruvida)" if held else "") + f" · Qizil xabarlar: {red}",
         f"CRM: yangi lid {crm['new_leads']} (botdan {crm['self_registered']}) · aloqa urinishi {crm['attempts']} "
         f"(gaplashildi {crm['reached']}) · sinov {crm['trials']} · birinchi to'lov {crm['first_payments']} · "
         f"muddat buzilishi {crm['sla_breaches']}",
@@ -127,8 +134,11 @@ async def finance_numbers(session: AsyncSession, ctx: Ctx, period: str) -> dict:
     """Moliya ko'rsatkichlari (sentda) — bot matni ham, Mini App ham shundan foydalanadi."""
     policy = await get_policy(session)
     start, end = period_bounds(period, ctx.tz)
-    pays = list(await session.scalars(select(Payment).where(Payment.status == "confirmed",
-                                                            Payment.confirmed_at >= start, Payment.confirmed_at < end)))
+    all_pays = list(await session.scalars(select(Payment).where(Payment.status == "confirmed",
+                                                                Payment.confirmed_at >= start, Payment.confirmed_at < end)))
+    # Zelle va so'm — Axmadali tekshirgachgina tushum (Stripe darhol)
+    pays = [p for p in all_pays if counted(p)]
+    held = [p for p in all_pays if not counted(p)]
     gross = sum(p.amount_cents for p in pays)
     by_method: dict[str, int] = defaultdict(int)
     fees = 0
@@ -160,7 +170,8 @@ async def finance_numbers(session: AsyncSession, ctx: Ctx, period: str) -> dict:
                      "leads": sum(counts.get(x, 0) for x in StudentStatus.PIPELINE)},
         "risk": {"high": risk.get("high", 0), "medium": risk.get("medium", 0), "low": risk.get("low", 0)},
         "retention": await retention(session, ctx, period), "retention_threshold": policy.retention_threshold_pct,
-        "unaudited": sum(1 for p in pays if p.audited_at is None),
+        "unaudited": sum(1 for p in all_pays if p.audited_at is None),
+        "held": sum(p.amount_cents for p in held), "held_count": len(held),
     }
 
 
@@ -180,7 +191,8 @@ async def finance_dashboard(session: AsyncSession, ctx: Ctx, period: str) -> str
         f"O'quvchilar: faol {st['active']}, freeze {st['frozen']}, to'xtatilgan {st['suspended']}, lid {st['leads']}",
         f"Xavf: 🔴 {rk['high']} · 🟡 {rk['medium']} · 🟢 {rk['low']}",
         f"Retention: {ret if ret is not None else '—'}% (chegara {n['retention_threshold']}%)",
-        f"Axmadali tekshirmagan to'lovlar: {n['unaudited']}",
+        f"Axmadali tekshirmagan to'lovlar: {n['unaudited']}"
+        + (f" (Zelle/so'm {money(n['held'])} — tekshiruvdan keyin tushumga qo'shiladi)" if n["held"] else ""),
     ])
 
 
