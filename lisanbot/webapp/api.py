@@ -587,11 +587,18 @@ async def students_list(session, ctx, user, request, body):
 
 
 # ================================================================ sotuv
+async def teacher_choices(session) -> dict:
+    """O'qituvchi tanlash ro'yxati. Bo'sh bo'lsa — ilova sababini aytadi (o'chirilganlar soni bilan)."""
+    return {"teachers": [{"id": x.id, "name": x.full_name, "shift": x.shift} for x in await people.teachers(session)],
+            "teachers_off": int(await session.scalar(select(func.count(User.id)).where(
+                User.role == Role.TEACHER, User.is_active.is_(False))) or 0)}
+
+
 async def meta(session, ctx, user, request, body):
     courses = await session.scalars(select(Course).where(Course.active.is_(True)).order_by(Course.id))
     return {"courses": [{"id": c.id, "name": c.name, "price": c.price_cents} for c in courses],
             "states": sorted(STATE_TZ),
-            "teachers": [{"id": x.id, "name": x.full_name, "shift": x.shift} for x in await people.teachers(session)]}
+            **await teacher_choices(session)}
 
 
 async def sales_leads(session, ctx, user, request, body):
@@ -1034,6 +1041,7 @@ async def student_detail(session, ctx, user, request, body):
            "enrollment": None,
            "teachers": [{"id": x.id, "name": x.full_name, "shift": x.shift, "load": loads.get(x.id, 0)}
                         for x in await people.teachers(session)],
+           "teachers_off": (await teacher_choices(session))["teachers_off"],
            "can_assign": people.can_assign(user, bool(enr and enr.teacher_id)),
            "can_schedule": user.role in (Role.ADMIN, Role.OWNER),
            "can_act": Role.STUDENT in people.act_roles_for(real) and real.id == user.id}
@@ -1066,7 +1074,7 @@ async def admin_enrollment(session, ctx, user, request, body):
         raise ApiError(404, "Yozilish topilmadi")
     return {"id": enr.id, "student": enr.student.full_name, "days": enr.days_per_week, "tz": enr.tz,
             "schedule": enr.schedule, "teacher_id": enr.teacher_id, "course": enr.course.name,
-            "teachers": [{"id": x.id, "name": x.full_name, "shift": x.shift} for x in await people.teachers(session)]}
+            **await teacher_choices(session)}
 
 
 async def admin_set_schedule(session, ctx, user, request, body):

@@ -418,6 +418,14 @@ function topbar(subtitle) {
   </header>`;
 }
 
+// O'qituvchi tanlanadigan joyda ro'yxat bo'sh bo'lsa — bo'sh tanlov o'rniga nima qilish kerakligi
+function noTeachers(d) {
+  const off = d.teachers_off || 0;
+  return `<div class="banner"><span>${icon("alert", 18)}</span><div class="grow"><b>Faol o'qituvchi yo'q</b>
+    <div class="tiny">${off ? `${off} ta o'qituvchi o'chirilgan — rahbar: Xodimlar → o'qituvchi → «Qayta yoqish». ` : ""}`
+    + `Yangi o'qituvchi: rahbar «Xodimlar» → «+» → O'qituvchi, so'ng unga chiqqan havolani yuboradi. Qo'shilgach shu yerda darhol chiqadi.</div></div></div>`;
+}
+
 function sidebar() {
   const u = S.me.user, badges = S.badges || {};
   return `<aside class="sidebar">
@@ -1705,7 +1713,7 @@ SCREENS.verify = {
 const LEAD_ST = { lead: ["Lid", "grey"], trial_scheduled: ["Sinov", "brand"], trial_done: ["Qaror kutilmoqda", "gold"], agreed: ["Rozi bo'ldi", "ok"] };
 const LEAD_LANES = [["lead", "Lid"], ["trial_scheduled", "Sinov belgilangan"], ["trial_done", "Sinov o'tdi · qaror"], ["agreed", "Rozi · botga havola"]];
 SCREENS.leads = {
-  load: async () => ({ ...(await api("sales/leads")), meta: S.meta || (S.meta = await api("meta")),
+  load: async () => ({ ...(await api("sales/leads")), meta: (S.meta = await api("meta")),
     lm: S.leadMeta || (S.leadMeta = await api("leads/meta").catch(() => ({ sources: [], levels: [], outcomes: {}, sales: [] }))) }),
   fab: () => `<button class="fab" data-act="lead-new" aria-label="Yangi lid">${icon("plus", 26)}</button>`,
   view(d) {
@@ -1924,7 +1932,7 @@ async function studentSheet(id) {
       <div class="between"><span class="tiny">Jadval</span><b>${esc(e?.schedule || "—")}</b></div>
       ${e ? `<div class="between"><span class="tiny">Haftasiga</span><b>${e.days} kun</b></div><div class="between"><span class="tiny">Qolgan darslar</span><b>${e.balance}</b></div>` : `<div class="tiny">Paket hali yo'q — biriktirsangiz yozilish ochiladi, to'lov keyin.</div>`}
     </div>
-    ${d.can_assign ? `${d.teachers.length ? `<div class="field"><label>${e?.teacher_id ? "O'qituvchini almashtirish" : "O'qituvchini tanlang"}</label>${teachers}</div>` : `<div class="banner">${icon("alert", 18)}<div class="grow">O'qituvchi yo'q — botda /invite → O'qituvchi bilan qo'shing</div></div>`}
+    ${d.can_assign ? `${d.teachers.length ? `<div class="field"><label>${e?.teacher_id ? "O'qituvchini almashtirish" : "O'qituvchini tanlang"}</label>${teachers}</div>` : noTeachers(d)}
       ${!e ? `<div class="field"><label>Haftasiga necha kun</label><div class="seg" id="asg-days">${[1, 2, 3, 4, 5, 6].map((n) => `<button data-act="asg-days" data-v="${n}" aria-pressed="${n === S.sel.asg.days}">${n}</button>`).join("")}</div></div>` : ""}
       ${!d.has_course && !e ? `<div class="banner bad">${icon("alert", 18)}<div class="grow">Kursi ko'rsatilmagan — lid yaratishda kursni tanlang</div></div>` : ""}
       <div id="asg-err"></div>
@@ -2762,8 +2770,11 @@ const A = {
   },
   "lead-trial": async (el) => {
     const lead = (S.data.leads?.leads || []).find((x) => x.id === +el.dataset.id);
-    const m = S.meta || (S.meta = await api("meta"));
     if (!lead) return;
+    const m = await run(() => api("meta"));  // har safar yangidan: o'qituvchi hozirgina qo'shilgan bo'lishi mumkin
+    if (!m) return;
+    S.meta = m;
+    if (!m.teachers.length) return openSheet(`<h3>Sinov darsi · ${esc(lead.name)}</h3>${noTeachers(m)}`);
     const tomorrow = new Date(Date.now() + 864e5);
     const def = `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}T19:00`;
     openSheet(`<h3>Sinov darsi · ${esc(lead.name)}</h3>
@@ -2816,6 +2827,7 @@ const A = {
     const rows = () => WD.filter((d) => S.sel.wd[d] !== undefined).map((d) => `<div class="time-row"><b>${d}</b><input class="input" type="time" data-wd="${d}" value="${S.sel.wd[d] || "19:00"}"></div>`).join("");
     openSheet(`<h3>Jadval · ${esc(e.student)}</h3>
       <div class="tiny">${esc(e.course)} · haftasiga ${e.days} kun · vaqt <b>o'quvchi zonasida (${esc(e.tz)})</b></div>
+      ${e.teachers.length ? "" : noTeachers(e)}
       <div class="field"><label for="sc-teacher">O'qituvchi</label><select class="input" id="sc-teacher">${e.teachers.map((x) => `<option value="${x.id}" ${x.id === e.teacher_id ? "selected" : ""}>${esc(x.name)}${x.shift ? " · " + esc(x.shift) : ""}</option>`).join("")}</select></div>
       <div class="field"><label>Kunlar</label><div class="wd-pick">${WD.map((d) => `<button data-act="wd-pick" data-v="${d}" aria-pressed="${S.sel.wd[d] !== undefined}">${d}</button>`).join("")}</div></div>
       <div id="wd-rows" class="field">${rows()}</div>

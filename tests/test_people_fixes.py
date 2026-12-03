@@ -192,3 +192,23 @@ async def test_staff_link_takes_over_lost_profile_without_history(h: Harness, cl
     assert old_id in {x["id"] for x in d["students"]}
     status, d = await call(client, 7402, "me")
     assert d["user"]["role"] == "admin"
+
+
+async def test_teacher_list_explains_when_empty(client, ctx, team):  # noqa: F811
+    """Sinov belgilashda o'qituvchi ro'yxati bo'sh qolmasin — sababi (o'chirilganlar soni) ham keladi."""
+    status, m = await call(client, SALES, "meta")
+    assert [x["id"] for x in m["teachers"]] == [team["teacher"]] and m["teachers_off"] == 0
+    status, _ = await call(client, OWNER, f"people/{team['teacher']}/deactivate", {})
+    assert status == 200
+    status, m = await call(client, SALES, "meta")
+    assert m["teachers"] == [] and m["teachers_off"] == 1
+    async with ctx.sessionmaker() as s:
+        sales = await s.get(User, team["sales"])
+        lead, _ = await people.create_person(s, Role.STUDENT, "Yangi Lid", sales, invite=False)
+        await s.commit()
+    status, d = await call(client, OWNER, f"students/{lead.id}")
+    assert d["teachers"] == [] and d["teachers_off"] == 1
+    # qayta yoqilgach — darhol ro'yxatda
+    status, _ = await call(client, OWNER, f"people/{team['teacher']}/activate", {})
+    status, m = await call(client, SALES, "meta")
+    assert [x["id"] for x in m["teachers"]] == [team["teacher"]]
