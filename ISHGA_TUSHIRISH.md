@@ -107,26 +107,28 @@ Hammasi bitta serverda, avtomatik HTTPS bilan. Taxminan **30 daqiqa**.
 |---|---|---|
 | Telegram bot token | @BotFather | bepul |
 | Axmadali va Nodirning Telegram ID raqami | @userinfobot | bepul |
-| Server (VPS), Ubuntu 24.04 | Hetzner Cloud, Germaniya (pastdagi jadval) | ~€43–86 / oy |
-| Yozuvlar va backup uchun disk | Hetzner Storage Box (1–5 TB) | ~€3–12 / oy |
+| Server (VPS), Ubuntu 24.04 | Hetzner Cloud **CPX32**, Germaniya (pastdagi jadval) | ~€36 / oy |
+| Yozuvlar va backup uchun disk | Hetzner **Storage Box BX21** (5 TB) | ~€12 / oy |
 | Domen | ixtiyoriy — bo'lmasa `<server-ip>.sslip.io` ishlatiladi | 0 |
 
-**Qaysi server** (300–400 foydalanuvchi, video darslar, ko'p material):
+**Qaysi server** — hisob **200 foydalanuvchi** uchun (video darslar, ko'p material):
 
 | Holat | Server | Quvvati | Narxi (2026, tekshiring) |
 |---|---|---|---|
-| Sinov / 100 kishigacha | Hetzner **CCX13** | 2 ajratilgan vCPU, 8 GB RAM, 80 GB, 20 TB trafik | ~€43 / oy |
-| **300–400 kishi (tavsiya)** | Hetzner **CCX23** | 4 ajratilgan vCPU, 16 GB RAM, 160 GB, 20 TB trafik | ~€86 / oy |
-| Ko'proq disk kerak bo'lsa | Hetzner **AX42** (dedicated) | 8 yadro, 64 GB RAM, 2×512 GB NVMe, cheksiz trafik | ~€97 / oy + €49 bir marta |
+| **200 kishi (tavsiya)** | Hetzner **CPX32** | 4 vCPU, 8 GB RAM, 160 GB NVMe, 20 TB trafik | ~€36 / oy |
+| Qotish sezilsa yoki 300 kishidan oshsa | Hetzner **CCX23** | 4 ajratilgan vCPU, 16 GB RAM, 160 GB, 20 TB trafik | ~€86 / oy |
 
 - **Joylashuv: Germaniya** (Falkenstein yoki Nuremberg) — AQSh va O'zbekiston o'rtasida, trafik 20 TB gacha bepul.
-- **Ajratilgan (dedicated) vCPU** oling, oddiy (shared) emas — video (TURN) va yuklashlar paytida qotmaydi.
-- Cloud serverni keyin bir tugma bilan kattaroqqa o'tkazish mumkin (Rescale) — kichikdan boshlash xavfsiz.
-- **Dars yozuvlari** ko'p joy oladi: 50 daqiqalik dars ≈ 210 MB, kuniga ~130 dars ≈ 27 GB, oyiga ~800 GB.
-  160 GB disk bir haftada to'lardi — bot eski yozuvlarni Storage Box'ga o'zi ko'chiradi va 90 kundan keyin o'chiradi
-  (4a-bo'lim).
+- **Yuk:** 200 o'quvchi haftasiga 2–3 dars — kuniga ~70–75 dars, kechki soatlarda bir vaqtda ~15–20 dars.
+  Bot, baza va video ulanishlari uchun 4 vCPU / 8 GB zaxira bilan yetadi.
+- **CCX13 (€43) olmang:** disk 80 GB — materiallar va yozuvlarga kam. CPX32 da 160 GB va u arzonroq.
+- **O'sish:** qotish sezilsa yoki o'quvchilar 300 dan oshsa — Hetzner'da **Rescale** → CCX23 (bir necha daqiqa
+  to'xtaydi, ma'lumot o'chmaydi).
+- **Dars yozuvlari:** 50 daqiqalik dars ≈ 210 MB, kuniga ≈ 16 GB, oyiga ≈ 500 GB. Serverda oxirgi 3 kuniki turadi
+  (~50 GB), qolgani Storage Box'da, 90 kundan keyin o'chadi (~1,4 TB) — shuning uchun 5 TB Storage Box (4a-bo'lim).
+  Serverda materiallar uchun ~80–90 GB qoladi.
 - Video asosan o'qituvchi va o'quvchi o'rtasida to'g'ridan-to'g'ri yuradi; server orqali faqat TURN ulanishlar
-  (taxminan 20–30%) o'tadi — oyiga ~2–3 TB, 20 TB chegarasidan ancha kam.
+  (taxminan 20–30%) o'tadi — oyiga ~1 TB, 20 TB chegarasidan ancha kam.
 
 > Server AQSh yoki Yevropada bo'lsa yaxshi: Telegram, Stripe va Zoom bilan tezroq ishlaydi.
 
@@ -144,8 +146,8 @@ Axmadali va Nodir **@userinfobot** ga `/start` yozadi — `Id: 123456789` raqami
 
 ## 3. Server olish
 
-1. Hetzner Cloud → **Create server** → joylashuv **Germaniya** → **Ubuntu 24.04** → turi **Dedicated vCPU**,
-   **CCX23** (yuqoridagi jadval). Hetzner Cloud Firewall ishlatsangiz: 22, 80, 443/tcp, 3478 (tcp+udp) va
+1. Hetzner Cloud → **Create server** → joylashuv **Germaniya** → **Ubuntu 24.04** → turi **Shared vCPU (AMD)**,
+   **CPX32** (yuqoridagi jadval). Hetzner Cloud Firewall ishlatsangiz: 22, 80, 443/tcp, 3478 (tcp+udp) va
    49160–65535/udp ni oching.
 2. Server IP manzilini oling (masalan `65.21.10.20`).
 3. Domeningiz bo'lsa: DNS'da **A-yozuv** `bot.lisan.uz → 65.21.10.20`. Bo'lmasa bu qadamni o'tkazing.
@@ -183,9 +185,9 @@ So'ng o'zi: Docker'ni o'rnatadi, PostgreSQL + bot + HTTPS'ni ishga tushiradi, te
 
 ## 4a. Storage Box — dars yozuvlari va backup uchun katta disk
 
-Video dars yozuvlari ko'p joy oladi (oyiga ~800 GB gacha). Bot diskni o'zi boshqaradi:
+Video dars yozuvlari ko'p joy oladi (200 foydalanuvchida oyiga ~500 GB). Bot diskni o'zi boshqaradi:
 
-- **Yangi yozuv** serverda turadi (tez ochiladi), **7 kundan keyin** Storage Box'ga ko'chadi — panelda va ilovada
+- **Yangi yozuv** serverda turadi (tez ochiladi), **3 kundan keyin** Storage Box'ga ko'chadi — panelda va ilovada
   avvalgidek o'ynaydi.
 - **Saqlash muddati** — 90 kun (Sozlamalar → `video_keep_days`, `0` — muddatsiz). Eski yozuv o'chiriladi, darsda
   «🗑 Saqlash muddati tugagani uchun o'chirilgan» deb ko'rinadi. Dars, to'lov va oylik hisobiga ta'sir qilmaydi.
@@ -206,7 +208,7 @@ Ulash (bir marta):
 4. Panel → **Sozlamalar** → **Tizim holati**: «Storage Box ✅ ulangan», bo'sh joy va yozuvlar soni ko'rinadi.
 
 Storage Box ulanmasa ham hammasi ishlaydi — yozuvlar faqat serverda turadi va yuqoridagi himoya ishlaydi.
-Sozlash (`.env`): `RECORDINGS_LOCAL_DAYS=7` (serverda necha kun), `DISK_MIN_FREE_GB=10` (serverda qancha joy qolsin).
+Sozlash (`.env`): `RECORDINGS_LOCAL_DAYS=3` (serverda necha kun), `DISK_MIN_FREE_GB=10` (serverda qancha joy qolsin).
 
 ## 5. Birinchi kirish
 

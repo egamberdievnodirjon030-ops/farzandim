@@ -129,7 +129,7 @@ class Config:
     recordings_dir: str = "recordings"  # ilova ichidagi video darslar yozuvi
     # Storage Box (tashqi disk) ulangan papka: eski yozuvlar va backup nusxalari shu yerga ko'chadi. Bo'sh — o'chiq
     archive_dir: str | None = None
-    recordings_local_days: int = 7  # yozuv serverda necha kun turadi, keyin Storage Box'ga ko'chadi
+    recordings_local_days: int = 3  # yozuv serverda necha kun turadi, keyin Storage Box'ga ko'chadi
     disk_min_free_gb: int = 10  # serverda kamida shuncha joy qoladi (kamaysa eski yozuvlar ko'chadi/o'chadi)
     upload_max_mb: int = 500  # material, mashq javobi va chatdagi fayl hajmi chegarasi (MB)
     # Video dars uchun TURN (mobil internet/qattiq NAT orqasida ham ulanish uchun). Bittasini sozlang:
@@ -211,7 +211,7 @@ class Config:
             materials_dir=g("MATERIALS_DIR", default="materials"),
             recordings_dir=g("RECORDINGS_DIR", default="recordings"),
             archive_dir=g("ARCHIVE_DIR"),
-            recordings_local_days=_int(g("RECORDINGS_LOCAL_DAYS")) or 7,
+            recordings_local_days=_int(g("RECORDINGS_LOCAL_DAYS")) or 3,
             disk_min_free_gb=_int(g("DISK_MIN_FREE_GB")) or 10,
             upload_max_mb=_int(g("UPLOAD_MAX_MB")) or 500,
             turn_urls=[u.strip() for u in re.split(r"[,\s]+", g("TURN_URLS") or "") if u.strip()],

@@ -79,7 +79,7 @@ docker compose exec -T bot python -m lisanbot.doctor | grep -E "Storage Box|Disk
 cat <<DONE
 
 $(printf '\033[1;32m')✔ Tayyor!$(printf '\033[0m')
-  Yangi dars yozuvlari serverda turadi, 7 kundan keyin Storage Box'ga ko'chadi (RECORDINGS_LOCAL_DAYS).
+  Yangi dars yozuvlari serverda turadi, 3 kundan keyin Storage Box'ga ko'chadi (RECORDINGS_LOCAL_DAYS).
   Kunlik backup nusxasi ham Storage Box'ga yoziladi (oxirgi 60 ta).
   Holatni panelda ko'ring: Sozlamalar → Tizim holati.
 DONE
