@@ -410,6 +410,7 @@ matnlar o'quvchiga boradigan bot/ilova xabarlari.
 | `doctor`: «Telegram'ga ulanib bo'lmadi» | Token xato — `.env` dagi `BOT_TOKEN` ni tekshiring |
 | Xodim (menejer, moliya, sotuv…) havolani ochdi, lekin o'quvchi bo'lib kirdi | Havoladan oldin botga kontakt yuborgan — bot unga lid ochgan. Endi shaxsiy havolani **yana bir marta** ochsin: lid avtomatik yopiladi, u o'z roliga o'tadi. Akkaunt haqiqiy o'quvchiga (to'lovi/darsi bor) ulangan bo'lsa — bot buni aytadi va havolani bergan odamga xabar keladi: o'sha o'quvchini «Botdan uzish», keyin havolani qayta ochish |
 | O'quvchini o'chirdim, lekin ro'yxatda turibdi | Tuzatildi: o'chirilgan o'quvchi ro'yxatdan chiqadi, kelgusi darslari bekor bo'ladi, vazifa va eslatmalari to'xtaydi. Qaytarish: O'quvchilar → «⛔️ O'chirilganlar» → o'quvchi → «Qayta yoqish» (darslari qaytadi). O'quvchini Axmadali va Umida o'chiradi, xodimni — faqat Axmadali |
+| «Rollar bo'yicha kirish» da yo'qotilgan / botdan uzilgan o'quvchilar turibdi | «Yo'qotildi» va «Botdan uzish» — o'chirish emas. Endi yo'qotilgan va tugagan o'quvchilar u ro'yxatda chiqmaydi. Ortiqchalarini (masalan, xodimning takroriy nusxasi) butunlay olib tashlash: O'quvchilar → «Yo'qotilganlar» → o'quvchi → «Boshqa amallar» → «O'chirish» |
 | Panel ochilmaydi / HTTPS xatosi | DNS A-yozuv server IP ga qaramagan yoki 80/443 yopiq. `docker compose logs caddy` |
 | «Ilova» tugmasi yo'q | `DOMAIN` bo'sh yoki https ishlamayapti — `doctor` ni ishga tushiring |
 | Xodim «Ro'yxatdan o'tmagansiz» deydi | Havola eskirgan (14 kun) — `/reinvite <id>` |

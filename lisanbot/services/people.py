@@ -456,8 +456,14 @@ async def set_acting(session: AsyncSession, real: User, target: User | None) -> 
                 {"role": target.role} if target else None)
 
 
+def _not_gone():
+    """«Kimning ko'zi bilan» ro'yxatida yo'qotilgan va o'qishni tugatgan o'quvchilar ko'rinmaydi."""
+    return or_(User.role != Role.STUDENT, User.status.is_(None),
+               User.status.notin_((StudentStatus.LOST, StudentStatus.ENDED)))
+
+
 async def role_counts(session: AsyncSession) -> dict[str, int]:
-    rows = await session.execute(select(User.role, func.count(User.id)).where(User.is_active.is_(True))
+    rows = await session.execute(select(User.role, func.count(User.id)).where(User.is_active.is_(True), _not_gone())
                                  .group_by(User.role))
     counts = {r: int(n) for r, n in rows}
     return {r: counts.get(r, 0) for r in SWITCH_ROLES}
@@ -465,7 +471,7 @@ async def role_counts(session: AsyncSession) -> dict[str, int]:
 
 async def people_in_role(session: AsyncSession, role: str, q: str = "", limit: int = 50,
                          offset: int = 0) -> list[User]:
-    stmt = select(User).where(User.role == role, User.is_active.is_(True))
+    stmt = select(User).where(User.role == role, User.is_active.is_(True), _not_gone())
     if q.strip():
         like = f"%{q.strip()}%"
         stmt = stmt.where(or_(User.full_name.ilike(like), User.tg_username.ilike(like),

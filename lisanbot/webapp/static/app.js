@@ -762,7 +762,7 @@ function teacherActions(l, onHero = false) {
 }
 
 SCREENS.students = {
-  load: () => (S.me.user.role === "teacher" ? api("teacher/students") : api("students" + (S.filter.q ? "?q=" + encodeURIComponent(S.filter.q) : S.filter.st === "deleted" ? "?deleted=1" : ""))),
+  load: () => (S.me.user.role === "teacher" ? api("teacher/students") : api("students" + (S.filter.q ? "?q=" + encodeURIComponent(S.filter.q) : S.filter.st === "deleted" ? "?deleted=1" : S.filter.st === "lost" ? "?lost=1" : ""))),
   view(d) {
     if (S.me.user.role === "teacher") {
       return d.students.length ? `<div class="card"><div class="list">${d.students.map((s) => `
@@ -774,11 +774,12 @@ SCREENS.students = {
         : `<div class="card">${empty("users", "O'quvchi biriktirilmagan")}</div>`;
     }
     const f = S.filter.st || "all";
-    const del = f === "deleted";
+    const del = f === "deleted" || f === "lost";  // serverdan alohida ro'yxat
     const list = d.students.filter((s) => del || f === "all" || (f === "risk" && s.risk === "high") || (f === "debt" && s.overdue) || (f === "free" && !s.teacher));
-    const cnt = del ? { all: "", risk: "", debt: "", free: "", deleted: d.students.length }
-      : { all: d.students.length, risk: d.students.filter((s) => s.risk === "high").length, debt: d.students.filter((s) => s.overdue).length, free: d.students.filter((s) => !s.teacher).length, deleted: d.deleted || 0 };
-    const chipList = [["all", "Hammasi"], ["free", "O'qituvchisiz"], ["risk", "Xavf yuqori"], ["debt", "Qarzdor"], ...(d.deleted || del ? [["deleted", "⛔️ O'chirilganlar"]] : [])];
+    const cnt = del ? { all: "", risk: "", debt: "", free: "", deleted: f === "deleted" ? d.students.length : d.deleted || "", lost: f === "lost" ? d.students.length : d.lost || "" }
+      : { all: d.students.length, risk: d.students.filter((s) => s.risk === "high").length, debt: d.students.filter((s) => s.overdue).length, free: d.students.filter((s) => !s.teacher).length, deleted: d.deleted || 0, lost: d.lost || 0 };
+    const chipList = [["all", "Hammasi"], ["free", "O'qituvchisiz"], ["risk", "Xavf yuqori"], ["debt", "Qarzdor"],
+      ...(d.lost || f === "lost" ? [["lost", "Yo'qotilganlar"]] : []), ...(d.deleted || f === "deleted" ? [["deleted", "⛔️ O'chirilganlar"]] : [])];
     const teacherLine = (s) => (s.teacher ? `👩‍🏫 ${esc(s.teacher)}` : `<span style="color:var(--bad)">⚠️ o'qituvchi biriktirilmagan</span>`);
     const riskDot = { high: "var(--bad)", medium: "var(--gold)", low: "var(--ok)" };
     const stPill = (s) => s.active === false ? pill("bad", "⛔️ o'chirilgan") : pill(s.status === "active" ? "ok" : s.status === "suspended" ? "bad" : s.status === "frozen" ? "violet" : "grey", STATUS_UZ[s.status] || s.status);
@@ -803,7 +804,7 @@ SCREENS.students = {
           <div class="s">${esc(s.course || "")}${s.level ? " · " + esc(s.level) : ""}${s.balance !== null ? ` · ${s.balance} dars qoldi` : ""}${s.next_due ? " · to'lov " + esc(fmtDate(s.next_due, false)) : ""}</div>
           ${s.reasons.length ? `<div class="s" style="color:var(--bad)">${esc(s.reasons.join("; "))}</div>` : ""}
           ${s.phone ? `<div class="s"><a href="tel:${esc(s.phone)}">${esc(s.phone)}</a>${s.tg ? ` · @${esc(s.tg)}` : ""}</div>` : ""}</div></div>`).join("")}</div></div>`
-        : `<div class="card">${empty("users", del ? "O'chirilgan o'quvchi yo'q" : "Topilmadi")}</div>`}`;
+        : `<div class="card">${empty("users", f === "deleted" ? "O'chirilgan o'quvchi yo'q" : f === "lost" ? "Yo'qotilgan o'quvchi yo'q" : "Topilmadi")}</div>`}`;
   },
 };
 
@@ -2310,7 +2311,8 @@ const A = {
     const was = S.filter[el.dataset.k];
     S.filter[el.dataset.k] = el.dataset.v;
     haptic("select");
-    if (el.dataset.reload && (was === "deleted") !== (el.dataset.v === "deleted")) return load(S.tab);  // boshqa ro'yxat
+    const srv = (v) => v === "deleted" || v === "lost";  // bular — serverdan alohida ro'yxat
+    if (el.dataset.reload && was !== el.dataset.v && (srv(was) || srv(el.dataset.v))) return load(S.tab);
     render();
   },
   sel: (el) => { const v = el.dataset.v; S.sel[el.dataset.k] = /^\d+$/.test(v) ? +v : v; haptic("select"); render(); },

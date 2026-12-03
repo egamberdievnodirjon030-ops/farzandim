@@ -136,3 +136,24 @@ async def test_deleted_lead_disappears_from_sales_pipeline(client, ctx, team):  
     status, d = await call(client, SALES, "sales/leads")
     ids = {x["id"] for grp in d.values() if isinstance(grp, list) for x in grp if isinstance(x, dict) and "id" in x}
     assert lid not in ids
+
+
+async def test_lost_students_leave_act_as_list_and_can_be_cleaned_up(client, ctx, team):  # noqa: F811
+    async with ctx.sessionmaker() as s:
+        sales = await s.get(User, team["sales"])
+        junk, _ = await people.create_person(s, Role.STUDENT, "Durdona (takroriy)", sales, invite=False)
+        junk.status = StudentStatus.LOST
+        junk.lost_reason = "xodim ekan"
+        await s.commit()
+        jid = junk.id
+    status, d = await call(client, OWNER, "as/people?role=student")
+    assert jid not in {x["id"] for x in d["people"]}  # «Kimning ko'zi bilan» — yo'qotilgan ko'rinmaydi
+    status, d = await call(client, OWNER, "as/roles")
+    assert next(r for r in d["roles"] if r["role"] == "student")["count"] == 0
+    status, d = await call(client, OWNER, "students")
+    assert d["lost"] == 1 and jid not in {x["id"] for x in d["students"]}
+    status, d = await call(client, OWNER, "students?lost=1")
+    assert [x["id"] for x in d["students"]] == [jid]
+    status, _ = await call(client, OWNER, f"people/{jid}/deactivate", {})
+    status, d = await call(client, OWNER, "students")
+    assert d["lost"] == 0 and d["deleted"] == 1
