@@ -611,8 +611,18 @@ async def sales_leads(session, ctx, user, request, body):
     from ..services.ops import steps_done
 
     names = {u.id: u.full_name for u in await session.scalars(select(User).where(User.role == Role.SALES))}
+    from ..models import LeadRow, PhoneCall
+
+    users = list(await session.scalars(q.order_by(User.id.desc()).limit(100)))
+    ids = [u.id for u in users] or [0]
+    calls_n = dict((await session.execute(select(PhoneCall.student_id, func.count(PhoneCall.id))
+                                          .where(PhoneCall.student_id.in_(ids)).group_by(PhoneCall.student_id))).all())
+    camp: dict[int, str] = {}
+    for sid, c in await session.execute(select(LeadRow.student_id, LeadRow.campaign).where(
+            LeadRow.student_id.in_(ids), LeadRow.campaign.is_not(None)).order_by(LeadRow.id)):
+        camp[sid] = c
     out = []
-    for u in await session.scalars(q.order_by(User.id.desc()).limit(100)):
+    for u in users:
         trial = await session.scalar(select(Lesson).where(Lesson.student_id == u.id, Lesson.kind == "trial")
                                      .order_by(Lesson.id.desc()))
         deadline = pricing.first_payment_deadline(u.trial_finished_at, policy)
@@ -629,7 +639,8 @@ async def sales_leads(session, ctx, user, request, body):
                     "referred": bool(u.referred_by_id), "trial_id": trial.id if trial else None,
                     "steps_done": await steps_done(session, trial.id) if trial else 0,
                     "trial_room": bool(trial and _room_window(trial, utcnow())),
-                    "trial_zoom": trial.teacher.zoom_link if trial else None})
+                    "trial_zoom": trial.teacher.zoom_link if trial else None,
+                    "calls": int(calls_n.get(u.id) or 0), "campaign": camp.get(u.id)})
     return {"leads": out}
 
 
@@ -1388,6 +1399,9 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     from .mgmt_api import register as register_mgmt
 
     register_mgmt(add)
+    from .growth_api import register as register_growth
+
+    register_growth(add)
     own = (Role.OWNER, Role.FINANCE)  # Umida — faqat administrator o'rnida (people.ACT_ALLOWED)
     add("GET", "as/roles", act_roles, real_roles=own)
     add("GET", "as/people", act_people, real_roles=own)

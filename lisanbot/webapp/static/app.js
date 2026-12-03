@@ -29,9 +29,17 @@ function haptic(kind = "light") {
 }
 
 let toastTimer = null;
+// Bildirishnoma: matn boshidagi belgi (✅/⚠️/🗑...) ikonkaga aylanadi — interfeysda emoji yo'q
+const LEAD_EMOJI = /^[\s\u2600-\u27BF\u2B00-\u2BFF\u2190-\u21FF\u23E9-\u23FA\u{1F000}-\u{1FAFF}\uFE0F\u200D]+/u;
 function toast(msg) {
   const el = $("#toast");
-  el.textContent = msg;
+  const raw = String(msg ?? "");
+  const lead = (raw.match(LEAD_EMOJI) || [""])[0];
+  const text = raw.slice(lead.length).trim() || "Bajarildi";
+  const bad = /[⚠⛔❌]/.test(lead) || /^(Xato|Rad)/.test(text);
+  el.className = bad ? "bad" : "ok";
+  el.innerHTML = `${icon(bad ? "alert" : "check", 16)}<span></span>`;
+  el.querySelector("span").textContent = text;
   el.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
@@ -110,6 +118,13 @@ const ICONS = {
   wallet: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H18v3"/><rect x="3" y="7.5" width="18" height="12.5" rx="2.5"/><circle cx="16.5" cy="13.75" r="1.3" fill="currentColor"/>',
   tasks: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="m3.5 6 1.3 1.3L7.2 5M3.5 12l1.3 1.3 2.4-2.3M3.5 18l1.3 1.3 2.4-2.3"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  callIn: '<path d="M17 7 7 17M7 9v8h8"/>',
+  callOut: '<path d="M7 17 17 7M9 7h8v8"/>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>',
+  ext: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"/>',
+  dots: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  sync: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/>',
   chart: '<path d="M4 20V11M10 20V5M16 20v-7M2 20h20"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2 .6 3.3 2.3 3.8 5.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -361,21 +376,30 @@ function tabsFor(role) {
 }
 
 // Kompyuterda chap menyu — rolning hamma bo'limlari (telefonda ular «Yana» ichida)
+// Kompyuterda chap menyu guruhlarga bo'lingan: g — guruh nomi (birinchi bo'limda yoziladi)
 function navFor(role) {
-  const tb = (id, ic, label) => ({ id, ic, label });
-  const people = tb("people", "user", "Xodimlar"), settings = tb("settings", "cog", "Sozlamalar"), report = tb("report", "file", "Hisobot");
+  let g = "";
+  const grp = (name) => { g = name; return null; };
+  const tb = (id, ic, label) => ({ id, ic, label, g });
+  const list = (...xs) => xs.filter(Boolean);
   switch (role) {
-    case "owner": return [tb("dash", "chart", "Moliya"), tb("overview", "home", "Nazorat"), tb("payments", "inbox", "To'lovlar"), tb("payroll", "coin", "Oyliklar"),
-      tb("students", "users", "O'quvchilar"), tb("leads", "bolt", "Lidlar"), tb("today", "calendar", "Darslar"), tb("verify", "shield", "Tekshiruv"), tb("study", "pen", "Mashq va materiallar"),
-      tb("tasks", "tasks", "Vazifalar"), tb("ops", "grid", "Ish jarayonlari"), tb("analytics", "chart", "LTV va reklama"), tb("complaints", "alert", "Shikoyatlar"),
-      tb("convos", "msg", "Yozishmalar"), tb("texts", "pen", "Xabar matnlari"), people, report, settings];
-    case "finance": return [tb("dash", "chart", "Moliya"), tb("payroll", "coin", "Oyliklar"), tb("payments", "inbox", "To'lovlar"), tb("overview", "home", "Nazorat"),
-      tb("students", "users", "O'quvchilar"), tb("leads", "bolt", "Lidlar"), tb("tasks", "tasks", "Vazifalar"), tb("ops", "grid", "Ish jarayonlari"),
-      tb("analytics", "chart", "LTV va reklama"), tb("complaints", "alert", "Shikoyatlar"), tb("convos", "msg", "Yozishmalar"), tb("texts", "pen", "Xabar matnlari"), people, report, settings];
-    case "admin": return [tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), tb("today", "calendar", "Darslar"), tb("verify", "shield", "Tekshiruv"),
-      tb("students", "users", "O'quvchilar"), tb("leads", "bolt", "Lidlar"), tb("study", "pen", "Mashq va materiallar"), tb("ops", "grid", "Ish jarayonlari"), tb("payments", "inbox", "To'lovlar"), tb("wallet", "wallet", "Kassa"), people, settings];
-    case "sales": return [tb("leads", "bolt", "Lidlar"), tb("payments", "inbox", "To'lovlar"), tb("students", "users", "O'quvchilar"), tb("tasks", "tasks", "Vazifalar"), tb("wallet", "wallet", "Kassa")];
-    case "developer": return [tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), tb("students", "users", "O'quvchilar"), people, report, settings];
+    case "owner": return list(grp("Umumiy"), tb("dash", "chart", "Moliya"), tb("overview", "home", "Nazorat"), tb("tasks", "tasks", "Vazifalar"),
+      grp("Sotuv"), tb("leads", "bolt", "Lidlar"), tb("marketing", "trend", "Marketing"), tb("payments", "inbox", "To'lovlar"), tb("analytics", "chart", "LTV va reklama"),
+      grp("Ta'lim"), tb("students", "users", "O'quvchilar"), tb("today", "calendar", "Darslar"), tb("verify", "shield", "Tekshiruv"), tb("study", "pen", "Mashq va materiallar"),
+      grp("Jamoa"), tb("payroll", "coin", "Oyliklar"), tb("ops", "grid", "Ish jarayonlari"), tb("complaints", "alert", "Shikoyatlar"), tb("convos", "msg", "Yozishmalar"),
+      grp("Tizim"), tb("texts", "file", "Xabar matnlari"), tb("people", "user", "Xodimlar"), tb("report", "file", "Hisobot"), tb("settings", "cog", "Sozlamalar"));
+    case "finance": return list(grp("Umumiy"), tb("dash", "chart", "Moliya"), tb("overview", "home", "Nazorat"), tb("tasks", "tasks", "Vazifalar"),
+      grp("Sotuv"), tb("leads", "bolt", "Lidlar"), tb("marketing", "trend", "Marketing"), tb("payments", "inbox", "To'lovlar"), tb("analytics", "chart", "LTV va reklama"),
+      grp("Ta'lim"), tb("students", "users", "O'quvchilar"),
+      grp("Jamoa"), tb("payroll", "coin", "Oyliklar"), tb("ops", "grid", "Ish jarayonlari"), tb("complaints", "alert", "Shikoyatlar"), tb("convos", "msg", "Yozishmalar"),
+      grp("Tizim"), tb("texts", "file", "Xabar matnlari"), tb("people", "user", "Xodimlar"), tb("report", "file", "Hisobot"), tb("settings", "cog", "Sozlamalar"));
+    case "admin": return list(grp("Umumiy"), tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"),
+      grp("Ta'lim"), tb("today", "calendar", "Darslar"), tb("verify", "shield", "Tekshiruv"), tb("students", "users", "O'quvchilar"), tb("study", "pen", "Mashq va materiallar"),
+      grp("Ish"), tb("leads", "bolt", "Lidlar"), tb("ops", "grid", "Ish jarayonlari"), tb("payments", "inbox", "To'lovlar"), tb("wallet", "wallet", "Kassa"),
+      grp("Tizim"), tb("people", "user", "Xodimlar"), tb("settings", "cog", "Sozlamalar"));
+    case "sales": return list(tb("leads", "bolt", "Lidlar"), tb("payments", "inbox", "To'lovlar"), tb("students", "users", "O'quvchilar"), tb("tasks", "tasks", "Vazifalar"), tb("wallet", "wallet", "Kassa"));
+    case "developer": return list(grp("Umumiy"), tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), tb("students", "users", "O'quvchilar"),
+      grp("Tizim"), tb("marketing", "trend", "Marketing"), tb("people", "user", "Xodimlar"), tb("report", "file", "Hisobot"), tb("settings", "cog", "Sozlamalar"));
     default: return tabsFor(role);
   }
 }
@@ -411,7 +435,7 @@ function topbar(subtitle) {
   }
   return `<header class="topbar">
     <div class="avatar">${esc(initials(u.name))}</div>
-    <div class="who"><div class="hello">${esc(subtitle || t("hello") + " 👋")}</div><div class="name">${esc(u.name)}</div></div>
+    <div class="who"><div class="hello">${esc(subtitle || t("hello"))}</div><div class="name">${esc(u.name)}</div></div>
     ${u.role !== "student" ? `<span class="role-chip">${esc(ROLE_NAMES[u.role] || u.role)}</span>` : ""}
     ${S.me.can_switch ? `<button class="icon-btn" data-act="act-open" aria-label="Rollar bo'yicha kirish" title="Rollar bo'yicha kirish">${icon("eye", 20)}</button>` : ""}
     <button class="icon-btn" data-act="refresh" aria-label="Yangilash">${icon("refresh", 20)}</button>
@@ -430,10 +454,10 @@ function sidebar() {
   const u = S.me.user, badges = S.badges || {};
   return `<aside class="sidebar">
     <div class="side-brand"><div class="boot-mark sm">L</div><div><b>Lisan Academy</b><div class="tiny">Boshqaruv paneli</div></div></div>
-    <nav class="side-nav" aria-label="Menyu">${navNow().map((x) => `<button data-act="tab" data-tab="${x.id}" ${S.tab === x.id ? 'aria-current="page"' : ""}>
-      ${icon(x.ic, 20)}<span>${esc(x.label)}</span>${badges[x.id] ? `<i class="badge">${badges[x.id]}</i>` : ""}</button>`).join("")}</nav>
-    ${S.me.can_switch ? `<button class="side-act" data-act="act-open">${icon("eye", 20)}<span>${actLabel()}</span></button>` : ""}
-    ${localPanel() ? `<button class="side-act" data-act="local-open" title="Bot ishlayotgan kompyuterda: internet almashsa ham panel uzilmaydi">${icon("home", 20)}<span>Shu kompyuterda ochish</span></button>` : ""}
+    <nav class="side-nav" aria-label="Menyu">${navNow().map((x, i, all) => `${x.g && x.g !== all[i - 1]?.g ? `<div class="side-group">${esc(x.g)}</div>` : ""}<button data-act="tab" data-tab="${x.id}" ${S.tab === x.id ? 'aria-current="page"' : ""}>
+      ${icon(x.ic, 18)}<span>${esc(x.label)}</span>${badges[x.id] ? `<i class="badge">${badges[x.id]}</i>` : ""}</button>`).join("")}</nav>
+    ${S.me.can_switch ? `<button class="side-act" data-act="act-open">${icon("eye", 18)}<span>${actLabel()}</span></button>` : ""}
+    ${localPanel() ? `<button class="side-act" data-act="local-open" title="Bot ishlayotgan kompyuterda: internet almashsa ham panel uzilmaydi">${icon("home", 18)}<span>Shu kompyuterda ochish</span></button>` : ""}
     <div class="side-user"><div class="avatar">${esc(initials(u.name))}</div><div class="grow"><b>${esc(u.name)}</b><div class="tiny">${esc(ROLE_NAMES[u.role] || u.role)}</div></div>
       ${PANEL ? `<button class="icon-btn" data-act="logout" title="Chiqish" aria-label="Chiqish">${icon("logout", 18)}</button>` : ""}</div>
   </aside>`;
@@ -832,7 +856,7 @@ SCREENS.more = {
   load: async () => ({}),
   view() {
     const items = moreItems();
-    return `<div class="more-grid">${items.map((x) => `<button class="more-tile" data-act="tab" data-tab="${x.id}"><span class="ic">${icon(x.ic, 22)}</span><b>${esc(x.label)}</b></button>`).join("")}</div>
+    return `<div class="more-grid">${items.map((x, i) => `${x.g && x.g !== items[i - 1]?.g ? `<div class="more-h">${esc(x.g)}</div>` : ""}<button class="more-tile" data-act="tab" data-tab="${x.id}"><span class="ic">${icon(x.ic, 18)}</span><span>${esc(x.label)}</span></button>`).join("")}</div>
       ${S.me.can_switch ? `<button class="btn plain block" data-act="act-open">${icon("eye", 18)} ${actLabel()}</button>` : ""}`;
   },
 };
@@ -1738,7 +1762,7 @@ SCREENS.leads = {
     const chips = `<div class="chips">${[["all", "Hammasi"], ["new", "Yangi"], ["lead", "Lid"], ["trial_scheduled", "Sinov"], ["trial_done", "Qaror"], ["agreed", "Rozi"]].map(([k, n]) =>
       `<button class="chip" data-act="filter" data-k="lead" data-v="${k}" aria-pressed="${f === k}">${n}<span class="n">${cnt(k)}</span></button>`).join("")}</div>`;
     return `${S.wide ? "" : chips}
-      <div class="banner brand"><span>${icon("shield", 18)}</span><div class="grow tiny">Lid botga havola yoki kontakt orqali kiradi va sinov darsiga <b>ilovaning o'zidan video</b> orqali qo'shiladi. To'liq bo'limlar (jadval, to'lov, materiallar, mashqlar) sinovdan keyin, <b>rozi</b> bo'lgach ochiladi.</div></div>
+      <div class="tiny">Sinov darsi ilovaning o'zida video orqali o'tadi. Jadval, to'lov va materiallar sinovdan keyin, o'quvchi rozi bo'lgach ochiladi.</div>
       ${S.wide ? `<div class="kanban">${LEAD_LANES.map(([k, n]) => `
         <section class="lane"><div class="lane-h"><b>${n}</b><span class="n">${cnt(k)}</span></div>
         ${d.leads.filter((x) => x.status === k).map(leadCard).join("") || `<div class="tiny" style="padding:12px">Bo'sh</div>`}</section>`).join("")}</div>`
@@ -1746,31 +1770,48 @@ SCREENS.leads = {
   },
 };
 
+// Lid kartasi: kim, qayerdan, keyingi qadam. Asosiy amal — bitta ko'k tugma; kam ishlatiladiganlari «Yana» ichida
+function leadNext(x) {
+  if (!x.claimed) return ["lead-claim", "bolt", "Olish"];
+  if (x.trial_room) return ["room-join", "video", "Sinov xonasi", x.trial_id];
+  if (x.status === "lead" && !x.attempts) return ["lead-call", "phone", "Aloqa natijasi"];
+  if (x.status === "lead") return ["lead-trial", "calendar", "Sinov belgilash"];
+  if (x.status === "agreed" && x.can_invite) return ["lead-invite", "share", "Botga havola"];
+  if (x.status === "agreed") return ["lead-enroll", "card", "To'lovga"];
+  return ["lead-call", "phone", "Aloqa natijasi"];
+}
 function leadCard(x) {
   const hot = x.status === "trial_done" && x.discount_deadline && new Date(x.discount_deadline).getTime() > Date.now();
-  return `<article class="card">
-    <div class="between"><div class="row" style="gap:10px"><div class="avatar" style="width:40px;height:40px;border-radius:12px;font-size:.85rem">${esc(initials(x.name))}</div>
-      <div><b>${esc(x.name)}</b> <span class="tiny">#${x.id}</span><div class="tiny">${esc([x.course, x.state].filter(Boolean).join(" · "))}</div></div></div>
-      ${pill(LEAD_ST[x.status]?.[1] || "grey", LEAD_ST[x.status]?.[0] || x.status)}</div>
-    ${hot ? `<div class="banner"><span style="color:var(--gold)">${icon("bolt", 20)}</span><div class="grow">10% chegirma tugashiga <b class="num" data-until="${x.discount_deadline}">--:--</b></div></div>` : ""}
-    <div class="tiny">${x.trial_at ? `Sinov: ${esc(fmtDate(x.trial_at, false))} ${fmtTime(x.trial_at)} · ${esc(x.trial_teacher || "")}` : "Sinov belgilanmagan"} · ${x.in_bot ? "✅ botda" : "🔗 botga havola yuboring"}</div>
-    <div class="row wrap" style="gap:6px">${x.level ? pill("brand", x.level) : ""}${x.source ? pill("grey", x.source) : ""}${x.referred ? pill("ok", "tavsiya") : ""}
-      ${!x.claimed ? pill("bad", "olinmagan") : x.sales ? pill("grey", x.sales) : ""}
-      ${x.attempts ? pill(x.reached_at ? "ok" : "gold", `${x.attempts} urinish`) : x.claimed ? pill("bad", "aloqa yo'q") : ""}
-      ${x.followup_at ? pill("gold", "qayta: " + fmtDate(x.followup_at, false)) : ""}
-      ${x.trial_id && x.steps_done ? `<button class="pill brand" style="border:0" data-act="steps-open" data-id="${x.trial_id}">${x.steps_done}/8 qadam</button>` : ""}</div>
-    ${x.phone ? `<div class="tiny"><a href="tel:${esc(x.phone)}">${esc(x.phone)}</a></div>` : ""}
-    ${x.status === "trial_done" ? `<div class="btns"><button class="btn ok sm" data-act="trial-out" data-id="${x.id}" data-v="1">${icon("check", 16)} Rozi</button><button class="btn bad sm" data-act="trial-out" data-id="${x.id}" data-v="0">Rozi emas</button></div>` : ""}
-    <div class="btns">
-      ${!x.claimed ? `<button class="btn primary sm" data-act="lead-claim" data-id="${x.id}">${icon("bolt", 16)} Olish</button>` : ""}
-      <button class="btn ${x.claimed && !x.attempts ? "primary" : "soft"} sm" data-act="lead-call" data-id="${x.id}">${icon("phone", 16)} Aloqa natijasi</button>
-      ${S.leadMeta?.can_manage ? `<button class="btn plain sm" data-act="lead-transfer" data-id="${x.id}">${icon("swap", 16)} Topshirish</button>
-        ${x.status !== "lead" ? `<button class="btn plain sm" data-act="lead-back" data-id="${x.id}">${icon("refresh", 16)} Orqaga</button>` : ""}` : ""}
-      ${x.can_invite ? `<button class="btn ${x.status === "agreed" ? "primary" : "plain"} sm" data-act="lead-invite" data-id="${x.id}">${icon("share", 16)} Botga havola</button>` : ""}
-      ${["lead", "trial_scheduled"].includes(x.status) ? `<button class="btn soft sm" data-act="lead-trial" data-id="${x.id}">${icon("calendar", 16)} Sinov</button>` : ""}
-      ${["trial_done", "agreed"].includes(x.status) ? `<button class="btn ${x.status === "agreed" ? "soft" : "plain"} sm" data-act="lead-enroll" data-id="${x.id}">${icon("card", 16)} To'lovga</button>` : ""}
-      ${x.trial_room ? `<button class="btn primary sm" data-act="room-join" data-id="${x.trial_id}">${icon("video", 16)} Sinov xonasi</button>` : ""}
-      <button class="btn plain sm" data-act="st-open" data-id="${x.id}">${icon("users", 16)} O'qituvchi</button>
+  const st = LEAD_ST[x.status] || [x.status, "grey"];
+  const f = (ic, html, cls = "") => `<span class="${cls}">${icon(ic, 14)}${html}</span>`;
+  const facts = [
+    x.phone ? f("phone", `<a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>`) : "",
+    !x.claimed ? f("alert", "Olinmagan", "bad") : x.sales ? f("user", esc(x.sales)) : "",
+    x.attempts ? f("callOut", `${x.attempts} urinish${x.reached_at ? " · gaplashildi" : ""}`, x.reached_at ? "ok" : "warn") : x.claimed ? f("callOut", "Aloqa yo'q", "bad") : "",
+    x.calls ? f("phone", `${x.calls} qo'ng'iroq`) : "",
+    x.trial_at ? f("calendar", `Sinov ${esc(fmtDate(x.trial_at, false))}, ${fmtTime(x.trial_at)}${x.trial_teacher ? " · " + esc(x.trial_teacher) : ""}`) : "",
+    x.followup_at ? f("clock", "Qayta: " + esc(fmtDate(x.followup_at, false)), "warn") : "",
+    x.trial_id && x.steps_done ? `<span><button class="pill line" style="cursor:pointer" data-act="steps-open" data-id="${x.trial_id}">${x.steps_done}/8 qadam</button></span>` : "",
+  ].filter(Boolean);
+  const sub = [x.course, x.state, x.level, x.source, x.campaign, x.referred ? "tavsiya" : ""].filter(Boolean).join(" · ");
+  const [act, ic, label, aid] = leadNext(x);
+  const sec = [];
+  if (act !== "lead-call" && x.claimed) sec.push(["lead-call", "phone", "Aloqa"]);
+  if (["lead", "trial_scheduled"].includes(x.status) && act !== "lead-trial") sec.push(["lead-trial", "calendar", "Sinov"]);
+  if (["trial_done", "agreed"].includes(x.status) && act !== "lead-enroll") sec.push(["lead-enroll", "card", "To'lovga"]);
+  if (x.can_invite && act !== "lead-invite" && x.status !== "lead") sec.push(["lead-invite", "share", "Botga havola"]);
+  return `<article class="card lead">
+    <div class="lead-h"><div class="avatar xs">${esc(initials(x.name))}</div>
+      <div class="grow"><div class="lead-name">${esc(x.name)} <span class="tiny">#${x.id}</span></div>${sub ? `<div class="lead-sub">${esc(sub)}</div>` : ""}</div>
+      ${pill(st[1], st[0])}</div>
+    ${hot ? `<div class="timer">${icon("clock", 15)}<span class="grow">10% chegirma tugashiga</span><b data-until="${x.discount_deadline}">--:--</b></div>` : ""}
+    ${facts.length ? `<div class="facts">${facts.join("")}</div>` : ""}
+    ${x.status === "trial_done" ? `<div class="btns"><button class="btn ok sm" data-act="trial-out" data-id="${x.id}" data-v="1">${icon("check", 15)} Rozi bo'ldi</button><button class="btn bad sm" data-act="trial-out" data-id="${x.id}" data-v="0">Rozi emas</button></div>` : ""}
+    <div class="lead-acts">
+      <button class="btn primary sm" data-act="${act}" data-id="${aid ?? x.id}">${icon(ic, 15)} ${label}</button>
+      ${sec.map(([a, i2, l]) => `<button class="btn soft sm" data-act="${a}" data-id="${x.id}">${icon(i2, 15)} ${l}</button>`).join("")}
+      <span class="spacer"></span>
+      <button class="btn ghost sm" data-act="lead-more" data-id="${x.id}" aria-label="Boshqa amallar" title="Boshqa amallar">${icon("dots", 16)}</button>
     </div>
   </article>`;
 }
@@ -2717,10 +2758,24 @@ const A = {
 
   // ---- sotuv voronkasi: olish, aloqa natijasi, topshirish, orqaga qaytarish
   "lead-claim": async (el) => { if (await run(() => api(`students/${el.dataset.id}/claim`, { method: "POST" }), "✅ Lid sizda")) load("leads", true); },
+  "lead-more": (el) => {
+    const x = (S.data.leads?.leads || []).find((l) => l.id === +el.dataset.id);
+    if (!x) return;
+    const row = (act, ic, title, sub, id = x.id) => `<button class="method" data-act="${act}" data-id="${id}"><span class="ic grey" style="width:32px;height:32px;border-radius:8px;display:grid;place-items:center">${icon(ic, 16)}</span><div class="grow"><b>${title}</b><div class="tiny">${sub}</div></div>${icon("chevR", 16)}</button>`;
+    openSheet(`<h3>${esc(x.name)}</h3><div class="act-list" style="margin-top:0">
+      ${row("lead-call", "phone", "Aloqa natijasi va tarix", "Qo'ng'iroqlar, anketa javoblari, izohlar")}
+      ${["lead", "trial_scheduled"].includes(x.status) ? row("lead-trial", "calendar", "Sinov darsi", "O'qituvchi va vaqtni tanlash") : ""}
+      ${x.can_invite ? row("lead-invite", "share", "Botga havola", "O'quvchiga yuboriladigan shaxsiy havola") : ""}
+      ${row("st-open", "users", "O'qituvchi va jadval", "Biriktirish, freeze, o'quvchi kartasi")}
+      ${S.leadMeta?.can_manage ? row("lead-transfer", "swap", "Boshqa menejerga topshirish", "Sabab majburiy") : ""}
+      ${S.leadMeta?.can_manage && x.status !== "lead" ? row("lead-back", "refresh", "Bosqichni orqaga qaytarish", "Sabab majburiy") : ""}
+    </div>`);
+  },
   "lead-call": async (el) => {
     const lead = (S.data.leads?.leads || []).find((x) => x.id === +el.dataset.id);
     if (!lead) return;
-    const hist = await api(`students/${lead.id}/attempts`).catch(() => ({ attempts: [] }));
+    const [hist, con] = await Promise.all([api(`students/${lead.id}/attempts`).catch(() => ({ attempts: [] })),
+      api(`students/${lead.id}/contact`).catch(() => ({ calls: [], origin: [] }))]);
     const oc = S.leadMeta?.outcomes || { reached: "Gaplashildi", no_answer: "Bog'lanib bo'lmadi", later: "Keyinroq o'qiydi", refused: "Rad etdi" };
     S.sel.outcome = "reached";
     const tomorrow = new Date(Date.now() + 864e5);
@@ -2731,7 +2786,9 @@ const A = {
       <div class="field"><label for="oc-note" id="oc-note-l">Izoh</label><textarea class="input" id="oc-note" rows="2" placeholder="Nima gaplashildi, e'tirozlar…"></textarea></div>
       <div class="tiny" id="oc-hint">Gaplashilgach 1 soat ichida sinov o'qituvchisini belgilang.</div>
       <button class="btn primary block" data-act="sheet-submit">${icon("check", 18)} Saqlash</button>
-      ${hist.attempts.length ? `<div class="card flat"><b>Tarix</b><div class="list">${hist.attempts.map((a) => `<div class="item"><div class="grow"><div class="t">${esc(a.label)}</div><div class="s">${esc(fmtDate(a.at, false))} ${fmtTime(a.at)} · ${esc(a.by)}${a.note ? " · " + esc(a.note) : ""}</div></div></div>`).join("")}</div></div>` : ""}`);
+      ${hist.attempts.length ? `<div class="card flat"><b>Aloqa tarixi</b><div class="list">${hist.attempts.map((a) => `<div class="item"><div class="grow"><div class="t">${esc(a.label)}</div><div class="s">${esc(fmtDate(a.at, false))} ${fmtTime(a.at)} · ${esc(a.by)}${a.note ? " · " + esc(a.note) : ""}</div></div></div>`).join("")}</div></div>` : ""}
+      ${con.calls.length ? `<div class="card flat"><div class="between"><b>Qo'ng'iroqlar</b><span class="tiny">Quo</span></div>${callsHtml(con.calls)}</div>` : ""}
+      ${originHtml(con.origin)}`);
     S.sheetSubmit = async () => {
       const o = S.sel.outcome, note = $("#oc-note").value.trim();
       if (o === "refused" && !note) return toast("Rad etish sababini yozing");

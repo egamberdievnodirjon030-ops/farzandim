@@ -118,6 +118,10 @@ class Config:
     stripe_webhook_secret: str | None = None
     zoom_webhook_secret: str | None = None
     anthropic_api_key: str | None = None
+    # Quo (sobiq OpenPhone) — IP telefoniya: qo'ng'iroqlar lid kartasiga va sotuv statistikasiga tushadi
+    quo_api_key: str | None = None  # Quo → Settings → API → API key (qo'ng'iroq tafsilotlari, xulosa, matn)
+    quo_webhook_secret: str | None = None  # Quo → Settings → Webhooks → webhook → «Signing secret»
+    quo_api_url: str = "https://api.openphone.com"
     anthropic_model: str = "claude-opus-5-5"
     healthcheck_url: str | None = None  # healthchecks.io "dead man's switch"
     # Kompyuterda https: auto — PUBLIC_BASE_URL https bo'lmasa cloudflared tunnel o'zi ochiladi; off — o'chiq
@@ -164,6 +168,10 @@ class Config:
         return bool(self.zoom_webhook_secret)
 
     @property
+    def quo_enabled(self) -> bool:
+        return bool(self.quo_webhook_secret or self.quo_api_key)
+
+    @property
     def ai_enabled(self) -> bool:
         return bool(self.anthropic_api_key)
 
@@ -202,6 +210,9 @@ class Config:
             stripe_webhook_secret=g("STRIPE_WEBHOOK_SECRET"),
             zoom_webhook_secret=g("ZOOM_WEBHOOK_SECRET"),
             anthropic_api_key=g("ANTHROPIC_API_KEY"),
+            quo_api_key=g("QUO_API_KEY", "OPENPHONE_API_KEY"),
+            quo_webhook_secret=g("QUO_WEBHOOK_SECRET", "OPENPHONE_WEBHOOK_SECRET"),
+            quo_api_url=(g("QUO_API_URL", default="https://api.openphone.com") or "").rstrip("/"),
             anthropic_model=g("ANTHROPIC_MODEL", default="claude-opus-5-5"),
             healthcheck_url=g("HEALTHCHECK_URL"),
             tunnel=(g("TUNNEL", default="auto") or "auto").lower(),

@@ -647,3 +647,67 @@ class RoomChat(Base):
     file: Mapped[dict | None] = mapped_column(JSON)
     masked: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class PhoneCall(Base):
+    """Quo (sobiq OpenPhone) qo'ng'iroqlari — webhook orqali keladi, raqam bo'yicha lid/o'quvchiga bog'lanadi."""
+    __tablename__ = "phone_calls"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    quo_id: Mapped[str] = mapped_column(String(64), unique=True)  # Quo dagi qo'ng'iroq ID si (AC...)
+    direction: Mapped[str] = mapped_column(String(10), default="outgoing")  # incoming | outgoing
+    status: Mapped[str] = mapped_column(String(20), default="completed")  # completed | missed | no-answer | ...
+    our_number: Mapped[str | None] = mapped_column(String(40))
+    client_number: Mapped[str | None] = mapped_column(String(40), index=True)
+    student_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    staff_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)  # Quo foydalanuvchisiga mos xodim
+    quo_user_id: Mapped[str | None] = mapped_column(String(64))
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    duration_s: Mapped[int] = mapped_column(Integer, default=0)
+    recording_url: Mapped[str | None] = mapped_column(String(1000))
+    summary: Mapped[str | None] = mapped_column(Text)
+    transcript: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class LeadFeed(Base):
+    """Lidlar jadvali havolasi (targetolog bergan Google Sheets yoki CSV) — vaqti-vaqti bilan o'qiladi."""
+    __tablename__ = "lead_feeds"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(120))
+    url: Mapped[str] = mapped_column(String(1000))
+    source: Mapped[str] = mapped_column(String(40), default="Instagram")  # lidning manbasi (User.source)
+    mapping: Mapped[dict | None] = mapped_column(JSON)  # qo'lda tanlangan ustunlar: {"phone": "Telefon", ...}
+    columns: Mapped[list | None] = mapped_column(JSON)  # jadvaldagi ustun nomlari (oxirgi o'qishda)
+    import_existing: Mapped[bool] = mapped_column(Boolean, default=False)  # birinchi o'qishda eski qatorlar ham lid
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    rows_total: Mapped[int] = mapped_column(Integer, default=0)
+    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_ok_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_error: Mapped[str | None] = mapped_column(String(300))
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class LeadRow(Base):
+    """Jadvaldagi bitta anketa (qator). Statistika shu yerdan: kampaniya, reklama, forma, sana."""
+    __tablename__ = "lead_rows"
+    __table_args__ = (UniqueConstraint("feed_id", "key", name="uq_lead_row"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    feed_id: Mapped[int] = mapped_column(ForeignKey("lead_feeds.id"), index=True)
+    key: Mapped[str] = mapped_column(String(64))
+    # new — yangi lid yaratildi | duplicate — bu raqam bazada bor | history — ulashdan oldingi eski qator
+    # no_phone — telefon yo'q (lid yaratilmadi)
+    state: Mapped[str] = mapped_column(String(12), default="new")
+    name: Mapped[str | None] = mapped_column(String(200))
+    phone: Mapped[str | None] = mapped_column(String(40))
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    campaign: Mapped[str | None] = mapped_column(String(200))
+    adset: Mapped[str | None] = mapped_column(String(200))
+    ad: Mapped[str | None] = mapped_column(String(200))
+    form: Mapped[str | None] = mapped_column(String(200))
+    platform: Mapped[str | None] = mapped_column(String(20))
+    answers: Mapped[dict | None] = mapped_column(JSON)  # anketadagi boshqa savollar va javoblar
+    student_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

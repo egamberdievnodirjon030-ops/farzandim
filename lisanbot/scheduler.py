@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .domain.timeutil import local, month_key, utcnow, work_date
 from .bot import keyboards
 from .models import JobRun, Outbox, Role, User
-from .services import integrations, lessons, payments, reports, storage, student_ops
+from .services import integrations, leadfeed, lessons, payments, reports, storage, student_ops
 from .services.core import Ctx, enqueue, get_policy, notify_developers, notify_roles
 from .services.tasks import check_breaches
 
@@ -49,6 +49,7 @@ class Scheduler:
         self.tick_seconds = tick_seconds
         self.outbox_seconds = outbox_seconds
         self.storage_seconds = 600
+        self.feeds_seconds = 300  # lidlar jadvali (Google Sheets) har 5 daqiqada o'qiladi
         self._last_slow: datetime | None = None
         self._stop = asyncio.Event()
 
@@ -196,7 +197,17 @@ class Scheduler:
                 except asyncio.TimeoutError:
                     pass
 
-        tasks = [asyncio.create_task(outbox_loop()), asyncio.create_task(storage_loop())]
+        async def feeds_loop():
+            # lidlar jadvali: tashqi saytdan yuklab olish sekin bo'lishi mumkin — alohida, eslatmalarni to'smaydi
+            while not self._stop.is_set():
+                await self._run("lead_feeds", leadfeed.sync_all, utcnow())
+                try:
+                    await asyncio.wait_for(self._stop.wait(), timeout=self.feeds_seconds)
+                except asyncio.TimeoutError:
+                    pass
+
+        tasks = [asyncio.create_task(outbox_loop()), asyncio.create_task(storage_loop()),
+                 asyncio.create_task(feeds_loop())]
         try:
             while not self._stop.is_set():
                 await self.tick()

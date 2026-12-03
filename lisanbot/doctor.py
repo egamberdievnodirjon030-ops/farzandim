@@ -146,10 +146,17 @@ async def run() -> int:
     for name, on, hint in [
         ("Stripe (karta to'lovi)", cfg.stripe_enabled, "STRIPE_SECRET_KEY va STRIPE_WEBHOOK_SECRET"),
         ("Zoom (yozuv va kechikish)", cfg.zoom_enabled, "ZOOM_WEBHOOK_SECRET"),
+        ("Quo (IP telefoniya: qo'ng'iroqlar)", bool(cfg.quo_webhook_secret), "QUO_WEBHOOK_SECRET (va QUO_API_KEY)"),
         ("Claude (sinov darsi tahlili)", cfg.ai_enabled, "ANTHROPIC_API_KEY"),
         ("Tashqi monitoring", bool(cfg.healthcheck_url), "HEALTHCHECK_URL (healthchecks.io)"),
     ]:
         r.line(OK if on else WARN, f"{name}: {ON_TXT if on else OFF_TXT}", "" if on else f"Yoqish uchun: {hint}")
+
+    if cfg.quo_webhook_secret and not cfg.quo_api_key:
+        r.line(WARN, "Quo: QUO_API_KEY yo'q — qo'ng'iroqlar yoziladi, lekin xodimlar ro'yxati va qisqa xabarlar tafsiloti olinmaydi")
+    if cfg.quo_api_key and not cfg.quo_webhook_secret:
+        r.line(WARN, "Quo: QUO_WEBHOOK_SECRET yo'q — qo'ng'iroqlar botga kelmaydi",
+               "Quo → Settings → Webhooks → https://<domen>/webhooks/quo → «Signing secret» ni .env ga yozing")
 
     print("\n" + ("❌ Muammolar bor — yuqoridagi ❌ qatorlarni tuzating." if r.failed else "✅ Asosiy tekshiruvlar o'tdi."),
           flush=True)
