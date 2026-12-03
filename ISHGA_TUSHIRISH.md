@@ -78,6 +78,15 @@ Shundan so'ng telefonda bot chatining pastidagi **«Ilova»** tugmasi ishlaydi.
   kompyuter (yoki provayder) bu nomlarni bermayapti. Bot endi buni o'zi aylanib o'tadi: nomni DNS-over-HTTPS
   (1.1.1.1 / 8.8.8.8) orqali topadi va `🧭 ... to'g'ridan-to'g'ri IP bilan ulanadi` deb yozadi. Bu ham yordam
   bermasa — DNS ni qo'lda o'zgartiring (9-bo'lim, «DNS» qatori).
+- **Telefon internetida ishga tushirib, keyin kompyuterning o'z internetiga o'tish** — ishlayveradi: tunnel o'zi
+  qayta ulanadi, manzil o'zgarmaydi. Oynada `⚠️ Tunnel Cloudflare bilan aloqani yo'qotdi … qayta ulanmoqda` va
+  ko'p o'tmay `🔁 Tunnel qayta ulandi — manzil o'sha` chiqadi. 2,5 daqiqada tiklanmasa, bot tunnelni o'zi yangidan
+  ochadi (manzil o'zgaradi, «Ilova» tugmasi o'zi yangilanadi).
+- **Shu kompyuterda panelni `http://localhost:8080/panel/` dan oching** — u internetga bog'liq emas, internet
+  almashsa ham uzilmaydi va bot qayta ishga tushganda ham kirgan holda qoladi (7 kun). Tunnel manzilidagi
+  (`…trycloudflare.com/panel/`) paneldan o'tish: chap menyuda **«Shu kompyuterda ochish»** (QR siz). Botdagi
+  `/panel` ham bu mahalliy havolani beradi. Kompyuterning o'z provayderi `trycloudflare.com` ni bloklasa, bot oynada
+  `⚠️ Hozirgi internet … bloklangan` deb, nima qilishni yozadi.
 
 - Bu tezkor tunnel sinov va kichik yuklama uchun. Doimiy manzil uchun: Cloudflare akkaunti → Zero Trust → Tunnels →
   token → `.env` ga `CLOUDFLARE_TUNNEL_TOKEN=` va `PUBLIC_BASE_URL=https://sizning-domen`, yoki B-yo'l (server).
@@ -417,6 +426,7 @@ matnlar o'quvchiga boradigan bot/ilova xabarlari.
 | Kunlik hisobot kelmayapti | `WORK_GROUP_CHAT_ID` noto'g'ri yoki bot guruhda emas |
 | Bot javob bermaydi | `docker compose ps` → `docker compose logs --tail 100 bot` → xatoni Nodirga yuboring |
 | Kompyuterda: `lookup api.trycloudflare.com: getaddrinfow ... no data of the requested type` | **DNS** bu nomni bermayapti (provayder yoki kompyuter sozlamasi). Bot o'zi DNS-over-HTTPS bilan aylanib o'tadi. Bo'lmasa, Windows'da: **Win+R** → `ncpa.cpl` → ishlatayotgan ulanish (Wi-Fi/Ethernet) → o'ng tugma → **Properties** → **Internet Protocol Version 4 (TCP/IPv4)** → **Properties** → «Use the following DNS server addresses»: `1.1.1.1` va `8.8.8.8` → OK. Keyin `cmd` da `ipconfig /flushdns` va botni qayta ishga tushiring |
+| Telefon internetida ishga tushirdim, kompyuter internetiga o'tsam — panel ishlamay qoldi | Kompyuter provayderi `*.trycloudflare.com` ni DNS da bloklaydi — tunnel ishlayapti (mobil internetdagi telefonlar va AQShdagi o'quvchilar ilovani ochadi), lekin shu kompyuterdagi brauzer bu manzilni topolmaydi. Shu kompyuterda panelni **`http://localhost:8080/panel/`** dan oching (yoki paneldagi «Shu kompyuterda ochish» tugmasi) — u internetga bog'liq emas. Shu Wi-Fi dagi telefonlar uchun: routerda DNS ni `1.1.1.1` / `8.8.8.8` qiling yoki telefonda «Shaxsiy DNS» → `dns.google` |
 | Tunnel ulandi, lekin telefonda ilova ochilmaydi (O'zbekistonda) | Telefon provayderi ham `trycloudflare.com` ni bloklagan. Android: Sozlamalar → Tarmoq → **Shaxsiy DNS (Private DNS)** → `dns.google`. iPhone: «1.1.1.1» ilovasi. AQShdagi o'quvchilarda bu muammo yo'q. Doimiy yechim — serverga o'rnatish (3-bo'lim) |
 
 ## Server o'rniga o'z kompyuteringizda sinab ko'rish

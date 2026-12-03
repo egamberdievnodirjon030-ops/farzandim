@@ -178,6 +178,8 @@ async def me(session, ctx, user, request, body):
         "user": {"id": user.id, "name": user.full_name, "role": user.role, "lang": user.lang, "tz": user.tz,
                  "level": user.level, "status": user.status},
         "bot_username": ctx.bot_username,
+        # bot shu kompyuterda tunnel bilan ishlasa — panelni internetsiz (localhost) ochish uchun
+        "local_panel": ctx.extra.get("local_panel") if real.role != Role.STUDENT else None,
         "features": {"stripe": ctx.config.stripe_enabled},
         "policy": {"resched_hours": policy.student_reschedule_min_hours,
                    "resched_per_package": policy.student_reschedules_per_package,
@@ -185,6 +187,20 @@ async def me(session, ctx, user, request, body):
                    "teacher_absent_after": policy.teacher_no_show_after_min,
                    "video": policy.video_platform, "join_before": policy.video_join_before_min},
     }
+
+
+async def panel_local(session, ctx, user, request, body):
+    """«Shu kompyuterda ochish»: tunnel manzilidagi paneldan localhost ga o'tish (qayta QR siz).
+
+    Mahalliy manzil internetga (DNS ga) bog'liq emas — kompyuter interneti almashsa ham panel uzilmaydi."""
+    from . import panel_auth
+
+    local = ctx.extra.get("local_panel")
+    if not local:
+        raise ApiError(404, "Bot serverda ishlayapti — mahalliy manzil yo'q")
+    real = REAL_ACTOR.get() or user
+    row, secret = await panel_auth.new_code(session, user=real, approved=True, ttl_min=2, request=request)
+    return {"url": f"{local}/app/auth/link?c={row.code}&s={secret}"}
 
 
 async def set_lang(session, ctx, user, request, body):
@@ -1342,6 +1358,7 @@ def setup(app: web.Application, ctx: Ctx) -> None:
         r.add_route(method, "/app/api/" + path, endpoint(ctx, fn, roles, real_roles))
 
     add("GET", "me", me)
+    add("POST", "panel/local", panel_local, real_roles=Role.STAFF + (Role.TEACHER,))
     from .admin_api import register as register_admin
 
     register_admin(add)

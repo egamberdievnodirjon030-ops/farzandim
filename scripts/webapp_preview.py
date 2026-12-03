@@ -172,12 +172,16 @@ async def main() -> None:
     ap.add_argument("--port", type=int, default=8090)
     ap.add_argument("--db", default=None)
     ap.add_argument("--links-json", default=None, help="havolalarni faylga yozish")
+    ap.add_argument("--local-panel", action="store_true",
+                    help="bot kompyuterda tunnel bilan ishlayotgandek: panelda «Shu kompyuterda ochish» tugmasi")
     args = ap.parse_args()
     db = args.db or str(Path(tempfile.mkdtemp()) / "preview.db")
     cfg = Config(bot_token=TOKEN, database_url=f"sqlite+aiosqlite:///{db}")
     engine = make_engine(cfg.database_url)
     await create_all(engine)
     ctx = Ctx(config=cfg, sessionmaker=make_sessionmaker(engine), bot_username="lisan_preview_bot")
+    if args.local_panel:
+        ctx.extra["local_panel"] = f"http://localhost:{args.port}"
     await seed(ctx)
     await demo_data(ctx)
     runner = web.AppRunner(build_app(ctx))

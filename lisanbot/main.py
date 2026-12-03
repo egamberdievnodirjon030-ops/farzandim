@@ -107,8 +107,8 @@ async def _serve(ctx: Ctx, bot: Bot, config: Config) -> None:
     if tunnel and not config.cloudflare_tunnel_token:
         mini += "\n     (manzil har ishga tushganda o'zgaradi — «Ilova» tugmasi o'zi yangilanadi)"
     banner(f"✅ Bot ishlayapti: https://t.me/{me.username}",
-           f"   Kompyuter paneli: {local}/panel/" + (f"  ·  boshqa kompyuterdan: {config.public_base_url}/panel/"
-                                                   if config.public_base_url else ""),
+           f"   Kompyuter paneli (shu kompyuterda — internet almashsa ham uzilmaydi): {local}/panel/",
+           *([f"   Boshqa kompyuterdan: {config.public_base_url}/panel/"] if config.public_base_url else []),
            f"   Telefon ilovasi (Mini App): {mini}",
            f"   Egasi (super admin): {owners_line(config)}",
            "   To'xtatish: Ctrl+C yoki oynani yoping")
@@ -170,17 +170,13 @@ async def start_tunnel(ctx: Ctx, bot: Bot):
         if not await tn.wait_reachable(url, timeout=30, dns=dns):
             log.warning("Tunnel manzili hali javob bermayapti: %s", url)
         await apply_public_url(ctx, bot)
-        host = url.split("//", 1)[-1].split("/", 1)[0]
-        if dns is not None and dns.used and not ctx.extra.get("dns_warned") and not await dns.system_ok(host):
-            ctx.extra["dns_warned"] = True
-            banner("⚠️  Bu internet tarmog'ining DNS i *.trycloudflare.com manzillarini bermayapti (bloklangan).",
-                   "   Tunnel aylanib o'tib ulandi. AQShdagi o'quvchilar ilovani odatdagidek ochadi.",
-                   "   Shu provayderdagi telefonlarda (O'zbekistondagi xodimlar) ilova ochilmasa: telefonda",
-                   "   «Shaxsiy DNS» (Private DNS) → dns.google qo'ying, yoki botni serverga o'rnating (ISHGA_TUSHIRISH.md, 3).")
+        # DNS bloklangani haqidagi ogohlantirish — Tunnel._supervise da (internet almashganda ham tekshiriladi)
         if ctx.extra.get("tunnel_announced"):
             print(f"📱 Telefon ilovasi yangi manzilda: {ctx.config.webapp_url} («Ilova» tugmasi yangilandi)", flush=True)
         ctx.extra["tunnel_announced"] = True
 
+    if not cfg.cloudflare_tunnel_token:  # bot shu kompyuterda: panel internetsiz ham localhost da ochiladi
+        ctx.extra["local_panel"] = f"http://localhost:{cfg.web_port}"
     t = tn.Tunnel(cfg.web_port, providers, on_url=on_new_url)
     print("🔐 Telefon ilovasi uchun https tunnel ochilmoqda: " + " → ".join(p.name for p in providers), flush=True)
     url = await t.start()

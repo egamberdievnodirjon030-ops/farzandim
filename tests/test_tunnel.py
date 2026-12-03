@@ -31,11 +31,22 @@ def fake_program(tmp_path, name: str, runs: list[dict]):
     counter, argv_log = tmp_path / f"{name}.count", tmp_path / f"{name}.argv"
     script = tmp_path / f"{name}.py"
     script.write_text(textwrap.dedent(f"""
-        import json, pathlib, sys, time
+        import json, pathlib, sys, threading, time
+        from http.server import BaseHTTPRequestHandler, HTTPServer
         c = pathlib.Path({str(counter)!r}); n = int(c.read_text()) if c.exists() else 0; c.write_text(str(n + 1))
         with open({str(argv_log)!r}, "a") as f: f.write(json.dumps(sys.argv[1:]) + "\\n")
         runs = json.loads(pathlib.Path({str(plan)!r}).read_text())
         r = runs[min(n, len(runs) - 1)]
+        t0 = time.time()
+        if "--metrics" in sys.argv and "ready" in r:  # [[soniya, status], ...] — /ready shu jadval bo'yicha
+            class H(BaseHTTPRequestHandler):
+                def do_GET(self):
+                    code = [st for at, st in r["ready"] if time.time() - t0 >= at][-1]
+                    self.send_response(code); self.end_headers(); self.wfile.write(b"{{}}")
+                def log_message(self, *a): pass
+            host, port = sys.argv[sys.argv.index("--metrics") + 1].split(":")
+            srv = HTTPServer((host, int(port)), H)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
         for line in r.get("out", []):
             print(line, file=sys.stderr, flush=True)
             time.sleep(0.02)
@@ -76,7 +87,9 @@ async def test_cloudflared_ready_only_after_registration(tmp_path):
     try:
         assert await t.start(wait=10) == "https://alpha-one.trycloudflare.com"
         assert c.urls == ["https://alpha-one.trycloudflare.com"]
-        assert argv_runs(argv)[0][:5] == ["tunnel", "--no-autoupdate", "--protocol", "http2", "--url"]
+        run = argv_runs(argv)[0]
+        assert run[:5] == ["tunnel", "--no-autoupdate", "--protocol", "http2", "--metrics"]
+        assert run[5].startswith("127.0.0.1:") and run[6:] == ["--url", "http://127.0.0.1:8080"]
     finally:
         await t.stop()
     assert t.proc.returncode is not None
@@ -294,7 +307,7 @@ class FakeDns(tn.DnsBypass):
         self.table, self.edges = table, list(edges)
 
     async def system_ok(self, host):
-        return False
+        return host in tn.CONTROL_HOSTS  # internet bor, lekin tunnel nomlari bloklangan
 
     async def resolve(self, host):
         return self.table.get(host, [])
@@ -424,9 +437,143 @@ async def test_startup_warns_when_tunnel_domain_blocked(tmp_path, ctx, monkeypat
     old = keyboards.WEBAPP_URL
     try:
         t = await main.start_tunnel(ctx, FakeBot())
-        out = capsys.readouterr().out
+        out = ""
+        for _ in range(50):
+            out += capsys.readouterr().out
+            if "bloklangan" in out:
+                break
+            await asyncio.sleep(0.1)
         assert got["dns"] is dns and "bloklangan" in out and "dns.google" in out
+        assert f"http://localhost:{ctx.config.web_port}/panel/" in out  # shu kompyuterda — internetsiz manzil
         assert ctx.config.public_base_url == "https://eta-h.trycloudflare.com"
+        assert ctx.extra["local_panel"] == f"http://localhost:{ctx.config.web_port}"
         await t.stop()
     finally:
         keyboards.WEBAPP_URL = old
+
+
+# ------------------------------------------------------------------ foydalanuvchi holati: telefon internetida ochib,
+# keyin kompyuterning o'z internetiga o'tdi
+async def test_network_switch_reconnect_is_shown_and_url_kept(tmp_path):
+    cf, argv = fake_program(tmp_path, "cloudflared", [
+        {"out": ["INF |  https://same-url.trycloudflare.com  |", REG], "sleep": 30,
+         "ready": [[0, 200], [0.6, 503], [1.6, 200]]}])
+    c = Collector()
+    t = tn.Tunnel(8080, [tn.CloudflaredProvider(cf, "http2")], on_url=c.on_url, say=c.say, connect_timeout=10,
+                  check_every=0.2, stuck_after=30, dns_every=999)
+    try:
+        assert await t.start(wait=10) == "https://same-url.trycloudflare.com"
+        for _ in range(60):
+            if any("qayta ulandi" in m for m in c.msgs):
+                break
+            await asyncio.sleep(0.1)
+        text = "\n".join(c.msgs)
+        assert "aloqani yo'qotdi" in text and "qayta ulandi — manzil o'sha: https://same-url" in text
+        assert len(argv_runs(argv)) == 1 and c.urls == ["https://same-url.trycloudflare.com"]  # qayta ochilmadi
+    finally:
+        await t.stop()
+
+
+async def test_stuck_tunnel_is_restarted(tmp_path):
+    cf, argv = fake_program(tmp_path, "cloudflared", [
+        {"out": ["INF |  https://old-one.trycloudflare.com  |", REG], "sleep": 30, "ready": [[0, 200], [0.4, 503]]},
+        {"out": ["INF |  https://new-two.trycloudflare.com  |", REG], "sleep": 30, "ready": [[0, 200]]}])
+    c = Collector()
+    t = tn.Tunnel(8080, [tn.CloudflaredProvider(cf, "http2")], on_url=c.on_url, say=c.say, connect_timeout=10,
+                  check_every=0.2, stuck_after=1, dns_every=999, backoff=(0.05,))
+    try:
+        await t.start(wait=10)
+        for _ in range(100):
+            if len(c.urls) == 2:
+                break
+            await asyncio.sleep(0.1)
+        assert c.urls == ["https://old-one.trycloudflare.com", "https://new-two.trycloudflare.com"]
+        assert any("eski aloqani tiklay olmadi" in m for m in c.msgs)
+        assert len(argv_runs(argv)) == 2
+    finally:
+        await t.stop()
+
+
+async def test_no_restart_when_metrics_unavailable(tmp_path):
+    """Kuzatish manzili javob bermasa (eski cloudflared) — tunnelga tegmaymiz."""
+    cf, argv = fake_program(tmp_path, "cloudflared", [{"out": ["INF |  https://quiet-q.trycloudflare.com  |", REG],
+                                                         "sleep": 30}])
+    t = tn.Tunnel(8080, [tn.CloudflaredProvider(cf, "http2")], say=Collector().say, connect_timeout=10,
+                  check_every=0.1, stuck_after=0.3, dns_every=999)
+    try:
+        await t.start(wait=10)
+        await asyncio.sleep(1)
+        assert len(argv_runs(argv)) == 1 and t.proc.returncode is None
+    finally:
+        await t.stop()
+
+
+async def test_cloudflared_without_metrics_flag_runs_without_it(tmp_path):
+    cf, argv = fake_program(tmp_path, "cloudflared", [
+        {"out": ["Incorrect Usage: flag provided but not defined: -metrics"], "sleep": 0.1, "exit": 1},
+        {"out": ["INF |  https://theta-t.trycloudflare.com  |", REG], "sleep": 30}])
+    t = tn.Tunnel(8080, [tn.CloudflaredProvider(cf, "http2")], say=Collector().say, connect_timeout=5,
+                  backoff=(0.05,))
+    try:
+        assert await t.start(wait=10) == "https://theta-t.trycloudflare.com"
+        runs = argv_runs(argv)
+        assert "--metrics" in runs[0] and "--metrics" not in runs[1]
+    finally:
+        await t.stop()
+
+
+class SwitchingDns(tn.DnsBypass):
+    """Kompyuter interneti almashadi: avval tunnel nomi ochiladi, keyin provayder DNS i bloklaydi."""
+
+    def __init__(self):
+        super().__init__(endpoints=())
+        self.state: bool | None = False
+
+    async def blocked(self, host):
+        return self.state
+
+
+async def test_dns_block_after_network_switch_points_to_localhost(tmp_path):
+    cf, _ = fake_program(tmp_path, "cloudflared", [{"out": ["INF |  https://iota-i.trycloudflare.com  |", REG],
+                                                      "sleep": 30}])
+    dns, c = SwitchingDns(), Collector()
+    t = tn.Tunnel(8080, [tn.CloudflaredProvider(cf, "http2", dns=dns)], say=c.say, connect_timeout=10,
+                  check_every=0.1, dns_every=0.2)
+    try:
+        await t.start(wait=10)
+        await asyncio.sleep(0.5)
+        assert not any("bloklangan" in m for m in c.msgs)  # telefon internetida — hammasi joyida
+        dns.state = None  # almashish payti, internet yo'q — hech narsa demaymiz
+        await asyncio.sleep(0.5)
+        assert not any("bloklangan" in m for m in c.msgs)
+        dns.state = True  # kompyuterning o'z interneti
+        for _ in range(30):
+            if any("bloklangan" in m for m in c.msgs):
+                break
+            await asyncio.sleep(0.1)
+        note = next(m for m in c.msgs if "bloklangan" in m)
+        assert "iota-i.trycloudflare.com" in note and "http://localhost:8080/panel/" in note
+        await asyncio.sleep(0.5)
+        assert sum("bloklangan" in m for m in c.msgs) == 1  # bir marta
+        dns.state = False
+        for _ in range(30):
+            if any("ochadi" in m for m in c.msgs):
+                break
+            await asyncio.sleep(0.1)
+        assert any("ochadi" in m for m in c.msgs)
+    finally:
+        await t.stop()
+
+
+async def test_blocked_check_needs_working_internet():
+    class Sys(tn.DnsBypass):
+        def __init__(self, ok):
+            super().__init__(endpoints=())
+            self.ok = ok
+
+        async def system_ok(self, host):
+            return host in self.ok
+
+    assert await Sys({"x.trycloudflare.com"}).blocked("x.trycloudflare.com") is False
+    assert await Sys({"telegram.org"}).blocked("x.trycloudflare.com") is True
+    assert await Sys(set()).blocked("x.trycloudflare.com") is None

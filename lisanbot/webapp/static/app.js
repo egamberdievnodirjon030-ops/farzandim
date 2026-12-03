@@ -37,14 +37,25 @@ function toast(msg) {
   toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
 }
 
+// Panel tunnel manzilida (trycloudflare) ochilgan, bot esa shu kompyuterda — localhost internetga bog'liq emas
+const IS_LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const localPanel = () => (PANEL && !IS_LOCAL && S.me?.local_panel) || "";
+
 async function api(path, { method = "GET", body } = {}) {
   const auth = PANEL ? { "X-Lisan-Panel": "1" } : { Authorization: "tma " + INIT_DATA };
-  const res = await fetch("/app/api/" + path, {
-    method,
-    credentials: "same-origin",
-    headers: { ...auth, ...(body ? { "Content-Type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  try {
+    res = await fetch("/app/api/" + path, {
+      method,
+      credentials: "same-origin",
+      headers: { ...auth, ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch (e) {
+    // internet almashdi va bu tarmoq tunnel manzilini bloklaydi — mahalliy manzil ishlayveradi
+    if (localPanel()) throw new Error(`Aloqa yo'q. Bot shu kompyuterda bo'lsa — ${localPanel()}/panel/ ni oching`);
+    throw e;
+  }
   let data = {};
   try { data = await res.json(); } catch (_) { /* bo'sh javob */ }
   if (!res.ok) {
@@ -414,6 +425,7 @@ function sidebar() {
     <nav class="side-nav" aria-label="Menyu">${navNow().map((x) => `<button data-act="tab" data-tab="${x.id}" ${S.tab === x.id ? 'aria-current="page"' : ""}>
       ${icon(x.ic, 20)}<span>${esc(x.label)}</span>${badges[x.id] ? `<i class="badge">${badges[x.id]}</i>` : ""}</button>`).join("")}</nav>
     ${S.me.can_switch ? `<button class="side-act" data-act="act-open">${icon("eye", 20)}<span>${actLabel()}</span></button>` : ""}
+    ${localPanel() ? `<button class="side-act" data-act="local-open" title="Bot ishlayotgan kompyuterda: internet almashsa ham panel uzilmaydi">${icon("home", 20)}<span>Shu kompyuterda ochish</span></button>` : ""}
     <div class="side-user"><div class="avatar">${esc(initials(u.name))}</div><div class="grow"><b>${esc(u.name)}</b><div class="tiny">${esc(ROLE_NAMES[u.role] || u.role)}</div></div>
       ${PANEL ? `<button class="icon-btn" data-act="logout" title="Chiqish" aria-label="Chiqish">${icon("logout", 18)}</button>` : ""}</div>
   </aside>`;
@@ -1936,6 +1948,12 @@ function ebSync() {
 const A = {
   tab: (el) => { if (S.sheet) closeSheet(true); go(el.dataset.tab === "materials" || el.dataset.tab === "exercises" ? "study" : el.dataset.tab); },
   "act-open": () => actSheet(),
+  async "local-open"() {
+    try {
+      const d = await api("panel/local", { method: "POST", body: {} });
+      location.href = d.url;  // localhost: bir martalik havola → shu foydalanuvchi bilan kirgan holda
+    } catch (e) { toast(e.message || "Bo'lmadi"); }
+  },
   "act-switch": () => actSheet(),
   "act-role": (el) => {
     S.sel.actRole = el.dataset.v;

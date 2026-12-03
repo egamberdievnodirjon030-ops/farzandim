@@ -323,9 +323,12 @@ async def panel_link(message: Message, session: AsyncSession, ctx: Ctx, user: Us
     row, secret = await panel_auth.new_code(session, user=user, approved=True, ttl_min=panel_auth.LINK_TTL_MIN)
     url = f"{base}/app/auth/link?c={row.code}&s={secret}"
     note = (f"Havola {panel_auth.LINK_TTL_MIN} daqiqa amal qiladi va bir marta ishlaydi. Uni hech kimga yubormang.")
+    local = ctx.extra.get("local_panel")  # bot shu kompyuterda (tunnel bilan)
+    here = (f"\n\n🖥 <b>Bot ishlayotgan kompyuterda</b> — internet almashsa ham uzilmaydi, shu havolani brauzerga "
+            f"nusxalang:\n<code>{esc(local)}/app/auth/link?c={row.code}&amp;s={secret}</code>") if local else ""
     if base.startswith("https://"):
         return await message.answer(
-            f"💻 Kompyuter paneli: {esc(base)}/panel/\n{note}",
+            f"💻 Kompyuter paneli: {esc(base)}/panel/\n{note}{here}",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="💻 Panelga kirish", url=url)]]))
     # Lokal (https siz) rejim: Telegram localhost havolasini tugmaga qo'ymaydi — matn sifatida beramiz
     await message.answer(f"💻 Bot shu kompyuterda ishlayapti. Quyidagi havolani <b>shu kompyuterdagi</b> brauzerga "
