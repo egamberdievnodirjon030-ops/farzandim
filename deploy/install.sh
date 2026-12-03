@@ -80,7 +80,7 @@ else
 fi
 if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then
   ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; ok "ufw: 80 va 443 ochildi"
-  ufw allow 3478 >/dev/null; ufw allow 49160:49250/udp >/dev/null; ok "ufw: video (TURN) portlari ochildi"
+  ufw allow 3478 >/dev/null; ufw allow 49160:65535/udp >/dev/null; ok "ufw: video (TURN) portlari ochildi"
 fi
 
 say "4/5 Ishga tushirish (birinchi marta 3–5 daqiqa)"

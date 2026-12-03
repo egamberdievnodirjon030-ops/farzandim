@@ -9,7 +9,7 @@ chown 10001:10001 materials recordings 2>/dev/null || true
 grep -q '^TURN_SECRET=.' .env || echo "TURN_SECRET=$(openssl rand -hex 24)" >> .env
 if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then
   ufw allow 3478 >/dev/null
-  ufw allow 49160:49250/udp >/dev/null
+  ufw allow 49160:65535/udp >/dev/null
 fi
 docker compose exec -T db pg_dump -U lisan lisan | gzip > "backups/before_update_$(date +%Y%m%d_%H%M).sql.gz" || echo "! backup olinmadi"
 echo "▶ Kod yangilanmoqda"

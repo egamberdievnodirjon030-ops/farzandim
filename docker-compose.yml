@@ -56,7 +56,8 @@ services:
     restart: unless-stopped
 
   # Video darslar uchun TURN: o'quvchi va o'qituvchi to'g'ridan-to'g'ri ulana olmasa (mobil internet, qattiq NAT),
-  # video shu server orqali o'tadi. Portlar: 3478 (udp/tcp) va 49160-49250/udp — install.sh / update.sh ochadi.
+  # video shu server orqali o'tadi. Portlar: 3478 (udp/tcp) va 49160-65535/udp — install.sh / update.sh ochadi.
+  # Har bir TURN orqali ulangan ishtirokchi bitta port band qiladi: keng oraliq 300–400 foydalanuvchiga yetadi.
   turn:
     image: coturn/coturn:4.6
     network_mode: host
@@ -67,7 +68,7 @@ services:
       - --fingerprint
       - --listening-port=3478
       - --min-port=49160
-      - --max-port=49250
+      - --max-port=65535
       - --use-auth-secret
       - --static-auth-secret=${TURN_SECRET:?TURN_SECRET .env faylida kerak (deploy/update.sh o'zi qo'shadi)}
       - --realm=${DOMAIN}

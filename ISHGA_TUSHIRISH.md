@@ -107,8 +107,25 @@ Hammasi bitta serverda, avtomatik HTTPS bilan. Taxminan **30 daqiqa**.
 |---|---|---|
 | Telegram bot token | @BotFather | bepul |
 | Axmadali va Nodirning Telegram ID raqami | @userinfobot | bepul |
-| Server (VPS), Ubuntu 24.04, 2 GB RAM | Hetzner (CX22), DigitalOcean, Contabo, AWS Lightsail | ~$5–7 / oy |
+| Server (VPS), Ubuntu 24.04 | Hetzner Cloud, Germaniya (pastdagi jadval) | ~€43–86 / oy |
+| Yozuvlar va backup uchun disk | Hetzner Storage Box (1–5 TB) | ~€3–12 / oy |
 | Domen | ixtiyoriy — bo'lmasa `<server-ip>.sslip.io` ishlatiladi | 0 |
+
+**Qaysi server** (300–400 foydalanuvchi, video darslar, ko'p material):
+
+| Holat | Server | Quvvati | Narxi (2026, tekshiring) |
+|---|---|---|---|
+| Sinov / 100 kishigacha | Hetzner **CCX13** | 2 ajratilgan vCPU, 8 GB RAM, 80 GB, 20 TB trafik | ~€43 / oy |
+| **300–400 kishi (tavsiya)** | Hetzner **CCX23** | 4 ajratilgan vCPU, 16 GB RAM, 160 GB, 20 TB trafik | ~€86 / oy |
+| Ko'proq disk kerak bo'lsa | Hetzner **AX42** (dedicated) | 8 yadro, 64 GB RAM, 2×512 GB NVMe, cheksiz trafik | ~€97 / oy + €49 bir marta |
+
+- **Joylashuv: Germaniya** (Falkenstein yoki Nuremberg) — AQSh va O'zbekiston o'rtasida, trafik 20 TB gacha bepul.
+- **Ajratilgan (dedicated) vCPU** oling, oddiy (shared) emas — video (TURN) va yuklashlar paytida qotmaydi.
+- Cloud serverni keyin bir tugma bilan kattaroqqa o'tkazish mumkin (Rescale) — kichikdan boshlash xavfsiz.
+- **Dars yozuvlari** ko'p joy oladi: 50 daqiqalik dars ≈ 210 MB, kuniga ~130 dars ≈ 27 GB, oyiga ~800 GB.
+  160 GB disk bir haftada to'ladi — yozuvlarni Storage Box'ga saqlang yoki eskilarini muddatidan keyin o'chiring.
+- Video asosan o'qituvchi va o'quvchi o'rtasida to'g'ridan-to'g'ri yuradi; server orqali faqat TURN ulanishlar
+  (taxminan 20–30%) o'tadi — oyiga ~2–3 TB, 20 TB chegarasidan ancha kam.
 
 > Server AQSh yoki Yevropada bo'lsa yaxshi: Telegram, Stripe va Zoom bilan tezroq ishlaydi.
 
@@ -126,7 +143,9 @@ Axmadali va Nodir **@userinfobot** ga `/start` yozadi — `Id: 123456789` raqami
 
 ## 3. Server olish
 
-1. Hetzner Cloud (yoki boshqa) → **Create server** → **Ubuntu 24.04**, eng arzon 2 GB variant.
+1. Hetzner Cloud → **Create server** → joylashuv **Germaniya** → **Ubuntu 24.04** → turi **Dedicated vCPU**,
+   **CCX23** (yuqoridagi jadval). Hetzner Cloud Firewall ishlatsangiz: 22, 80, 443/tcp, 3478 (tcp+udp) va
+   49160–65535/udp ni oching.
 2. Server IP manzilini oling (masalan `65.21.10.20`).
 3. Domeningiz bo'lsa: DNS'da **A-yozuv** `bot.lisan.uz → 65.21.10.20`. Bo'lmasa bu qadamni o'tkazing.
 4. Kompyuterdan serverga kiring:
@@ -239,7 +258,7 @@ uchun sifatni ilovaning o'zi taqsimlaydi:
 **Mobil internet uchun TURN.** Video to'g'ridan-to'g'ri o'qituvchi va o'quvchi o'rtasida yuradi. Ba'zi mobil
 tarmoqlarda bu bloklanadi — shunda TURN server kerak:
 - **Serverda (docker)** — o'zi o'rnatiladi (`turn` xizmati, `TURN_SECRET` ni install/update skripti yaratadi,
-  3478 va 49160–49250/udp portlari ochiladi).
+  3478 va 49160–65535/udp portlari ochiladi; Hetzner Cloud Firewall ishlatsangiz, u yerda ham shu portlarni oching).
 - **Kompyuterda** — Cloudflare TURN (bepul, oyiga 1 TB): dash.cloudflare.com → Realtime → TURN → yangi kalit →
   `.env` ga `CLOUDFLARE_TURN_KEY_ID=` va `CLOUDFLARE_TURN_API_TOKEN=`.
 
