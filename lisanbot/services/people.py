@@ -86,7 +86,7 @@ async def join_by_contact(session: AsyncSession, ctx: Ctx, tg_id: int, phone: st
         await notify(session, u, text, dedup=f"selflead:{lead.id}")
     await create_task(session, ctx, title=f"Yangi lid (botdan): {lead.full_name}", body=f"Telefon: {lead.phone}",
                       group="B", kind="new_lead", assignee_role=Role.SALES, student_id=lead.id,
-                      dedup_key=f"selflead:{lead.id}", notify_now=False)
+                      ref=f"lead:{lead.id}:new", dedup_key=f"selflead:{lead.id}", notify_now=False)
     return lead, "new_lead"
 
 

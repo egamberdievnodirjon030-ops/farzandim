@@ -218,7 +218,8 @@ async def lead_lang(cb: CallbackQuery, callback_data: AdmCb, session: AsyncSessi
         session, Role.STUDENT, d["name"], user, state=d["state"], tz=tz_for_state(d["state"]),
         profession=None if d["prof"] == "-" else d["prof"], course_id=d["course_id"], goal=d["goal"],
         phone=d["phone"], tg_username=None if d["tg"] in ("-", "") else d["tg"], lang=lang,
-        sales_id=user.id if user.role == Role.SALES else None)
+        sales_id=user.id if user.role == Role.SALES else None,
+        claimed_at=utcnow() if user.role == Role.SALES else None)
     await cb.answer("✅")
     await cb.message.answer(
         f"✅ Lid #{student.id} yaratildi ({student.tz}).\n\nO'quvchiga botga kirish havolasini yuboring "
@@ -236,7 +237,7 @@ async def leads(message: Message, session: AsyncSession, user: User) -> None:
 
     q = select(User).where(User.role == Role.STUDENT, User.status.in_(StudentStatus.PIPELINE))
     if user.role == Role.SALES:
-        q = q.where(User.sales_id == user.id)
+        q = q.where((User.sales_id == user.id) | (User.sales_id.is_(None)))
     rows = list(await session.scalars(q.order_by(User.id.desc()).limit(30)))
     if not rows:
         return await message.answer("Lid yo'q. Yangi: «➕ Yangi lid»")

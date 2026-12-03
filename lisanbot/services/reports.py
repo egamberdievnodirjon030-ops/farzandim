@@ -49,6 +49,11 @@ async def daily_report(session: AsyncSession, ctx: Ctx, wd: date) -> str:
         .group_by(Lesson.status))).all())
     pays = int(await session.scalar(select(func.count(Payment.id)).where(
         Payment.confirmed_at >= start, Payment.confirmed_at < end, Payment.status == "confirmed")) or 0)
+    pay_sum = int(await session.scalar(select(func.coalesce(func.sum(Payment.amount_cents), 0)).where(
+        Payment.confirmed_at >= start, Payment.confirmed_at < end, Payment.status == "confirmed")) or 0)
+    from .sales import crm_stats
+
+    crm = await crm_stats(session, start, end)
     tickets = list(await session.scalars(select(Ticket).where(Ticket.opened_at >= start, Ticket.opened_at < end)))
     resp = [(x.first_response_at - x.opened_at).total_seconds() / 60 for x in tickets if x.first_response_at]
     red = sum(1 for x in tasks if x.severity == "red")
@@ -57,9 +62,15 @@ async def daily_report(session: AsyncSession, ctx: Ctx, wd: date) -> str:
         f"Reja: <b>{pct}%</b> yopildi ({len(done)}/{total}), muddatida: {len(on_time)}",
         f"Darslar: ✅ {lstat.get('done', 0)} · 🚫 o'quvchi kelmadi {lstat.get('no_show_student', 0)} · "
         f"🙋 o'qituvchi kelmadi {lstat.get('no_show_teacher', 0)} · ❌ bekor {lstat.get('cancelled', 0)}",
-        f"To'lovlar: {pays} ta tasdiqlandi · Qizil xabarlar: {red}",
+        f"To'lovlar: {pays} ta tasdiqlandi, jami <b>{money(pay_sum)}</b> · Qizil xabarlar: {red}",
+        f"CRM: yangi lid {crm['new_leads']} (botdan {crm['self_registered']}) · aloqa urinishi {crm['attempts']} "
+        f"(gaplashildi {crm['reached']}) · sinov {crm['trials']} · birinchi to'lov {crm['first_payments']} · "
+        f"muddat buzilishi {crm['sla_breaches']}",
         f"Murojaatlar: {len(tickets)}" + (f", o'rtacha javob {sum(resp) / len(resp):.0f} daq." if resp else ""),
     ]
+    for row in crm["by_sales"]:
+        lines.append(f"  • {esc(row['name'])}: urinish {row['attempts']}, gaplashildi {row['reached']}, "
+                     f"to'lov {row['paid']}")
     if done:
         lines.append("\n<b>Bajarilganlar:</b>")
         for x in done[:25]:

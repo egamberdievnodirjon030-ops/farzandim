@@ -28,7 +28,9 @@ class Policy:
     )
     prepay_discounts: dict[str, int] = field(default_factory=lambda: {"2": 15, "3": 20})  # SPEC
     # FIX: chegirmalar qo'shilmaydi (stack emas) — eng kattasi olinadi va shu chegaradan oshmaydi.
-    max_discount_pct: int = 20
+    max_discount_pct: int = 25  # Axmadali: umumiy chegara 25%
+    referral_pct: int = 10  # [TAXMIN] tavsiya bilan kelgan o'quvchining birinchi to'loviga qo'shimcha chegirma
+    referral_max_pct: int = 30  # 3 oylik to'lov + referral birga — 30% gacha
 
     # ---- To'lov muddati ----------------------------------------------------
     payment_reminder_days: list[int] = field(default_factory=lambda: [3, 1])  # SPEC
@@ -76,7 +78,16 @@ class Policy:
 
     # ---- Sotuv / administrator ---------------------------------------------
     sales_bonus_cents: int = 500  # SPEC: bir marta
-    sales_followup_hours: list[int] = field(default_factory=lambda: [24, 72])  # SPEC: 1 va 3 kun
+    sales_followup_hours: list[int] = field(default_factory=lambda: [24, 72, 168])  # 24 soat, 72 soat, 7 kun
+    # Sotuv muddatlari (daqiqa): buzilsa Axmadali va Umidaga xabar
+    sla_lead_take_min: int = 15  # yangi lidni olish
+    sla_contact_min: int = 30  # aloqa o'rnatish (olingandan keyin)
+    sla_trial_assign_min: int = 60  # gaplashilgach sinov uchun o'qituvchi tanlash
+    sla_trial_payment_min: int = 60  # sinovdan keyin to'lov
+    lead_sources: list[str] = field(default_factory=lambda: [
+        "Instagram", "Facebook", "Telegram", "YouTube", "Google", "Tavsiya", "Boshqa"])
+    teacher_max_lessons_day: int = 8  # o'qituvchining kunlik maksimum darsi (Umida o'zgartiradi, alohida ham)
+    ltv_target_cents: int = 0  # LTV maqsadi: 0 — hali belgilanmagan (bot 2–3 oy o'lchaydi)
     sales_discount_warning_min: int = 10  # SPEC
     admin_fixed_cents: int = 10000  # SPEC: 100 coin (vazifalar bo'yicha)
     retention_bonus_cents: int = 5000  # SPEC
@@ -157,6 +168,15 @@ class Policy:
 
 
 POLICY_DESCRIPTIONS: dict[str, str] = {
+    "referral_pct": "Tavsiya (referral) chegirmasi — birinchi to'lovga (%)",
+    "referral_max_pct": "Referral bilan umumiy chegirma chegarasi (%)",
+    "sla_lead_take_min": "Yangi lidni olish muddati (daqiqa)",
+    "sla_contact_min": "Lid bilan aloqa o'rnatish muddati (daqiqa)",
+    "sla_trial_assign_min": "Sinov uchun o'qituvchi tanlash muddati (daqiqa)",
+    "sla_trial_payment_min": "Sinovdan keyin to'lov muddati (daqiqa)",
+    "lead_sources": "Lid manbalari (reklama kanallari)",
+    "teacher_max_lessons_day": "O'qituvchining kunlik maksimum darsi",
+    "ltv_target_cents": "LTV maqsadi (sentda, 0 — belgilanmagan)",
     "video_platform": "Dars qayerda: app — ilova ichidagi video, zoom — Zoom havolasi",
     "video_auto_record": "Video darsni avtomatik yozib olish (tekshiruv uchun)",
     "video_waiting_room": "Kutish zali: o'quvchini o'qituvchi qabul qiladi",

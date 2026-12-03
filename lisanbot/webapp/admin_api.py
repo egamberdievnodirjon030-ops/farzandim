@@ -210,14 +210,12 @@ async def _a_discount(session, ctx, user, p: User, body):
 
 
 async def _a_lost(session, ctx, user, p: User, body):
-    from ..services.core import cancel_outbox, set_student_status
+
+    from ..services.sales import close_lead
 
     _student(p)
     _own_lead(user, p)
-    await set_student_status(session, p, StudentStatus.LOST)
-    p.lost_reason = str(body.get("reason") or "").strip()[:200] or None
-    await cancel_outbox(session, f"sales:{p.id}:")
-    await audit(session, user, "student.lost", "user", p.id, {"reason": p.lost_reason})
+    await close_lead(session, ctx, user, p, str(body.get("reason") or ""))  # sabab + aloqa urinishi majburiy
     return {"message": "Yo'qotilgan deb belgilandi"}
 
 
@@ -282,6 +280,16 @@ async def _a_edit(session, ctx, user, p: User, body):
                 raise ValueError("FIO juda qisqa")
             setattr(p, key, val or None if key != "full_name" else val)
             changed[key] = val
+    if p.role == Role.STUDENT:
+        if body.get("level") in ("A1", "A2", "B1", "B2", "C1", "C2"):
+            p.level = changed["level"] = body["level"]
+        if "source" in body and body["source"] is not None:
+            p.source = changed["source"] = str(body["source"]).strip()[:40] or None
+        if body.get("referred_by_id"):
+            ref = await session.get(User, int(body["referred_by_id"]))
+            if ref is None or ref.role != Role.STUDENT or ref.id == p.id:
+                raise ValueError("Tavsiya qilgan o'quvchi topilmadi")
+            p.referred_by_id = changed["referred_by_id"] = ref.id
     if body.get("course_id") and p.role == Role.STUDENT:
         course = await session.get(Course, int(body["course_id"]))
         if course is None:

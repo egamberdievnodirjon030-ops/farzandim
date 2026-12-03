@@ -87,18 +87,32 @@ def read_room_token(bot_token: str, token: str) -> tuple[int, int] | None:
 
 
 # ================================================================ kim, qachon kira oladi
+SALES_TALK_MIN = 60  # sinovdan keyin sotuv menejeri o'quvchi bilan shu xonada gaplashishi mumkin bo'lgan vaqt
+
+
 def access(user: User, les: Lesson, policy: Policy, now: datetime) -> str:
-    """Xonadagi rol: teacher | student | observer. Mumkin bo'lmasa — PermissionError/ValueError."""
-    if les.status not in ("scheduled", "in_progress"):
-        raise ValueError("Dars yakunlangan yoki bekor qilingan")
+    """Xonadagi rol: teacher | student | sales | observer. Mumkin bo'lmasa — PermissionError/ValueError.
+
+    Sinov darsiga lidning sotuv menejeri ham kiradi (o'qituvchi chiqqach o'quvchi bilan suhbatni davom ettiradi).
+    """
     if user.id == les.teacher_id:
         role, early = "teacher", 60
     elif user.id == les.student_id:
         role, early = "student", policy.video_join_before_min
-    elif user.role in (Role.ADMIN, Role.OWNER):
+    elif user.role == Role.SALES and les.kind == "trial":
+        if les.student.sales_id not in (None, user.id):
+            raise PermissionError("Bu lid boshqa menejerda")
+        role, early = "sales", 60
+    elif user.role in (Role.ADMIN, Role.OWNER, Role.FINANCE):
         role, early = "observer", 60
     else:
         raise PermissionError("Bu dars sizniki emas")
+    if les.status not in ("scheduled", "in_progress"):
+        talk = (les.kind == "trial" and les.status == "done" and role in ("sales", "student") and les.ended_at
+                and now <= les.ended_at + timedelta(minutes=SALES_TALK_MIN))
+        if not talk:
+            raise ValueError("Dars yakunlangan yoki bekor qilingan")
+        return role
     if les.status == "scheduled":
         if now < les.starts_at - timedelta(minutes=early):
             raise ValueError(f"Darsga boshlanishidan {early} daqiqa oldin kirish mumkin")
@@ -231,7 +245,7 @@ def setup(app: web.Application, ctx: Ctx) -> None:
             "me": {"id": user.id, "name": user.full_name, "role": role, "lang": user.lang if role == "student" else "uz"},
             "ice": await ice_servers(ctx, user.id),
             "policy": {"auto_record": policy.video_auto_record, "waiting_room": policy.video_waiting_room},
-            "return": "/app/?tab=" + ("home" if role == "student" else "today"),
+            "return": "/app/?tab=" + {"student": "home", "sales": "leads"}.get(role, "today"),
         })
 
     # ------------------------------------------------------------ signal serveri
@@ -394,9 +408,17 @@ def setup(app: web.Application, ctx: Ctx) -> None:
                 await lessons.finish_lesson(s, ctx, les)
             await audit(s, await s.get(User, by.user_id), "room.end", "lesson", les.id, {"status": les.status})
             await s.commit()
-            status = les.status
-        await room.broadcast({"t": "ended", "status": status, "by": by.name})
-        for p in list(room.peers.values()):
+            status, trial = les.status, les.kind == "trial"
+            lesson = {"status": les.status, "started_at": _iso(les.started_at)}
+        stay = trial and status == "done" and any(p.role == "sales" for p in room.peers.values())
+        closing = [p for p in room.peers.values() if not (stay and p.role in ("sales", "student"))]
+        for p in list(room.peers.values()):  # avval hammaga xabar, keyin yopish
+            if p in closing:
+                await room.send(p, {"t": "ended", "status": status, "by": by.name})
+            else:  # sinov tugadi — sotuv menejeri o'quvchi bilan qoladi
+                await room.send(p, {"t": "lesson", **lesson})
+                await room.send(p, {"t": "sales-talk", "by": by.name})
+        for p in closing:
             await p.ws.close()
 
     async def _event(lesson_id: int, user_id: int, kind: str, teacher: bool = False) -> None:

@@ -570,8 +570,11 @@ async def meta(session, ctx, user, request, body):
 async def sales_leads(session, ctx, user, request, body):
     policy = await get_policy(session)
     q = select(User).where(User.role == Role.STUDENT, User.status.in_(StudentStatus.PIPELINE))
-    if user.role == Role.SALES:
-        q = q.where(User.sales_id == user.id)
+    if user.role == Role.SALES:  # o'z lidlari + hali hech kim olmagan yangi lidlar (boshqa menejerniki ko'rinmaydi)
+        q = q.where((User.sales_id == user.id) | (User.sales_id.is_(None)))
+    from ..models import ContactAttempt
+
+    names = {u.id: u.full_name for u in await session.scalars(select(User).where(User.role == Role.SALES))}
     out = []
     for u in await session.scalars(q.order_by(User.id.desc()).limit(100)):
         trial = await session.scalar(select(Lesson).where(Lesson.student_id == u.id, Lesson.kind == "trial")
@@ -582,7 +585,13 @@ async def sales_leads(session, ctx, user, request, body):
                     "trial_at": iso(trial.starts_at) if trial else None,
                     "trial_teacher": trial.teacher.full_name if trial else None,
                     "discount_deadline": iso(deadline), "created_at": iso(u.created_at),
-                    "phone": u.phone, "can_invite": not u.tg_id,
+                    "phone": u.phone, "can_invite": not u.tg_id, "level": u.level, "source": u.source,
+                    "sales_id": u.sales_id, "sales": names.get(u.sales_id), "claimed": u.claimed_at is not None,
+                    "contacted_at": iso(u.contacted_at), "reached_at": iso(u.reached_at), "followup_at": iso(u.followup_at),
+                    "attempts": int(await session.scalar(select(func.count(ContactAttempt.id)).where(
+                        ContactAttempt.student_id == u.id)) or 0),
+                    "referred": bool(u.referred_by_id), "trial_id": trial.id if trial else None,
+                    "trial_room": bool(trial and _room_window(trial, utcnow())),
                     "trial_zoom": trial.teacher.zoom_link if trial else None})
     return {"leads": out}
 
@@ -604,8 +613,30 @@ async def sales_create_lead(session, ctx, user, request, body):
         profession=_text(body.get("profession"), "Kasb", 120, required=False) or None, course_id=course.id,
         goal=_text(body.get("goal"), "Maqsad", 200, required=False) or None,
         phone=_text(body.get("phone"), "Telefon", 40, required=False) or None, tg_username=tg, lang=lang,
-        sales_id=user.id if user.role == Role.SALES else None)
+        sales_id=user.id if user.role == Role.SALES else None, claimed_at=utcnow() if user.role == Role.SALES else None,
+        level=body.get("level") if body.get("level") in ("A1", "A2", "B1", "B2", "C1", "C2") else None,
+        source=_text(body.get("source"), "Manba", 40, required=False) or None,
+        referred_by_id=await _referrer(session, body.get("referred_by_id")))
     return {"id": student.id, "invite": people.invite_link(ctx, inv), "tz": student.tz, "note": people.JOIN_RULE}
+
+
+def _room_window(les: Lesson, now: datetime) -> bool:
+    """Sotuv menejeri sinov xonasiga kira oladimi (1 soat oldin — tugagach 1 soatgacha)."""
+    from .room import SALES_TALK_MIN
+
+    if les.status in ("scheduled", "in_progress"):
+        return les.starts_at - timedelta(minutes=60) <= now <= les.starts_at + timedelta(minutes=les.duration_min + 60)
+    return les.status == "done" and bool(les.ended_at) and now <= les.ended_at + timedelta(minutes=SALES_TALK_MIN)
+
+
+async def _referrer(session, raw) -> int | None:
+    """Tavsiya qilgan o'quvchi (referral) — mavjud o'quvchi bo'lishi kerak."""
+    if not raw:
+        return None
+    ref = await session.get(User, _int(raw, "referred_by_id"))
+    if ref is None or ref.role != Role.STUDENT:
+        raise ApiError(400, "Tavsiya qilgan o'quvchi topilmadi")
+    return ref.id
 
 
 def _parse_local(value: Any, tz: str) -> datetime:
@@ -723,6 +754,8 @@ async def lesson_room(session, ctx, user, request, body):
         role = access(user, les, await get_policy(session), utcnow())
     except PermissionError as e:
         raise ApiError(403, str(e)) from None
+    if role == "student" and les.kind == "trial" and user.consent_at is None and REAL_ACTOR.get() is None:
+        raise ApiError(409, "Sinov darsidan oldin qoidalar bilan tanishib, rozilik bering (dars yozib olinadi)", "consent")
     url = f"/room/?t={room_token(ctx.config.bot_token, les.id, user.id)}"
     base = (ctx.config.public_base_url or f"{request.scheme}://{request.host}").rstrip("/")
     return {"url": url, "abs_url": base + url, "role": role}
@@ -1292,6 +1325,9 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     from .exercise_api import register as register_exercises
 
     register_exercises(add)
+    from .sales_api import register as register_sales
+
+    register_sales(add)
     own = (Role.OWNER,)
     add("GET", "as/roles", act_roles, real_roles=own)
     add("GET", "as/people", act_people, real_roles=own)

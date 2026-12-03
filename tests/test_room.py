@@ -159,3 +159,50 @@ async def test_waiting_room_admit(client, ctx, team):
     assert w["peers"][0]["role"] == "teacher"
     assert (await recv(wt, "lesson"))["status"] == "in_progress"
     assert User
+
+
+async def test_sales_joins_trial_and_stays_after_teacher_ends(client, ctx, team):
+    from lisanbot.models import Course, Role, StudentStatus
+    from lisanbot.services import people
+
+    async with ctx.sessionmaker() as s:
+        course = await s.scalar(select(Course).where(Course.code == "truck"))
+        st, inv = await people.create_person(s, Role.STUDENT, "Lid Sinov", None, course_id=course.id,
+                                             tz="America/New_York", sales_id=team["sales"])
+        await people.redeem_invite(s, inv.token, 7950, None)
+        st.status = StudentStatus.TRIAL
+        les = Lesson(student_id=st.id, teacher_id=team["teacher"], kind="trial", starts_at=utcnow() + timedelta(minutes=2))
+        s.add(les)
+        await s.commit()
+        lid, sid = les.id, st.id
+    status, r = await call(client, 7950, f"lessons/{lid}/room", {})
+    assert status == 409 and r["code"] == "consent"  # sinovdan oldin rozilik
+    status, _ = await call(client, 7950, "student/consent", {})
+    status, r = await call(client, 7950, f"lessons/{lid}/room", {})
+    assert status == 200 and r["role"] == "student"
+    status, r = await call(client, 2002, f"lessons/{lid}/room", {})  # lidning sotuv menejeri
+    assert status == 200 and r["role"] == "sales"
+    status, d = await call(client, 2002, "sales/leads")
+    assert any(x["id"] == sid and x["trial_room"] and x["trial_id"] == lid for x in d["leads"])
+
+    tok = lambda uid: room_token(ctx.config.bot_token, lid, uid)  # noqa: E731
+    wt = await client.ws_connect(f"/app/room/ws?t={tok(team['teacher'])}")
+    await recv(wt, "welcome")
+    ws_ = await client.ws_connect(f"/app/room/ws?t={tok(sid)}")
+    await recv(ws_, "welcome")
+    wm = await client.ws_connect(f"/app/room/ws?t={tok(team['sales'])}")
+    wel = await recv(wm, "welcome")
+    assert {p["role"] for p in wel["peers"]} == {"teacher", "student"}
+    assert wel["lesson"]["status"] == "in_progress"  # o'qituvchi va o'quvchi kirgach o'zi boshlandi
+    await wt.send_json({"t": "end"})
+    assert (await recv(wt, "ended"))["status"] == "done"
+    assert (await recv(ws_, "sales-talk"))["by"] == "Malika Teacher"  # o'quvchi menejer bilan qoladi
+    await recv(wm, "sales-talk")
+    await wm.send_json({"t": "chat", "text": "Darsingiz qanday o'tdi?"})
+    assert (await recv(ws_, "chat"))["text"] == "Darsingiz qanday o'tdi?"
+    status, r = await call(client, 2002, f"lessons/{lid}/room", {})  # tugagach 1 soatgacha qayta kirish mumkin
+    assert status == 200
+    status, r = await call(client, TEACHER, f"lessons/{lid}/room", {})
+    assert status == 400
+    for w in (wt, ws_, wm):
+        await w.close()

@@ -14,6 +14,7 @@ class DiscountContext:
     trial_finished_at: datetime | None  # sinov "Tugadi" vaqti (UTC)
     locked_at: datetime  # to'lov boshlangan vaqt (Stripe havola yaratilgan / chek yuborilgan)
     personal_pct: int = 0  # Axmadali bergan shaxsiy chegirma
+    referral: bool = False  # o'quvchini boshqa o'quvchi tavsiya qilgan (birinchi to'lovda qo'shimcha chegirma)
 
 
 @dataclass(frozen=True)
@@ -57,10 +58,16 @@ def choose_discount(ctx: DiscountContext, policy: Policy) -> Discount:
     if ctx.personal_pct:
         c["personal"] = int(ctx.personal_pct)
     c = {k: v for k, v in c.items() if v > 0}
-    if not c:
+    ref = policy.referral_pct if ctx.referral and ctx.paid_months_before == 0 else 0
+    if not c and not ref:
         return Discount(0, "none", {})
-    kind = max(c, key=lambda k: c[k])
-    return Discount(min(c[kind], policy.max_discount_pct), kind, c)
+    kind = max(c, key=lambda k: c[k]) if c else "none"
+    best = min(c.get(kind, 0), policy.max_discount_pct)
+    if ref:
+        # Referral eng katta chegirma ustiga qo'shiladi, umumiy chegara — referral_max_pct (masalan 3 oy 20% + 10% = 30%)
+        c["referral"] = ref
+        return Discount(min(best + ref, policy.referral_max_pct), (kind + "+referral") if best else "referral", c)
+    return Discount(best, kind, c)
 
 
 def package_lessons(days_per_week: int, months: int, policy: Policy) -> int:

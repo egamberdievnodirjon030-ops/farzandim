@@ -78,6 +78,13 @@ class User(Base):
     risk_reasons: Mapped[list | None] = mapped_column(JSON)
     churn_flag_at: Mapped[datetime | None] = mapped_column(DateTime)
     lost_reason: Mapped[str | None] = mapped_column(String(200))
+    source: Mapped[str | None] = mapped_column(String(40))  # lid manbasi (reklama/kanal) — LTV va reklama hisoboti
+    referred_by_id: Mapped[int | None] = mapped_column(Integer)  # tavsiya qilgan o'quvchi (referral)
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime)  # sotuvchi lidni «oldi» (15 daqiqa)
+    contacted_at: Mapped[datetime | None] = mapped_column(DateTime)  # birinchi aloqa urinishi (30 daqiqa)
+    reached_at: Mapped[datetime | None] = mapped_column(DateTime)  # o'quvchi bilan gaplashildi
+    followup_at: Mapped[datetime | None] = mapped_column(DateTime)  # «Qayta murojaat» sanasi
+    max_lessons_day: Mapped[int | None] = mapped_column(Integer)  # o'qituvchi: kunlik maksimum dars (Umida)
 
     # --- o'qituvchi
     courses_text: Mapped[str | None] = mapped_column(String(200))
@@ -154,6 +161,7 @@ class Lesson(Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime)
     late_min: Mapped[int] = mapped_column(Integer, default=0)
     teacher_joined_at: Mapped[datetime | None] = mapped_column(DateTime)  # Zoom webhook
+    rec_shared_at: Mapped[datetime | None] = mapped_column(DateTime)  # yozuv o'quvchiga ochildi (administrator)
     # none | pending | confirmed | missing | verified (admin tasdiqladi) | rejected
     recording: Mapped[str] = mapped_column(String(12), default="none")
     recording_url: Mapped[str | None] = mapped_column(String(500))
@@ -533,4 +541,105 @@ class Recording(Base):
     size: Mapped[int] = mapped_column(Integer, default=0)
     duration_s: Mapped[int] = mapped_column(Integer, default=0)
     done: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class ContactAttempt(Base):
+    """Sotuvchining lid bilan aloqa urinishlari (yozilmaguncha lidni yopib bo'lmaydi)."""
+    __tablename__ = "contact_attempts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    outcome: Mapped[str] = mapped_column(String(12))  # reached | no_answer | later | refused
+    note: Mapped[str | None] = mapped_column(Text)
+    followup_at: Mapped[datetime | None] = mapped_column(DateTime)
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class Availability(Base):
+    """O'qituvchining haftalik bo'sh vaqti (o'z smenasi ichida); administrator tasdiqlaydi."""
+    __tablename__ = "availability"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    teacher_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    weekday: Mapped[int] = mapped_column(Integer)  # 0 = dushanba
+    start: Mapped[str] = mapped_column(String(5))  # "16:00" (Toshkent)
+    end: Mapped[str] = mapped_column(String(5))
+    status: Mapped[str] = mapped_column(String(10), default="pending")  # pending | approved | rejected
+    decided_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class AdSpend(Base):
+    """Reklama xarajati (oy va manba bo'yicha) — reklama hisoboti va LTV uchun."""
+    __tablename__ = "ad_spend"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    period: Mapped[str] = mapped_column(String(7), index=True)  # YYYY-MM
+    source: Mapped[str] = mapped_column(String(40))
+    amount_cents: Mapped[int] = mapped_column(Integer)
+    note: Mapped[str | None] = mapped_column(String(200))
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class TextOverride(Base):
+    """Bot/ilova xabar matnini tahrirlash: Umida yozadi, Axmadali tasdiqlaydi (narx matnlarini faqat Axmadali)."""
+    __tablename__ = "text_overrides"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(64), index=True)
+    lang: Mapped[str] = mapped_column(String(2))
+    text: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(10), default="pending", index=True)  # pending | active | rejected | old
+    edited_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    approved_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class WinbackMessage(Base):
+    """Yo'qotilgan o'quvchilarga oyiga bitta foydali xabar (6 oy): administrator yozadi, Umida tasdiqlaydi."""
+    __tablename__ = "winback_messages"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    month_no: Mapped[int] = mapped_column(Integer, unique=True)  # 1..6 — yo'qotilganidan keyin nechanchi oy
+    text: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(10), default="pending")  # pending | approved
+    prepared_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    approved_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class TrialStep(Base):
+    """Sinov darsi 8 qadamli shablonida o'qituvchi «Bajarildi» deb belgilagan qadamlar."""
+    __tablename__ = "trial_steps"
+    __table_args__ = (UniqueConstraint("lesson_id", "step", name="uq_trial_step"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id"), index=True)
+    step: Mapped[int] = mapped_column(Integer)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    done_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Complaint(Base):
+    """Shikoyat — faqat Axmadali va Umida ko'radi."""
+    __tablename__ = "complaints"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(10), default="open")  # open | resolved
+    note: Mapped[str | None] = mapped_column(Text)
+    resolved_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+    student: Mapped[User] = relationship(foreign_keys=[student_id], lazy="joined")
+
+
+class RoomChat(Base):
+    """Video dars chatidagi xabarlar (yozishmalar jurnali — Axmadali va Umida ko'radi)."""
+    __tablename__ = "room_chat"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    text: Mapped[str] = mapped_column(Text, default="")
+    file: Mapped[dict | None] = mapped_column(JSON)
+    masked: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

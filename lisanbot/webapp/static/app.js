@@ -1283,13 +1283,15 @@ SCREENS.verify = {
 const LEAD_ST = { lead: ["Lid", "grey"], trial_scheduled: ["Sinov", "brand"], trial_done: ["Qaror kutilmoqda", "gold"], agreed: ["Rozi bo'ldi", "ok"] };
 const LEAD_LANES = [["lead", "Lid"], ["trial_scheduled", "Sinov belgilangan"], ["trial_done", "Sinov o'tdi · qaror"], ["agreed", "Rozi · botga havola"]];
 SCREENS.leads = {
-  load: async () => ({ ...(await api("sales/leads")), meta: S.meta || (S.meta = await api("meta")) }),
+  load: async () => ({ ...(await api("sales/leads")), meta: S.meta || (S.meta = await api("meta")),
+    lm: S.leadMeta || (S.leadMeta = await api("leads/meta").catch(() => ({ sources: [], levels: [], outcomes: {}, sales: [] }))) }),
   fab: () => `<button class="fab" data-act="lead-new" aria-label="Yangi lid">${icon("plus", 26)}</button>`,
   view(d) {
     const f = S.filter.lead || "all";
-    const cnt = (k) => d.leads.filter((x) => k === "all" || x.status === k).length;
-    const list = d.leads.filter((x) => f === "all" || x.status === f);
-    const chips = `<div class="chips">${[["all", "Hammasi"], ["lead", "Lid"], ["trial_scheduled", "Sinov"], ["trial_done", "Qaror"], ["agreed", "Rozi"]].map(([k, n]) =>
+    const match = (x, k) => k === "all" || (k === "new" ? !x.claimed : x.status === k);
+    const cnt = (k) => d.leads.filter((x) => match(x, k)).length;
+    const list = d.leads.filter((x) => match(x, f));
+    const chips = `<div class="chips">${[["all", "Hammasi"], ["new", "Yangi"], ["lead", "Lid"], ["trial_scheduled", "Sinov"], ["trial_done", "Qaror"], ["agreed", "Rozi"]].map(([k, n]) =>
       `<button class="chip" data-act="filter" data-k="lead" data-v="${k}" aria-pressed="${f === k}">${n}<span class="n">${cnt(k)}</span></button>`).join("")}</div>`;
     return `${S.wide ? "" : chips}
       <div class="banner brand"><span>${icon("shield", 18)}</span><div class="grow tiny">Lid botga havola yoki kontakt orqali kiradi va sinov darsiga <b>ilovaning o'zidan video</b> orqali qo'shiladi. To'liq bo'limlar (jadval, to'lov, materiallar, mashqlar) sinovdan keyin, <b>rozi</b> bo'lgach ochiladi.</div></div>
@@ -1308,12 +1310,21 @@ function leadCard(x) {
       ${pill(LEAD_ST[x.status]?.[1] || "grey", LEAD_ST[x.status]?.[0] || x.status)}</div>
     ${hot ? `<div class="banner"><span style="color:var(--gold)">${icon("bolt", 20)}</span><div class="grow">10% chegirma tugashiga <b class="num" data-until="${x.discount_deadline}">--:--</b></div></div>` : ""}
     <div class="tiny">${x.trial_at ? `Sinov: ${esc(fmtDate(x.trial_at, false))} ${fmtTime(x.trial_at)} · ${esc(x.trial_teacher || "")}` : "Sinov belgilanmagan"} · ${x.in_bot ? "✅ botda" : "🔗 botga havola yuboring"}</div>
+    <div class="row wrap" style="gap:6px">${x.level ? pill("brand", x.level) : ""}${x.source ? pill("grey", x.source) : ""}${x.referred ? pill("ok", "tavsiya") : ""}
+      ${!x.claimed ? pill("bad", "olinmagan") : x.sales ? pill("grey", x.sales) : ""}
+      ${x.attempts ? pill(x.reached_at ? "ok" : "gold", `${x.attempts} urinish`) : x.claimed ? pill("bad", "aloqa yo'q") : ""}
+      ${x.followup_at ? pill("gold", "qayta: " + fmtDate(x.followup_at, false)) : ""}</div>
     ${x.phone ? `<div class="tiny"><a href="tel:${esc(x.phone)}">${esc(x.phone)}</a></div>` : ""}
     ${x.status === "trial_done" ? `<div class="btns"><button class="btn ok sm" data-act="trial-out" data-id="${x.id}" data-v="1">${icon("check", 16)} Rozi</button><button class="btn bad sm" data-act="trial-out" data-id="${x.id}" data-v="0">Rozi emas</button></div>` : ""}
     <div class="btns">
+      ${!x.claimed ? `<button class="btn primary sm" data-act="lead-claim" data-id="${x.id}">${icon("bolt", 16)} Olish</button>` : ""}
+      <button class="btn ${x.claimed && !x.attempts ? "primary" : "soft"} sm" data-act="lead-call" data-id="${x.id}">${icon("phone", 16)} Aloqa natijasi</button>
+      ${S.leadMeta?.can_manage ? `<button class="btn plain sm" data-act="lead-transfer" data-id="${x.id}">${icon("swap", 16)} Topshirish</button>
+        ${x.status !== "lead" ? `<button class="btn plain sm" data-act="lead-back" data-id="${x.id}">${icon("refresh", 16)} Orqaga</button>` : ""}` : ""}
       ${x.can_invite ? `<button class="btn ${x.status === "agreed" ? "primary" : "plain"} sm" data-act="lead-invite" data-id="${x.id}">${icon("share", 16)} Botga havola</button>` : ""}
       ${["lead", "trial_scheduled"].includes(x.status) ? `<button class="btn soft sm" data-act="lead-trial" data-id="${x.id}">${icon("calendar", 16)} Sinov</button>` : ""}
       ${["trial_done", "agreed"].includes(x.status) ? `<button class="btn ${x.status === "agreed" ? "soft" : "plain"} sm" data-act="lead-enroll" data-id="${x.id}">${icon("card", 16)} To'lovga</button>` : ""}
+      ${x.trial_room ? `<button class="btn primary sm" data-act="room-join" data-id="${x.trial_id}">${icon("video", 16)} Sinov xonasi</button>` : ""}
       <button class="btn plain sm" data-act="st-open" data-id="${x.id}">${icon("users", 16)} O'qituvchi</button>
     </div>
   </article>`;
@@ -1530,6 +1541,10 @@ const A = {
   "st-open": (el) => studentSheet(+el.dataset.id),
   // Video dars: imzolangan havola bilan xona sahifasiga (Telegram ichida ham, brauzerda ham)
   "room-join": async (el) => {
+    if (S.me.user.role === "student" && !S.me.consent && !S.me.acting) {  // sinovdan oldin qoidalarga rozilik
+      S.afterConsent = () => A["room-join"](el);
+      return consentSheet();
+    }
     const r = await run(() => api(`lessons/${el.dataset.id}/room`, { method: "POST" }));
     if (r) location.href = r.url;
   },
@@ -1625,7 +1640,10 @@ const A = {
     if (r) { closeSheet(true); load("study", true); }
   },
   "consent-ok": async () => {
-    if (await run(() => api("student/consent", { method: "POST" }))) { S.me.consent = true; closeSheet(true); toast("✅"); }
+    if (await run(() => api("student/consent", { method: "POST" }))) {
+      S.me.consent = true; closeSheet(true); toast("✅");
+      const next = S.afterConsent; S.afterConsent = null; if (next) next();
+    }
   },
   "person-open": (el) => personSheet(+el.dataset.id),
   "person-do": (el) => personDo(el.dataset.a),
@@ -2054,6 +2072,8 @@ const A = {
       <div class="field"><label for="ld-name">FIO</label><input class="input" id="ld-name" autocomplete="off" placeholder="Ali Valiyev"></div>
       <div class="grid2"><div class="field"><label for="ld-state">Shtat</label><select class="input" id="ld-state">${m.states.map((s) => `<option ${s === "NY" ? "selected" : ""}>${s}</option>`).join("")}</select></div>
         <div class="field"><label for="ld-course">Kurs</label><select class="input" id="ld-course">${m.courses.map((c) => `<option value="${c.id}">${esc(c.name)} · ${money(c.price)}</option>`).join("")}</select></div></div>
+      <div class="grid2"><div class="field"><label for="ld-level">Daraja</label><select class="input" id="ld-level"><option value="">—</option>${(S.leadMeta?.levels || []).map((l) => `<option>${l}</option>`).join("")}</select></div>
+        <div class="field"><label for="ld-src">Manba</label><select class="input" id="ld-src"><option value="">—</option>${(S.leadMeta?.sources || []).map((l) => `<option>${esc(l)}</option>`).join("")}</select></div></div>
       <div class="field"><label for="ld-prof">Kasbi</label><input class="input" id="ld-prof" placeholder="truck driver"></div>
       <div class="field"><label for="ld-goal">Maqsadi</label><input class="input" id="ld-goal" placeholder="CDL imtihoni"></div>
       <div class="grid2"><div class="field"><label for="ld-phone">Telefon</label><input class="input" id="ld-phone" type="tel" placeholder="+1 917 …"></div>
@@ -2064,7 +2084,8 @@ const A = {
       const v = (id) => $("#" + id).value.trim();
       if (!v("ld-name")) return toast("FIO kiriting");
       const r = await run(() => api("sales/leads", { method: "POST", body: { name: v("ld-name"), state: v("ld-state"), course_id: +v("ld-course"),
-        profession: v("ld-prof"), goal: v("ld-goal"), phone: v("ld-phone"), tg: v("ld-tg"), lang: S.sel.leadLang } }));
+        profession: v("ld-prof"), goal: v("ld-goal"), phone: v("ld-phone"), tg: v("ld-tg"), lang: S.sel.leadLang,
+        level: v("ld-level") || null, source: v("ld-src") || null } }));
       if (!r) return;
       openSheet(`<div class="empty" style="padding:8px"><div class="ic" style="background:var(--ok-soft);color:var(--ok)">${icon("check", 28)}</div><b>Lid #${r.id} yaratildi</b><span class="tiny">Vaqt zonasi: ${esc(r.tz)}</span></div>
         <div class="field"><label>Botga kirish havolasi (14 kun, bir marta) — o'quvchiga yuboring</label><div class="copy"><code>${esc(r.invite)}</code><button class="btn soft sm" data-act="copy" data-v="${esc(r.invite)}">${icon("copy", 16)}</button></div></div>
@@ -2083,6 +2104,66 @@ const A = {
     if (tg?.openTelegramLink) tg.openTelegramLink(url); else openLink(url);
   },
 
+
+  // ---- sotuv voronkasi: olish, aloqa natijasi, topshirish, orqaga qaytarish
+  "lead-claim": async (el) => { if (await run(() => api(`students/${el.dataset.id}/claim`, { method: "POST" }), "✅ Lid sizda")) load("leads", true); },
+  "lead-call": async (el) => {
+    const lead = (S.data.leads?.leads || []).find((x) => x.id === +el.dataset.id);
+    if (!lead) return;
+    const hist = await api(`students/${lead.id}/attempts`).catch(() => ({ attempts: [] }));
+    const oc = S.leadMeta?.outcomes || { reached: "Gaplashildi", no_answer: "Bog'lanib bo'lmadi", later: "Keyinroq o'qiydi", refused: "Rad etdi" };
+    S.sel.outcome = "reached";
+    const tomorrow = new Date(Date.now() + 864e5);
+    openSheet(`<h3>Aloqa natijasi · ${esc(lead.name)}</h3>
+      ${lead.phone ? `<a class="btn soft block" href="tel:${esc(lead.phone)}">${icon("phone", 18)} ${esc(lead.phone)}</a>` : ""}
+      <div class="field"><label>Natija</label><div class="seg wrap" id="oc-seg">${Object.entries(oc).map(([k, n]) => `<button data-act="oc-pick" data-v="${k}" aria-pressed="${k === "reached"}">${esc(n)}</button>`).join("")}</div></div>
+      <div class="field" id="oc-date" hidden><label for="oc-at">Qachon qayta murojaat qilinadi</label><input class="input" id="oc-at" type="datetime-local" value="${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}T11:00"></div>
+      <div class="field"><label for="oc-note" id="oc-note-l">Izoh</label><textarea class="input" id="oc-note" rows="2" placeholder="Nima gaplashildi, e'tirozlar…"></textarea></div>
+      <div class="tiny" id="oc-hint">Gaplashilgach 1 soat ichida sinov o'qituvchisini belgilang.</div>
+      <button class="btn primary block" data-act="sheet-submit">${icon("check", 18)} Saqlash</button>
+      ${hist.attempts.length ? `<div class="card flat"><b>Tarix</b><div class="list">${hist.attempts.map((a) => `<div class="item"><div class="grow"><div class="t">${esc(a.label)}</div><div class="s">${esc(fmtDate(a.at, false))} ${fmtTime(a.at)} · ${esc(a.by)}${a.note ? " · " + esc(a.note) : ""}</div></div></div>`).join("")}</div></div>` : ""}`);
+    S.sheetSubmit = async () => {
+      const o = S.sel.outcome, note = $("#oc-note").value.trim();
+      if (o === "refused" && !note) return toast("Rad etish sababini yozing");
+      const body = { outcome: o, note };
+      if (o === "later") body.followup_at = new Date($("#oc-at").value).toISOString();
+      if (await run(() => api(`students/${lead.id}/attempt`, { method: "POST", body }), o === "no_answer" ? "✅ 5 ta qayta qo'ng'iroq vazifasi yaratildi" : "✅ Saqlandi")) { closeSheet(); load("leads", true); }
+    };
+  },
+  "oc-pick": (el) => {
+    S.sel.outcome = el.dataset.v;
+    document.querySelectorAll("#oc-seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === S.sel.outcome)));
+    $("#oc-date").hidden = S.sel.outcome !== "later";
+    $("#oc-note-l").textContent = S.sel.outcome === "refused" ? "Rad etish sababi (majburiy)" : "Izoh";
+    $("#oc-hint").textContent = { reached: "Gaplashilgach 1 soat ichida sinov o'qituvchisini belgilang.", no_answer: "Shu kun, ertasi, 3-kun, 1 hafta va 1 oyda qayta qo'ng'iroq vazifalari yaratiladi.",
+      later: "Tanlangan sanada eslatma vazifa yaratiladi.", refused: "Lid yopiladi (yo'qotilgan). Umida yoki Axmadali orqaga qaytara oladi." }[S.sel.outcome];
+  },
+  "lead-transfer": (el) => {
+    const lead = (S.data.leads?.leads || []).find((x) => x.id === +el.dataset.id);
+    if (!lead) return;
+    openSheet(`<h3>Boshqa menejerga topshirish · ${esc(lead.name)}</h3>
+      <div class="field"><label for="tf-to">Menejer</label><select class="input" id="tf-to">${(S.leadMeta?.sales || []).map((u) => `<option value="${u.id}" ${u.id === lead.sales_id ? "disabled" : ""}>${esc(u.name)}${u.shift ? " · " + esc(u.shift) : ""}</option>`).join("")}</select></div>
+      <div class="field"><label for="tf-why">Sabab (majburiy)</label><input class="input" id="tf-why" placeholder="ta'til, smena, til…"></div>
+      <button class="btn primary block" data-act="sheet-submit">${icon("swap", 18)} Topshirish</button>`);
+    S.sheetSubmit = async () => {
+      const reason = $("#tf-why").value.trim();
+      if (!reason) return toast("Sababini yozing");
+      if (await run(() => api(`students/${lead.id}/transfer`, { method: "POST", body: { sales_id: +$("#tf-to").value, reason } }), "✅ Topshirildi")) { closeSheet(); load("leads", true); }
+    };
+  },
+  "lead-back": (el) => {
+    const lead = (S.data.leads?.leads || []).find((x) => x.id === +el.dataset.id);
+    if (!lead) return;
+    openSheet(`<h3>Bosqichni orqaga qaytarish · ${esc(lead.name)}</h3>
+      <div class="tiny">Hozir: <b>${esc(LEAD_ST[lead.status]?.[0] || lead.status)}</b>. Bitta bosqich orqaga qaytadi (sinovdan lidga qaytsa — rejalashtirilgan sinov bekor bo'ladi).</div>
+      <div class="field"><label for="rb-why">Sabab (majburiy)</label><input class="input" id="rb-why" placeholder="xato bosilgan…"></div>
+      <button class="btn primary block" data-act="sheet-submit">${icon("refresh", 18)} Qaytarish</button>`);
+    S.sheetSubmit = async () => {
+      const reason = $("#rb-why").value.trim();
+      if (!reason) return toast("Sababini yozing");
+      if (await run(() => api(`students/${lead.id}/rollback`, { method: "POST", body: { reason } }), "✅ Qaytarildi")) { closeSheet(); load("leads", true); }
+    };
+  },
 
   // ---- sotuv: sinov, to'lovga o'tkazish, havola
   "lead-invite": async (el) => {

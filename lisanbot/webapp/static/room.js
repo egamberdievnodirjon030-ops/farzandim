@@ -18,7 +18,7 @@ const I18N = {
     openBrowser: "Brauzerda ochish", joinNoCam: "Kamerasiz kirish", send: "Yuborish", typeMsg: "Xabar yozing…", you: "Siz",
     reconnect: "Aloqa uzildi — qayta ulanmoqda…", poor: "Internet sust", muted: "{n} mikrofoningizni o'chirdi", notStarted: "Dars hali boshlanmagan",
     settings: "Sozlamalar", speaker: "Dinamik", blur: "Fonni xiralashtirish", mirror: "O'zimni oynadek ko'rsatish", hideSelf: "O'zimni yashirish",
-    pip: "Kichik oyna (PiP)", full: "To'liq ekran", layout: "Ko'rinish", teacher: "O'qituvchi", student: "O'quvchi", observer: "Kuzatuvchi",
+    pip: "Kichik oyna (PiP)", full: "To'liq ekran", layout: "Ko'rinish", teacher: "O'qituvchi", student: "O'quvchi", observer: "Kuzatuvchi", sales: "Sotuv menejeri", salesTalk: "Dars tugadi — menejer siz bilan gaplashadi",
     file: "Fayl", raised: "{n} qo'l ko'tardi", denied: "Kirish rad etildi", kicked: "Siz darsdan chiqarildingiz", lessonDone: "Dars yozildi" },
   ru: { join: "Войти на урок", joining: "Подключение…", mic: "Микрофон", cam: "Камера", leave: "Выйти", end: "Завершить", share: "Экран", chat: "Чат",
     people: "Участники", hand: "Рука", react: "Реакция", board: "Доска", more: "Ещё", flip: "Сменить", rec: "Запись",
@@ -28,7 +28,7 @@ const I18N = {
     openBrowser: "Открыть в браузере", joinNoCam: "Войти без камеры", send: "Отправить", typeMsg: "Напишите сообщение…", you: "Вы",
     reconnect: "Связь прервалась — переподключение…", poor: "Слабый интернет", muted: "{n} выключил ваш микрофон", notStarted: "Урок ещё не начался",
     settings: "Настройки", speaker: "Динамик", blur: "Размыть фон", mirror: "Зеркальное изображение", hideSelf: "Скрыть себя",
-    pip: "Картинка в картинке", full: "Полный экран", layout: "Вид", teacher: "Преподаватель", student: "Ученик", observer: "Наблюдатель",
+    pip: "Картинка в картинке", full: "Полный экран", layout: "Вид", teacher: "Преподаватель", student: "Ученик", observer: "Наблюдатель", sales: "Менеджер", salesTalk: "Урок окончен — с вами поговорит менеджер",
     file: "Файл", raised: "{n} поднял руку", denied: "Вход отклонён", kicked: "Вас удалили с урока", lessonDone: "Урок засчитан" },
   en: { join: "Join lesson", joining: "Connecting…", mic: "Mic", cam: "Camera", leave: "Leave", end: "End", share: "Screen", chat: "Chat",
     people: "People", hand: "Hand", react: "React", board: "Board", more: "More", flip: "Flip", rec: "Record",
@@ -38,7 +38,7 @@ const I18N = {
     openBrowser: "Open in browser", joinNoCam: "Join without camera", send: "Send", typeMsg: "Type a message…", you: "You",
     reconnect: "Connection lost — reconnecting…", poor: "Weak connection", muted: "{n} muted your microphone", notStarted: "The lesson hasn't started yet",
     settings: "Settings", speaker: "Speaker", blur: "Blur background", mirror: "Mirror my video", hideSelf: "Hide self view",
-    pip: "Picture-in-picture", full: "Full screen", layout: "Layout", teacher: "Teacher", student: "Student", observer: "Observer",
+    pip: "Picture-in-picture", full: "Full screen", layout: "Layout", teacher: "Teacher", student: "Student", observer: "Observer", sales: "Manager", salesTalk: "The lesson is over — our manager will talk with you",
     file: "File", raised: "{n} raised a hand", denied: "Entry declined", kicked: "You were removed from the lesson", lessonDone: "Lesson recorded" },
 };
 let LANG = "uz";
@@ -296,6 +296,7 @@ function onMessage(m) {
     case "rec": S.rec.on = m.on; renderTop(); if (m.on && !isHost()) toast("● " + t("rec")); break;
     case "lesson": S.lesson = { status: m.status, started_at: m.started_at }; renderTop(); maybeAutoRecord(); break;
     case "ended": finish(t("ended")); break;
+    case "sales-talk": toast(S.role === "student" ? t("salesTalk") : `${m.by}: ${t("ended")}`); break;
     case "kicked": finish(t("kicked")); break;
     case "denied": finish(t("denied")); break;
     default: break;

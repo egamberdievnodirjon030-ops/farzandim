@@ -80,6 +80,10 @@ async def test_student_actions(client, ctx, team):
         assert st.level == "B1" and st.tz == "America/Chicago" and st.phone == "+1 312 555"
         assert 0 < st.personal_discount_pct <= 50
     status, r = await call(client, SALES, f"people/{sid}/lost", {"reason": "qimmat"})
+    assert status == 400  # avval kamida bitta aloqa urinishi bo'lishi kerak
+    status, r = await call(client, SALES, f"students/{sid}/attempt", {"outcome": "no_answer"})
+    assert status == 200, r
+    status, r = await call(client, SALES, f"people/{sid}/lost", {"reason": "qimmat"})
     assert status == 200
     status, r = await call(client, SALES, f"people/{sid}/restore", {})
     assert status == 200

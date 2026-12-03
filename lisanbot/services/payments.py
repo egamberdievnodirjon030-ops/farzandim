@@ -65,6 +65,7 @@ async def quote_for(session: AsyncSession, student: User, enr: Enrollment, month
     ctx_d = pricing.DiscountContext(
         paid_months_before=await billing.paid_months_before(session, student.id), months=months,
         trial_finished_at=student.trial_finished_at, locked_at=now, personal_pct=student.personal_discount_pct or 0,
+        referral=bool(student.referred_by_id),
     )
     return pricing.quote(enr.course.price_cents, enr.days_per_week, months, ctx_d, policy)
 

@@ -48,7 +48,18 @@ def test_loyalty_tiers(paid, expected):
 
 def test_personal_discount_capped():
     d = pricing.choose_discount(ctx(paid_months_before=1, personal_pct=50), P)
-    assert d.pct == P.max_discount_pct == 20
+    assert d.pct == P.max_discount_pct == 25  # Axmadali: umumiy chegara 25%
+
+
+def test_referral_adds_on_top_up_to_30():
+    d = pricing.choose_discount(ctx(paid_months_before=0, months=3, referral=True), P)
+    assert d.pct == 30 and d.kind == "prepay+referral"  # 3 oy 20% + referral 10%
+    d = pricing.choose_discount(ctx(paid_months_before=0, months=1, referral=True, trial_finished_at=None), P)
+    assert d.pct == 15 and d.kind == "loyalty+referral"  # sodiqlik 5% + referral 10%
+    d = pricing.choose_discount(ctx(paid_months_before=0, months=1, referral=True), P)
+    assert d.pct == 20 and d.kind == "first+referral"  # 1 soat ichidagi 10% + referral 10%
+    d = pricing.choose_discount(ctx(paid_months_before=2, months=1, referral=True), P)
+    assert "referral" not in d.kind  # faqat birinchi to'lovda
 
 
 def test_monthly_amounts_match_spec_table():

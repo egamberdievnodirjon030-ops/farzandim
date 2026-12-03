@@ -117,6 +117,9 @@ class Scheduler:
         await self._run("reminders", lessons.send_reminders, now)
         await self._run("watchdog", lessons.watchdog, now)
         await self._run("sla", check_breaches, now)
+        from .services import sales as sales_svc
+
+        await self._run("sales_sla", sales_svc.sla_check, now)
         if self._last_slow is None or now - self._last_slow >= timedelta(minutes=10):
             self._last_slow = now
             await self._run("generate", lessons.generate_all, now)
