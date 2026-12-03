@@ -219,6 +219,23 @@ Sozlamalar (ilova → Sozlamalar): `video_platform` (`app` yoki eski `zoom`), `v
 `video_waiting_room`, `video_join_before_min`. Yozuvlar `recordings` papkasida saqlanadi (1 soatlik dars ≈ 200 MB)
 — diskdagi joyni kuzating, eskilarini vaqti-vaqti bilan boshqa joyga ko'chiring.
 
+**Video va ovoz sifati.** Video to'g'ridan-to'g'ri ishtirokchilar o'rtasida yuradi (har biri bilan alohida), shuning
+uchun sifatni ilovaning o'zi taqsimlaydi:
+- **O'qituvchi ↔ o'quvchi — HD**: 1280×720, 30 kadr, 2,5 Mbit/s gacha (darsdan keyin menejer ↔ o'quvchi ham).
+  Kuzatuvchilarga (administrator, rahbar, menejer dars paytida) — 640×360, shunda o'qituvchi interneti o'quvchiga
+  boradigan HD videoga ketadi.
+- **Ovoz har doim birinchi**: internet torayganda video pasayadi, ovoz uzilmaydi. Opus 64 kbit/s, FEC (yo'qolgan
+  bo'lakni tiklash) va RED (har paket oldingisining nusxasini olib yuradi) — shovqinli mobil internetda ham aniq.
+  Aks-sado, shovqin va ovoz balandligi avtomatik tozalanadi.
+- **Kuzatuvchi** kamera va mikrofoni o'chiq holda kiradi (kerak bo'lsa o'zi yoqadi) — darsga shovqin qo'shmaydi.
+- Video plitkasining burchagida **HD** yoki `360p` belgisi va aloqa chiziqlari; ustiga olib borilsa — o'lcham,
+  kadr va kechikish. O'z videongiz internet yoki qurilma sababli pasaysa — ekranda sababi yoziladi
+  («Internetingiz sekin» yoki «Qurilma yuklangan — boshqa dasturlarni yoping»).
+- Dars yozuvi 960×540 — o'qituvchi qurilmasini kamroq yuklaydi, jonli video sifati pasaymaydi.
+- HD uchun har tomonda kamida ~3 Mbit/s **yuklash (upload)** tezligi kerak. Eng yaxshi natija: kompyuter yoki
+  telefon **brauzerida** (Chrome), Wi-Fi yoki 4G/5G; Telegram ichidagi oynada ham ishlaydi, lekin «Brauzerda ochish»
+  tugmasi odatda sifatliroq.
+
 **Mobil internet uchun TURN.** Video to'g'ridan-to'g'ri o'qituvchi va o'quvchi o'rtasida yuradi. Ba'zi mobil
 tarmoqlarda bu bloklanadi — shunda TURN server kerak:
 - **Serverda (docker)** — o'zi o'rnatiladi (`turn` xizmati, `TURN_SECRET` ni install/update skripti yaratadi,
@@ -426,6 +443,7 @@ matnlar o'quvchiga boradigan bot/ilova xabarlari.
 | Kunlik hisobot kelmayapti | `WORK_GROUP_CHAT_ID` noto'g'ri yoki bot guruhda emas |
 | Bot javob bermaydi | `docker compose ps` → `docker compose logs --tail 100 bot` → xatoni Nodirga yuboring |
 | Kompyuterda: `lookup api.trycloudflare.com: getaddrinfow ... no data of the requested type` | **DNS** bu nomni bermayapti (provayder yoki kompyuter sozlamasi). Bot o'zi DNS-over-HTTPS bilan aylanib o'tadi. Bo'lmasa, Windows'da: **Win+R** → `ncpa.cpl` → ishlatayotgan ulanish (Wi-Fi/Ethernet) → o'ng tugma → **Properties** → **Internet Protocol Version 4 (TCP/IPv4)** → **Properties** → «Use the following DNS server addresses»: `1.1.1.1` va `8.8.8.8` → OK. Keyin `cmd` da `ipconfig /flushdns` va botni qayta ishga tushiring |
+| Video darsda tasvir xira / qotadi, ovoz bo'linadi | Yangilangandan keyin o'qituvchi ↔ o'quvchi HD (720p), ovoz ustuvor. Plitka burchagidagi belgiga qarang: `HD` bo'lmasa — ekranda sababi chiqadi. «Internetingiz sekin» — Wi-Fi ga yaqinlashing yoki 4G/5G; boshqa qurilmalarda video/yuklab olishni to'xtating. «Qurilma yuklangan» — ortiqcha dastur va brauzer oynalarini yoping, fonni xiralashtirishni o'chiring. Kuzatuvchilar kamerasini yoqmasin. Telegram ichida emas, «Brauzerda ochish» bilan kiring |
 | Sinov belgilashda «O'qituvchi» ro'yxati bo'sh | Faol o'qituvchi yo'q. Endi oynada sababi yoziladi: o'qituvchi o'chirilgan bo'lsa — Xodimlar → o'qituvchi → «Qayta yoqish»; yangi o'qituvchi — rahbar Xodimlar → «+» → O'qituvchi, so'ng unga havola yuboradi. Ro'yxat har safar yangidan olinadi — qo'shilgan o'qituvchi sahifani yangilamasdan chiqadi |
 | Telefon internetida ishga tushirdim, kompyuter internetiga o'tsam — panel ishlamay qoldi | Kompyuter provayderi `*.trycloudflare.com` ni DNS da bloklaydi — tunnel ishlayapti (mobil internetdagi telefonlar va AQShdagi o'quvchilar ilovani ochadi), lekin shu kompyuterdagi brauzer bu manzilni topolmaydi. Shu kompyuterda panelni **`http://localhost:8080/panel/`** dan oching (yoki paneldagi «Shu kompyuterda ochish» tugmasi) — u internetga bog'liq emas. Shu Wi-Fi dagi telefonlar uchun: routerda DNS ni `1.1.1.1` / `8.8.8.8` qiling yoki telefonda «Shaxsiy DNS» → `dns.google` |
 | Tunnel ulandi, lekin telefonda ilova ochilmaydi (O'zbekistonda) | Telefon provayderi ham `trycloudflare.com` ni bloklagan. Android: Sozlamalar → Tarmoq → **Shaxsiy DNS (Private DNS)** → `dns.google`. iPhone: «1.1.1.1» ilovasi. AQShdagi o'quvchilarda bu muammo yo'q. Doimiy yechim — serverga o'rnatish (3-bo'lim) |

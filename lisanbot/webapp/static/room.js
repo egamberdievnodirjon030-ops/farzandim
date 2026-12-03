@@ -16,7 +16,7 @@ const I18N = {
     ended: "Dars yakunlandi", left: "Darsdan chiqdingiz", back: "Ilovaga qaytish", again: "Qayta kirish", noMedia: "Kamera yoki mikrofonga ruxsat berilmadi",
     noMediaHint: "Telefon sozlamalarida Telegram'ga kamera va mikrofon ruxsatini bering yoki darsni brauzerda oching.",
     openBrowser: "Brauzerda ochish", joinNoCam: "Kamerasiz kirish", send: "Yuborish", typeMsg: "Xabar yozing…", you: "Siz",
-    reconnect: "Aloqa uzildi — qayta ulanmoqda…", poor: "Internet sust", muted: "{n} mikrofoningizni o'chirdi", notStarted: "Dars hali boshlanmagan",
+    reconnect: "Aloqa uzildi — qayta ulanmoqda…", poor: "Internet sust", netSlow: "📶 Internetingiz sekin — video sifati vaqtincha pasaytirildi, ovoz ustuvor", cpuBusy: "💻 Qurilma yuklangan — video pasaytirildi. Boshqa dastur va oynalarni yoping", muted: "{n} mikrofoningizni o'chirdi", notStarted: "Dars hali boshlanmagan",
     settings: "Sozlamalar", speaker: "Dinamik", blur: "Fonni xiralashtirish", mirror: "O'zimni oynadek ko'rsatish", hideSelf: "O'zimni yashirish",
     pip: "Kichik oyna (PiP)", full: "To'liq ekran", layout: "Ko'rinish", teacher: "O'qituvchi", student: "O'quvchi", observer: "Kuzatuvchi", sales: "Sotuv menejeri", steps: "Sinov qadamlari", masked: "Kontakt yashirildi: telefon/Telegram almashish taqiqlangan", salesTalk: "Dars tugadi — menejer siz bilan gaplashadi",
     file: "Fayl", raised: "{n} qo'l ko'tardi", denied: "Kirish rad etildi", kicked: "Siz darsdan chiqarildingiz", lessonDone: "Dars yozildi" },
@@ -26,7 +26,7 @@ const I18N = {
     ended: "Урок завершён", left: "Вы вышли из урока", back: "В приложение", again: "Войти снова", noMedia: "Нет доступа к камере или микрофону",
     noMediaHint: "Разрешите Telegram доступ к камере и микрофону в настройках телефона или откройте урок в браузере.",
     openBrowser: "Открыть в браузере", joinNoCam: "Войти без камеры", send: "Отправить", typeMsg: "Напишите сообщение…", you: "Вы",
-    reconnect: "Связь прервалась — переподключение…", poor: "Слабый интернет", muted: "{n} выключил ваш микрофон", notStarted: "Урок ещё не начался",
+    reconnect: "Связь прервалась — переподключение…", poor: "Слабый интернет", netSlow: "📶 Медленный интернет — качество видео временно снижено, звук в приоритете", cpuBusy: "💻 Устройство перегружено — видео снижено. Закройте другие программы и вкладки", muted: "{n} выключил ваш микрофон", notStarted: "Урок ещё не начался",
     settings: "Настройки", speaker: "Динамик", blur: "Размыть фон", mirror: "Зеркальное изображение", hideSelf: "Скрыть себя",
     pip: "Картинка в картинке", full: "Полный экран", layout: "Вид", teacher: "Преподаватель", student: "Ученик", observer: "Наблюдатель", sales: "Менеджер", steps: "Шаги пробного", masked: "Контакт скрыт: обмен телефонами/Telegram запрещён", salesTalk: "Урок окончен — с вами поговорит менеджер",
     file: "Файл", raised: "{n} поднял руку", denied: "Вход отклонён", kicked: "Вас удалили с урока", lessonDone: "Урок засчитан" },
@@ -36,7 +36,7 @@ const I18N = {
     ended: "The lesson has ended", left: "You left the lesson", back: "Back to the app", again: "Rejoin", noMedia: "No access to camera or microphone",
     noMediaHint: "Allow Telegram to use the camera and microphone in your phone settings, or open the lesson in a browser.",
     openBrowser: "Open in browser", joinNoCam: "Join without camera", send: "Send", typeMsg: "Type a message…", you: "You",
-    reconnect: "Connection lost — reconnecting…", poor: "Weak connection", muted: "{n} muted your microphone", notStarted: "The lesson hasn't started yet",
+    reconnect: "Connection lost — reconnecting…", poor: "Weak connection", netSlow: "📶 Slow internet — video quality temporarily lowered, audio comes first", cpuBusy: "💻 Device is overloaded — video lowered. Close other apps and tabs", muted: "{n} muted your microphone", notStarted: "The lesson hasn't started yet",
     settings: "Settings", speaker: "Speaker", blur: "Blur background", mirror: "Mirror my video", hideSelf: "Hide self view",
     pip: "Picture-in-picture", full: "Full screen", layout: "Layout", teacher: "Teacher", student: "Student", observer: "Observer", sales: "Manager", steps: "Trial steps", masked: "Contact hidden: sharing phone/Telegram is not allowed", salesTalk: "The lesson is over — our manager will talk with you",
     file: "File", raised: "{n} raised a hand", denied: "Entry declined", kicked: "You were removed from the lesson", lessonDone: "Lesson recorded" },
@@ -108,6 +108,7 @@ async function boot() {
     if (!r.ok) throw new Error(info.error || "Xatolik");
   } catch (e) { return fatal("Darsga kirib bo'lmadi", e.message); }
   S.info = info; S.me = info.me; S.role = info.me.role; S.lesson = { status: info.lesson.status, started_at: info.lesson.started_at };
+  if (S.role === "observer") { S.local.mic = false; S.local.cam = false; }  // kuzatuvchi: kerak bo'lsa o'zi yoqadi
   LANG = I18N[info.me.lang] ? info.me.lang : "uz";
   document.documentElement.lang = LANG;
   tg?.BackButton?.show?.(); tg?.BackButton?.onClick?.(() => leave());
@@ -122,11 +123,14 @@ function fatal(title, text) {
 // ================================================================ kirishdan oldin: kamera va mikrofon tekshiruvi
 async function getMedia({ video = true, audio = true } = {}) {
   const constraints = {
-    audio: audio ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(S.sel.mic ? { deviceId: { exact: S.sel.mic } } : {}) } : false,
-    video: video ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 },
+    audio: audio ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: { ideal: 1 },
+      sampleRate: { ideal: 48000 }, ...(S.sel.mic ? { deviceId: { exact: S.sel.mic } } : {}) } : false,
+    video: video ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 },
       ...(S.sel.cam ? { deviceId: { exact: S.sel.cam } } : { facingMode: S.local.facing }) } : false,
   };
-  return navigator.mediaDevices.getUserMedia(constraints);
+  const stream = await navigator.mediaDevices.getUserMedia(constraints);
+  stream.getAudioTracks().forEach((x) => { try { x.contentHint = "speech"; } catch (_) { /* */ } });
+  return stream;
 }
 
 async function listDevices() {
@@ -274,8 +278,8 @@ function onMessage(m) {
       renderAll();
       maybeAutoRecord();
       break;
-    case "join": addPeer(m.peer, false); renderAll(); break;
-    case "leave": closePeer(m.pid); renderAll(); break;
+    case "join": addPeer(m.peer, false); renderAll(); tuneAll(); break;
+    case "leave": closePeer(m.pid); renderAll(); tuneAll(); break;
     case "signal": onSignal(m.from, m.data); break;
     case "state": {
       const p = S.peers.get(m.pid);
@@ -341,7 +345,7 @@ function makePc(p) {
     if (pc.connectionState === "failed") {
       if (p.caller) restartIce(p); else send({ t: "signal", to: p.pid, data: { restart: true } });
     }
-    if (pc.connectionState === "connected") $(".banner-net")?.remove();
+    if (pc.connectionState === "connected") { $(".banner-net")?.remove(); tunePeer(p); }
     updateTile(p);
   };
   return pc;
@@ -356,22 +360,93 @@ function attachLocal(p) {
   const ts = p.pc.getTransceivers();
   const a = p.tA || ts.find((x) => x.receiver.track.kind === "audio");
   const v = p.tV || ts.find((x) => x.receiver.track.kind === "video");
-  if (a) { a.direction = "sendrecv"; a.sender.replaceTrack(senderTrack("audio")).catch(() => {}); }
-  if (v) { v.direction = "sendrecv"; v.sender.replaceTrack(senderTrack("video")).catch(() => {}); }
+  if (a) { a.direction = "sendrecv"; preferAudioCodecs(a); a.sender.replaceTrack(senderTrack("audio")).catch(() => {}); }
+  if (v) { v.direction = "sendrecv"; v.sender.replaceTrack(senderTrack("video")).then(() => tunePeer(p)).catch(() => {}); }
   p.tA = a; p.tV = v;
 }
 
 function replaceAll(kind) {
   for (const p of S.peers.values()) {
     const tr = kind === "audio" ? p.tA : p.tV;
-    tr?.sender.replaceTrack(senderTrack(kind)).catch(() => {});
+    tr?.sender.replaceTrack(senderTrack(kind)).then(() => tunePeer(p)).catch(() => {});
   }
+}
+
+// ================================================================ sifat: HD video, aniq ovoz, qotmaslik
+// Har bir ishtirokchi bilan alohida ulanish (mesh): kim kimga qancha jo'natishini o'zimiz belgilaymiz, aks holda
+// kuzatuvchilar o'qituvchi internetini teng bo'lib oladi va o'quvchiga boradigan video pasayadi.
+const HD = { maxBitrate: 2_500_000, maxFramerate: 30, scaleResolutionDownBy: 1 };  // 1280×720, 30 kadr
+const LIGHT = { maxBitrate: 600_000, maxFramerate: 24, scaleResolutionDownBy: 2 };  // kuzatuvchilarga 640×360
+const SCREEN = { maxBitrate: 2_500_000, maxFramerate: 15, scaleResolutionDownBy: 1 };  // ekran: matn o'tkir
+
+const teacherHere = () => S.role === "teacher" || [...S.peers.values()].some((x) => x.role === "teacher");
+const mainRole = (r) => r === "teacher" || r === "student" || (r === "sales" && !teacherHere());
+// Asosiy juftlik (o'qituvchi ↔ o'quvchi; darsdan keyin menejer ↔ o'quvchi) yoki xonada ikki kishi — to'liq HD
+const isMainLink = (p) => S.peers.size <= 1 || (mainRole(S.role) && mainRole(p.role));
+
+async function tuneSender(sender, enc, extra = {}) {
+  if (!sender?.track) return;
+  try {
+    const prm = sender.getParameters();
+    if (!prm.encodings?.length) return;  // hali kelishilmagan — ulangach qayta chaqiriladi
+    Object.assign(prm.encodings[0], enc);
+    Object.assign(prm, extra);
+    await sender.setParameters(prm);
+  } catch (err) { console.warn("sifat", err); }
+}
+
+function tunePeer(p) {
+  if (!p.pc) return;
+  // ketma-ket: bir vaqtda ikkita setParameters bir-birini buzmasin; qiymatlar bajarilish paytida hisoblanadi
+  p.tuneQ = (p.tuneQ || Promise.resolve()).then(async () => {
+    if (!p.pc || p.pc.signalingState === "closed") return;
+    const main = isMainLink(p);
+    // ovoz — doim birinchi: internet torayganda video pasayadi, ovoz uzilmaydi
+    await tuneSender(p.tA?.sender, { maxBitrate: 64_000, priority: "high", networkPriority: "high" });
+    const vid = S.local.screen ? (main ? SCREEN : { ...SCREEN, maxBitrate: 1_000_000 }) : (main ? HD : LIGHT);
+    // ekran — o'tkirlik (kadr kamaysa ham), kamera — muvozanat (internet torayganda avval kadr, keyin o'lcham)
+    await tuneSender(p.tV?.sender, { ...vid, priority: main ? "high" : "low", networkPriority: main ? "high" : "low" },
+      { degradationPreference: S.local.screen ? "maintain-resolution" : "balanced" });
+  });
+}
+const tuneAll = () => { for (const p of S.peers.values()) tunePeer(p); };
+
+// Ovoz: RED (har paket oldingisining nusxasini ham olib yuradi — paket yo'qolsa ovoz uzilmaydi), so'ng Opus
+function preferAudioCodecs(tr) {
+  try {
+    const caps = RTCRtpReceiver.getCapabilities?.("audio")?.codecs;
+    if (!caps || !tr.setCodecPreferences) return;
+    const red = caps.filter((c) => /\/red$/i.test(c.mimeType));
+    const opus = caps.filter((c) => /\/opus$/i.test(c.mimeType));
+    const rest = caps.filter((c) => !red.includes(c) && !opus.includes(c));
+    if (opus.length) tr.setCodecPreferences([...red, ...opus, ...rest]);
+  } catch (_) { /* eski brauzer — standart tartib */ }
+}
+
+// Opus: FEC (yo'qolgan bo'lakni tiklash), DTX o'chiq (jimlikda ham oqim uzilmaydi), 64 kbit/s — aniq nutq
+const OPUS = { minptime: "10", useinbandfec: "1", usedtx: "0", maxaveragebitrate: "64000", stereo: "0", "sprop-stereo": "0" };
+function tuneSdp(desc) {
+  try {
+    let sdp = desc.sdp;
+    const m = sdp.match(/a=rtpmap:(\d+) opus\/48000\/2/i);
+    if (!m) return desc;
+    const pt = m[1];
+    const re = new RegExp(`a=fmtp:${pt} ([^\\r\\n]*)`);
+    const merge = (cur) => {
+      const kv = new Map(cur.split(";").map((x) => x.trim()).filter(Boolean).map((x) => x.split("=")));
+      Object.entries(OPUS).forEach(([k, v]) => kv.set(k, v));
+      return [...kv].map(([k, v]) => (v === undefined ? k : `${k}=${v}`)).join(";");
+    };
+    sdp = re.test(sdp) ? sdp.replace(re, (_, cur) => `a=fmtp:${pt} ${merge(cur)}`)
+      : sdp.replace(m[0], `${m[0]}\r\na=fmtp:${pt} ${merge("")}`);
+    return { type: desc.type, sdp };
+  } catch (_) { return desc; }
 }
 
 async function negotiate(p, iceRestart = false) {
   try {
     const offer = await p.pc.createOffer({ iceRestart });
-    await p.pc.setLocalDescription(offer);
+    await p.pc.setLocalDescription(tuneSdp(offer));
     send({ t: "signal", to: p.pid, data: { sdp: p.pc.localDescription } });
   } catch (e) { console.error("offer", e); }
 }
@@ -396,7 +471,7 @@ async function onSignal(from, data) {
       for (const c of p.iceQ.splice(0)) await pc.addIceCandidate(c).catch(() => {});
       if (data.sdp.type === "offer") {
         attachLocal(p); // javob beruvchi: taklifdagi transceiverlarga o'z kamera/mikrofonini ulaydi
-        await pc.setLocalDescription(await pc.createAnswer());
+        await pc.setLocalDescription(tuneSdp(await pc.createAnswer()));
         send({ t: "signal", to: from, data: { sdp: pc.localDescription } });
       }
     } else if (data.candidate) {
@@ -443,15 +518,33 @@ setInterval(async () => {
     if (!p.pc || p.pc.connectionState !== "connected") continue;
     try {
       const stats = await p.pc.getStats();
-      let rtt = 0, lost = 0, recv = 0;
+      let rtt = 0, lost = 0, recv = 0, h = 0, fps = 0, limit = "none";
       stats.forEach((r) => {
         if (r.type === "candidate-pair" && r.nominated && r.currentRoundTripTime) rtt = r.currentRoundTripTime;
-        if (r.type === "inbound-rtp" && r.kind === "video") { lost = r.packetsLost || 0; recv = r.packetsReceived || 0; }
+        if (r.type === "inbound-rtp" && r.kind === "video") {
+          lost = r.packetsLost || 0; recv = r.packetsReceived || 0; h = r.frameHeight || 0; fps = Math.round(r.framesPerSecond || 0);
+        }
+        if (r.type === "outbound-rtp" && r.kind === "video" && r.qualityLimitationReason) limit = r.qualityLimitationReason;
       });
       const lossRate = recv ? (lost - (p.lastLost || 0)) / Math.max(1, recv - (p.lastRecv || 0)) : 0;
       p.lastLost = lost; p.lastRecv = recv;
       p.quality = rtt > 0.6 || lossRate > 0.08 ? 1 : rtt > 0.3 || lossRate > 0.03 ? 2 : 3;
-      const q = p.tile?.querySelector(".q"); if (q) q.className = "q l" + p.quality;
+      const q = p.tile?.querySelector(".q");
+      if (q) {
+        q.className = "q l" + p.quality;
+        q.dataset.res = h >= 700 ? "HD" : h ? h + "p" : "";
+        q.title = h ? `${h}p · ${fps} fps · ${Math.round(rtt * 1000)} ms` : "";
+      }
+      // o'zimiz asosiy suhbatdoshga jo'natayotgan video pasaygan bo'lsa (9 s dan ortiq) — sababini aytamiz
+      if (isMainLink(p) && S.local.cam && !S.local.screen) {
+        p.limitN = limit === "bandwidth" || limit === "cpu" ? (p.limit === limit ? (p.limitN || 0) + 1 : 1) : 0;
+        p.limit = limit;
+        const now = Date.now();
+        if (p.limitN >= 3 && now - (S.limitToastAt || 0) > 120_000) {
+          S.limitToastAt = now;
+          toast(t(limit === "cpu" ? "cpuBusy" : "netSlow"), 6000);
+        }
+      }
     } catch (_) { /* */ }
   }
 }, 3000);
@@ -890,7 +983,8 @@ function maybeAutoRecord() {
 
 async function startRec() {
   if (!window.MediaRecorder) return toast("Bu brauzer yozib olishni qo'llamaydi");
-  const W = 1280, H = 720;
+  // 960×540: yozuv uchun yetarli; 1280×720 o'qituvchi qurilmasini yuklab, jonli video sifatini pasaytirardi
+  const W = 960, H = 540;
   const canvas = Object.assign(document.createElement("canvas"), { width: W, height: H });
   const c2d = canvas.getContext("2d");
   REC.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -898,7 +992,7 @@ async function startRec() {
   REC.dest = REC.ctx.createMediaStreamDestination();
   const mime = ["video/webm;codecs=vp8,opus", "video/webm", "video/mp4"].find((m) => MediaRecorder.isTypeSupported(m)) || "";
   const stream = new MediaStream([...canvas.captureStream(15).getVideoTracks(), ...REC.dest.stream.getAudioTracks()]);
-  const rec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 450_000, audioBitsPerSecond: 48_000 });
+  const rec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 500_000, audioBitsPerSecond: 48_000 });
   const rid = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, "0")).join("");
   S.rec.mine = { rec, rid, seq: 0, queue: Promise.resolve(), started: Date.now(), mime: rec.mimeType || mime || "video/webm" };
   if (S.local.audio) recAudioAdd(S.local.audio, true);
@@ -916,10 +1010,10 @@ async function startRec() {
       c2d.drawImage(mainEl, (W - dw) / 2, (H - dh) / 2, dw, dh);
     }
     const self = document.querySelector(".tile.me video");
-    if (self?.videoWidth) { const w = 260, h = w * self.videoHeight / self.videoWidth; c2d.drawImage(self, W - w - 16, H - h - 16, w, h); }
-    c2d.fillStyle = "rgba(0,0,0,.5)"; c2d.fillRect(16, 16, 330, 34);
-    c2d.fillStyle = "#fff"; c2d.font = "600 18px system-ui";
-    c2d.fillText(`● ${S.info.lesson.teacher} · ${S.info.lesson.student}`, 26, 39);
+    if (self?.videoWidth) { const w = 200, h = w * self.videoHeight / self.videoWidth; c2d.drawImage(self, W - w - 12, H - h - 12, w, h); }
+    c2d.fillStyle = "rgba(0,0,0,.5)"; c2d.fillRect(12, 12, 280, 28);
+    c2d.fillStyle = "#fff"; c2d.font = "600 15px system-ui";
+    c2d.fillText(`● ${S.info.lesson.teacher} · ${S.info.lesson.student}`, 20, 31);
   };
   S.rec.timer = setInterval(draw, 66);
   rec.ondataavailable = (e) => { if (e.data && e.data.size) uploadChunk(e.data); };
