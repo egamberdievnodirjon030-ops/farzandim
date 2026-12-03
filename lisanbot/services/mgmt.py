@@ -233,7 +233,7 @@ async def ad_report(session: AsyncSession, ctx: Ctx, period: str) -> dict:
         spend[a.source] += a.amount_cents
         items.append({"id": a.id, "source": a.source, "amount": a.amount_cents, "note": a.note})
     leads: dict[str, int] = defaultdict(int)
-    for u in await session.scalars(select(User).where(User.role == Role.STUDENT, User.created_at >= start,
+    for u in await session.scalars(select(User).where(User.role == Role.STUDENT, User.is_active.is_(True), User.created_at >= start,
                                                       User.created_at < end)):
         if u.source != "import":
             leads[u.source or "—"] += 1

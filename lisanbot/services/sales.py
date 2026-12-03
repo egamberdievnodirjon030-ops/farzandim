@@ -199,7 +199,7 @@ async def crm_stats(session: AsyncSession, start: datetime, end: datetime) -> di
     """CRM hisoboti: davr ichidagi lidlar oqimi, menejerlar kesimida."""
     from ..models import AuditLog
 
-    new = list(await session.scalars(select(User).where(User.role == Role.STUDENT, User.created_at >= start,
+    new = list(await session.scalars(select(User).where(User.role == Role.STUDENT, User.is_active.is_(True), User.created_at >= start,
                                                         User.created_at < end)))
     attempts = list(await session.scalars(select(ContactAttempt).where(ContactAttempt.at >= start,
                                                                        ContactAttempt.at < end)))

@@ -235,7 +235,7 @@ LEAD_UZ = {StudentStatus.LEAD: "🧲 lid", StudentStatus.TRIAL: "📅 sinov belg
 async def leads(message: Message, session: AsyncSession, user: User) -> None:
     from ..keyboards import TrialCb
 
-    q = select(User).where(User.role == Role.STUDENT, User.status.in_(StudentStatus.PIPELINE))
+    q = select(User).where(User.role == Role.STUDENT, User.is_active.is_(True), User.status.in_(StudentStatus.PIPELINE))
     if user.role == Role.SALES:
         q = q.where((User.sales_id == user.id) | (User.sales_id.is_(None)))
     rows = list(await session.scalars(q.order_by(User.id.desc()).limit(30)))
@@ -696,7 +696,7 @@ async def search(message: Message, command: CommandObject, session: AsyncSession
 async def students_btn(message: Message, session: AsyncSession, user: User) -> None:
     from ..keyboards import AsgCb
 
-    stmt = select(User).where(User.role == Role.STUDENT, User.status.notin_((StudentStatus.LOST, StudentStatus.ENDED)))
+    stmt = select(User).where(User.role == Role.STUDENT, User.is_active.is_(True), User.status.notin_((StudentStatus.LOST, StudentStatus.ENDED)))
     if user.role == Role.SALES:
         stmt = stmt.where(User.sales_id == user.id)
     rows = list(await session.scalars(stmt.order_by(User.full_name).limit(300)))
@@ -736,7 +736,7 @@ async def debtors(message: Message, session: AsyncSession, ctx: Ctx) -> None:
 
 @router.message(Command("risk"), OFFICE)
 async def risk(message: Message, session: AsyncSession) -> None:
-    rows = list(await session.scalars(select(User).where(User.role == Role.STUDENT, User.risk_level == "high",
+    rows = list(await session.scalars(select(User).where(User.role == Role.STUDENT, User.is_active.is_(True), User.risk_level == "high",
                                                          User.status.in_(StudentStatus.RETAINED + (StudentStatus.SUSPENDED,)))))
     await message.answer("🔴 <b>Xavfi yuqori</b>\n" + "\n".join(
         f"#{u.id} {esc(u.full_name)}: {esc('; '.join(u.risk_reasons or []))}" for u in rows)

@@ -503,11 +503,12 @@ async def admin_overview(session, ctx, user, request, body):
     tasks = await open_tasks_for(session, user, 200)
     unverified = await lessons.unverified_lessons(session, 500)
     debtors = 0
-    for enr in await session.scalars(select(Enrollment).where(Enrollment.status.in_(("active", "suspended")))):
+    for enr in await session.scalars(select(Enrollment).join(User, User.id == Enrollment.student_id).where(
+            Enrollment.status.in_(("active", "suspended")), User.is_active.is_(True))):
         if billing.overdue_days(enr, now) >= 0 or enr.status == "suspended":
             debtors += 1
     high = await session.scalar(select(func.count(User.id)).where(
-        User.role == Role.STUDENT, User.risk_level == "high",
+        User.role == Role.STUDENT, User.is_active.is_(True), User.risk_level == "high",
         User.status.in_(StudentStatus.RETAINED + (StudentStatus.SUSPENDED,))))
     tickets = await session.scalar(select(func.count(Ticket.id)).where(Ticket.status == "open"))
     today = dict((await session.execute(select(Lesson.status, func.count(Lesson.id)).where(
@@ -536,10 +537,16 @@ async def admin_verify(session, ctx, user, request, body):
 async def students_list(session, ctx, user, request, body):
     now = utcnow()
     q = request.query.get("q", "").strip()
+    deleted = request.query.get("deleted") == "1"  # o'chirilganlar — qayta yoqish uchun
     if q:
         rows = await people.search_students(session, q, 40, sales_id=user.id if user.role == Role.SALES else None)
+    elif deleted:
+        stmt = select(User).where(User.role == Role.STUDENT, User.is_active.is_(False))
+        if user.role == Role.SALES:
+            stmt = stmt.where(User.sales_id == user.id)
+        rows = list(await session.scalars(stmt.order_by(User.id.desc()).limit(200)))
     else:
-        stmt = select(User).where(User.role == Role.STUDENT,
+        stmt = select(User).where(User.role == Role.STUDENT, User.is_active.is_(True),
                                   User.status.notin_((StudentStatus.LOST, StudentStatus.ENDED)))
         if user.role == Role.SALES:
             stmt = stmt.where(User.sales_id == user.id)
@@ -549,7 +556,7 @@ async def students_list(session, ctx, user, request, body):
     out = []
     for u in rows[:120]:
         enr = await payments.current_enrollment(session, u.id)
-        item = {"id": u.id, "name": u.full_name, "status": u.status, "risk": u.risk_level,
+        item = {"id": u.id, "name": u.full_name, "status": u.status, "risk": u.risk_level, "active": u.is_active,
                 "teacher": enr.teacher.full_name if enr and enr.teacher else None,
                 "reasons": u.risk_reasons or [], "level": u.level, "course": u.course.name if u.course else None,
                 "balance": await billing.balance(session, enr.id) if enr else None,
@@ -558,7 +565,9 @@ async def students_list(session, ctx, user, request, body):
         if user.role in Role.CONTACT_VIEWERS:
             item["phone"], item["tg"] = u.phone, u.tg_username
         out.append(item)
-    return {"students": out}
+    deleted_n = await session.scalar(select(func.count(User.id)).where(User.role == Role.STUDENT, User.is_active.is_(False),
+                                                                      *([User.sales_id == user.id] if user.role == Role.SALES else [])))
+    return {"students": out, "deleted": deleted_n or 0}
 
 
 # ================================================================ sotuv
@@ -571,7 +580,7 @@ async def meta(session, ctx, user, request, body):
 
 async def sales_leads(session, ctx, user, request, body):
     policy = await get_policy(session)
-    q = select(User).where(User.role == Role.STUDENT, User.status.in_(StudentStatus.PIPELINE))
+    q = select(User).where(User.role == Role.STUDENT, User.is_active.is_(True), User.status.in_(StudentStatus.PIPELINE))
     if user.role == Role.SALES:  # o'z lidlari + hali hech kim olmagan yangi lidlar (boshqa menejerniki ko'rinmaydi)
         q = q.where((User.sales_id == user.id) | (User.sales_id.is_(None)))
     from ..models import ContactAttempt

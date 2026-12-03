@@ -157,9 +157,9 @@ async def finance_numbers(session: AsyncSession, ctx: Ctx, period: str) -> dict:
     admin_cost = int(rows.get("admin_kpi", 0)) + int(rows.get("retention", 0)) or policy.admin_fixed_cents * len(admins)
     profit = gross - fees - marketing - system - teacher - bonuses - admin_cost
     counts = dict((await session.execute(select(User.status, func.count(User.id)).where(
-        User.role == Role.STUDENT).group_by(User.status))).all())
+        User.role == Role.STUDENT, User.is_active.is_(True)).group_by(User.status))).all())
     risk = dict((await session.execute(select(User.risk_level, func.count(User.id)).where(
-        User.role == Role.STUDENT, User.status.in_(StudentStatus.RETAINED + (StudentStatus.SUSPENDED,)))
+        User.role == Role.STUDENT, User.is_active.is_(True), User.status.in_(StudentStatus.RETAINED + (StudentStatus.SUSPENDED,)))
         .group_by(User.risk_level))).all())
     return {
         "period": period, "payments": len(pays), "gross": gross, "by_method": dict(by_method), "fees": fees,

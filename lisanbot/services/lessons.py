@@ -575,7 +575,8 @@ async def watchdog(session: AsyncSession, ctx: Ctx, now: datetime | None = None)
 
 async def generate_all(session: AsyncSession, ctx: Ctx, now: datetime | None = None) -> int:
     n = 0
-    for enr in await session.scalars(select(Enrollment).where(Enrollment.status == "active")):
+    for enr in await session.scalars(select(Enrollment).join(User, User.id == Enrollment.student_id).where(
+            Enrollment.status == "active", User.is_active.is_(True))):  # o'chirilgan o'quvchiga dars yaratilmaydi
         n += await generate_lessons(session, ctx, enr, now)
     return n
 

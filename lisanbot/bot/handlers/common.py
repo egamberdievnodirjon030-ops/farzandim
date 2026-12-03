@@ -126,13 +126,21 @@ async def start(message: Message, command: CommandObject, session: AsyncSession,
     if arg.startswith("login_"):
         return await panel_login_request(message, arg[6:], session, ctx, real_user or user)
     if arg.startswith("i_"):
-        bound = await people.redeem_invite(session, arg[2:], tg.id, tg.username)
-        if bound is None:
+        res = await people.redeem(session, arg[2:], tg.id, tg.username)
+        if res.user is None:
+            if res.reason == "taken":  # bu akkaunt boshqa (haqiqiy) profilda — jim turmaymiz, nima qilishni aytamiz
+                h = res.holder
+                await message.answer(t("invite_taken", lang, name=esc(h.full_name), role=people.ROLE_UZ.get(h.role, h.role)))
+                await people.report_taken_invite(session, res)
+            elif res.reason == "blocked":
+                await message.answer(t("invite_blocked", lang))
             if user:
                 return await show_menu(message, user, session)
-            await message.answer("\n\n".join(t("invite_invalid", lg) for lg in LANGS))
-            return await ask_contact(message, lang) if minimal() else None
-        user = bound
+            if res.reason == "invalid":
+                await message.answer("\n\n".join(t("invite_invalid", lg) for lg in LANGS))
+                return await ask_contact(message, lang) if minimal() else None
+            return None
+        user = res.user  # avval kontakt yuborib lid bo'lib qolgan bo'lsa — o'sha lid yopildi, endi o'z rolida
         if minimal():
             return await (ask_contact(message, user.lang) if not user.phone else show_menu(message, user, session))
         if user.role == Role.STUDENT:

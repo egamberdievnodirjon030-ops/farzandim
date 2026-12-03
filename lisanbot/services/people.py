@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import secrets
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from sqlalchemy import func, or_, select
@@ -159,24 +160,130 @@ def invite_link(ctx: Ctx, inv: Invite) -> str:
     return f"https://t.me/{ctx.bot_username}?start=i_{inv.token}"
 
 
-async def redeem_invite(session: AsyncSession, token: str, tg_id: int, tg_username: str | None,
-                        now: datetime | None = None) -> User | None:
+@dataclass
+class Redeem:
+    user: User | None  # havola egasi — muvaffaqiyatli bog'langan bo'lsa
+    reason: str  # ok | invalid | blocked | taken
+    holder: User | None = None  # «taken»: bu Telegram akkaunt qaysi profilga ulangan
+    invited: User | None = None  # havola kim uchun berilgan edi
+    merged: User | None = None  # o'zi kontakt yuborib ochilgan va endi yopilgan takroriy lid
+    creator_id: int | None = None  # havolani kim bergan
+
+
+async def has_history(session: AsyncSession, st: User) -> bool:
+    """O'quvchida to'lov, paket yoki dars izi bormi — bunday profil hech qachon avtomatik yopilmaydi."""
+    from ..models import Payment
+
+    for col in (Payment.student_id, Enrollment.student_id, Lesson.student_id):
+        if await session.scalar(select(col).where(col == st.id).limit(1)) is not None:
+            return True
+    return False
+
+
+async def _retire_duplicate_lead(session: AsyncSession, lead: User, into: User) -> None:
+    """Xodim (yoki sotuvchi kiritgan o'quvchi) havoladan oldin kontakt yuborib qo'ygan bo'lsa, bot unga lid ochgan.
+
+    Havola ochilganda o'sha lid yopiladi: Telegram akkaunt haqiqiy profilga o'tadi, lid ro'yxatlardan chiqadi."""
+    from .tasks import close_by_ref
+
+    lead.tg_id = None
+    lead.is_active = False
+    lead.lost_reason = f"Takroriy: {into.full_name} ({ROLE_UZ.get(into.role, into.role)}) profiliga birlashtirildi"[:200]
+    if not into.phone and lead.phone:
+        into.phone = lead.phone
+    if into.role == Role.STUDENT and lead.lang and not into.tg_username:
+        into.lang = lead.lang
+    await close_by_ref(session, f"lead:{lead.id}:new", None, "takroriy lid — xodim/o'quvchi havolasi bilan birlashtirildi")
+    await close_by_ref(session, f"lead:{lead.id}:call", None, "takroriy lid")
+    from .core import cancel_outbox
+
+    await cancel_outbox(session, f"sales:{lead.id}:")
+    await audit(session, into, "invite.merge_lead", "user", lead.id, {"into": into.id, "role": into.role})
+    await session.flush()
+
+
+async def redeem(session: AsyncSession, token: str, tg_id: int, tg_username: str | None,
+                 now: datetime | None = None) -> Redeem:
     now = now or utcnow()
     inv = await session.scalar(select(Invite).where(Invite.token == token))
     if inv is None or inv.used_at is not None or inv.expires_at < now:
-        return None
-    other = await session.scalar(select(User).where(User.tg_id == tg_id))
+        return Redeem(None, "invalid")
     user = await session.get(User, inv.user_id)
-    if not student_can_join(user):
-        return None  # sinovdan oldin o'quvchi botga kirmaydi (start() buni alohida tushuntiradi)
+    if user is None or not student_can_join(user):
+        return Redeem(None, "blocked", invited=user)  # profil o'chirilgan
+    other = await session.scalar(select(User).where(User.tg_id == tg_id))
+    merged = None
     if other and other.id != user.id:
-        return None  # bu Telegram akkaunt boshqa profilga bog'langan
+        if not other.is_active:
+            other.tg_id = None  # o'chirilgan profil Telegram akkauntni band qilib turmaydi
+            await audit(session, user, "invite.release_inactive", "user", other.id)
+            await session.flush()
+        elif (other.role == Role.STUDENT and other.status in StudentStatus.PIPELINE
+              and not await has_history(session, other)):
+            await _retire_duplicate_lead(session, other, user)
+            merged = other
+        else:
+            return Redeem(None, "taken", holder=other, invited=user, creator_id=inv.created_by_id)
     user.tg_id = tg_id
     if tg_username:
         user.tg_username = tg_username
     inv.used_at = now
     await audit(session, user, "invite.redeem", "user", user.id)
-    return user
+    return Redeem(user, "ok", invited=user, merged=merged)
+
+
+async def redeem_invite(session: AsyncSession, token: str, tg_id: int, tg_username: str | None,
+                        now: datetime | None = None) -> User | None:
+    return (await redeem(session, token, tg_id, tg_username, now)).user
+
+
+async def report_taken_invite(session: AsyncSession, res: Redeem) -> None:
+    """Havola ishlamadi — havolani bergan odamga (bo'lmasa rahbarga) nima qilish kerakligini aytadi."""
+    from .core import users_with_role
+
+    inv_u, h = res.invited, res.holder
+    where = "O'quvchilar" if h.role == Role.STUDENT else "Xodimlar"
+    text = (f"⚠️ <b>{esc(inv_u.full_name)}</b> ({ROLE_UZ.get(inv_u.role, inv_u.role)}) shaxsiy havolasini ochdi, lekin "
+            f"uning Telegram akkaunti boshqa profilga ulangan: <b>{esc(h.full_name)}</b> "
+            f"({ROLE_UZ.get(h.role, h.role)}, #{h.id}).\n"
+            f"Tuzatish: ilova → {where} → {esc(h.full_name)} → "
+            f"«Botdan uzish» (yoki o'chirish), so'ng havolani qayta yuboring.")
+    creator = await session.get(User, res.creator_id) if res.creator_id else None
+    for u in [creator] if creator and creator.is_active else await users_with_role(session, Role.OWNER):
+        await notify(session, u, text, dedup=f"taken:{inv_u.id}:{h.id}")
+
+
+STUDENT_OFF = "o'quvchi o'chirildi"
+
+
+async def set_student_active(session: AsyncSession, actor: User, st: User, active: bool,
+                             now: datetime | None = None) -> dict:
+    """O'quvchini o'chirish — qaytariladigan: ro'yxatlardan chiqadi, kelgusi darslari bekor bo'ladi, ochiq vazifalari
+    yopiladi, jadval va to'lov eslatmalari to'xtaydi. Qayta yoqilsa — bekor qilingan kelgusi darslar qaytadi."""
+    from ..models import Outbox, Task
+
+    now = now or utcnow()
+    st.is_active = active
+    lessons_q = select(Lesson).where(Lesson.student_id == st.id, Lesson.starts_at > now)
+    n_lessons = n_tasks = 0
+    if not active:
+        for les in await session.scalars(lessons_q.where(Lesson.status == "scheduled")):
+            les.status, les.note = "cancelled", STUDENT_OFF
+            n_lessons += 1
+        for task in await session.scalars(select(Task).where(Task.student_id == st.id, Task.status == "open")):
+            task.status, task.comment, task.done_at = "cancelled", STUDENT_OFF, now
+            n_tasks += 1
+        if st.tg_id:
+            from sqlalchemy import delete
+
+            await session.execute(delete(Outbox).where(Outbox.chat_id == st.tg_id, Outbox.sent_at.is_(None)))
+    else:
+        for les in await session.scalars(lessons_q.where(Lesson.status == "cancelled", Lesson.note == STUDENT_OFF)):
+            les.status, les.note = "scheduled", None
+            n_lessons += 1
+    await audit(session, actor, "user.activate" if active else "user.deactivate", "user", st.id,
+                {"lessons": n_lessons, "tasks": n_tasks})
+    return {"lessons": n_lessons, "tasks": n_tasks}
 
 
 def config_role(ctx: Ctx, tg_id: int, username: str | None) -> str | None:

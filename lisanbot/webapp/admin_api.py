@@ -130,6 +130,11 @@ async def _a_unlink(session, ctx, user, p: User, body):
 async def _a_deactivate(session, ctx, user, p: User, body):
     if p.id == (REAL_ACTOR.get() or user).id or p.role == Role.OWNER:
         raise ValueError("Rahbarni o'chirib bo'lmaydi")
+    if p.role == Role.STUDENT:
+        r = await people.set_student_active(session, user, p, False)
+        extra = f" Kelgusi {r['lessons']} ta darsi bekor qilindi." if r["lessons"] else ""
+        return {"message": f"⛔️ {p.full_name} o'chirildi — ro'yxatlardan chiqdi, botga va ilovaga kira olmaydi.{extra} "
+                           f"Qaytarish: O'quvchilar → «O'chirilganlar»."}
     p.is_active = False
     await audit(session, user, "user.deactivate", "user", p.id)
     warn = ""
@@ -140,6 +145,12 @@ async def _a_deactivate(session, ctx, user, p: User, body):
 
 
 async def _a_activate(session, ctx, user, p: User, body):
+    if p.role == Role.STUDENT:
+        if p.tg_id and await session.scalar(select(User.id).where(User.tg_id == p.tg_id, User.id != p.id)):
+            p.tg_id = None  # bu Telegram akkaunt endi boshqa profilda — yangi havola kerak bo'ladi
+        r = await people.set_student_active(session, user, p, True)
+        extra = f" {r['lessons']} ta kelgusi darsi qaytdi." if r["lessons"] else ""
+        return {"message": f"✅ {p.full_name} qayta faol.{extra}"}
     p.is_active = True
     await audit(session, user, "user.activate", "user", p.id)
     return {"message": f"✅ {p.full_name} qayta faol"}
@@ -333,8 +344,8 @@ ADM = (Role.OWNER, Role.ADMIN)
 ACTIONS: dict[str, tuple[tuple[str, ...], Action]] = {
     "reinvite": (TOP + (Role.ADMIN, Role.FINANCE, Role.SALES), _a_reinvite),
     "unlink": (TOP + (Role.ADMIN,), _a_unlink),
-    "deactivate": ((Role.OWNER,), _a_deactivate),
-    "activate": ((Role.OWNER,), _a_activate),
+    "deactivate": ((Role.OWNER, Role.FINANCE), _a_deactivate),  # xodimni — faqat rahbar (allowed_actions)
+    "activate": ((Role.OWNER, Role.FINANCE), _a_activate),
     "shift": ((Role.OWNER, Role.FINANCE, Role.DEVELOPER), _a_shift),
     "maxday": ((Role.OWNER, Role.FINANCE), _a_maxday),
     "zoom": (ADM, _a_zoom),
@@ -367,6 +378,8 @@ def allowed_actions(user: User, p: User) -> list[str]:
             continue
         if p.role == Role.OWNER and name in ("deactivate", "activate", "unlink"):
             continue  # rahbar .env orqali boshqariladi
+        if name in ("deactivate", "activate") and p.role != Role.STUDENT and user.role != Role.OWNER:
+            continue  # xodimni faqat Axmadali o'chiradi; o'quvchini — Umida ham
         if p.role != Role.STUDENT and user.role not in TOP and name in ("reinvite", "unlink", "edit") \
                 and p.role != Role.TEACHER:
             continue  # boshqa xodimlarni faqat rahbar/dasturchi boshqaradi

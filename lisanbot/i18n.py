@@ -20,6 +20,16 @@ T: dict[str, dict[str, str]] = {
         "ru": "Ссылка устарела или уже использована. Попросите новую у менеджера.",
         "en": "This link has expired or was already used. Please ask your manager for a new one.",
     },
+    "invite_taken": {
+        "uz": "⚠️ Shaxsiy havola ishlamadi: bu Telegram akkaunt allaqachon boshqa profilga ulangan — <b>{name}</b> ({role}).\nRahbar o'sha profilni «Botdan uzish» qilsin, keyin shu havolani qayta oching.",
+        "ru": "⚠️ Личная ссылка не сработала: этот Telegram-аккаунт уже привязан к другому профилю — <b>{name}</b> ({role}).\nПопросите руководителя отвязать тот профиль («Botdan uzish») и откройте ссылку снова.",
+        "en": "⚠️ The personal link didn't work: this Telegram account is already linked to another profile — <b>{name}</b> ({role}).\nAsk your manager to unlink that profile («Botdan uzish»), then open the link again.",
+    },
+    "invite_blocked": {
+        "uz": "Bu profil o'chirilgan. Rahbarga murojaat qiling.",
+        "ru": "Этот профиль отключён. Обратитесь к руководителю.",
+        "en": "This profile is deactivated. Please contact your manager.",
+    },
     "ask_contact": {
         "uz": "Assalomu alaykum! 👋 Lisan Academy ga xush kelibsiz.\nDavom etish uchun pastdagi tugma orqali telefon raqamingizni yuboring.",
         "ru": "Здравствуйте! 👋 Добро пожаловать в Lisan Academy.\nЧтобы продолжить, отправьте номер телефона кнопкой ниже.",

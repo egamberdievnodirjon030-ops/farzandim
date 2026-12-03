@@ -47,7 +47,8 @@ async def teacher_students(session: AsyncSession, teacher_id: int) -> list[User]
                                                           Enrollment.status.in_(ACTIVE_ENR)))
     seen: dict[int, User] = {}
     for e in rows:
-        seen.setdefault(e.student_id, e.student)
+        if e.student.is_active:
+            seen.setdefault(e.student_id, e.student)
     return sorted(seen.values(), key=lambda u: u.full_name)
 
 

@@ -311,7 +311,7 @@ Kompyuter panelida (`/panel`) chap menyuda, telefonda — pastdagi **«Yana»** 
 | Bo'lim | Nima qilinadi (botdagi buyruq) |
 |---|---|
 | **Xodimlar** | qo'shish (`/invite`), yangi havola (`/reinvite`), **botdan uzish** (`/unlink`), o'chirish/qayta yoqish (`/deactivate`, `/activate`), smena (`/shift`), Zoom (`/zoom`), zona (`/tz`), sotuv maqsadi (`/target`), «uning ko'zi bilan» |
-| **O'quvchilar** → o'quvchi → «Boshqa amallar» | botdan uzish, o'chirish, yangi havola, daraja (`/level`), chegirma (`/discount`), yo'qotildi/qaytarish (`/lost`), natija bonusi (`/result`), bo'lib to'lash (`/installment`, so'rov), zona, ma'lumotlarni tahrirlash |
+| **O'quvchilar** → o'quvchi → «Boshqa amallar» | botdan uzish, o'chirish (ro'yxatdan chiqadi, darslari to'xtaydi; «⛔️ O'chirilganlar» dan qayta yoqiladi), yangi havola, daraja (`/level`), chegirma (`/discount`), yo'qotildi/qaytarish (`/lost`), natija bonusi (`/result`), bo'lib to'lash (`/installment`, so'rov), zona, ma'lumotlarni tahrirlash |
 | **Sozlamalar** | barcha siyosatlar (`/settings`, `/set`), kurs narxlari (`/price`), **yangi kurs** (faqat Axmadali), dollar kursi (`/fx`), Excel eksport — bazani yuklab olish (`/export`, **faqat Axmadali**), tizim holati (`/health`) |
 | **Hisobot** | kunlik hisobot (`📈 Hisobot`) |
 | **Darslar** → dars | administrator: boshlandi/tugadi, kelmadi, bekor, yozuv tasdiqlandi (`/lesson`) |
@@ -408,6 +408,8 @@ matnlar o'quvchiga boradigan bot/ilova xabarlari.
 | Belgi | Sabab va yechim |
 |---|---|
 | `doctor`: «Telegram'ga ulanib bo'lmadi» | Token xato — `.env` dagi `BOT_TOKEN` ni tekshiring |
+| Xodim (menejer, moliya, sotuv…) havolani ochdi, lekin o'quvchi bo'lib kirdi | Havoladan oldin botga kontakt yuborgan — bot unga lid ochgan. Endi shaxsiy havolani **yana bir marta** ochsin: lid avtomatik yopiladi, u o'z roliga o'tadi. Akkaunt haqiqiy o'quvchiga (to'lovi/darsi bor) ulangan bo'lsa — bot buni aytadi va havolani bergan odamga xabar keladi: o'sha o'quvchini «Botdan uzish», keyin havolani qayta ochish |
+| O'quvchini o'chirdim, lekin ro'yxatda turibdi | Tuzatildi: o'chirilgan o'quvchi ro'yxatdan chiqadi, kelgusi darslari bekor bo'ladi, vazifa va eslatmalari to'xtaydi. Qaytarish: O'quvchilar → «⛔️ O'chirilganlar» → o'quvchi → «Qayta yoqish» (darslari qaytadi). O'quvchini Axmadali va Umida o'chiradi, xodimni — faqat Axmadali |
 | Panel ochilmaydi / HTTPS xatosi | DNS A-yozuv server IP ga qaramagan yoki 80/443 yopiq. `docker compose logs caddy` |
 | «Ilova» tugmasi yo'q | `DOMAIN` bo'sh yoki https ishlamayapti — `doctor` ni ishga tushiring |
 | Xodim «Ro'yxatdan o'tmagansiz» deydi | Havola eskirgan (14 kun) — `/reinvite <id>` |

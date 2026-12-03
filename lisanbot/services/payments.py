@@ -386,7 +386,8 @@ async def handle_stripe_event(session: AsyncSession, ctx: Ctx, event: dict) -> s
 async def payment_due_job(session: AsyncSession, ctx: Ctx, now: datetime | None = None) -> None:
     now = now or utcnow()
     policy = await get_policy(session)
-    for enr in list(await session.scalars(select(Enrollment).where(Enrollment.status == "active"))):
+    for enr in list(await session.scalars(select(Enrollment).join(User, User.id == Enrollment.student_id).where(
+            Enrollment.status == "active", User.is_active.is_(True)))):  # o'chirilganga to'lov eslatmasi yo'q
         due = await billing.recompute_due(session, enr, now)
         if not due:
             continue
