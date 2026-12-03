@@ -10,7 +10,7 @@ import pytest
 from aiohttp.test_utils import TestClient, TestServer
 from sqlalchemy import func, select
 
-from lisanbot.domain.timeutil import utcnow
+from lisanbot.domain.timeutil import local, utcnow
 from lisanbot.models import (
     Availability, Enrollment, Lesson, Outbox, Payment, Recording, Role, RoomChat, StatusChange, StudentStatus, Task, User,
 )
@@ -91,7 +91,12 @@ async def test_cant_come_substitute_and_day_limit(client, ctx, team):
     status, _ = await call(client, FIN, f"people/{t2_id}/maxday", {"value": 1})
     assert status == 200
     async with ctx.sessionmaker() as s:
-        s.add(Lesson(student_id=sid, teacher_id=t2_id, kind="regular", starts_at=utcnow() + timedelta(hours=3)))
+        # o'sha (Toshkent) kunining boshqa soati — kechqurun ishga tushirilsa ham ertangi kunga o'tib ketmasin
+        near_at = (await s.get(Lesson, near)).starts_at
+        other = near_at + timedelta(hours=2)
+        if local(other, "Asia/Tashkent").date() != local(near_at, "Asia/Tashkent").date():
+            other = near_at - timedelta(hours=2)
+        s.add(Lesson(student_id=sid, teacher_id=t2_id, kind="regular", starts_at=other))
         await s.commit()
     status, r = await call(client, ADMIN, f"lessons/{near}/substitute", {"teacher_id": t2_id})
     assert status == 400 and "limit" in r["error"]
