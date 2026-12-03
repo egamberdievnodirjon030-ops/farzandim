@@ -125,7 +125,7 @@ Hammasi bitta serverda, avtomatik HTTPS bilan. Taxminan **30 daqiqa**.
 - **O'sish:** qotish sezilsa yoki o'quvchilar 300 dan oshsa — Hetzner'da **Rescale** → CCX23 (bir necha daqiqa
   to'xtaydi, ma'lumot o'chmaydi).
 - **Dars yozuvlari:** 50 daqiqalik dars ≈ 210 MB, kuniga ≈ 16 GB, oyiga ≈ 500 GB. Serverda oxirgi 3 kuniki turadi
-  (~50 GB), qolgani Storage Box'da, 90 kundan keyin o'chadi (~1,4 TB) — shuning uchun 5 TB Storage Box (4a-bo'lim).
+  (~50 GB), qolgani Storage Box'da, 90 kundan keyin o'chadi (~1,4 TB) — shuning uchun 5 TB Storage Box (4b-bo'lim).
   Serverda materiallar uchun ~80–90 GB qoladi.
 - Video asosan o'qituvchi va o'quvchi o'rtasida to'g'ridan-to'g'ri yuradi; server orqali faqat TURN ulanishlar
   (taxminan 20–30%) o'tadi — oyiga ~1 TB, 20 TB chegarasidan ancha kam.
@@ -144,17 +144,55 @@ Hammasi bitta serverda, avtomatik HTTPS bilan. Taxminan **30 daqiqa**.
 
 Axmadali va Nodir **@userinfobot** ga `/start` yozadi — `Id: 123456789` raqamini oladi.
 
-## 3. Server olish
+## 3. Server olish (Hetzner, Germaniya) — qadam-ma-qadam
 
-1. Hetzner Cloud → **Create server** → joylashuv **Germaniya** → **Ubuntu 24.04** → turi **Shared vCPU (AMD)**,
-   **CPX32** (yuqoridagi jadval). Hetzner Cloud Firewall ishlatsangiz: 22, 80, 443/tcp, 3478 (tcp+udp) va
-   49160–65535/udp ni oching.
-2. Server IP manzilini oling (masalan `65.21.10.20`).
-3. Domeningiz bo'lsa: DNS'da **A-yozuv** `bot.lisan.uz → 65.21.10.20`. Bo'lmasa bu qadamni o'tkazing.
-4. Kompyuterdan serverga kiring:
-   ```bash
-   ssh root@65.21.10.20
-   ```
+**3.1. Hisob ochish.** https://www.hetzner.com → **Login** → **Register**: email, parol, ism, manzil.
+Karta (Visa/Mastercard) yoki PayPal qo'shing. Hetzner ba'zan **shaxsni tasdiqlash** so'raydi — pasport rasmi yoki
+PayPal orqali €20 oldindan to'lov; bu bir necha soatdan bir kungacha davom etishi mumkin. Tasdiqlangach davom eting.
+
+**3.2. SSH kalit (kompyuterda, bir marta).** Windows'da **PowerShell** ni oching:
+```powershell
+ssh-keygen -t ed25519
+```
+3 marta **Enter** bosing. Keyin kalitni ko'rsating va butun qatorni nusxalang (`ssh-ed25519 AAAA...` bilan boshlanadi):
+```powershell
+type $env:USERPROFILE\.ssh\id_ed25519.pub
+```
+
+**3.3. Server yaratish.** https://console.hetzner.com → **New project** (masalan `Lisan`) → loyihani oching →
+**Add Server** (Create server):
+
+| Maydon | Tanlang |
+|---|---|
+| Location | **Falkenstein** (yoki Nuremberg) — Germaniya |
+| Image | **Ubuntu 24.04** |
+| Type | **Shared vCPU** → **AMD** → **CPX32** (4 vCPU, 8 GB, 160 GB) |
+| Networking | Public IPv4 ✅ va IPv6 ✅ |
+| SSH keys | **Add SSH key** → 3.2 dagi qatorni joylang |
+| Backups | ixtiyoriy (+20% narx) — butun serverning kunlik nusxasi, xato qilinsa bir tugma bilan qaytariladi |
+| Name | `lisan` |
+
+**Create & Buy now** → bir daqiqada tayyor. Server sahifasidagi **IPv4** manzilni yozib oling (masalan `65.21.10.20`).
+
+**3.4. Firewall (tavsiya).** Loyiha → **Firewalls** → **Create Firewall** → Inbound qoidalari:
+
+| Protocol | Port | Nima uchun |
+|---|---|---|
+| TCP | 22 | serverga kirish (SSH) |
+| TCP | 80, 443 | sayt, panel, ilova (HTTPS) |
+| TCP va UDP | 3478 | video darslar (TURN) |
+| UDP | 49160-65535 | video darslar (TURN) |
+
+**Apply to** → `lisan` serverini tanlang → **Create Firewall**.
+
+**3.5. Domen (ixtiyoriy).** Domeningiz bo'lsa: DNS'da **A-yozuv** `bot.lisan.uz → 65.21.10.20`.
+Bo'lmasa o'tkazib yuboring — `65.21.10.20.sslip.io` manzili o'zi ishlaydi (HTTPS bilan).
+
+**3.6. Serverga kirish.** PowerShell'da (IP ni o'zingiznikiga almashtiring):
+```powershell
+ssh root@65.21.10.20
+```
+Birinchi marta «Are you sure you want to continue connecting?» → `yes`. `root@lisan:~#` ko'rinsa — serverdasiz.
 
 ## 4. O'rnatish (bitta buyruq)
 
@@ -166,16 +204,14 @@ cd /opt/lisan
 sudo bash deploy/install.sh
 ```
 
-> Repo **private** bo'lsa, `git clone` login so'raydi: Username — GitHub login, Password — GitHub
-> **Personal access token** (github.com → Settings → Developer settings → Tokens, `repo` ruxsati bilan).
-
-Skript so'raydi:
-- **Bot token** (1-qadam)
-- **Axmadali ID** (2-qadam)
-- **Nodir ID** (2-qadam)
+Skript so'raydi (kompyuterdagi `.env` faylidan nusxalang — **o'sha bot tokeni**, shunda bot nomi o'zgarmaydi):
+- **Bot token** — `BOT_TOKEN=` dan keyingi qism
+- **Axmadali ID** — `OWNER_TG_IDS=`
+- **Nodir ID** — `DEVELOPER_TG_IDS=`
 - **Domen** — bo'sh qoldirsangiz `65.21.10.20.sslip.io` bo'ladi
 
-So'ng o'zi: Docker'ni o'rnatadi, PostgreSQL + bot + HTTPS'ni ishga tushiradi, tekshiruv qiladi va manzillarni chiqaradi:
+So'ng o'zi: Docker'ni o'rnatadi, PostgreSQL + bot + HTTPS'ni ishga tushiradi, tekshiruv qiladi va manzillarni chiqaradi
+(birinchi marta 3–5 daqiqa):
 
 ```
 ✔ Tayyor!
@@ -183,7 +219,41 @@ So'ng o'zi: Docker'ni o'rnatadi, PostgreSQL + bot + HTTPS'ni ishga tushiradi, te
   Kompyuter paneli: https://65.21.10.20.sslip.io/panel/
 ```
 
-## 4a. Storage Box — dars yozuvlari va backup uchun katta disk
+> **Muhim:** bitta token bilan faqat **bitta** bot ishlaydi. `install.sh` dan oldin kompyuterdagi botni to'xtating
+> (4a-bo'lim, 1-qadam) — aks holda ikkalasi ham xato beradi.
+
+## 4a. Kompyuterdagi ma'lumotlarni serverga ko'chirish
+
+Bot oldin kompyuterda ishlagan bo'lsa — xodimlar, o'quvchilar, to'lovlar, darslar, materiallar va yozuvlar serverga
+to'liq o'tadi. Taxminan 15 daqiqa; o'quvchilar kam paytda qiling (masalan kechqurun darslardan keyin).
+
+1. **Kompyuterdagi botni to'xtating:** `start.bat` oynasida **Ctrl+C** («Terminate batch job?» → `Y`), oynani yoping.
+2. **Zip tayyorlang:** bot papkasida (masalan `C:\LisanBot`) quyidagilarni belgilang (Ctrl bosib turib):
+   `lisan.db`, bor bo'lsa `lisan.db-wal` va `lisan.db-shm`, `materials` va `recordings` papkalari →
+   o'ng tugma → **Send to → Compressed (zipped) folder** → nomini `kochirish` qiling.
+3. **Serverga yuboring** (PowerShell, kompyuterda):
+   ```powershell
+   scp C:\LisanBot\kochirish.zip root@65.21.10.20:/root/
+   ```
+4. **Serverda** (4-bo'limdagi `install.sh` tugagandan keyin):
+   ```bash
+   cd /opt/lisan && sudo bash deploy/import_pc.sh /root/kochirish.zip
+   ```
+   Skript nima borligini ko'rsatadi, `ha` deb tasdiqlaysiz. Oldin serverdagi bazaning backupini oladi, keyin
+   kompyuterdagi bazani yozadi va har jadvalni tekshiradi — biror narsa to'liq yozilmasa, hammasi bekor qilinadi.
+   Oxirida: `✔ Ko'chirildi: 35 foydalanuvchi, 12 to'lov, 40 dars...`
+5. Telegram'da botga `/start` yozing — hamma avvalgidek. Kompyuterdagi botni **boshqa ishga tushirmang**.
+   `lisan.db` ni kompyuterda zaxira sifatida saqlab qo'ying.
+
+> Zip juda katta bo'lsa (ko'p video yozuv), zipsiz yuborish mumkin (PowerShell):
+> ```powershell
+> ssh root@65.21.10.20 "mkdir -p /root/kochirish"
+> scp C:\LisanBot\lisan.db C:\LisanBot\lisan.db-wal root@65.21.10.20:/root/kochirish/
+> scp -r C:\LisanBot\materials C:\LisanBot\recordings root@65.21.10.20:/root/kochirish/
+> ```
+> (`lisan.db-wal` bo'lmasa — faqat `lisan.db`), keyin serverda `sudo bash deploy/import_pc.sh /root/kochirish`.
+
+## 4b. Storage Box — dars yozuvlari va backup uchun katta disk
 
 Video dars yozuvlari ko'p joy oladi (200 foydalanuvchida oyiga ~500 GB). Bot diskni o'zi boshqaradi:
 
@@ -198,8 +268,10 @@ Video dars yozuvlari ko'p joy oladi (200 foydalanuvchida oyiga ~500 GB). Bot dis
 
 Ulash (bir marta):
 
-1. Hetzner → **Storage Box** → **BX21 (5 TB)**, joylashuv serverniki bilan bir xil (Germaniya).
-2. Storage Box sozlamalarida **SMB (Samba)** ni yoqing, parol o'rnating. Login `u123456` ko'rinishida.
+1. https://console.hetzner.com → loyiha → **Storage Boxes** → **Create Storage Box** → joylashuv **Falkenstein**
+   (Germaniya) → **BX21 (5 TB)** → parol o'rnating. (Menyu nomlari biroz farq qilishi mumkin; topilmasa:
+   hetzner.com → Storage Box → Order.) Login `u123456` ko'rinishida bo'ladi.
+2. Storage Box sozlamalarida **SMB support** ni yoqing (Samba).
 3. Serverda:
    ```bash
    cd /opt/lisan && sudo bash deploy/storagebox.sh
@@ -465,6 +537,8 @@ matnlar o'quvchiga boradigan bot/ilova xabarlari.
 | Backup | har kuni 03:00 — `backups/` papkasida, Storage Box'da (ulangan bo'lsa) va Nodirga Telegram'da |
 | Disk / Storage Box holati | Panel → Sozlamalar → Tizim holati, yoki `doctor` |
 | Backupdan tiklash | `sudo bash deploy/restore.sh backups/lisan_YYYYMMDD_HHMM.sql.gz` |
+| Kompyuterdagi bazani ko'chirish | `sudo bash deploy/import_pc.sh /root/kochirish.zip` (4a-bo'lim) |
+| Storage Box ulash | `sudo bash deploy/storagebox.sh` (4b-bo'lim) |
 | To'xtatish | `docker compose down` (ma'lumot o'chmaydi) |
 
 ## 8. Ixtiyoriy integratsiyalar
@@ -494,7 +568,7 @@ matnlar o'quvchiga boradigan bot/ilova xabarlari.
 | Bot javob bermaydi | `docker compose ps` → `docker compose logs --tail 100 bot` → xatoni Nodirga yuboring |
 | Kompyuterda: `lookup api.trycloudflare.com: getaddrinfow ... no data of the requested type` | **DNS** bu nomni bermayapti (provayder yoki kompyuter sozlamasi). Bot o'zi DNS-over-HTTPS bilan aylanib o'tadi. Bo'lmasa, Windows'da: **Win+R** → `ncpa.cpl` → ishlatayotgan ulanish (Wi-Fi/Ethernet) → o'ng tugma → **Properties** → **Internet Protocol Version 4 (TCP/IPv4)** → **Properties** → «Use the following DNS server addresses»: `1.1.1.1` va `8.8.8.8` → OK. Keyin `cmd` da `ipconfig /flushdns` va botni qayta ishga tushiring |
 | Video darsda tasvir xira / qotadi, ovoz bo'linadi | Yangilangandan keyin o'qituvchi ↔ o'quvchi HD (720p), ovoz ustuvor. Plitka burchagidagi belgiga qarang: `HD` bo'lmasa — ekranda sababi chiqadi. «Internetingiz sekin» — Wi-Fi ga yaqinlashing yoki 4G/5G; boshqa qurilmalarda video/yuklab olishni to'xtating. «Qurilma yuklangan» — ortiqcha dastur va brauzer oynalarini yoping, fonni xiralashtirishni o'chiring. Kuzatuvchilar kamerasini yoqmasin. Telegram ichida emas, «Brauzerda ochish» bilan kiring |
-| «Diskda joy kam» xabari keldi | Serverda 10 GB dan kam joy qoldi — bot eski yozuvlarni o'zi ko'chirdi/o'chirdi. Doimiy yechim: Storage Box ulang (4a-bo'lim), Hetzner'da serverni kattaroqqa o'tkazing (Rescale) yoki Sozlamalarda `video_keep_days` ni kamaytiring |
+| «Diskda joy kam» xabari keldi | Serverda 10 GB dan kam joy qoldi — bot eski yozuvlarni o'zi ko'chirdi/o'chirdi. Doimiy yechim: Storage Box ulang (4b-bo'lim), Hetzner'da serverni kattaroqqa o'tkazing (Rescale) yoki Sozlamalarda `video_keep_days` ni kamaytiring |
 | «Storage Box ulanmagan» xabari / `doctor` da ❌ | Disk uzilgan (parol o'zgargan yoki tarmoq). Serverda: `sudo mount -a`, bo'lmasa `sudo bash deploy/storagebox.sh` (yangi parol bilan). Uzilgan paytda Storage Box'dagi yozuvlar ochilmaydi, lekin o'chmaydi — ulangach yana ko'rinadi |
 | Sinov belgilashda «O'qituvchi» ro'yxati bo'sh | Faol o'qituvchi yo'q. Endi oynada sababi yoziladi: o'qituvchi o'chirilgan bo'lsa — Xodimlar → o'qituvchi → «Qayta yoqish»; yangi o'qituvchi — rahbar Xodimlar → «+» → O'qituvchi, so'ng unga havola yuboradi. Ro'yxat har safar yangidan olinadi — qo'shilgan o'qituvchi sahifani yangilamasdan chiqadi |
 | Telefon internetida ishga tushirdim, kompyuter internetiga o'tsam — panel ishlamay qoldi | Kompyuter provayderi `*.trycloudflare.com` ni DNS da bloklaydi — tunnel ishlayapti (mobil internetdagi telefonlar va AQShdagi o'quvchilar ilovani ochadi), lekin shu kompyuterdagi brauzer bu manzilni topolmaydi. Shu kompyuterda panelni **`http://localhost:8080/panel/`** dan oching (yoki paneldagi «Shu kompyuterda ochish» tugmasi) — u internetga bog'liq emas. Shu Wi-Fi dagi telefonlar uchun: routerda DNS ni `1.1.1.1` / `8.8.8.8` qiling yoki telefonda «Shaxsiy DNS» → `dns.google` |
