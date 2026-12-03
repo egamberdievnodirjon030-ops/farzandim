@@ -299,11 +299,15 @@ def setup(app: web.Application, ctx: Ctx) -> None:
         return ws
 
     async def _welcome(room: Room, peer: Peer) -> None:
+        from ..services.ops import trial_steps
+
         async with ctx.sessionmaker() as s:
             les = await s.get(Lesson, room.lesson_id)
-            lesson = {"status": les.status, "started_at": _iso(les.started_at)}
+            lesson = {"status": les.status, "started_at": _iso(les.started_at), "kind": les.kind}
+            # sinov darsi 8 qadamli shablon — o'qituvchi belgilaydi, sotuv va administrator ko'radi
+            steps = await trial_steps(s, les) if les.kind == "trial" and peer.role != "student" else None
         await room.send(peer, {
-            "t": "welcome", "pid": peer.pid, "role": peer.role, "lesson": lesson, "rec": room.rec,
+            "t": "welcome", "pid": peer.pid, "role": peer.role, "lesson": lesson, "rec": room.rec, "steps": steps,
             "peers": [p.public() for p in room.admitted() if p.pid != peer.pid],
             "chat": room.chat[-100:], "wb": room.wb[-4000:], "lobby_on": room.lobby_on,
             "lobby": [{"pid": p.pid, "name": p.name} for p in room.peers.values() if not p.admitted]
@@ -331,9 +335,12 @@ def setup(app: web.Application, ctx: Ctx) -> None:
             f = d.get("file") if isinstance(d.get("file"), dict) else None
             if not text and not f:
                 return
+            fobj = {k: str(f.get(k))[:300] for k in ("url", "name", "mime", "size")} if f else None
+            text, masked = await _save_chat(room, peer, text, fobj)
+            if masked:
+                await room.send(peer, {"t": "masked"})
             item = {"t": "chat", "pid": peer.pid, "name": peer.name, "role": peer.role, "text": text,
-                    "file": {k: str(f.get(k))[:300] for k in ("url", "name", "mime", "size")} if f else None,
-                    "at": _iso(utcnow())}
+                    "file": fobj, "at": _iso(utcnow())}
             room.chat.append(item)
             del room.chat[:-300]
             await room.broadcast(item)
@@ -383,6 +390,36 @@ def setup(app: web.Application, ctx: Ctx) -> None:
             await _start(room, force=True)
         elif host and t == "end":
             await _end(room, peer)
+        elif t == "step" and peer.role == "teacher":
+            from ..services.ops import mark_step
+
+            async with ctx.sessionmaker() as s:
+                les, user = await s.get(Lesson, room.lesson_id), await s.get(User, peer.user_id)
+                try:
+                    steps = await mark_step(s, user, les, int(d.get("n") or 0), bool(d.get("done")))
+                except (ValueError, PermissionError, TypeError):
+                    return
+                await s.commit()
+            for p in room.admitted():
+                if p.role != "student":
+                    await room.send(p, {"t": "steps", "steps": steps, "by": peer.name})
+
+    async def _save_chat(room: Room, peer: Peer, text: str, fobj: dict | None) -> tuple[str, bool]:
+        """Chat xabari jurnalga yoziladi; telefon/Telegram almashish — yashiriladi va qizil xabar (vazifa)."""
+        from ..models import RoomChat
+        from ..services.student_ops import inspect_text
+
+        masked = False
+        try:
+            async with ctx.sessionmaker() as s:
+                user = await s.get(User, peer.user_id)
+                if text and user is not None and user.role in (Role.STUDENT, Role.TEACHER):
+                    text, masked = await inspect_text(s, ctx, user, text, "video dars chati")
+                s.add(RoomChat(lesson_id=room.lesson_id, user_id=peer.user_id, text=text, file=fobj, masked=masked))
+                await s.commit()
+        except Exception:  # noqa: BLE001 — chat ishlashda davom etadi
+            log.exception("room chat save")
+        return text, masked
 
     async def _maybe_autostart(room: Room) -> None:
         roles = {p.role for p in room.admitted()}

@@ -169,7 +169,7 @@ const T = {
     amount: "Summa", no_course: "Faol kurs yo'q", no_course_s: "Menejeringiz to'lov paketini ochgach shu yerda ko'rinadi",
     retry: "Qayta urinish", saved: "Saqlandi", link_until: "Havola {t} gacha amal qiladi", installment: "Qolgan qism",
     k_first: "1-to'lov", k_loyalty: "sodiqlik", k_prepay: "oldindan", k_personal: "shaxsiy", k_none: "",
-    lesson: "Dars", duration: "{n} daqiqa", with_teacher: "O'qituvchi", ok: "Tushunarli", balance_low: "Darslar tugayapti",
+    lesson: "Dars", duration: "{n} daqiqa", with_teacher: "O'qituvchi", rec_watch: "Dars yozuvini ko'rish", rec_ask: "Dars yozuvini so'rash", ok: "Tushunarli", balance_low: "Darslar tugayapti",
     days_week: "Haftasiga {n} kun",
   },
   ru: {
@@ -206,7 +206,7 @@ const T = {
     amount: "Сумма", no_course: "Нет активного курса", no_course_s: "Появится после того, как менеджер откроет пакет",
     retry: "Повторить", saved: "Сохранено", link_until: "Ссылка действует до {t}", installment: "Остаток",
     k_first: "1-я оплата", k_loyalty: "лояльность", k_prepay: "предоплата", k_personal: "персональная", k_none: "",
-    lesson: "Урок", duration: "{n} минут", with_teacher: "Преподаватель", ok: "Понятно", balance_low: "Уроки заканчиваются",
+    lesson: "Урок", duration: "{n} минут", with_teacher: "Преподаватель", rec_watch: "Смотреть запись урока", rec_ask: "Запросить запись урока", ok: "Понятно", balance_low: "Уроки заканчиваются",
     days_week: "{n} дн. в неделю",
   },
   en: {
@@ -243,7 +243,7 @@ const T = {
     amount: "Amount", no_course: "No active course", no_course_s: "It appears once your manager opens a package",
     retry: "Try again", saved: "Saved", link_until: "Link valid until {t}", installment: "Remaining part",
     k_first: "first payment", k_loyalty: "loyalty", k_prepay: "prepay", k_personal: "personal", k_none: "",
-    lesson: "Lesson", duration: "{n} minutes", with_teacher: "Teacher", ok: "Got it", balance_low: "Lessons running low",
+    lesson: "Lesson", duration: "{n} minutes", with_teacher: "Teacher", rec_watch: "Watch the lesson recording", rec_ask: "Request the lesson recording", ok: "Got it", balance_low: "Lessons running low",
     days_week: "{n} days a week",
   },
 };
@@ -330,11 +330,11 @@ function navFor(role) {
   switch (role) {
     case "owner": return [tb("dash", "chart", "Moliya"), tb("overview", "home", "Nazorat"), tb("payments", "inbox", "To'lovlar"), tb("payroll", "coin", "Oyliklar"),
       tb("students", "users", "O'quvchilar"), tb("leads", "bolt", "Lidlar"), tb("today", "calendar", "Darslar"), tb("verify", "shield", "Tekshiruv"), tb("study", "pen", "Mashq va materiallar"),
-      tb("tasks", "tasks", "Vazifalar"), people, report, settings];
+      tb("tasks", "tasks", "Vazifalar"), tb("ops", "grid", "Ish jarayonlari"), people, report, settings];
     case "finance": return [tb("dash", "chart", "Moliya"), tb("payroll", "coin", "Oyliklar"), tb("payments", "inbox", "To'lovlar"), tb("overview", "home", "Nazorat"),
-      tb("students", "users", "O'quvchilar"), tb("leads", "bolt", "Lidlar"), tb("tasks", "tasks", "Vazifalar"), people, report, settings];
+      tb("students", "users", "O'quvchilar"), tb("leads", "bolt", "Lidlar"), tb("tasks", "tasks", "Vazifalar"), tb("ops", "grid", "Ish jarayonlari"), people, report, settings];
     case "admin": return [tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), tb("today", "calendar", "Darslar"), tb("verify", "shield", "Tekshiruv"),
-      tb("students", "users", "O'quvchilar"), tb("leads", "bolt", "Lidlar"), tb("study", "pen", "Mashq va materiallar"), tb("payments", "inbox", "To'lovlar"), tb("wallet", "wallet", "Kassa"), people, settings];
+      tb("students", "users", "O'quvchilar"), tb("leads", "bolt", "Lidlar"), tb("study", "pen", "Mashq va materiallar"), tb("ops", "grid", "Ish jarayonlari"), tb("payments", "inbox", "To'lovlar"), tb("wallet", "wallet", "Kassa"), people, settings];
     case "sales": return [tb("leads", "bolt", "Lidlar"), tb("payments", "inbox", "To'lovlar"), tb("students", "users", "O'quvchilar"), tb("tasks", "tasks", "Vazifalar"), tb("wallet", "wallet", "Kassa")];
     case "developer": return [tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), tb("students", "users", "O'quvchilar"), people, report, settings];
     default: return tabsFor(role);
@@ -707,7 +707,8 @@ SCREENS.today = {
       <div class="btns"><button class="btn ok sm" data-act="trial-out" data-id="${l.student_id}" data-v="1">${icon("check", 16)} Rozi — davom etadi</button><button class="btn bad sm" data-act="trial-out" data-id="${l.student_id}" data-v="0">Rozi emas</button></div></div>`).join("");
     return `${decide}<div class="cols"><div class="col">${hero}
       <div class="grid2"><div class="card stat"><span class="k">Bugun</span><span class="v">${today.length}<small> dars</small></span></div>
-      <div class="card stat"><span class="k">O'tildi</span><span class="v">${doneN}<small> / ${today.length}</small></span></div></div></div><div class="col">
+      <div class="card stat"><span class="k">O'tildi</span><span class="v">${doneN}<small> / ${today.length}</small></span></div></div>
+      ${S.me.user.role === "teacher" ? `<button class="btn plain block" data-act="avail-open">${icon("clock", 18)} Haftalik bo'sh vaqtim</button>` : ""}</div><div class="col">
       ${groups.map((g) => `<div class="day"><div class="day-h">${esc(relDay(g.iso))}</div>${g.items.map((l) => lessonSlot(l, { teacher: true })).join("")}</div>`).join("") || `<div class="card">${empty("calendar", "7 kun ichida dars yo'q")}</div>`}</div></div>`;
   },
 };
@@ -817,6 +818,7 @@ const PERSON_ACTIONS = {
   edit: { label: "Ma'lumotlarni tahrirlash", ic: "user", form: (p) => [["full_name", "FIO", p.name], ["phone", "Telefon", p.phone || ""], ...(p.role === "student" ? [["goal", "Maqsadi", p.goal || ""], ["profession", "Kasbi", p.profession || ""]] : [])] },
   level: { label: "Daraja", ic: "grad", form: (p) => [["value", "Daraja (A1, A2, B1…)", p.level || ""]] },
   tz: { label: "Vaqt zonasi", ic: "clock", form: (p) => [["value", "IANA zona (America/Chicago, Asia/Tashkent…)", p.tz || ""]] },
+  maxday: { label: "Kunlik maksimum dars", ic: "calendar", form: (p) => [["value", "Dars soni (0 — umumiy qoida)", p.max_lessons_day || 0, "number"]] },
   shift: { label: "Smena", ic: "clock", form: (p) => [["value", "Toshkent vaqti: 16:00-23:00 (bir nechta: 16:00-23:00,04:00-10:00; bo'sh = 24/7)", p.shift || ""]] },
   zoom: { label: "Zoom havolasi", ic: "video", form: (p) => [["link", "Zoom havola (https://zoom.us/j/…)", p.zoom || ""], ["meeting_id", "Meeting ID (bo'sh — havoladan olinadi)", p.zoom_id || ""]] },
   target: { label: "Oylik maqsad (coin)", ic: "coin", form: (p) => [["value", "Coin (20 o'quvchi = 100 coin)", p.target ? p.target / 100 : ""], ["period", "Oy (YYYY-MM, bo'sh — joriy)", p.period || ""]] },
@@ -840,7 +842,11 @@ async function personSheet(id) {
     && !(a === "agree" && !["lead", "trial_scheduled", "trial_done"].includes(p.status)));
   const info = [["Rol", p.role_name], p.status ? ["Holat", STATUS_UZ[p.status] || p.status] : null, ["Bot", !p.active ? "⛔️ o'chirilgan" : p.in_bot ? "✅ ulangan" + (p.username ? " · @" + p.username : "") : p.role === "student" && !p.can_join ? "🔒 sinovdan keyin" : "⏳ kirmagan"],
     p.phone ? ["Telefon", p.phone] : null, p.shift ? ["Smena", p.shift] : null, ["Zona", p.tz], p.level ? ["Daraja", p.level] : null,
-    p.discount ? ["Chegirma", p.discount + "%"] : null, p.lost_reason ? ["Sabab", p.lost_reason] : null, p.zoom ? ["Zoom", p.zoom] : null].filter(Boolean);
+    p.discount ? ["Chegirma", p.discount + "%"] : null, p.lost_reason ? ["Sabab", p.lost_reason] : null, p.zoom ? ["Zoom", p.zoom] : null,
+    p.source ? ["Manba", p.source] : null, p.legacy_lessons ? ["Avval o'tilgan", p.legacy_lessons + " dars"] : null,
+    p.max_lessons_day ? ["Kunlik maksimum", p.max_lessons_day + " dars"] : null,
+    p.availability?.approved?.length ? ["Bo'sh vaqti", p.availability.approved.map((x) => `${x.day} ${x.start}–${x.end}`).join(", ")] : null,
+    p.availability?.pending?.length ? ["Bo'sh vaqt (kutilmoqda)", p.availability.pending.map((x) => `${x.day} ${x.start}–${x.end}`).join(", ")] : null].filter(Boolean);
   openSheet(`<h3>${esc(p.name)} <span class="tiny">#${p.id}</span></h3>
     <div class="card flat">${info.map(([k, v]) => `<div class="between"><span class="muted">${esc(k)}</span><b style="text-align:right;word-break:break-all">${esc(v)}</b></div>`).join("")}</div>
     <div class="act-list">${acts.map((a) => `<button class="method${PERSON_ACTIONS[a].danger ? " danger" : ""}" data-act="person-do" data-a="${a}">${icon(PERSON_ACTIONS[a].ic, 18)}<span class="grow">${esc(PERSON_ACTIONS[a].label)}</span></button>`).join("") || `<div class="tiny">Bu odam uchun sizda amal yo'q.</div>`}</div>
@@ -911,6 +917,33 @@ SCREENS.report = {
   view(d) {
     return `<div class="card report">${tgHtml(d.html)}</div>
       <div class="tiny">Har kuni guruhga avtomatik yuboriladi. Excel eksport — «Sozlamalar» bo'limida.</div>`;
+  },
+};
+
+// ================================================================== ISH JARAYONLARI (administrator, Umida, Axmadali)
+SCREENS.ops = {
+  load: async () => {
+    const [av, wb] = await Promise.all([api("availability"), api("winback")]);
+    return { av, wb };
+  },
+  view(d) {
+    const av = d.av.pending.length ? d.av.pending.map((x) => `<div class="item"><div class="grow"><div class="t">${esc(x.name)} <span class="tiny">smena ${esc(x.shift || "—")}</span></div>
+      <div class="s">${x.pending.map((p) => `${p.day} ${p.start}–${p.end}`).join(", ")}</div>${x.approved.length ? `<div class="s">Hozirgi: ${x.approved.map((p) => `${p.day} ${p.start}–${p.end}`).join(", ")}</div>` : ""}</div>
+      <button class="btn ok sm" data-act="avail-decide" data-id="${x.id}" data-v="1">${icon("check", 16)}</button><button class="btn bad sm" data-act="avail-decide" data-id="${x.id}" data-v="0">${icon("x", 16)}</button></div>`).join("")
+      : `<div class="tiny">Tasdiqlashni kutayotgan bo'sh vaqt yo'q</div>`;
+    const WB = { empty: ["yozilmagan", "grey"], pending: ["Umida tasdiqlashi kerak", "gold"], approved: ["tasdiqlangan", "ok"] };
+    const wb = d.wb.items.map((x) => `<div class="card flat"><div class="between"><b>${x.month}-oy</b>${pill(WB[x.status][1], WB[x.status][0])}</div>
+      <textarea class="input" id="wb-${x.month}" rows="3" placeholder="Foydali maslahat, ibora, mini-dars… (sotuv yo'q)">${esc(x.text)}</textarea>
+      <div class="btns"><button class="btn soft sm" data-act="wb-save" data-v="${x.month}">${icon("check", 16)} Saqlash</button>
+      ${x.status === "pending" && d.wb.can_approve ? `<button class="btn ok sm" data-act="wb-approve" data-v="${x.month}">Tasdiqlash</button>` : ""}</div></div>`).join("");
+    return `<div class="cols"><div class="col">
+      <section class="card"><h3>${icon("clock", 18)} O'qituvchilar bo'sh vaqti</h3><div class="tiny">O'qituvchi o'z smenasi ichida kiritadi — 3 soat ichida tasdiqlang.</div><div class="list">${av}</div></section>
+      <section class="card"><h3>${icon("upload", 18)} O'quvchilarni jadvaldan ko'chirish</h3>
+        <div class="tiny">Excel (.xlsx) yoki CSV. Sarlavhalar: <b>FIO, Telefon, Telegram, Shtat, Kurs, Jadval</b> (Du 19:00, Ch 19:00), <b>O'qituvchi, Sodiqlik oylari, O'tilgan darslar, Keyingi to'lov</b> (2026-12-20). Avval tekshiriladi, keyin ko'chiriladi va har biriga shaxsiy havola chiqadi. Umida tekshiradi.</div>
+        <label class="btn soft block" style="margin-top:8px">${icon("file", 18)} Faylni tanlash<input type="file" id="imp-file" accept=".xlsx,.csv,text/csv" hidden></label>
+        <div id="imp-res"></div></section></div>
+      <div class="col"><section class="card"><h3>${icon("msg", 18)} Yo'qotilgan o'quvchilarga oylik xabar</h3>
+        <div class="tiny">Yo'qotilganidan keyin 6 oy davomida oyiga bitta foydali xabar. Administrator yozadi, Umida tasdiqlaydi. Bot har kuni o'zi yuboradi.</div>${wb}</section></div></div>`;
   },
 };
 
@@ -1223,6 +1256,10 @@ SCREENS.tasks = {
         : x.kind === "reschedule" && ref[0] === "resched" && canAdmin() ? `<button class="btn soft sm" data-act="resched-open" data-id="${ref[1]}">${icon("swap", 16)} Yangi vaqt</button>`
         : x.kind === "ticket" && ref[0] === "ticket" ? `<button class="btn soft sm" data-act="ticket-answer" data-id="${ref[1]}">${icon("msg", 16)} Javob berish</button><button class="btn plain sm" data-act="ticket-close" data-id="${ref[1]}">Yopish</button>`
         : x.kind === "freeze" && ref[0] === "freeze" && ["admin", "owner", "finance"].includes(S.me.user.role) ? `<button class="btn ok sm" data-act="fz-decide" data-id="${ref[1]}" data-v="ok">❄️ Tasdiqlash</button><button class="btn bad sm" data-act="fz-decide" data-id="${ref[1]}" data-v="no">Rad</button>`
+        : x.kind === "substitute" && ref[0] === "sub" && canManage() ? `<button class="btn soft sm" data-act="sub-open" data-id="${ref[1]}">${icon("swap", 16)} O'rinbosar tanlash</button>`
+        : x.kind === "availability" && ref[0] === "avail" && canManage() ? `<button class="btn soft sm" data-act="avail-review">${icon("clock", 16)} Ko'rib chiqish</button>`
+        : x.kind === "rec_share" && ref[0] === "recshare" && canManage() ? `<button class="btn soft sm" data-act="rec-share" data-id="${ref[1]}" data-v="1">${icon("eye", 16)} Yozuvni ochish</button>`
+        : x.kind === "import_check" ? `<button class="btn soft sm" data-act="tab" data-tab="students">${icon("users", 16)} O'quvchilar</button>`
         : x.student_id && x.kind !== "schedule" ? `<button class="btn plain sm" data-act="st-open" data-id="${x.student_id}">${icon("users", 16)} O'quvchi</button>` : "";
       return `<article class="card task ${x.severity}">
       <div class="head"><span class="dot"></span><div class="title">${esc(x.title)}</div>${x.due_at ? `<span class="sla" data-until="${x.due_at}">--:--</span>` : ""}</div>
@@ -1237,6 +1274,7 @@ SCREENS.tasks = {
 };
 
 const canAdmin = () => ["admin", "owner"].includes(S.me.user.role);
+const canManage = () => ["admin", "owner", "finance"].includes(S.me.user.role);
 // Bot buyruqlari (/move 3) Mini App'da tugma bilan almashtirilgan — matndan olib tashlaymiz
 const cleanBody = (b) => b.split("\n")
   .map((l) => l.replace(/[^\n·.]*\/[a-z_]+ \d+[^\n·]*/gi, "").replace(/(\s*·\s*)+$/, "").replace(/^\s*·\s*/, "").trim())
@@ -1313,7 +1351,8 @@ function leadCard(x) {
     <div class="row wrap" style="gap:6px">${x.level ? pill("brand", x.level) : ""}${x.source ? pill("grey", x.source) : ""}${x.referred ? pill("ok", "tavsiya") : ""}
       ${!x.claimed ? pill("bad", "olinmagan") : x.sales ? pill("grey", x.sales) : ""}
       ${x.attempts ? pill(x.reached_at ? "ok" : "gold", `${x.attempts} urinish`) : x.claimed ? pill("bad", "aloqa yo'q") : ""}
-      ${x.followup_at ? pill("gold", "qayta: " + fmtDate(x.followup_at, false)) : ""}</div>
+      ${x.followup_at ? pill("gold", "qayta: " + fmtDate(x.followup_at, false)) : ""}
+      ${x.trial_id && x.steps_done ? `<button class="pill brand" style="border:0" data-act="steps-open" data-id="${x.trial_id}">${x.steps_done}/8 qadam</button>` : ""}</div>
     ${x.phone ? `<div class="tiny"><a href="tel:${esc(x.phone)}">${esc(x.phone)}</a></div>` : ""}
     ${x.status === "trial_done" ? `<div class="btns"><button class="btn ok sm" data-act="trial-out" data-id="${x.id}" data-v="1">${icon("check", 16)} Rozi</button><button class="btn bad sm" data-act="trial-out" data-id="${x.id}" data-v="0">Rozi emas</button></div>` : ""}
     <div class="btns">
@@ -1878,7 +1917,9 @@ const A = {
       <div class="between"><span class="muted">${esc(t("with_teacher"))}</span><b>${esc(l.teacher)}</b></div>
       <div class="between"><span class="muted">Status</span>${lessonPill(l.status)}</div></div>
       ${l.join_url ? `<button class="btn primary block" data-act="open-url" data-url="${esc(l.join_url)}">${icon("video", 18)} ${esc(t("join"))}</button>` : ""}
-      ${future && l.kind !== "trial" ? `<button class="btn soft block" data-act="st-resched" data-id="${l.id}">${icon("swap", 18)} ${esc(t("reschedule"))}</button>` : ""}`);
+      ${future && l.kind !== "trial" ? `<button class="btn soft block" data-act="st-resched" data-id="${l.id}">${icon("swap", 18)} ${esc(t("reschedule"))}</button>` : ""}
+      ${l.status === "done" && l.rec_shared ? `<button class="btn primary block" data-act="rec-view" data-id="${l.id}">${icon("video", 18)} ${esc(t("rec_watch"))}</button>`
+        : l.status === "done" && l.has_rec ? `<button class="btn soft block" data-act="rec-req" data-id="${l.id}">${icon("video", 18)} ${esc(t("rec_ask"))}</button>` : ""}`);
   },
   "st-resched-list": () => {
     const h = S.data.home || S.data.schedule;
@@ -1995,10 +2036,16 @@ const A = {
           <button class="btn plain sm" data-act="ls-admin" data-a="teacher_noshow" data-id="${l.id}">O'qituvchi kelmadi</button>` : ""}
         ${["scheduled", "in_progress"].includes(l.status) ? `<button class="btn bad sm" data-act="ls-admin" data-a="cancel" data-id="${l.id}">Bekor (hisobsiz)</button>` : ""}
         ${l.status === "done" ? `<button class="btn soft sm" data-act="ls-admin" data-a="verify" data-id="${l.id}">${icon("check", 16)} Yozuv tasdiqlandi</button>` : ""}
-        ${l.has_rec ? `<button class="btn soft sm" data-act="rec-view" data-id="${l.id}">${icon("video", 16)} Yozuvni ko'rish</button>` : ""}
+        ${l.has_rec ? `<button class="btn soft sm" data-act="rec-view" data-id="${l.id}">${icon("video", 16)} Yozuvni ko'rish</button>
+          <button class="btn plain sm" data-act="rec-share" data-id="${l.id}" data-v="${l.rec_shared ? 0 : 1}">${icon("eye", 16)} ${l.rec_shared ? "Yozuvni o'quvchidan yopish" : "Yozuvni o'quvchiga ochish"}</button>` : ""}
+        ${l.status === "scheduled" ? `<button class="btn soft sm" data-act="sub-open" data-id="${l.id}">${icon("swap", 16)} O'rinbosar</button>` : ""}
+        ${l.kind === "trial" ? `<button class="btn plain sm" data-act="steps-open" data-id="${l.id}">${icon("tasks", 16)} Sinov qadamlari</button>` : ""}
         <button class="btn plain sm" data-act="st-open" data-id="${l.student_id}">${icon("users", 16)} O'quvchi</button></div></div>` : ""}
+      ${l.note ? `<div class="tiny">${esc(l.note)}</div>` : ""}
       <div class="btns">${S.me.user.role === "teacher" ? `<button class="btn plain" data-act="tc-msg" data-id="${l.student_id}" data-name="${esc(l.student)}">${icon("msg", 18)} Yozish</button>` : ""}
-      ${l.status === "scheduled" && minsUntil(l.starts_at) > 0 && S.me.user.role === "teacher" ? `<button class="btn plain" data-act="tc-resched" data-id="${l.id}">${icon("swap", 18)} Ko'chirish</button>` : ""}</div>`);
+      ${l.status === "scheduled" && minsUntil(l.starts_at) > 0 && S.me.user.role === "teacher" ? `<button class="btn plain" data-act="tc-resched" data-id="${l.id}">${icon("swap", 18)} Ko'chirish</button>
+        <button class="btn plain" data-act="cant-come" data-id="${l.id}">${icon("userx", 18)} Kela olmayman</button>` : ""}
+      ${l.kind === "trial" && S.me.user.role === "teacher" ? `<button class="btn soft" data-act="steps-open" data-id="${l.id}">${icon("tasks", 18)} 8 qadam</button>` : ""}</div>`);
   },
   "tc-do": async (el) => {
     const a = el.dataset.a;
@@ -2027,6 +2074,104 @@ const A = {
       const r = await run(() => api("teacher/message", { method: "POST", body: { student_id: sid, text } }));
       if (r) { closeSheet(true); toast(!r.ok ? "O'quvchi botga kirmagan" : r.masked ? "Yuborildi · kontakt yashirildi ⚠️" : "Yuborildi"); }
     } });
+  },
+
+  // ---- o'qituvchi: bo'sh vaqt, kela olmayman, sinov qadamlari
+  "avail-open": async () => {
+    const d = await run(() => api("availability"));
+    if (!d) return;
+    S.sel.slots = (d.pending.length ? d.pending : d.approved).map((x) => ({ ...x }));
+    if (!S.sel.slots.length) S.sel.slots = [{ weekday: 0, start: "", end: "" }];
+    const draw = () => {
+      $("#av-rows").innerHTML = S.sel.slots.map((x, i) => `<div class="av-row">
+        <select class="input" data-i="${i}" data-k="weekday">${d.weekdays.map((w, j) => `<option value="${j}" ${+x.weekday === j ? "selected" : ""}>${w}</option>`).join("")}</select>
+        <input class="input" type="time" data-i="${i}" data-k="start" value="${esc(x.start)}"><span>–</span><input class="input" type="time" data-i="${i}" data-k="end" value="${esc(x.end)}">
+        <button class="icon-btn" data-act="av-del" data-i="${i}" aria-label="O'chirish">${icon("trash", 18)}</button></div>`).join("");
+    };
+    openSheet(`<h3>Haftalik bo'sh vaqtim</h3>
+      <div class="tiny">Smenangiz: <b>${esc(d.shift || "belgilanmagan")}</b> (Toshkent vaqti). Bo'sh vaqtni shu smena ichida kiriting — administrator tasdiqlaydi.</div>
+      ${d.approved.length ? `<div class="card flat"><b>Tasdiqlangan</b><div class="tiny">${d.approved.map((x) => `${x.day} ${x.start}–${x.end}`).join(", ")}</div></div>` : ""}
+      ${d.pending.length ? `<div class="banner"><span>${icon("clock", 18)}</span><div class="grow tiny">Tasdiqlash kutilmoqda</div></div>` : ""}
+      <div id="av-rows"></div><button class="btn plain block" data-act="av-add">${icon("plus", 18)} Oraliq qo'shish</button>
+      <button class="btn primary block" data-act="sheet-submit">${icon("send", 18)} Tasdiqlashga yuborish</button>`, draw);
+    S.avDraw = draw;
+    S.sheetSubmit = async () => {
+      document.querySelectorAll("#av-rows [data-k]").forEach((inp) => { S.sel.slots[+inp.dataset.i][inp.dataset.k] = inp.value; });
+      const slots = S.sel.slots.filter((x) => x.start && x.end).map((x) => ({ weekday: +x.weekday, start: x.start, end: x.end }));
+      if (!slots.length) return toast("Kamida bitta oraliq kiriting");
+      if (await run(() => api("availability", { method: "POST", body: { slots } }), (r) => "✅ " + r.message)) closeSheet(true);
+    };
+  },
+  "av-add": () => {
+    document.querySelectorAll("#av-rows [data-k]").forEach((inp) => { S.sel.slots[+inp.dataset.i][inp.dataset.k] = inp.value; });
+    const last = S.sel.slots[S.sel.slots.length - 1] || { weekday: -1, start: "", end: "" };
+    S.sel.slots.push({ weekday: Math.min(+last.weekday + 1, 6), start: last.start, end: last.end }); S.avDraw();
+  },
+  "av-del": (el) => {
+    document.querySelectorAll("#av-rows [data-k]").forEach((inp) => { S.sel.slots[+inp.dataset.i][inp.dataset.k] = inp.value; });
+    S.sel.slots.splice(+el.dataset.i, 1); S.avDraw();
+  },
+  "avail-review": () => go("ops"),
+  "avail-decide": async (el) => {
+    if (await run(() => api(`availability/${el.dataset.id}/decide`, { method: "POST", body: { approve: el.dataset.v === "1" } }), (r) => "✅ " + r.message)) load("ops", true);
+  },
+  "cant-come": (el) => {
+    const id = +el.dataset.id;
+    textSheet({ title: "Darsga kela olmayman", sub: "Administrator o'rinbosar o'qituvchi topadi (darsgacha 2 soatdan kam qolgan bo'lsa — 15 daqiqada).", placeholder: "Sabab: kasalman, internet yo'q…", button: "Administratorga yuborish", async onSubmit() {
+      const reason = $("#sheet-text").value.trim();
+      if (!reason) return toast("Sababini yozing");
+      if (await run(() => api(`lessons/${id}/cant-come`, { method: "POST", body: { reason } }), (r) => "✅ " + r.message)) closeSheet(true);
+    } });
+  },
+  "steps-open": async (el) => {
+    const id = +el.dataset.id;
+    const d = await run(() => api(`lessons/${id}/steps`));
+    if (!d) return;
+    const mine = S.me.user.role === "teacher";
+    const draw = (steps) => steps.map((x) => `<label class="item" style="gap:10px"><input type="checkbox" ${x.done ? "checked" : ""} ${mine ? `data-step="${x.n}" data-les="${id}"` : "disabled"} style="width:20px;height:20px">
+      <span class="grow" style="${x.done ? "opacity:.6;text-decoration:line-through" : ""}">${esc(x.text)}</span></label>`).join("");
+    openSheet(`<h3>Sinov darsi · 8 qadam</h3><div class="tiny">${mine ? "Har bir qadamni bajargach belgilang (~50 daqiqa). Video xonada ham «Sinov qadamlari» tugmasi bor." : "O'qituvchi belgilagan qadamlar"}</div>
+      <div class="list" id="steps-list">${draw(d.steps)}</div>`);
+    S.stepsDraw = draw;
+  },
+  "sub-open": async (el) => {
+    const id = +el.dataset.id;
+    const d = await run(() => api(`lessons/${id}/substitutes`));
+    if (!d) return;
+    openSheet(`<h3>O'rinbosar o'qituvchi</h3>
+      <div class="card flat"><b>${esc(d.lesson.student)}</b><div class="tiny">${esc(fmtDate(d.lesson.starts_at, false))} ${fmtTime(d.lesson.starts_at)} · hozir: ${esc(d.lesson.teacher)}</div></div>
+      <div id="sub-err"></div>
+      <div class="list">${d.teachers.map((x) => `<button class="item click" data-act="sub-pick" data-les="${id}" data-id="${x.id}" ${x.busy || x.limit ? "disabled" : ""} style="text-align:left;width:100%;background:none;border:0">
+        <div class="grow"><div class="t">${esc(x.name)}</div><div class="s">${esc(x.shift || "")} ${x.busy ? pill("bad", "band") : ""}${x.limit ? pill("bad", "kunlik limit") : ""}${x.available === true ? pill("ok", "bo'sh vaqtida") : x.available === false ? pill("gold", "bo'sh vaqtidan tashqari") : ""}</div></div>${icon("chevR", 18)}</button>`).join("") || empty("users", "Boshqa o'qituvchi yo'q")}</div>`);
+  },
+  "sub-pick": async (el) => {
+    if (!(await confirmDialog("Shu darsni bu o'qituvchi o'tadimi? O'quvchi va ikkala o'qituvchiga xabar boradi."))) return;
+    const r = await run(() => api(`lessons/${el.dataset.les}/substitute`, { method: "POST", body: { teacher_id: +el.dataset.id } }));
+    if (!r) return;
+    if (!r.ok) { $("#sub-err").innerHTML = clashBox(r.clash); return; }
+    closeSheet(true); toast("✅ " + r.message); if (S.tab === "tasks") load("tasks", true); else load(S.tab, true);
+  },
+  "rec-share": async (el) => {
+    if (await run(() => api(`lessons/${el.dataset.id}/rec-share`, { method: "POST", body: { open: el.dataset.v === "1" } }), (r) => "✅ " + r.message)) { closeSheet(true); load(S.tab, true); }
+  },
+  "rec-req": async (el) => { if (await run(() => api(`lessons/${el.dataset.id}/rec-request`, { method: "POST" }), (r) => "✅ " + r.message)) closeSheet(true); },
+  "wb-save": async (el) => {
+    const m = +el.dataset.v;
+    if (await run(() => api("winback", { method: "POST", body: { month: m, text: $("#wb-" + m).value } }), (r) => r.status === "approved" ? "✅ Saqlandi va tasdiqlandi" : "✅ Saqlandi — Umida tasdiqlaydi")) load("ops", true);
+  },
+  "wb-approve": async (el) => { if (await run(() => api(`winback/${el.dataset.v}/approve`, { method: "POST" }), "✅ Tasdiqlandi")) load("ops", true); },
+  "imp-run": async () => {
+    const rows = (S.sel.imp || []).filter((r) => !r.errors.length);
+    if (!rows.length) return;
+    if (!(await confirmDialog(`${rows.length} ta o'quvchi ko'chirilsinmi? Yozilish, jadval va to'lov sanasi yaratiladi.`))) return;
+    const r = await run(() => api("import/run", { method: "POST", body: { rows } }));
+    if (!r) return;
+    const links = r.created.map((x) => `${x.name}${x.phone ? " (" + x.phone + ")" : ""}: ${x.invite}`).join("\n");
+    $("#imp-res").innerHTML = `<div class="banner"><span style="color:var(--ok)">${icon("check", 20)}</span><div class="grow"><b>${r.created.length} ta ko'chirildi</b>${r.skipped.length ? ` · ${r.skipped.length} ta o'tkazib yuborildi` : ""}</div></div>
+      <button class="btn primary block" data-act="copy" data-v="${esc(links)}">${icon("copy", 18)} Barcha havolalarni nusxalash</button>
+      <div class="list">${r.created.map((x) => `<div class="item"><div class="grow"><div class="t">${esc(x.name)}</div><div class="s">${esc(x.phone || "")} ${x.telegram ? "@" + esc(x.telegram) : ""}</div></div>
+        <button class="btn soft sm" data-act="share" data-v="${esc(x.invite)}">${icon("share", 16)}</button></div>`).join("")}
+        ${r.skipped.map((x) => `<div class="item"><div class="grow"><div class="t">${esc(x.name)} · ${x.row}-qator</div><div class="s" style="color:var(--bad)">${esc(x.error)}</div></div></div>`).join("")}</div>`;
   },
 
   // ---- vazifalar
@@ -2329,6 +2474,30 @@ document.addEventListener("click", (e) => {
   if (link && el !== link && el.contains(link)) return; // kartadagi telefon havolasi o'zi ishlasin
   const fn = A[el.dataset.act];
   if (fn) { e.preventDefault(); fn(el); }
+});
+// Belgilash katakchalari va fayl tanlash (sinov qadamlari, jadvaldan ko'chirish)
+document.addEventListener("change", async (e) => {
+  const el = e.target;
+  if (el.dataset.step) {
+    const r = await run(() => api(`lessons/${el.dataset.les}/steps`, { method: "POST", body: { n: +el.dataset.step, done: el.checked } }));
+    if (r && $("#steps-list") && S.stepsDraw) $("#steps-list").innerHTML = S.stepsDraw(r.steps);
+    else if (!r) el.checked = !el.checked;
+    return;
+  }
+  if (el.id === "imp-file" && el.files[0]) {
+    const f = el.files[0];
+    if (f.size > 1400 * 1024) return toast("Fayl 1.4 MB dan katta — CSV qilib saqlang");
+    const data = await new Promise((ok, bad) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1] || ""); fr.onerror = bad; fr.readAsDataURL(f); });
+    const d = await run(() => api("import/check", { method: "POST", body: { name: f.name, data } }));
+    el.value = "";
+    if (!d) return;
+    S.sel.imp = d.rows;
+    $("#imp-res").innerHTML = `<div class="banner ${d.bad ? "" : "brand"}"><span>${icon("file", 18)}</span><div class="grow"><b>${d.ok} ta tayyor</b>${d.bad ? ` · <span style="color:var(--bad)">${d.bad} ta xato</span>` : ""}</div></div>
+      <div class="list">${d.rows.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.name || "—")} <span class="tiny">${r.row}-qator</span></div>
+        <div class="s">${esc([r.phone, r.state, r.course, r.teacher, r.schedule, r.loyalty_months ? r.loyalty_months + " oy" : "", r.lessons_done ? r.lessons_done + " dars o'tilgan" : "", r.next_payment ? "to'lov " + r.next_payment : ""].filter(Boolean).join(" · "))}</div>
+        ${r.errors.length ? `<div class="s" style="color:var(--bad)">${esc(r.errors.join("; "))}</div>` : ""}</div>${r.errors.length ? pill("bad", "xato") : pill("ok", "ok")}</div>`).join("")}</div>
+      ${d.ok ? `<button class="btn primary block" data-act="imp-run">${icon("upload", 18)} ${d.ok} ta o'quvchini ko'chirish</button>` : ""}`;
+  }
 });
 let searchTimer = null;
 let actTimer = null;

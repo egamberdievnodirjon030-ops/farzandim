@@ -109,7 +109,7 @@ async def set_method(session: AsyncSession, ctx: Ctx, p: Payment, method: str, s
     if method in ("zelle", "uzs"):
         # Chegirma tugma bosilgan vaqtga qotadi, lekin chek 2 soat ichida kelishi kerak (oddiy holda 72 soat)
         deadline = pricing.first_payment_deadline(student.trial_finished_at, policy)
-        if p.discount_kind == "first" and deadline:
+        if p.discount_kind.startswith("first") and deadline:
             p.expires_at = max(deadline, now) + timedelta(hours=2)
         else:
             p.expires_at = now + timedelta(hours=72)
@@ -132,7 +132,7 @@ async def _stripe_checkout(ctx: Ctx, p: Payment, student: User, enr: Enrollment,
     # Stripe: expires_at 30 daqiqa – 24 soat oralig'ida bo'lishi shart
     expires = now + timedelta(hours=23)
     deadline = pricing.first_payment_deadline(student.trial_finished_at, policy)
-    if p.discount_kind == "first" and deadline:
+    if p.discount_kind.startswith("first") and deadline:
         expires = max(now + timedelta(minutes=31), min(deadline, expires))
     p.expires_at = expires
     client = stripe.StripeClient(ctx.config.stripe_secret_key)
@@ -372,6 +372,13 @@ async def payment_due_job(session: AsyncSession, ctx: Ctx, now: datetime | None 
         student = enr.student
         key = f"{enr.id}:{due:%Y%m%d%H%M}"
         bal = await billing.balance(session, enr.id)
+        nd = policy.admin_payment_notice_days
+        if nd and due - timedelta(days=nd) <= now < due - timedelta(days=max(policy.payment_reminder_days or [0])):
+            await create_task(session, ctx, title=f"To'lov {nd} kundan keyin: {student.full_name}",
+                              body=f"Muddat {fmt_local(due, ctx.tz)} · qolgan darslar {max(bal, 0)}. O'quvchiga bot "
+                                   f"{', '.join(map(str, sorted(policy.payment_reminder_days, reverse=True)))} kun oldin eslatadi.",
+                              group="C", kind="payment_notice", ref=f"due:{enr.id}", student_id=student.id,
+                              dedup_key=f"pay7:{key}", now=now, notify_now=True)
         for d in sorted(policy.payment_reminder_days):
             if due - timedelta(days=d) <= now < due:
                 await notify(session, student, t("pay_reminder", student.lang, days=d,

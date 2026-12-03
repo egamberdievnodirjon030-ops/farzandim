@@ -148,6 +148,10 @@ class Scheduler:
                 await enqueue(session, ctx.config.work_group_chat_id, text, dedup=f"report:{wd}")
             else:
                 await notify_roles(session, [Role.OWNER, Role.FINANCE, Role.ADMIN], text, dedup=f"report:{wd}")
+        if lt.hour >= 11 and await _once(session, "winback", str(today)):
+            from .services.ops import winback_job
+
+            await winback_job(session, ctx, now)
         if lt.hour >= 8 and await _once(session, "fx", str(today)):
             await integrations.update_fx(session)
         if lt.hour >= 3 and await _once(session, "backup", str(today)):

@@ -156,6 +156,18 @@ async def _a_shift(session, ctx, user, p: User, body):
     return {"message": f"Smena: {p.shift or '24/7'}"}
 
 
+async def _a_maxday(session, ctx, user, p: User, body):
+    if p.role != Role.TEACHER:
+        raise ValueError("Faqat o'qituvchi uchun")
+    raw = str(body.get("value") or "").strip()
+    v = int(raw) if raw else 0
+    if not 0 <= v <= 20:
+        raise ValueError("0–20 oralig'ida (0 — umumiy qoida)")
+    p.max_lessons_day = v or None
+    await audit(session, user, "user.max_lessons_day", "user", p.id, {"value": v})
+    return {"message": f"Kunlik maksimum: {v or 'umumiy qoida'}"}
+
+
 async def _a_zoom(session, ctx, user, p: User, body):
     if p.role != Role.TEACHER:
         raise ValueError("Zoom faqat o'qituvchi uchun")
@@ -324,6 +336,7 @@ ACTIONS: dict[str, tuple[tuple[str, ...], Action]] = {
     "deactivate": ((Role.OWNER,), _a_deactivate),
     "activate": ((Role.OWNER,), _a_activate),
     "shift": ((Role.OWNER, Role.FINANCE, Role.DEVELOPER), _a_shift),
+    "maxday": ((Role.OWNER, Role.FINANCE), _a_maxday),
     "zoom": (ADM, _a_zoom),
     "tz": (ADM, _a_tz),
     "target": ((Role.OWNER,), _a_target),
@@ -338,7 +351,7 @@ ACTIONS: dict[str, tuple[tuple[str, ...], Action]] = {
     "agree": ((Role.OWNER, Role.FINANCE, Role.ADMIN, Role.SALES), _a_agree),
 }
 # xodimlarga (o'quvchi bo'lmaganlarga) faqat shu amallar
-STAFF_ACTIONS = {"reinvite", "unlink", "deactivate", "activate", "shift", "zoom", "tz", "target", "edit"}
+STAFF_ACTIONS = {"reinvite", "unlink", "deactivate", "activate", "shift", "zoom", "tz", "target", "edit", "maxday"}
 
 
 def allowed_actions(user: User, p: User) -> list[str]:
@@ -349,6 +362,8 @@ def allowed_actions(user: User, p: User) -> list[str]:
         if p.role != Role.STUDENT and name not in STAFF_ACTIONS:
             continue
         if p.role == Role.STUDENT and name in ("shift", "zoom", "target"):
+            continue
+        if name == "maxday" and p.role != Role.TEACHER:
             continue
         if p.role == Role.OWNER and name in ("deactivate", "activate", "unlink"):
             continue  # rahbar .env orqali boshqariladi
@@ -394,7 +409,12 @@ async def person_detail(session, ctx, user, request, body):
     out = _person_json(p, period, {p.id: int(target)} if target is not None else {})
     out.update({"actions": allowed_actions(user, p), "status": p.status, "level": p.level,
                 "discount": p.personal_discount_pct, "lost_reason": p.lost_reason, "goal": p.goal,
-                "profession": p.profession, "course_id": p.course_id, "can_join": people.student_can_join(p)})
+                "profession": p.profession, "course_id": p.course_id, "can_join": people.student_can_join(p),
+                "source": p.source, "legacy_lessons": p.legacy_lessons or 0, "max_lessons_day": p.max_lessons_day})
+    if p.role == Role.TEACHER:
+        from ..services.ops import availability_of
+
+        out["availability"] = await availability_of(session, p.id)
     if p.role == Role.STUDENT and user.role not in Role.CONTACT_VIEWERS:
         out["phone"] = out["username"] = None
     return out

@@ -143,6 +143,7 @@ def lesson_json(les: Lesson, viewer: User, now: datetime, join_before: int = 15)
         "join_url": les.teacher.zoom_link if show_link else None,
         "room_open": room_open or (les.status == "in_progress"),
         "has_rec": bool(les.recording_url and les.recording_url.startswith("rec:")),
+        "rec_shared": les.rec_shared_at is not None, "note": les.note,
         # sinov tugadi, o'quvchining qarori hali belgilanmagan
         "outcome_needed": les.kind == "trial" and les.status == "done" and les.student.status == StudentStatus.TRIAL_DONE,
     }
@@ -574,6 +575,8 @@ async def sales_leads(session, ctx, user, request, body):
         q = q.where((User.sales_id == user.id) | (User.sales_id.is_(None)))
     from ..models import ContactAttempt
 
+    from ..services.ops import steps_done
+
     names = {u.id: u.full_name for u in await session.scalars(select(User).where(User.role == Role.SALES))}
     out = []
     for u in await session.scalars(q.order_by(User.id.desc()).limit(100)):
@@ -591,6 +594,7 @@ async def sales_leads(session, ctx, user, request, body):
                     "attempts": int(await session.scalar(select(func.count(ContactAttempt.id)).where(
                         ContactAttempt.student_id == u.id)) or 0),
                     "referred": bool(u.referred_by_id), "trial_id": trial.id if trial else None,
+                    "steps_done": await steps_done(session, trial.id) if trial else 0,
                     "trial_room": bool(trial and _room_window(trial, utcnow())),
                     "trial_zoom": trial.teacher.zoom_link if trial else None})
     return {"leads": out}
@@ -768,7 +772,11 @@ async def lesson_recordings(session, ctx, user, request, body):
     les = await session.get(Lesson, _int(request.match_info["id"], "id"))
     if les is None or (user.role == Role.TEACHER and les.teacher_id != user.id):
         raise ApiError(404, "Dars topilmadi")
-    rows = await session.scalars(select(Recording).where(Recording.lesson_id == les.id).order_by(Recording.id))
+    if user.role == Role.STUDENT and (les.student_id != user.id or not les.rec_shared_at):
+        raise ApiError(403, "Yozuv hali ochilmagan — «Yozuvni so'rash» tugmasini bosing")
+    rows = await session.scalars(select(Recording).where(Recording.lesson_id == les.id, Recording.done.is_(True))
+                                 if user.role == Role.STUDENT else
+                                 select(Recording).where(Recording.lesson_id == les.id).order_by(Recording.id))
     return {"recordings": [{"id": r.id, "size": r.size, "duration": r.duration_s, "done": r.done,
                             "created_at": iso(r.created_at), "url": rec_link(ctx.config.bot_token, r.id)} for r in rows]}
 
@@ -1328,12 +1336,15 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     from .sales_api import register as register_sales
 
     register_sales(add)
+    from .ops_api import register as register_ops
+
+    register_ops(add)
     own = (Role.OWNER,)
     add("GET", "as/roles", act_roles, real_roles=own)
     add("GET", "as/people", act_people, real_roles=own)
     add("POST", "as", act_set, real_roles=own)
     add("POST", "lessons/{id}/room", lesson_room)
-    add("GET", "lessons/{id}/recordings", lesson_recordings, (Role.OWNER, Role.ADMIN, Role.FINANCE, Role.TEACHER))
+    add("GET", "lessons/{id}/recordings", lesson_recordings, (Role.OWNER, Role.ADMIN, Role.FINANCE, Role.TEACHER, Role.STUDENT))
     add("GET", "materials", materials_list, (Role.TEACHER, Role.STUDENT, Role.ADMIN, Role.OWNER, Role.FINANCE))
     add("POST", "materials/chunk", material_chunk, (Role.TEACHER, Role.ADMIN, Role.OWNER))
     add("POST", "materials", material_upload, (Role.TEACHER, Role.ADMIN, Role.OWNER))

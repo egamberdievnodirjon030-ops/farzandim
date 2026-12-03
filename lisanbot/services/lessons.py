@@ -120,10 +120,15 @@ async def set_schedule(session: AsyncSession, ctx: Ctx, enr: Enrollment, schedul
 
 async def book_trial(session: AsyncSession, ctx: Ctx, student: User, teacher: User, starts_at: datetime,
                      actor: User) -> Lesson | list[Lesson]:
+    from .ops import day_limit_error
+
     policy = await get_policy(session)
     clash = await conflicts(session, teacher.id, student.id, [starts_at], policy.lesson_minutes)
     if clash:
         return clash
+    err = await day_limit_error(session, teacher, starts_at)
+    if err:
+        raise ValueError(err)
     les = Lesson(student_id=student.id, teacher_id=teacher.id, kind="trial", starts_at=starts_at,
                  duration_min=policy.lesson_minutes)
     session.add(les)
@@ -188,7 +193,12 @@ async def finish_lesson(session: AsyncSession, ctx: Ctx, les: Lesson, now: datet
         return "ok"
     les.charged = True
     enr = await session.get(Enrollment, les.enrollment_id) if les.enrollment_id else None
-    rate = enr.teacher_rate_cents if enr else policy.teacher_rate_cents
+    if enr and enr.teacher_id not in (None, les.teacher_id):  # o'rinbosar o'qituvchi — o'z stavkasi
+        from .people import teacher_rate_for
+
+        rate = await teacher_rate_for(session, les.teacher)
+    else:
+        rate = enr.teacher_rate_cents if enr else policy.teacher_rate_cents
     les.teacher_pay_cents = rate
     await coins.add_coin(session, ctx, les.teacher, rate, "lesson", lesson_ref(les), status="pending",
                          when=les.starts_at)

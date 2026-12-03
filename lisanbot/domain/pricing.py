@@ -66,7 +66,7 @@ def choose_discount(ctx: DiscountContext, policy: Policy) -> Discount:
     if ref:
         # Referral eng katta chegirma ustiga qo'shiladi, umumiy chegara — referral_max_pct (masalan 3 oy 20% + 10% = 30%)
         c["referral"] = ref
-        return Discount(min(best + ref, policy.referral_max_pct), (kind + "+referral") if best else "referral", c)
+        return Discount(min(best + ref, policy.referral_max_pct), (kind + "+ref") if best else "referral", c)
     return Discount(best, kind, c)
 
 

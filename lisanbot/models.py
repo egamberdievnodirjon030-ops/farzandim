@@ -85,6 +85,7 @@ class User(Base):
     reached_at: Mapped[datetime | None] = mapped_column(DateTime)  # o'quvchi bilan gaplashildi
     followup_at: Mapped[datetime | None] = mapped_column(DateTime)  # «Qayta murojaat» sanasi
     max_lessons_day: Mapped[int | None] = mapped_column(Integer)  # o'qituvchi: kunlik maksimum dars (Umida)
+    legacy_lessons: Mapped[int | None] = mapped_column(Integer, default=0)  # jadvaldan ko'chirilganda: avval o'tilgan darslar
 
     # --- o'qituvchi
     courses_text: Mapped[str | None] = mapped_column(String(200))

@@ -34,6 +34,7 @@ class Policy:
 
     # ---- To'lov muddati ----------------------------------------------------
     payment_reminder_days: list[int] = field(default_factory=lambda: [3, 1])  # SPEC
+    admin_payment_notice_days: int = 7  # administratorga to'lov muddatidan 7 kun oldin xabar (Nozima hujjati)
     grace_days: int = 3  # SPEC: muddat o'tgach 3 kun, 4-kuni to'xtatiladi
     # FIX: grace paytida qarzga o'tiladigan darslar soni cheklangan (0 = umuman yo'q)
     max_credit_lessons: int = 1
@@ -176,6 +177,7 @@ POLICY_DESCRIPTIONS: dict[str, str] = {
     "sla_trial_payment_min": "Sinovdan keyin to'lov muddati (daqiqa)",
     "lead_sources": "Lid manbalari (reklama kanallari)",
     "teacher_max_lessons_day": "O'qituvchining kunlik maksimum darsi",
+    "admin_payment_notice_days": "To'lov muddatidan necha kun oldin administratorga xabar",
     "ltv_target_cents": "LTV maqsadi (sentda, 0 — belgilanmagan)",
     "video_platform": "Dars qayerda: app — ilova ichidagi video, zoom — Zoom havolasi",
     "video_auto_record": "Video darsni avtomatik yozib olish (tekshiruv uchun)",

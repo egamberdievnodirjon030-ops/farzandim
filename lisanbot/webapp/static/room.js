@@ -18,7 +18,7 @@ const I18N = {
     openBrowser: "Brauzerda ochish", joinNoCam: "Kamerasiz kirish", send: "Yuborish", typeMsg: "Xabar yozing…", you: "Siz",
     reconnect: "Aloqa uzildi — qayta ulanmoqda…", poor: "Internet sust", muted: "{n} mikrofoningizni o'chirdi", notStarted: "Dars hali boshlanmagan",
     settings: "Sozlamalar", speaker: "Dinamik", blur: "Fonni xiralashtirish", mirror: "O'zimni oynadek ko'rsatish", hideSelf: "O'zimni yashirish",
-    pip: "Kichik oyna (PiP)", full: "To'liq ekran", layout: "Ko'rinish", teacher: "O'qituvchi", student: "O'quvchi", observer: "Kuzatuvchi", sales: "Sotuv menejeri", salesTalk: "Dars tugadi — menejer siz bilan gaplashadi",
+    pip: "Kichik oyna (PiP)", full: "To'liq ekran", layout: "Ko'rinish", teacher: "O'qituvchi", student: "O'quvchi", observer: "Kuzatuvchi", sales: "Sotuv menejeri", steps: "Sinov qadamlari", masked: "Kontakt yashirildi: telefon/Telegram almashish taqiqlangan", salesTalk: "Dars tugadi — menejer siz bilan gaplashadi",
     file: "Fayl", raised: "{n} qo'l ko'tardi", denied: "Kirish rad etildi", kicked: "Siz darsdan chiqarildingiz", lessonDone: "Dars yozildi" },
   ru: { join: "Войти на урок", joining: "Подключение…", mic: "Микрофон", cam: "Камера", leave: "Выйти", end: "Завершить", share: "Экран", chat: "Чат",
     people: "Участники", hand: "Рука", react: "Реакция", board: "Доска", more: "Ещё", flip: "Сменить", rec: "Запись",
@@ -28,7 +28,7 @@ const I18N = {
     openBrowser: "Открыть в браузере", joinNoCam: "Войти без камеры", send: "Отправить", typeMsg: "Напишите сообщение…", you: "Вы",
     reconnect: "Связь прервалась — переподключение…", poor: "Слабый интернет", muted: "{n} выключил ваш микрофон", notStarted: "Урок ещё не начался",
     settings: "Настройки", speaker: "Динамик", blur: "Размыть фон", mirror: "Зеркальное изображение", hideSelf: "Скрыть себя",
-    pip: "Картинка в картинке", full: "Полный экран", layout: "Вид", teacher: "Преподаватель", student: "Ученик", observer: "Наблюдатель", sales: "Менеджер", salesTalk: "Урок окончен — с вами поговорит менеджер",
+    pip: "Картинка в картинке", full: "Полный экран", layout: "Вид", teacher: "Преподаватель", student: "Ученик", observer: "Наблюдатель", sales: "Менеджер", steps: "Шаги пробного", masked: "Контакт скрыт: обмен телефонами/Telegram запрещён", salesTalk: "Урок окончен — с вами поговорит менеджер",
     file: "Файл", raised: "{n} поднял руку", denied: "Вход отклонён", kicked: "Вас удалили с урока", lessonDone: "Урок засчитан" },
   en: { join: "Join lesson", joining: "Connecting…", mic: "Mic", cam: "Camera", leave: "Leave", end: "End", share: "Screen", chat: "Chat",
     people: "People", hand: "Hand", react: "React", board: "Board", more: "More", flip: "Flip", rec: "Record",
@@ -38,7 +38,7 @@ const I18N = {
     openBrowser: "Open in browser", joinNoCam: "Join without camera", send: "Send", typeMsg: "Type a message…", you: "You",
     reconnect: "Connection lost — reconnecting…", poor: "Weak connection", muted: "{n} muted your microphone", notStarted: "The lesson hasn't started yet",
     settings: "Settings", speaker: "Speaker", blur: "Blur background", mirror: "Mirror my video", hideSelf: "Hide self view",
-    pip: "Picture-in-picture", full: "Full screen", layout: "Layout", teacher: "Teacher", student: "Student", observer: "Observer", sales: "Manager", salesTalk: "The lesson is over — our manager will talk with you",
+    pip: "Picture-in-picture", full: "Full screen", layout: "Layout", teacher: "Teacher", student: "Student", observer: "Observer", sales: "Manager", steps: "Trial steps", masked: "Contact hidden: sharing phone/Telegram is not allowed", salesTalk: "The lesson is over — our manager will talk with you",
     file: "File", raised: "{n} raised a hand", denied: "Entry declined", kicked: "You were removed from the lesson", lessonDone: "Lesson recorded" },
 };
 let LANG = "uz";
@@ -60,6 +60,7 @@ const IC = {
   camOff: P('<path d="M3 3l18 18M15.5 15.5V18H5.5a3 3 0 0 1-3-3V9a3 3 0 0 1 2.2-2.9M9 6h3.5a3 3 0 0 1 3 3v1.5l6-3.5v10"/>'),
   screen: P('<rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M8 21h8M12 17v4M9 10.5l3-3 3 3M12 7.5v6"/>'),
   chat: P('<path d="M4 5h16v11H8l-4 4V5Z"/>'),
+  steps: P('<path d="M10 6h10M10 12h10M10 18h10"/><path d="m3.5 6 1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/>'),
   people: P('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/>'),
   hand: P('<path d="M7 12V6.5a1.5 1.5 0 0 1 3 0V11M10 11V4.5a1.5 1.5 0 0 1 3 0V11M13 11V5.5a1.5 1.5 0 0 1 3 0V12M16 12V8.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-2.7L3.6 15a1.6 1.6 0 0 1 2.6-1.8L7 14"/>'),
   smile: P('<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>'),
@@ -265,7 +266,7 @@ function onMessage(m) {
   switch (m.t) {
     case "welcome":
       S.pid = m.pid; S.lesson = m.lesson; S.lobbyOn = m.lobby_on; S.lobby = m.lobby || [];
-      S.chat = m.chat || []; S.wb.ops = m.wb || []; S.rec.on = m.rec;
+      S.chat = m.chat || []; S.wb.ops = m.wb || []; S.rec.on = m.rec; S.steps = m.steps || null;
       ROOT.querySelector(".lobby-screen")?.remove();
       renderCall();
       sendState();
@@ -296,6 +297,8 @@ function onMessage(m) {
     case "rec": S.rec.on = m.on; renderTop(); if (m.on && !isHost()) toast("● " + t("rec")); break;
     case "lesson": S.lesson = { status: m.status, started_at: m.started_at }; renderTop(); maybeAutoRecord(); break;
     case "ended": finish(t("ended")); break;
+    case "steps": S.steps = m.steps; renderSide(); renderControls(); break;
+    case "masked": toast("🔒 " + t("masked"), 5000); break;
     case "sales-talk": toast(S.role === "student" ? t("salesTalk") : `${m.by}: ${t("ended")}`); break;
     case "kicked": finish(t("kicked")); break;
     case "denied": finish(t("denied")); break;
@@ -600,6 +603,7 @@ function extraControls() {
     multiCam ? ctl("flip", IC.flip, t("flip")) : "",
     canShare ? ctl("share", IC.screen, t("share"), S.local.screen ? "on" : "") : "",
     ctl("people", IC.people, t("people"), S.side === "people" ? "on" : "", isHost() ? S.lobby.length : 0),
+    S.steps ? ctl("steps", IC.steps, t("steps"), S.side === "steps" ? "on" : "", `${S.steps.filter((x) => x.done).length}/${S.steps.length}`) : "",
     ctl("react", IC.smile, t("react")),
     ctl("board", IC.board, t("board"), S.wb.open ? "on" : ""),
     isHost() ? ctl("rec", IC.rec, t("rec"), S.rec.mine ? "off" : "") : "",
@@ -765,6 +769,11 @@ function renderSide() {
       + [...S.peers.values()].map((p) => row(p.name, p.role, p.state || {}, p.pid, false)).join("")
       + (isHost() ? `<button class="btn ghost block" data-act="mute-all">${IC.micOff} Hammani ovozsiz qilish</button>
         <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="lobby-toggle" style="width:auto" ${S.lobbyOn ? "checked" : ""}> ${esc(t("lobby"))}</label>` : "");
+  } else if (S.side === "steps") {
+    const mine = S.role === "teacher";
+    body = (S.steps || []).map((x) => `<label class="person" style="cursor:${mine ? "pointer" : "default"}"><input type="checkbox" class="step-box" data-n="${x.n}" style="width:auto" ${x.done ? "checked" : ""} ${mine ? "" : "disabled"}>
+      <div class="grow" style="${x.done ? "opacity:.65;text-decoration:line-through" : ""}">${esc(x.text)}</div></label>`).join("")
+      + `<div class="tiny">${mine ? "Har bir qadamni bajargach belgilang (~50 daqiqa). Oxirida «Tugatish» — qolgan masalalar sotuv menejeri bilan." : "O'qituvchi belgilagan qadamlar"}</div>`;
   } else if (S.side === "settings") {
     body = `<div class="dev" id="side-dev"></div>
       <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="opt-blur" style="width:auto" ${S.local.blur ? "checked" : ""}> ${esc(t("blur"))}</label>
@@ -998,6 +1007,7 @@ const A = {
   share: () => toggleShare(),
   chat: () => toggleSide("chat"),
   people: () => toggleSide("people"),
+  steps: () => toggleSide("steps"),
   settings: async () => { await listDevices(); toggleSide("settings"); },
   "close-side": () => { S.side = null; renderSide(); renderControls(); },
   hand: () => { S.hand = !S.hand; sendState(); renderControls(); refreshMine(); },
@@ -1071,6 +1081,7 @@ document.addEventListener("change", async (e) => {
   if (el.id === "opt-mirror") { S.local.mirror = el.checked; refreshMine(); }
   if (el.id === "opt-hide") { S.local.hideSelf = el.checked; renderStage(); }
   if (el.id === "lobby-toggle") send({ t: "lobby", on: el.checked });
+  if (el.classList.contains("step-box")) send({ t: "step", n: +el.dataset.n, done: el.checked });
   if (el.id === "chat-file" && el.files[0]) {
     const fd = new FormData(); fd.append("file", el.files[0], el.files[0].name);
     try {
