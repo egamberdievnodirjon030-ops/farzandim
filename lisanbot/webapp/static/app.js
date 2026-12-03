@@ -936,6 +936,19 @@ async function personDo(a) {
 }
 
 // ================================================================== SOZLAMALAR
+const ARCHIVE_STATE = { off: "ulanmagan (sozlanmagan)", ok: "✅ ulangan", missing: "⚠️ ulanish uzilgan" };
+function storageHtml(st) {
+  const gb = (x) => `${x.free_gb} GB bo'sh / ${x.total_gb} GB`;
+  const r = st.recordings || {};
+  const n = (k) => (r[k] ? `${r[k].count} ta (${r[k].gb} GB)` : "0");
+  const low = st.disk && st.disk.free_gb < st.min_free_gb * 1.5;
+  return `<div style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px">
+    <div class="between"><span>Server diski</span><b${low ? ' style="color:var(--bad)"' : ""}>${st.disk ? gb(st.disk) : "—"}</b></div>
+    <div class="between"><span>Storage Box</span><b${st.archive.state === "missing" ? ' style="color:var(--bad)"' : ""}>${esc(ARCHIVE_STATE[st.archive.state] || st.archive.state)}${st.archive.free_gb != null ? ` · ${gb(st.archive)}` : ""}</b></div>
+    <div class="between"><span>Dars yozuvlari</span><b>serverda ${n("local")}${st.archive.state === "off" ? "" : ` · Storage Box'da ${n("archive")}`}</b></div>
+    <div class="tiny" style="margin-top:4px">${st.keep_days ? `Yozuv ${st.keep_days} kun saqlanadi (o'chirilgani: ${r.gone ? r.gone.count : 0} ta)` : "Yozuvlar muddatsiz saqlanadi"}${st.archive.state === "off" ? "" : `; ${st.local_days} kundan keyin Storage Box'ga ko'chadi`}.
+      Serverda ${st.min_free_gb} GB dan kam joy qolsa, eski yozuvlar o'zi ko'chiriladi yoki o'chiriladi va sizga xabar keladi.</div></div>`;
+}
 const POLICY_GROUPS = [["Chegirma va narx", /discount|price|rate|fee|bonus|fine|cents|pct|installment/], ["Darslar", /lesson|late|no_show|resched|freeze|trial|feedback|minutes/],
   ["Vazifa va hisobot", /task|sla|report|kpi|risk|reminder|hours|work/], ["To'lov rekvizitlari", /details|zelle|uzs|stripe/]];
 SCREENS.settings = {
@@ -961,6 +974,7 @@ SCREENS.settings = {
         <b class="pol-v">${esc(val(x).slice(0, 60))}</b></div>`).join("")}</div></div>`).join("")}
       ${h ? `<h2 class="sec">Tizim holati</h2><div class="card"><div class="between"><span>Navbatdagi xabarlar</span><b>${h.backlog}</b></div><div class="between"><span>Xatoli xabarlar</span><b>${h.failed}</b></div>
         <div class="tiny" style="margin-top:6px">${Object.entries(h.flags).map(([k, v]) => `${esc(k)}: ${v ? "✅" : "—"}`).join(" · ")}</div>
+        ${h.storage ? storageHtml(h.storage) : ""}
         <div class="tiny" style="margin-top:6px">${h.jobs.map((j) => `• ${esc(j.name)} ${esc(j.key || "")} (${esc(fmtDate(j.at, false))} ${fmtTime(j.at)})`).join("<br>")}</div></div>` : ""}`;
   },
 };
@@ -1993,7 +2007,8 @@ const A = {
     const d = await run(() => api(`lessons/${el.dataset.id}/recordings`));
     if (!d) return;
     openSheet(`<h3>${icon("video", 20)} Dars yozuvi</h3>${d.recordings.length ? d.recordings.map((x) => `<div class="card flat">
-      <video controls preload="metadata" src="${esc(x.url)}" style="width:100%;border-radius:12px;background:#000"></video>
+      ${x.url ? `<video controls preload="metadata" src="${esc(x.url)}" style="width:100%;border-radius:12px;background:#000"></video>`
+        : `<div class="s" style="padding:10px 0">🗑 Saqlash muddati${d.keep_days ? ` (${d.keep_days} kun)` : ""} tugagani uchun o'chirilgan${x.removed_at ? ` · ${esc(fmtDate(x.removed_at, false))}` : ""}</div>`}
       <div class="tiny">${Math.round(x.duration / 60)} daqiqa · ${(x.size / 1048576).toFixed(1)} MB · ${esc(fmtDate(x.created_at, false))} ${fmtTime(x.created_at)}${x.done ? "" : " · yuklanmoqda…"}</div></div>`).join("")
       : empty("video", "Yozuv yo'q", "Ilovadagi video darslar avtomatik yoziladi")}`);
   },

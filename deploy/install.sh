@@ -85,7 +85,7 @@ fi
 
 say "4/5 Ishga tushirish (birinchi marta 3–5 daqiqa)"
 grep -q '^TURN_SECRET=.' "$ROOT/.env" || echo "TURN_SECRET=$(openssl rand -hex 24)" >> "$ROOT/.env"
-mkdir -p "$ROOT/backups" "$ROOT/materials" "$ROOT/recordings"
+mkdir -p "$ROOT/backups" "$ROOT/materials" "$ROOT/recordings" "$ROOT/archive"
 chown 10001:10001 "$ROOT/backups" "$ROOT/materials" "$ROOT/recordings"
 docker compose up -d --build
 ok "Konteynerlar ishga tushdi"

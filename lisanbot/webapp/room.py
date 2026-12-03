@@ -27,7 +27,7 @@ from sqlalchemy import select
 from ..domain.policy import Policy
 from ..domain.timeutil import utcnow
 from ..models import Lesson, Recording, Role, RoomEvent, User
-from ..services import lessons
+from ..services import lessons, storage
 from ..services.core import Ctx, audit, get_policy
 
 log = logging.getLogger(__name__)
@@ -494,7 +494,7 @@ def setup(app: web.Application, ctx: Ctx) -> None:
                     rec.path = f"{les.id}/{rid}.mp4"
                 s.add(rec)
                 await s.flush()
-            if rec.lesson_id != les.id or rec.done:
+            if rec.lesson_id != les.id or rec.done or rec.storage != "local":
                 return web.json_response({"error": "yozuv yopilgan"}, status=409)
             dest = rec_root / rec.path
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -544,9 +544,12 @@ def setup(app: web.Application, ctx: Ctx) -> None:
             return web.Response(status=403, text="Havola eskirgan")
         async with ctx.sessionmaker() as s:
             rec = await s.get(Recording, int(rid))
-        if rec is None or not (rec_root / rec.path).is_file():
+        if rec is not None and rec.storage == "gone":
+            return web.Response(status=410, text="Yozuv saqlash muddati tugagani uchun o'chirilgan")
+        path = storage.rec_file(ctx.config, rec) if rec is not None else None
+        if path is None:
             return web.Response(status=404, text="Yozuv topilmadi")
-        resp = web.FileResponse(rec_root / rec.path)
+        resp = web.FileResponse(path)
         resp.content_type = rec.mime or "video/webm"
         return resp
 

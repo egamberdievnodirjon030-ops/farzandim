@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 echo "▶ Backup (yangilashdan oldin)"
-mkdir -p backups materials recordings
+mkdir -p backups materials recordings archive
 chown 10001:10001 materials recordings 2>/dev/null || true
 # video darslar uchun TURN siri (eski o'rnatishlarda yo'q bo'lsa qo'shiladi)
 grep -q '^TURN_SECRET=.' .env || echo "TURN_SECRET=$(openssl rand -hex 24)" >> .env

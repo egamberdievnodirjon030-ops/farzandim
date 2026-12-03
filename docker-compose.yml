@@ -35,6 +35,14 @@ services:
       - ./backups:/app/backups
       - ./materials:/app/materials
       - ./recordings:/app/recordings
+      # Storage Box (deploy/storagebox.sh ulaydi): ARCHIVE_PATH ichidagi box/ papkasiga keyinroq ulangan disk ham
+      # konteynerga ko'rinadi (rslave). Sozlanmagan bo'lsa — bo'sh ./archive, ishlatilmaydi.
+      - type: bind
+        source: ${ARCHIVE_PATH:-./archive}
+        target: /app/archive
+        bind:
+          propagation: rslave
+          create_host_path: true
     restart: unless-stopped
     logging:
       driver: json-file

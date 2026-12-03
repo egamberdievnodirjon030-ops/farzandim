@@ -154,6 +154,7 @@ class Policy:
     video_auto_record: bool = True  # dars boshlanganda yozuv o'zi yoqiladi (tekshiruv uchun)
     video_waiting_room: bool = False  # o'quvchi o'qituvchi qabul qilguncha kutish zalida turadi
     video_join_before_min: int = 15  # darsga necha daqiqa oldin kirish mumkin
+    video_keep_days: int = 90  # dars yozuvi necha kun saqlanadi (0 — muddatsiz), eskisi o'chiriladi
 
     @classmethod
     def from_overrides(cls, overrides: dict[str, Any]) -> "Policy":
@@ -183,6 +184,7 @@ POLICY_DESCRIPTIONS: dict[str, str] = {
     "video_auto_record": "Video darsni avtomatik yozib olish (tekshiruv uchun)",
     "video_waiting_room": "Kutish zali: o'quvchini o'qituvchi qabul qiladi",
     "video_join_before_min": "Video darsga necha daqiqa oldin kirish mumkin",
+    "video_keep_days": "Dars yozuvlarini necha kun saqlash (0 — muddatsiz; eskisi o'chiriladi)",
     "first_payment_discount_pct": "Birinchi to'lov chegirmasi (%)",
     "first_payment_window_min": "Birinchi to'lov chegirma oynasi (daqiqa)",
     "max_discount_pct": "Maksimal umumiy chegirma (%)",

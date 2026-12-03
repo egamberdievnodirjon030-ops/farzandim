@@ -460,7 +460,9 @@ async def _health(session, ctx) -> dict:
     flags = {"Stripe": ctx.config.stripe_enabled, "Zoom": ctx.config.zoom_enabled, "AI": ctx.config.ai_enabled,
              "Heartbeat": bool(ctx.config.healthcheck_url), "Ish guruhi": bool(ctx.config.work_group_chat_id),
              "Ogohlantirish guruhi": bool(ctx.config.alerts_chat_id), "Yordam guruhi": bool(ctx.config.support_chat_id)}
-    return {"backlog": backlog or 0, "failed": failed or 0, "flags": flags,
+    from ..services import storage
+
+    return {"backlog": backlog or 0, "failed": failed or 0, "flags": flags, "storage": await storage.status(session, ctx),
             "jobs": [{"name": j.name, "key": j.key, "at": j.ran_at.isoformat(timespec="seconds") + "Z"} for j in jobs]}
 
 

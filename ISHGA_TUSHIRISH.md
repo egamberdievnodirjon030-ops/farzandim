@@ -123,7 +123,8 @@ Hammasi bitta serverda, avtomatik HTTPS bilan. Taxminan **30 daqiqa**.
 - **Ajratilgan (dedicated) vCPU** oling, oddiy (shared) emas — video (TURN) va yuklashlar paytida qotmaydi.
 - Cloud serverni keyin bir tugma bilan kattaroqqa o'tkazish mumkin (Rescale) — kichikdan boshlash xavfsiz.
 - **Dars yozuvlari** ko'p joy oladi: 50 daqiqalik dars ≈ 210 MB, kuniga ~130 dars ≈ 27 GB, oyiga ~800 GB.
-  160 GB disk bir haftada to'ladi — yozuvlarni Storage Box'ga saqlang yoki eskilarini muddatidan keyin o'chiring.
+  160 GB disk bir haftada to'lardi — bot eski yozuvlarni Storage Box'ga o'zi ko'chiradi va 90 kundan keyin o'chiradi
+  (4a-bo'lim).
 - Video asosan o'qituvchi va o'quvchi o'rtasida to'g'ridan-to'g'ri yuradi; server orqali faqat TURN ulanishlar
   (taxminan 20–30%) o'tadi — oyiga ~2–3 TB, 20 TB chegarasidan ancha kam.
 
@@ -179,6 +180,33 @@ So'ng o'zi: Docker'ni o'rnatadi, PostgreSQL + bot + HTTPS'ni ishga tushiradi, te
   Bot:              https://t.me/lisan_academy_bot
   Kompyuter paneli: https://65.21.10.20.sslip.io/panel/
 ```
+
+## 4a. Storage Box — dars yozuvlari va backup uchun katta disk
+
+Video dars yozuvlari ko'p joy oladi (oyiga ~800 GB gacha). Bot diskni o'zi boshqaradi:
+
+- **Yangi yozuv** serverda turadi (tez ochiladi), **7 kundan keyin** Storage Box'ga ko'chadi — panelda va ilovada
+  avvalgidek o'ynaydi.
+- **Saqlash muddati** — 90 kun (Sozlamalar → `video_keep_days`, `0` — muddatsiz). Eski yozuv o'chiriladi, darsda
+  «🗑 Saqlash muddati tugagani uchun o'chirilgan» deb ko'rinadi. Dars, to'lov va oylik hisobiga ta'sir qilmaydi.
+- **Joy tugashidan himoya:** serverda 10 GB dan kam joy qolsa, eski yozuvlar muddatidan oldin Storage Box'ga ko'chadi;
+  Storage Box ulanmagan bo'lsa — eng eski yozuvlar o'chadi (oxirgi 24 soatdagilarga hech qachon tegilmaydi).
+  Axmadali va Nodirga xabar keladi. Shunday qilib server diski to'lib, bot va baza to'xtab qolmaydi.
+- **Backup** har kuni Storage Box'ga ham yoziladi (oxirgi 60 kun) — server buzilsa ham baza saqlanadi.
+
+Ulash (bir marta):
+
+1. Hetzner → **Storage Box** → **BX21 (5 TB)**, joylashuv serverniki bilan bir xil (Germaniya).
+2. Storage Box sozlamalarida **SMB (Samba)** ni yoqing, parol o'rnating. Login `u123456` ko'rinishida.
+3. Serverda:
+   ```bash
+   cd /opt/lisan && sudo bash deploy/storagebox.sh
+   ```
+   Skript login va parolni so'raydi, diskni ulaydi (server qayta yonganda ham ulanadi) va botni qayta ishga tushiradi.
+4. Panel → **Sozlamalar** → **Tizim holati**: «Storage Box ✅ ulangan», bo'sh joy va yozuvlar soni ko'rinadi.
+
+Storage Box ulanmasa ham hammasi ishlaydi — yozuvlar faqat serverda turadi va yuqoridagi himoya ishlaydi.
+Sozlash (`.env`): `RECORDINGS_LOCAL_DAYS=7` (serverda necha kun), `DISK_MIN_FREE_GB=10` (serverda qancha joy qolsin).
 
 ## 5. Birinchi kirish
 
@@ -432,7 +460,8 @@ matnlar o'quvchiga boradigan bot/ilova xabarlari.
 | Loglar | `docker compose logs -f bot` |
 | Yangilash | `sudo bash deploy/update.sh` (oldin backup oladi) |
 | Qayta ishga tushirish | `docker compose restart bot` |
-| Backup | har kuni 03:00 — `backups/` papkasida va Nodirga Telegram'da |
+| Backup | har kuni 03:00 — `backups/` papkasida, Storage Box'da (ulangan bo'lsa) va Nodirga Telegram'da |
+| Disk / Storage Box holati | Panel → Sozlamalar → Tizim holati, yoki `doctor` |
 | Backupdan tiklash | `sudo bash deploy/restore.sh backups/lisan_YYYYMMDD_HHMM.sql.gz` |
 | To'xtatish | `docker compose down` (ma'lumot o'chmaydi) |
 
@@ -463,6 +492,8 @@ matnlar o'quvchiga boradigan bot/ilova xabarlari.
 | Bot javob bermaydi | `docker compose ps` → `docker compose logs --tail 100 bot` → xatoni Nodirga yuboring |
 | Kompyuterda: `lookup api.trycloudflare.com: getaddrinfow ... no data of the requested type` | **DNS** bu nomni bermayapti (provayder yoki kompyuter sozlamasi). Bot o'zi DNS-over-HTTPS bilan aylanib o'tadi. Bo'lmasa, Windows'da: **Win+R** → `ncpa.cpl` → ishlatayotgan ulanish (Wi-Fi/Ethernet) → o'ng tugma → **Properties** → **Internet Protocol Version 4 (TCP/IPv4)** → **Properties** → «Use the following DNS server addresses»: `1.1.1.1` va `8.8.8.8` → OK. Keyin `cmd` da `ipconfig /flushdns` va botni qayta ishga tushiring |
 | Video darsda tasvir xira / qotadi, ovoz bo'linadi | Yangilangandan keyin o'qituvchi ↔ o'quvchi HD (720p), ovoz ustuvor. Plitka burchagidagi belgiga qarang: `HD` bo'lmasa — ekranda sababi chiqadi. «Internetingiz sekin» — Wi-Fi ga yaqinlashing yoki 4G/5G; boshqa qurilmalarda video/yuklab olishni to'xtating. «Qurilma yuklangan» — ortiqcha dastur va brauzer oynalarini yoping, fonni xiralashtirishni o'chiring. Kuzatuvchilar kamerasini yoqmasin. Telegram ichida emas, «Brauzerda ochish» bilan kiring |
+| «Diskda joy kam» xabari keldi | Serverda 10 GB dan kam joy qoldi — bot eski yozuvlarni o'zi ko'chirdi/o'chirdi. Doimiy yechim: Storage Box ulang (4a-bo'lim), Hetzner'da serverni kattaroqqa o'tkazing (Rescale) yoki Sozlamalarda `video_keep_days` ni kamaytiring |
+| «Storage Box ulanmagan» xabari / `doctor` da ❌ | Disk uzilgan (parol o'zgargan yoki tarmoq). Serverda: `sudo mount -a`, bo'lmasa `sudo bash deploy/storagebox.sh` (yangi parol bilan). Uzilgan paytda Storage Box'dagi yozuvlar ochilmaydi, lekin o'chmaydi — ulangach yana ko'rinadi |
 | Sinov belgilashda «O'qituvchi» ro'yxati bo'sh | Faol o'qituvchi yo'q. Endi oynada sababi yoziladi: o'qituvchi o'chirilgan bo'lsa — Xodimlar → o'qituvchi → «Qayta yoqish»; yangi o'qituvchi — rahbar Xodimlar → «+» → O'qituvchi, so'ng unga havola yuboradi. Ro'yxat har safar yangidan olinadi — qo'shilgan o'qituvchi sahifani yangilamasdan chiqadi |
 | Telefon internetida ishga tushirdim, kompyuter internetiga o'tsam — panel ishlamay qoldi | Kompyuter provayderi `*.trycloudflare.com` ni DNS da bloklaydi — tunnel ishlayapti (mobil internetdagi telefonlar va AQShdagi o'quvchilar ilovani ochadi), lekin shu kompyuterdagi brauzer bu manzilni topolmaydi. Shu kompyuterda panelni **`http://localhost:8080/panel/`** dan oching (yoki paneldagi «Shu kompyuterda ochish» tugmasi) — u internetga bog'liq emas. Shu Wi-Fi dagi telefonlar uchun: routerda DNS ni `1.1.1.1` / `8.8.8.8` qiling yoki telefonda «Shaxsiy DNS» → `dns.google` |
 | Tunnel ulandi, lekin telefonda ilova ochilmaydi (O'zbekistonda) | Telefon provayderi ham `trycloudflare.com` ni bloklagan. Android: Sozlamalar → Tarmoq → **Shaxsiy DNS (Private DNS)** → `dns.google`. iPhone: «1.1.1.1» ilovasi. AQShdagi o'quvchilarda bu muammo yo'q. Doimiy yechim — serverga o'rnatish (3-bo'lim) |

@@ -261,9 +261,12 @@ async def request_recording(session: AsyncSession, ctx: Ctx, student: User, les:
         raise PermissionError("Bu dars sizniki emas")
     if les.rec_shared_at:
         raise ValueError("Yozuv allaqachon ochilgan")
-    has = await session.scalar(select(Recording.id).where(Recording.lesson_id == les.id, Recording.done.is_(True)).limit(1))
+    has = await session.scalar(select(Recording.id).where(Recording.lesson_id == les.id, Recording.done.is_(True),
+                                                          Recording.storage != "gone").limit(1))
     if not has:
-        raise ValueError("Bu dars yozuvi yo'q")
+        gone = await session.scalar(select(Recording.id).where(Recording.lesson_id == les.id,
+                                                               Recording.storage == "gone").limit(1))
+        raise ValueError("Bu dars yozuvi saqlash muddati tugagani uchun o'chirilgan" if gone else "Bu dars yozuvi yo'q")
     return await create_task(session, ctx, title=f"Dars yozuvini o'quvchiga ochish: {student.full_name}",
                              body=f"Dars: {fmt_local(les.starts_at, ctx.tz)} · {les.teacher.full_name}",
                              group="C", kind="rec_share", sla_minutes=24 * 60, ref=f"recshare:{les.id}",

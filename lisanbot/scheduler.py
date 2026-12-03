@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .domain.timeutil import local, month_key, utcnow, work_date
 from .bot import keyboards
 from .models import JobRun, Outbox, Role, User
-from .services import integrations, lessons, payments, reports, student_ops
+from .services import integrations, lessons, payments, reports, storage, student_ops
 from .services.core import Ctx, enqueue, get_policy, notify_developers, notify_roles
 from .services.tasks import check_breaches
 
@@ -48,6 +48,7 @@ class Scheduler:
         self.ctx = ctx
         self.tick_seconds = tick_seconds
         self.outbox_seconds = outbox_seconds
+        self.storage_seconds = 600
         self._last_slow: datetime | None = None
         self._stop = asyncio.Event()
 
@@ -185,7 +186,17 @@ class Scheduler:
                     log.exception("outbox loop")
                 await asyncio.sleep(self.outbox_seconds)
 
-        task = asyncio.create_task(outbox_loop())
+        async def storage_loop():
+            # disk: eski yozuvlarni Storage Box'ga ko'chirish/o'chirish — fayl ko'chirish uzoq davom etishi mumkin,
+            # shuning uchun alohida: eslatmalar va xabarlar kutib qolmaydi
+            while not self._stop.is_set():
+                await self._run("storage", lambda s, c, n: storage.maintain(c, n), utcnow())
+                try:
+                    await asyncio.wait_for(self._stop.wait(), timeout=self.storage_seconds)
+                except asyncio.TimeoutError:
+                    pass
+
+        tasks = [asyncio.create_task(outbox_loop()), asyncio.create_task(storage_loop())]
         try:
             while not self._stop.is_set():
                 await self.tick()
@@ -194,7 +205,8 @@ class Scheduler:
                 except asyncio.TimeoutError:
                     pass
         finally:
-            task.cancel()
+            for task in tasks:
+                task.cancel()
 
     def stop(self) -> None:
         self._stop.set()

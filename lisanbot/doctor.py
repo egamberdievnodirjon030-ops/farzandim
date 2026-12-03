@@ -120,6 +120,27 @@ async def run() -> int:
             r.line(FAIL, f"{base} ga ulanib bo'lmadi",
                    f"DNS server IP ga qaraganmi? 80/443 portlar ochiqmi? (docker compose logs caddy) {str(e)[:120]}")
 
+    # ---- disk va Storage Box
+    from .services import storage
+
+    try:
+        free = storage.free_bytes(cfg.recordings_dir) / storage.GB
+        r.line(OK if free >= cfg.disk_min_free_gb * 1.5 else WARN, f"Diskda bo'sh joy: {free:.1f} GB",
+               "" if free >= cfg.disk_min_free_gb * 1.5 else
+               f"Kam! {cfg.disk_min_free_gb} GB dan kamaysa eski dars yozuvlari o'chiriladi — Storage Box ulang")
+    except OSError:
+        pass
+    state = storage.archive_state(cfg)
+    if state == "ok":
+        free = storage.free_bytes(storage.archive_root(cfg)) / storage.GB
+        r.line(OK, f"Storage Box ulangan ({cfg.archive_dir}) — {free:.0f} GB bo'sh")
+    elif state == "missing":
+        r.line(FAIL, f"Storage Box ulanmagan: {cfg.archive_dir} ichida {storage.ARCHIVE_MARKER} yo'q",
+               "Serverda: sudo mount -a && sudo bash deploy/storagebox.sh")
+    elif cfg.public_base_url and cfg.public_base_url.startswith("https://") and not cfg.tunnel_wanted:
+        r.line(WARN, "Storage Box ulanmagan — dars yozuvlari faqat server diskida",
+               "Ko'p yozuv uchun: sudo bash deploy/storagebox.sh (ISHGA_TUSHIRISH.md, «Storage Box»)")
+
     # ---- integratsiyalar
     print("", flush=True)
     for name, on, hint in [

@@ -807,11 +807,17 @@ async def lesson_recordings(session, ctx, user, request, body):
         raise ApiError(404, "Dars topilmadi")
     if user.role == Role.STUDENT and (les.student_id != user.id or not les.rec_shared_at):
         raise ApiError(403, "Yozuv hali ochilmagan — «Yozuvni so'rash» tugmasini bosing")
-    rows = await session.scalars(select(Recording).where(Recording.lesson_id == les.id, Recording.done.is_(True))
+    rows = await session.scalars(select(Recording).where(Recording.lesson_id == les.id, Recording.done.is_(True),
+                                                         Recording.storage != "gone")
                                  if user.role == Role.STUDENT else
                                  select(Recording).where(Recording.lesson_id == les.id).order_by(Recording.id))
-    return {"recordings": [{"id": r.id, "size": r.size, "duration": r.duration_s, "done": r.done,
-                            "created_at": iso(r.created_at), "url": rec_link(ctx.config.bot_token, r.id)} for r in rows]}
+    keep = (await get_policy(session)).video_keep_days
+    return {"keep_days": keep,
+            "recordings": [{"id": r.id, "size": r.size, "duration": r.duration_s, "done": r.done,
+                            "created_at": iso(r.created_at), "storage": r.storage,
+                            "removed_at": iso(r.removed_at) if r.removed_at else None,
+                            "url": None if r.storage == "gone" else rec_link(ctx.config.bot_token, r.id)}
+                           for r in rows]}
 
 
 # ================================================================ dars materiallari

@@ -330,7 +330,8 @@ async def conversation(session: AsyncSession, ctx: Ctx, viewer: User, student: U
     recs = []
     if lesson_ids:
         for r in await session.scalars(select(Recording).where(Recording.lesson_id.in_(list(lesson_ids)),
-                                                               Recording.done.is_(True)).order_by(Recording.id.desc())):
+                                                               Recording.done.is_(True), Recording.storage != "gone")
+                                       .order_by(Recording.id.desc())):
             les = lesson_ids[r.lesson_id]
             recs.append({"id": r.id, "lesson": fmt_local(les.starts_at, ctx.tz), "kind": les.kind,
                          "duration": r.duration_s, "url": rec_link(ctx.config.bot_token, r.id)})

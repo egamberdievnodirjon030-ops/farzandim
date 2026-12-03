@@ -543,6 +543,9 @@ class Recording(Base):
     duration_s: Mapped[int] = mapped_column(Integer, default=0)
     done: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # local — serverda | archive — Storage Box'da | gone — saqlash muddati tugab o'chirilgan
+    storage: Mapped[str] = mapped_column(String(8), default="local")
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class ContactAttempt(Base):
