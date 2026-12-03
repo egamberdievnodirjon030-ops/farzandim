@@ -279,6 +279,28 @@ chegarasi — 2 GB.
 - **Ilovada / panelda:** Materiallar → pastdagi tugma → kimga, fayl/havola/matn → «Yuklash va yuborish».
 - **O'quvchi:** botda «📚 Materiallar» yoki ilovadagi «Materiallar» bo'limi.
 
+**Ilovada ko'rinishi va ochilishi** (o'qituvchida ham, o'quvchida ham — telefonda va panelda bir xil):
+
+| Material | Kartada ko'rinadi | Bosilganda |
+|---|---|---|
+| Video | videoning o'z kadri, ustida ▶ | ilovaning o'zida o'ynaydi |
+| Rasm | rasmning o'zi | katta ko'rinish (to'liq ekran) |
+| Audio | to'lqin chizig'i va ▶ | ilovada tinglanadi |
+| PDF | qizil «PDF» belgisi | birinchi beti va necha betligi ko'rinadi, «O'qish» — ilova ichida varaqlab o'qiladi |
+| Word / Excel / PowerPoint | ko'k / yashil / to'q sariq belgi (DOCX, XLSX, PPTX) | «Telegram'da ochish» (Telegram o'zi ochadi) yoki «Yuklab olish» |
+| YouTube havola | video rasmi va ▶ | ilova ichida o'ynaydi |
+| Boshqa havola, matn | sayt nomi / matnning boshi | brauzerda ochiladi / to'liq matn |
+
+Material ochilganda ostida **«Shu material bo'yicha topshiriqlar»** chiqadi: o'quvchiga — har biri «Bajarish»
+tugmasi bilan (bajarilganlari — bahosi bilan), o'qituvchiga — kim topshirgani va «Shu material bo'yicha topshiriq
+tuzish» tugmasi (material o'zi tanlangan holda ochiladi). Video oxirigacha ko'rilsa, ilova o'zi topshiriqlarga
+tushiradi. Topshiriqni bajarayotganda material (video, rasm, PDF) savollar ustida turadi — qayta ko'rib javob
+berish mumkin. Kartada «2 ta bajarilmagan» kabi belgi o'quvchi nimani hali qilmaganini ko'rsatadi. Pastda —
+«Boshqa materiallar». O'qituvchi boshqa o'quvchiga yuklagan materialni topshiriqqa biriktirsa, topshiriq kimga
+berilgan bo'lsa — o'sha o'quvchi materialni ham ko'radi.
+
+PDF o'quvchi (pdf.js) serverning o'zidan beriladi — internetda CDN yopiq bo'lsa ham ishlaydi.
+
 Panel orqali yuklangan fayllar `materials` papkasida saqlanadi (serverda — `/opt/lisan/materials`). Uni ham
 `lisan.db` bilan birga zaxiralab qo'ying.
 

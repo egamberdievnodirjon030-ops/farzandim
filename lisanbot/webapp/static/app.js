@@ -87,6 +87,11 @@ async function copyText(text) {
 
 // ------------------------------------------------------------------ ikonlar
 const ICONS = {
+  image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/>',
+  music: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/>',
+  link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
+  download: '<path d="M12 4v11M7 10.5l5 5 5-5"/><path d="M4 20h16"/>',
+  expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/>',
   calendar: '<rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 3v3M16 3v3"/>',
   card: '<rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M6.5 15h4"/>',
@@ -164,6 +169,12 @@ const T = {
     rule_resched: "Darsni kamida {h} soat oldin ko'chirish mumkin, paketda {n} martagacha",
     rule_refund: "To'lov qaytarilmaydi — o'rniga freeze yoki o'qituvchini almashtirish",
     complain: "Shikoyat yozish", complain_sub: "Shikoyatingizni faqat rahbariyat o'qiydi va ko'rib chiqadi.", complain_ph: "Nima bo'ldi? Batafsil yozing…", complain_ok: "✅ Shikoyatingiz rahbariyatga yuborildi", send: "Yuborish",
+    mt_video: "Video", mt_image: "Rasm", mt_audio: "Audio", mt_pdf: "PDF", mt_doc: "Word", mt_sheet: "Excel", mt_slides: "Slayd", mt_archive: "Arxiv", mt_link: "Havola", mt_text: "Matn", mt_file: "Fayl",
+    mo_watch: "Ko'rish", mo_view: "Ko'rish", mo_listen: "Tinglash", mo_read: "O'qish", mo_open: "Ochish", mo_tg: "Telegram'da ochish", mo_dl: "Yuklab olish", mo_browser: "Brauzerda ochish",
+    mat_all: "Hammasi", mat_docs: "Hujjatlar", mat_ex: "Shu material bo'yicha topshiriqlar", mat_ex_none: "Bu material bo'yicha topshiriq hali yo'q", mat_more: "Boshqa materiallar",
+    mat_done_video: "Video tugadi — endi topshiriqlarni bajaring 👇", mat_nofile: "Fayl Telegram'da saqlangan — botda oching", mat_material: "Material", mat_pages: "{n} bet",
+    ex_do: "Bajarish", ex_redo: "Qayta bajarish", ex_result: "Natija", ex_checking: "Tekshirilmoqda", ex_see: "Ko'rish", ex_n: "{n} ta topshiriq", ex_todo: "{n} ta bajarilmagan", ex_q: "{n} savol",
+    pdf_loading: "PDF ochilmoqda…", pdf_fail: "PDF'ni shu yerda ochib bo'lmadi",
     rule_contact: "O'qituvchi bilan aloqa faqat bot orqali", rule_record: "Darslar sifat uchun yozib olinadi",
     timezone: "Vaqt zonasi", course: "Kurs", goal: "Maqsad", copied: "Nusxa olindi", copy: "Nusxa",
     send_receipt: "Chekni botga yuborish", receipt_s: "To'lagach skrinshotni bot chatiga rasm qilib yuboring",
@@ -202,6 +213,12 @@ const T = {
     rule_resched: "Перенос минимум за {h} ч, до {n} раз за пакет",
     rule_refund: "Оплата не возвращается — заморозка или смена преподавателя",
     complain: "Оставить жалобу", complain_sub: "Жалобу читает и рассматривает только руководство.", complain_ph: "Что случилось? Опишите подробно…", complain_ok: "✅ Жалоба отправлена руководству", send: "Отправить",
+    mt_video: "Видео", mt_image: "Фото", mt_audio: "Аудио", mt_pdf: "PDF", mt_doc: "Word", mt_sheet: "Excel", mt_slides: "Слайды", mt_archive: "Архив", mt_link: "Ссылка", mt_text: "Текст", mt_file: "Файл",
+    mo_watch: "Смотреть", mo_view: "Открыть", mo_listen: "Слушать", mo_read: "Читать", mo_open: "Открыть", mo_tg: "Открыть в Telegram", mo_dl: "Скачать", mo_browser: "Открыть в браузере",
+    mat_all: "Все", mat_docs: "Документы", mat_ex: "Задания по этому материалу", mat_ex_none: "Заданий по этому материалу пока нет", mat_more: "Другие материалы",
+    mat_done_video: "Видео закончилось — теперь выполните задания 👇", mat_nofile: "Файл хранится в Telegram — откройте в боте", mat_material: "Материал", mat_pages: "{n} стр.",
+    ex_do: "Выполнить", ex_redo: "Переделать", ex_result: "Результат", ex_checking: "Проверяется", ex_see: "Открыть", ex_n: "Заданий: {n}", ex_todo: "Не выполнено: {n}", ex_q: "Вопросов: {n}",
+    pdf_loading: "Открываю PDF…", pdf_fail: "Не удалось открыть PDF здесь",
     rule_contact: "Связь с преподавателем только через бота", rule_record: "Уроки записываются для контроля качества",
     timezone: "Часовой пояс", course: "Курс", goal: "Цель", copied: "Скопировано", copy: "Копировать",
     send_receipt: "Отправить чек в бот", receipt_s: "После оплаты отправьте скриншот в чат бота как фото",
@@ -240,6 +257,12 @@ const T = {
     rule_resched: "Reschedule at least {h} h ahead, up to {n} times per package",
     rule_refund: "Payments are non-refundable — freeze or a teacher change instead",
     complain: "File a complaint", complain_sub: "Only management reads and reviews your complaint.", complain_ph: "What happened? Please describe…", complain_ok: "✅ Your complaint was sent to management", send: "Send",
+    mt_video: "Video", mt_image: "Image", mt_audio: "Audio", mt_pdf: "PDF", mt_doc: "Word", mt_sheet: "Excel", mt_slides: "Slides", mt_archive: "Archive", mt_link: "Link", mt_text: "Text", mt_file: "File",
+    mo_watch: "Watch", mo_view: "View", mo_listen: "Listen", mo_read: "Read", mo_open: "Open", mo_tg: "Open in Telegram", mo_dl: "Download", mo_browser: "Open in browser",
+    mat_all: "All", mat_docs: "Documents", mat_ex: "Exercises for this material", mat_ex_none: "No exercises for this material yet", mat_more: "More materials",
+    mat_done_video: "Video finished — now do the exercises 👇", mat_nofile: "The file is stored in Telegram — open it in the bot", mat_material: "Material", mat_pages: "{n} pages",
+    ex_do: "Start", ex_redo: "Redo", ex_result: "Result", ex_checking: "Being checked", ex_see: "Open", ex_n: "{n} exercises", ex_todo: "{n} to do", ex_q: "{n} questions",
+    pdf_loading: "Opening PDF…", pdf_fail: "Couldn't open the PDF here",
     rule_contact: "Contact your teacher only through the bot", rule_record: "Lessons are recorded for quality control",
     timezone: "Time zone", course: "Course", goal: "Goal", copied: "Copied", copy: "Copy",
     send_receipt: "Send receipt to the bot", receipt_s: "After paying, send the screenshot to the bot chat as a photo",
@@ -421,6 +444,7 @@ function render() {
   $("#app").innerHTML = S.wide
     ? `${sidebar()}<main class="page fade-in">${bar}${head}${body}</main>${fab}`
     : `<main class="page fade-in">${bar}${head}${body}</main>${fab}${tabbar()}`;
+  hydrate($("#app"));
   tick();
 }
 
@@ -465,11 +489,13 @@ function openSheet(html, onMount) {
   root.innerHTML = `<div class="backdrop" data-act="close-sheet"></div><section class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div class="inner">${html}</div></section>`;
   S.sheet = true;
   try { tg?.BackButton?.show(); } catch (_) { /* */ }
+  hydrate(root);
   onMount?.(root);
   const first = root.querySelector("textarea, input");
   if (first && !matchMedia("(pointer:coarse)").matches) first.focus();
 }
 function closeSheet(silent) {
+  closeViewer();
   $("#sheet-root").innerHTML = "";
   S.sheet = null;
   try { tg?.BackButton?.hide(); } catch (_) { /* */ }
@@ -1100,7 +1126,7 @@ function exList(d) {
       : [x.student ? "→ " + x.student : "→ hamma o'quvchilar", `${x.count} savol · ${x.max_score} ball`, x.stats ? `${x.stats.submitted}/${x.stats.assigned} topshirdi` : "",
         x.stats && x.stats.to_grade ? `⏳ ${x.stats.to_grade} tekshiruv` : "", x.stats && x.stats.avg !== null ? `o'rtacha ${x.stats.avg}` : ""].filter(Boolean).join(" · ");
     return `<div class="item click" data-act="${student ? "ex-open" : "ex-manage"}" data-id="${x.id}"><div class="ic mat-ic">📝</div>
-      <div class="grow"><div class="t">${esc(x.title)}</div><div class="s">${esc(sub)}</div>${x.material ? `<div class="s">📎 ${esc(x.material.title)}</div>` : ""}</div>
+      <div class="grow"><div class="t">${esc(x.title)}</div><div class="s">${esc(sub)}</div>${x.material ? `<div class="s ex-matline" style="--mc:${matT(x.material).c}">${icon(matT(x.material).ic, 13)} ${esc(x.material.title)}</div>` : ""}</div>
       <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">${student ? mineSt(x.mine) : pill(EX_ST[x.status][1], EX_ST[x.status][0])}${late ? pill("bad", "muddat o'tdi") : ""}</div></div>`;
   }).join("")}</div></div>`;
 }
@@ -1113,20 +1139,14 @@ async function authBlobUrl(path) {
   return URL.createObjectURL(await res.blob());
 }
 
-function materialBtn(m) {
-  if (!m) return "";
-  return m.kind === "link" ? `<button class="btn soft sm" data-act="open-url" data-url="${esc(m.url)}">📎 ${esc(m.title)}</button>`
-    : PANEL ? `<button class="btn soft sm" data-act="mat-dl" data-id="${m.id}" data-name="${esc(m.title)}">📎 ${esc(m.title)}</button>`
-    : `<button class="btn soft sm" data-act="mat-send" data-id="${m.id}">📎 ${esc(m.title)}</button>`;
-}
-
 // ---------------------------------------------------------------- o'quvchi: mashqni bajarish
 async function exOpen(id) {
   const d = await run(() => api(`exercises/${id}`));
   if (!d) return;
   const mine = d.mine;
   const head = `<h3>${esc(d.title)}</h3><div class="tiny">${esc([d.author, `${d.max_score} ball`, d.due_at ? "muddat " + fmtDate(d.due_at, false) + " " + fmtTime(d.due_at) : ""].filter(Boolean).join(" · "))}</div>
-    ${d.instructions ? `<div class="card flat" style="white-space:pre-wrap">${esc(d.instructions)}</div>` : ""}${d.material ? `<div class="btns">${materialBtn(d.material)}</div>` : ""}`;
+    ${d.instructions ? `<div class="card flat" style="white-space:pre-wrap">${esc(d.instructions)}</div>` : ""}${d.material ? `<section class="ex-mat"><div class="ex-mat-h">${icon(matT(d.material).ic, 15)} ${esc(t("mat_material"))}: <b>${esc(d.material.title)}</b></div>
+      ${matViewer(d.material)}<div class="btns">${matActions({ ...d.material, can_delete: false })}</div></section>` : ""}`;
   if (mine && mine.status !== "returned") {
     const res = d.questions.map((q, i) => {
       const a = mine.answers?.[q.id];
@@ -1197,6 +1217,7 @@ async function exManage(id) {
   const stPill = (x) => (x.status === "graded" ? pill("ok", `${x.score}/${x.max_score}`) : x.status === "returned" ? pill("bad", "qaytarildi") : pill("gold", "tekshirish kerak"));
   openSheet(`<h3>${esc(d.title)}</h3>
     <div class="tiny">${esc([d.student ? "→ " + d.student : "→ hamma o'quvchilar", `${d.count} savol · ${d.max_score} ball`, d.due_at ? "muddat " + fmtDate(d.due_at, false) : "", EX_ST[d.status][0]].filter(Boolean).join(" · "))}</div>
+    ${d.material ? `<button class="mat-chip" data-act="mat-show" data-id="${d.material.id}" style="--mc:${matT(d.material).c}">${icon(matT(d.material).ic, 15)} ${esc(d.material.title)}</button>` : ""}
     <div class="btns" style="margin:10px 0">${d.can_edit ? `${d.status === "draft" ? `<button class="btn primary sm" data-act="ex-do" data-a="publish" data-id="${d.id}">${icon("send", 16)} E'lon qilish</button>` : ""}
       ${!subs.submissions.length ? `<button class="btn soft sm" data-act="ex-edit" data-id="${d.id}">${icon("pen", 16)} Tahrirlash</button>` : ""}
       ${d.status === "published" ? `<button class="btn plain sm" data-act="ex-do" data-a="close" data-id="${d.id}">Yopish</button>` : d.status === "closed" ? `<button class="btn plain sm" data-act="ex-do" data-a="reopen" data-id="${d.id}">Qayta ochish</button>` : ""}
@@ -1278,21 +1299,248 @@ function ebRender() {
 }
 
 // ================================================================== DARS MATERIALLARI
-const isMedia = (m) => /^(video|audio)\//.test(m.mime || "") || ["video", "audio", "voice"].includes(m.kind);
-function matButtons(m) {
-  if (!m.has_file) return "";
-  const out = [];
-  if (m.file_url && (isMedia(m) || /^image\//.test(m.mime || "") || m.kind === "photo")) out.push(`<button class="btn soft sm" data-act="mat-view" data-id="${m.id}">${icon("play", 16)} Ko'rish</button>`);
-  if (PANEL) {
-    if (m.file_url) out.push(`<a class="btn soft sm" href="${esc(m.file_url)}&dl=1" download="${esc(m.file_name || m.title)}">${icon("upload", 16)} Yuklab olish</a>`);
-    else out.push(`<span class="tiny">Telegram'da (botdan oling)</span>`);
-  } else {
-    if (m.bot_ok) out.push(`<button class="btn soft sm" data-act="mat-send" data-id="${m.id}">${icon("send", 16)} Botda ochish</button>`);
-    if (m.file_url && !m.bot_ok) out.push(`<button class="btn soft sm" data-act="mat-open" data-id="${m.id}">${icon("upload", 16)} Yuklab olish</button>`);
+// Tur bo'yicha ko'rinish: video — kadr va ▶, rasm — o'zi, PDF/Word/Excel — rangli nishon va o'z tugmasi
+const MAT_T = {
+  video: { c: "#e5484d", ic: "play", open: "mo_watch" },
+  image: { c: "#8e4ec6", ic: "image", open: "mo_view" },
+  audio: { c: "#f76b15", ic: "music", open: "mo_listen" },
+  pdf: { c: "#dc3e42", ic: "file", open: "mo_read", tag: "PDF" },
+  doc: { c: "#2b579a", ic: "file", open: "mo_open", tag: "DOC" },
+  sheet: { c: "#217346", ic: "file", open: "mo_open", tag: "XLS" },
+  slides: { c: "#c43e1c", ic: "file", open: "mo_open", tag: "PPT" },
+  archive: { c: "#64748b", ic: "file", open: "mo_dl", tag: "ZIP" },
+  link: { c: "#0b84f3", ic: "link", open: "mo_open" },
+  text: { c: "#12a594", ic: "pen", open: "mo_read" },
+  file: { c: "#64748b", ic: "file", open: "mo_open" },
+};
+const matT = (m) => MAT_T[m.type] || MAT_T.file;
+const ytId = (u) => (String(u || "").match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/) || [])[1];
+const matHost = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (_) { return ""; } };
+const matGroup = (m) => (["pdf", "doc", "sheet", "slides", "archive", "file", "text"].includes(m.type) ? "docs" : m.type === "image" ? "image" : m.type);
+const PLAY = `<span class="mp-play" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></svg></span>`;
+
+// Kartaning yuqori qismi: nima ekani bir qarashda ko'rinadi
+function matPreview(m) {
+  const T = matT(m);
+  if (m.type === "video") {
+    const frame = m.file_url && m.local ? `<video class="mp-media" data-src="${esc(m.file_url)}#t=0.5" preload="none" muted playsinline tabindex="-1" aria-hidden="true"></video>` : "";
+    return `<span class="mp mp-video">${frame}${PLAY}${m.size ? `<span class="mp-tag">${esc(fmtSize(m.size))}</span>` : ""}</span>`;
   }
+  if (m.type === "image" && m.file_url) return `<span class="mp mp-doc" style="--mc:${T.c}"><span class="mp-ic">${icon("image", 30)}</span><img class="mp-media" src="${esc(m.file_url)}" alt="" loading="lazy" onerror="this.remove()"></span>`;
+  const yt = m.type === "link" && ytId(m.url);
+  if (yt) return `<span class="mp mp-video"><img class="mp-media" src="https://i.ytimg.com/vi/${yt}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">${PLAY}<span class="mp-tag">YouTube</span></span>`;
+  if (m.type === "text") return `<span class="mp mp-text">${esc((m.text || "").slice(0, 260))}</span>`;
+  if (m.type === "audio") return `<span class="mp mp-doc" style="--mc:${T.c}"><span class="mp-wave">${"<i></i>".repeat(16)}</span>${PLAY}</span>`;
+  const badge = T.tag ? `<span class="mp-file">${esc(m.ext || T.tag)}</span>` : `<span class="mp-ic">${icon(T.ic, 30)}</span>`;
+  return `<span class="mp mp-doc" style="--mc:${T.c}">${badge}${m.type === "link" ? `<span class="mp-host">${esc(matHost(m.url))}</span>` : ""}</span>`;
+}
+
+function matCard(m, student) {
+  const T = matT(m);
+  const meta = [fmtSize(m.size), student ? m.author : (m.student ? "→ " + m.student : "→ hamma o'quvchilar"), fmtDate(m.created_at, false)].filter(Boolean).join(" · ");
+  const ex = m.exercises ? `<span class="mc-ex${m.ex_todo ? " todo" : ""}">${icon("pen", 13)} ${esc(m.ex_todo ? t("ex_todo", { n: m.ex_todo }) : t("ex_n", { n: m.exercises }))}</span>` : "";
+  return `<article class="mc">
+    <button class="mc-prev" data-act="mat-show" data-id="${m.id}" aria-label="${esc(t(T.open) + ": " + m.title)}">${matPreview(m)}</button>
+    <div class="mc-b">
+      <span class="mc-type" style="--mc:${T.c}">${icon(T.ic, 13)} ${esc(m.ext && T.tag ? m.ext : t("mt_" + (m.type || "file")))}</span>
+      <button class="mc-t" data-act="mat-show" data-id="${m.id}">${esc(m.title)}</button>
+      <div class="mc-s">${esc(meta)}</div>${ex}
+      <div class="mc-f"><button class="btn soft sm" data-act="mat-show" data-id="${m.id}">${icon(T.ic === "file" ? "eye" : T.ic, 15)} ${esc(t(T.open))}</button>
+        ${m.can_delete ? `<button class="icon-btn" data-act="mat-del" data-id="${m.id}" aria-label="O'chirish" title="O'chirish">${icon("trash", 16)}</button>` : ""}</div>
+    </div></article>`;
+}
+
+// Material ochilganda: o'zi (pleer, rasm, PDF, matn) — keyin tugmalar
+function matViewer(m, { autoplay = false } = {}) {
+  const T = matT(m);
+  const url = m.file_url ? esc(m.file_url) : "";
+  if (m.type === "video" && url) return `<video class="mv-video" controls playsinline preload="metadata" ${autoplay ? "autoplay" : ""} src="${url}"></video>`;
+  if (m.type === "image" && url) return `<button class="mv-imgbtn" data-act="mat-zoom" data-src="${url}" aria-label="Kattalashtirish"><img class="mv-img" src="${url}" alt="${esc(m.title)}"><span class="mv-zoom">${icon("expand", 16)}</span></button>`;
+  if (m.type === "audio" && url) return `<div class="mv-audio" style="--mc:${T.c}"><span class="mp-wave">${"<i></i>".repeat(24)}</span><audio controls preload="metadata" ${autoplay ? "autoplay" : ""} src="${url}"></audio></div>`;
+  if (m.type === "pdf" && url) return `<div class="mv-pdf" data-pdf="${url}" data-title="${esc(m.title)}"><button class="mv-pdf-page" data-act="pdf-read" data-src="${url}" data-title="${esc(m.title)}">
+      <span class="mp mp-doc" style="--mc:${T.c}"><span class="mp-file">PDF</span></span></button>
+      <div class="mv-pdf-bar"><span class="tiny" data-pdf-info>${esc(t("pdf_loading"))}</span><button class="btn primary sm" data-act="pdf-read" data-src="${url}" data-title="${esc(m.title)}">${icon("book", 16)} ${esc(t("mo_read"))}</button></div></div>`;
+  const yt = m.type === "link" && ytId(m.url);
+  if (yt) return `<div class="mv-yt"><iframe src="https://www.youtube-nocookie.com/embed/${yt}?rel=0&playsinline=1${autoplay ? "&autoplay=1" : ""}" title="${esc(m.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
+  if (m.type === "text") return `<div class="mv-text">${esc(m.text || "")}</div>`;
+  const nofile = m.has_file && !url && m.type !== "link";
+  return `<div class="mv-doc" style="--mc:${T.c}">${matPreview(m)}<div class="grow"><b>${esc(m.file_name || m.title)}</b>
+    <div class="tiny">${esc([m.type === "link" ? matHost(m.url) : t("mt_" + (m.type || "file")), fmtSize(m.size)].filter(Boolean).join(" · "))}</div>
+    ${nofile ? `<div class="tiny">${esc(t("mat_nofile"))}</div>` : ""}</div></div>`;
+}
+
+// Turga xos tugmalar (asosiysi birinchi)
+function matActions(m) {
+  const out = [];
+  const url = m.file_url;
+  if (m.type === "link") out.push(`<button class="btn primary sm" data-act="open-url" data-url="${esc(m.url)}">${icon("share", 16)} ${esc(t("mo_browser"))}</button>`);
+  if (m.has_file) {
+    const officeLike = ["doc", "sheet", "slides", "archive", "file"].includes(m.type);
+    if (!PANEL && m.bot_ok) out.push(`<button class="btn ${officeLike ? "primary" : "soft"} sm" data-act="mat-send" data-id="${m.id}">${icon("send", 16)} ${esc(t("mo_tg"))}</button>`);
+    if (url && PANEL) out.push(`<a class="btn ${officeLike ? "primary" : "soft"} sm" href="${esc(url)}&dl=1" download="${esc(m.file_name || m.title)}">${icon("download", 16)} ${esc(t("mo_dl"))}</a>`);
+    else if (url) out.push(`<button class="btn soft sm" data-act="mat-open" data-id="${m.id}" data-url="${esc(url)}" data-name="${esc(m.file_name || m.title)}">${icon("download", 16)} ${esc(t("mo_dl"))}</button>`);
+    else if (PANEL) out.push(`<span class="tiny">${esc(t("mat_nofile"))}</span>`);
+  }
+  if (m.can_delete) out.push(`<button class="btn plain sm" data-act="mat-del" data-id="${m.id}">${icon("trash", 16)} O'chirish</button>`);
   return out.join("");
 }
-const findMat = (id) => (S.data.study?.mat || S.data.materials)?.materials.find((x) => x.id === +id);
+
+// Shu material bo'yicha mashq qatori: o'quvchiga — «Bajarish», o'qituvchiga — natijalar
+function matExRow(x, student) {
+  const meta = [t("ex_q", { n: x.count }), `${x.max_score} ball`, x.due_at ? "⏰ " + fmtDate(x.due_at, false) + " " + fmtTime(x.due_at) : ""].filter(Boolean).join(" · ");
+  if (student) {
+    const m = x.mine;
+    const late = x.due_at && new Date(x.due_at).getTime() < Date.now() && (!m || m.status === "returned");
+    const [pl, btn] = !m ? [late ? pill("bad", "muddat o'tdi") : "", `<button class="btn primary sm" data-act="ex-open" data-id="${x.id}">${icon("pen", 15)} ${esc(t("ex_do"))}</button>`]
+      : m.status === "returned" ? [pill("bad", t("ex_redo")), `<button class="btn primary sm" data-act="ex-open" data-id="${x.id}">${icon("refresh", 15)} ${esc(t("ex_redo"))}</button>`]
+      : m.status === "graded" ? [pill("ok", `${m.score}/${m.max_score}`), `<button class="btn soft sm" data-act="ex-open" data-id="${x.id}">${esc(t("ex_result"))}</button>`]
+      : [pill("gold", t("ex_checking")), `<button class="btn soft sm" data-act="ex-open" data-id="${x.id}">${esc(t("ex_see"))}</button>`];
+    return `<div class="mex${!m || m.status === "returned" ? " todo" : ""}"><span class="ic mat-ic">${icon("pen", 18)}</span><div class="grow"><b>${esc(x.title)}</b><div class="tiny">${esc(meta)}</div>${pl}</div>${btn}</div>`;
+  }
+  const st = x.stats ? [`${x.stats.submitted}/${x.stats.assigned} topshirdi`, x.stats.to_grade ? `⏳ ${x.stats.to_grade} tekshiruv` : "", x.stats.avg !== null ? `o'rtacha ${x.stats.avg}` : ""].filter(Boolean).join(" · ") : "";
+  return `<div class="mex"><span class="ic mat-ic">${icon("pen", 18)}</span><div class="grow"><b>${esc(x.title)}</b><div class="tiny">${esc(meta)}</div><div class="tiny">${esc(st)}</div>${pill(EX_ST[x.status][1], EX_ST[x.status][0])}</div>
+    <button class="btn soft sm" data-act="ex-manage" data-id="${x.id}">Natijalar</button></div>`;
+}
+
+async function matShow(id) {
+  const m = await run(() => api(`materials/${id}`));
+  if (!m) return;
+  const student = S.me.user.role === "student";
+  const T = matT(m);
+  const meta = [m.ext && T.tag ? m.ext : t("mt_" + (m.type || "file")), fmtSize(m.size), student ? m.author : (m.student ? "→ " + m.student : "→ hamma o'quvchilar"), fmtDate(m.created_at, false)].filter(Boolean).join(" · ");
+  const todo = m.exercises.filter((x) => student && x.status === "published" && (!x.mine || x.mine.status === "returned")).length;
+  openSheet(`<div class="mv">${matViewer(m, { autoplay: true })}</div>
+    <div><h3>${esc(m.title)}</h3><div class="tiny">${esc(meta)}</div></div>
+    ${m.type !== "text" ? `<div class="btns">${matActions(m)}</div>` : m.can_delete ? `<div class="btns">${matActions(m)}</div>` : ""}
+    <section id="mv-ex" class="mv-ex"><h2 class="sec"><span class="sec-l">${icon("pen", 18)} ${esc(t("mat_ex"))}</span><small>${m.exercises.length}</small></h2>
+      ${m.exercises.length ? `<div class="mex-list">${m.exercises.map((x) => matExRow(x, student)).join("")}</div>` : `<div class="tiny">${esc(t("mat_ex_none"))}</div>`}
+      ${m.can_add_exercise ? `<button class="btn soft block" data-act="ex-new" data-mat="${m.id}" style="margin-top:8px">${icon("plus", 18)} Shu material bo'yicha topshiriq tuzish</button>` : ""}</section>
+    ${m.related.length ? `<section><h2 class="sec">${esc(t("mat_more"))}</h2><div class="mstrip">${m.related.map((r) => `<button class="mmini" data-act="mat-show" data-id="${r.id}">${matPreview(r)}<span class="mmini-t">${esc(r.title)}</span>
+      <span class="mmini-s" style="--mc:${matT(r).c}">${icon(matT(r).ic, 12)} ${esc(t("mt_" + (r.type || "file")))}${r.exercises ? ` · ${icon("pen", 12)} ${r.exercises}` : ""}</span></button>`).join("")}</div></section>` : ""}`,
+  (root) => {
+    // Video tugagach — pastdagi topshiriqlarga olib tushadi
+    root.querySelector("video.mv-video")?.addEventListener("ended", () => {
+      const sec = root.querySelector("#mv-ex");
+      sec?.scrollIntoView({ behavior: "smooth", block: "start" });
+      sec?.classList.add("pulse");
+      if (todo) { toast(t("mat_done_video")); haptic("success"); }
+    });
+  });
+}
+
+// Ilova ichida ko'rish: rasm va PDF — to'liq ekranda (mashq varag'i yopilmaydi, javoblar saqlanadi)
+function openViewer(title, html, onMount) {
+  closeViewer();
+  const v = document.createElement("div");
+  v.id = "viewer";
+  v.className = "viewer";
+  v.setAttribute("role", "dialog");
+  v.setAttribute("aria-modal", "true");
+  v.innerHTML = `<div class="viewer-top"><b class="grow">${esc(title || "")}</b><button class="icon-btn" data-act="viewer-close" aria-label="Yopish">${icon("x", 20)}</button></div><div class="viewer-body">${html}</div>`;
+  document.body.appendChild(v);
+  try { tg?.BackButton?.show(); } catch (_) { /* */ }
+  onMount?.(v);
+}
+function closeViewer() {
+  const v = $("#viewer");
+  if (!v) return false;
+  v.remove();
+  if (!S.sheet) { try { tg?.BackButton?.hide(); } catch (_) { /* */ } }
+  return true;
+}
+
+// pdf.js — serverning o'zidan, faqat PDF ochilganda yuklanadi
+let pdfLib = null;
+const pdfDocs = new Map();
+function pdfjs() {
+  if (!pdfLib) {
+    pdfLib = import("/app/static/vendor/pdfjs/pdf.min.js?v=4.10.38").then((lib) => {
+      lib.GlobalWorkerOptions.workerSrc = "/app/static/vendor/pdfjs/pdf.worker.min.js?v=4.10.38";
+      return lib;
+    });
+    pdfLib.catch(() => { pdfLib = null; });
+  }
+  return pdfLib;
+}
+function pdfDoc(url) {
+  if (!pdfDocs.has(url)) {
+    const p = pdfjs().then((lib) => lib.getDocument({ url, disableAutoFetch: true, isEvalSupported: false }).promise);
+    p.catch(() => pdfDocs.delete(url));
+    pdfDocs.set(url, p);
+  }
+  return pdfDocs.get(url);
+}
+async function pdfRender(doc, n, canvas, cssWidth) {
+  const page = await doc.getPage(n);
+  const base = page.getViewport({ scale: 1 });
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const vp = page.getViewport({ scale: (cssWidth / base.width) * dpr });
+  canvas.width = Math.floor(vp.width);
+  canvas.height = Math.floor(vp.height);
+  canvas.style.aspectRatio = `${base.width} / ${base.height}`;
+  await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+}
+// Varaqdagi PDF: birinchi bet ko'rinadi va necha betligi yoziladi
+async function pdfThumb(box) {
+  if (box.dataset.done) return;
+  box.dataset.done = "1";
+  const info = box.querySelector("[data-pdf-info]");
+  try {
+    const doc = await pdfDoc(box.dataset.pdf);
+    const c = document.createElement("canvas");
+    c.className = "mv-pdf-canvas";
+    await pdfRender(doc, 1, c, Math.min(560, box.clientWidth || 360));
+    const slot = box.querySelector(".mv-pdf-page");
+    slot.innerHTML = "";
+    slot.appendChild(c);
+    if (info) info.textContent = "PDF · " + t("mat_pages", { n: doc.numPages });
+  } catch (e) {
+    if (info) info.textContent = t("pdf_fail");
+  }
+}
+function pdfReader(url, title) {
+  openViewer(title, `<div class="pdf-pages"><div class="viewer-msg">${esc(t("pdf_loading"))}</div></div>`, async (v) => {
+    const pages = v.querySelector(".pdf-pages");
+    try {
+      const doc = await pdfDoc(url);
+      const first = (await doc.getPage(1)).getViewport({ scale: 1 });
+      const w = Math.min(pages.clientWidth || innerWidth, 900);
+      pages.innerHTML = Array.from({ length: doc.numPages }, (_, i) => `<canvas class="pdf-page" data-n="${i + 1}" style="aspect-ratio:${first.width} / ${first.height}"></canvas>`).join("");
+      const io = new IntersectionObserver((ents) => ents.forEach((e) => {
+        if (!e.isIntersecting) return;
+        io.unobserve(e.target);
+        pdfRender(doc, +e.target.dataset.n, e.target, w).catch(() => {});
+      }), { root: v.querySelector(".viewer-body"), rootMargin: "800px 0px" });
+      pages.querySelectorAll("canvas").forEach((c) => io.observe(c));
+    } catch (e) {
+      pages.innerHTML = `<div class="viewer-msg">${esc(t("pdf_fail"))}<div class="btns" style="justify-content:center;margin-top:12px">
+        <button class="btn white sm" data-act="open-url" data-url="${esc(location.origin + url)}">${icon("share", 16)} ${esc(t("mo_browser"))}</button></div></div>`;
+    }
+  });
+}
+
+// Ekranga chiqqanda: video kadrini yuklash (ro'yxatda hammasi birdan yuklanmasin), PDF birinchi beti
+let mediaIo = null;
+function hydrate(root) {
+  if (!root) return;
+  const vids = root.querySelectorAll("video[data-src]");
+  if (vids.length) {
+    if (!("IntersectionObserver" in window)) vids.forEach((x) => { x.preload = "metadata"; x.src = x.dataset.src; x.removeAttribute("data-src"); });
+    else {
+      mediaIo = mediaIo || new IntersectionObserver((ents) => ents.forEach((e) => {
+        if (!e.isIntersecting) return;
+        mediaIo.unobserve(e.target);
+        const x = e.target;
+        x.preload = "metadata";
+        x.src = x.dataset.src;
+        x.removeAttribute("data-src");
+        x.addEventListener("loadeddata", () => x.classList.add("ready"), { once: true });
+      }), { rootMargin: "300px 0px" });
+      vids.forEach((x) => mediaIo.observe(x));
+    }
+  }
+  root.querySelectorAll(".mv-pdf[data-pdf]").forEach((b) => pdfThumb(b));
+}
 
 // Katta fayl: bo'laklab (8 MB) yuklash — uzilsa shu bo'lakni qayta yuboradi, foiz ko'rsatiladi
 async function uploadChunked(file, onProgress) {
@@ -1329,17 +1577,13 @@ SCREENS.materials = {
     const student = S.me.user.role === "student";
     const intro = d.can_upload ? `<div class="banner brand"><span>${icon("book", 18)}</span><div class="grow tiny">PDF, Word, rasm, audio, video (${d.max_mb} MB gacha) yoki havola yuklang — o'quvchiga botda darhol boradi va shu yerda saqlanadi. Faylni botga to'g'ridan-to'g'ri yuborsangiz ham bo'ladi (Telegram chegarasi — 2 GB).</div></div>` : "";
     if (!d.materials.length) return `${intro}<div class="card">${empty("book", student ? t("tab_materials") : "Material yo'q", student ? "" : "Pastdagi tugma bilan yuklang")}</div>`;
-    const item = (m) => `<div class="item mat-item">
-      <div class="ic mat-ic">${m.icon}</div>
-      <div class="grow"><div class="t">${esc(m.title)}</div>
-        <div class="s">${esc([m.file_name && m.file_name !== m.title ? m.file_name : "", fmtSize(m.size), student ? m.author : (m.student ? "→ " + m.student : "→ hamma o'quvchilar"), fmtDate(m.created_at, false)].filter(Boolean).join(" · "))}</div>
-        ${m.kind === "text" ? `<div class="mat-text">${esc(m.text || "")}</div>` : ""}</div>
-      <div class="btns mat-btns">
-        ${m.kind === "link" ? `<button class="btn soft sm" data-act="open-url" data-url="${esc(m.url)}">${icon("share", 16)} Ochish</button>` : ""}
-        ${matButtons(m)}
-        ${m.can_delete ? `<button class="btn plain sm" data-act="mat-del" data-id="${m.id}" aria-label="O'chirish">${icon("trash", 16)}</button>` : ""}
-      </div></div>`;
-    return `${intro}<div class="card"><div class="list">${d.materials.map(item).join("")}</div></div>`;
+    const groups = [["all", t("mat_all")], ["video", t("mt_video")], ["docs", t("mat_docs")], ["image", t("mt_image")], ["audio", t("mt_audio")], ["link", t("mt_link")]]
+      .filter(([k]) => k === "all" || d.materials.some((m) => matGroup(m) === k));
+    const f = groups.some(([k]) => k === S.filter.mt) ? S.filter.mt : "all";
+    const list = f === "all" ? d.materials : d.materials.filter((m) => matGroup(m) === f);
+    const cnt = (k) => (k === "all" ? d.materials.length : d.materials.filter((m) => matGroup(m) === k).length);
+    const chips = groups.length > 2 ? `<div class="chips">${groups.map(([k, n]) => `<button class="chip" data-act="filter" data-k="mt" data-v="${k}" aria-pressed="${f === k}">${esc(n)}<span class="n">${cnt(k)}</span></button>`).join("")}</div>` : "";
+    return `${intro}${chips}<div class="mgrid">${list.map((m) => matCard(m, student)).join("")}</div>`;
   },
 };
 
@@ -1728,7 +1972,7 @@ const A = {
   "ex-open": (el) => exOpen(+el.dataset.id),
   "ex-manage": (el) => exManage(+el.dataset.id),
   "sub-open": (el) => subOpen(+el.dataset.id),
-  "ex-new": () => exBuilder({ title: "", instructions: "", student_id: null, material_id: null, due_at: "", questions: [blankQ("choice")] }),
+  "ex-new": (el) => exBuilder({ title: "", instructions: "", student_id: null, material_id: el?.dataset.mat ? +el.dataset.mat : null, due_at: "", questions: [blankQ("choice")] }),
   "ex-edit": async (el) => {
     const d = await run(() => api(`exercises/${el.dataset.id}`));
     if (d) exBuilder({ id: d.id, title: d.title, instructions: d.instructions, student_id: d.student_id, material_id: d.material?.id || null,
@@ -2010,34 +2254,18 @@ const A = {
     document.querySelectorAll("#sheet-root [data-mode]").forEach((f) => { f.hidden = f.dataset.mode !== S.sel.matMode; });
     haptic("select");
   },
-  "mat-view": (el) => {
-    const m = findMat(el.dataset.id);
-    if (!m?.file_url) return;
-    const player = /^audio\//.test(m.mime || "") || ["audio", "voice"].includes(m.kind) ? `<audio controls autoplay src="${esc(m.file_url)}" style="width:100%"></audio>`
-      : /^image\//.test(m.mime || "") || m.kind === "photo" ? `<img src="${esc(m.file_url)}" alt="" style="width:100%;border-radius:14px">`
-      : `<video controls autoplay playsinline src="${esc(m.file_url)}" style="width:100%;border-radius:14px;background:#000"></video>`;
-    openSheet(`<h3>${esc(m.title)}</h3>${player}<div class="tiny">${esc([m.file_name, fmtSize(m.size)].filter(Boolean).join(" · "))}</div>`);
-  },
+  "mat-show": (el) => matShow(+el.dataset.id),
+  "mat-zoom": (el) => openViewer("", `<img class="viewer-img" src="${esc(el.dataset.src)}" alt="">`),
+  "pdf-read": (el) => pdfReader(el.dataset.src, el.dataset.title),
+  "viewer-close": () => closeViewer(),
   "mat-open": (el) => {
-    const m = findMat(el.dataset.id);
-    if (!m?.file_url) return;
-    const url = location.origin + m.file_url + "&dl=1";
+    const url = location.origin + el.dataset.url + "&dl=1";
     if (tg?.downloadFile && tg.isVersionAtLeast?.("8.0")) {
-      try { return tg.downloadFile({ url, file_name: m.file_name || m.title }); } catch (_) { /* eski klient */ }
+      try { return tg.downloadFile({ url, file_name: el.dataset.name || "material" }); } catch (_) { /* eski klient */ }
     }
     openLink(url);
   },
   "mat-send": async (el) => { await run(() => api(`materials/${el.dataset.id}/send`, { method: "POST" }), "📨 Botda yuborildi — chatni oching"); },
-  "mat-dl": async (el) => {
-    try {
-      const res = await fetch(`/app/api/materials/${el.dataset.id}/file`, { credentials: "same-origin", headers: { "X-Lisan-Panel": "1" } });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Yuklab bo'lmadi");
-      const url = URL.createObjectURL(await res.blob());
-      const a = Object.assign(document.createElement("a"), { href: url, download: el.dataset.name || "material" });
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
-    } catch (e) { toast(e.message); }
-  },
   "mat-del": async (el) => {
     if (!(await confirmDialog("Material o'chirilsinmi? O'quvchilar ro'yxatidan ham olib tashlanadi."))) return;
     if (await run(() => api(`materials/${el.dataset.id}/delete`, { method: "POST" }), "🗑 O'chirildi")) load(S.tab, true);
@@ -2798,7 +3026,8 @@ async function boot() {
   try { tg?.ready(); tg?.expand(); if (tg?.isVersionAtLeast?.("7.7")) tg.disableVerticalSwipes(); } catch (_) { /* */ }
   applyTheme();
   tg?.onEvent?.("themeChanged", () => { applyTheme(); });
-  tg?.BackButton?.onClick(() => closeSheet());
+  tg?.BackButton?.onClick(() => { if (!closeViewer()) closeSheet(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !closeViewer() && S.sheet) closeSheet(); });
   document.documentElement.classList.toggle("panel", PANEL);
   try {
     S.me = await api("me");

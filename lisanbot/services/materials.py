@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..domain.timeutil import utcnow
 from ..i18n import t
-from ..models import Enrollment, Material, Role, User
+from ..models import Enrollment, Exercise, Material, Role, User
 from ..textutil import esc
 from .core import Ctx, audit
 
@@ -32,6 +32,14 @@ def max_bytes(ctx: Ctx) -> int:
 ACTIVE_ENR = ("active", "frozen", "pending_schedule", "suspended")
 KINDS = ("document", "photo", "audio", "video", "voice", "link", "text")
 ICON = {"document": "📄", "photo": "🖼", "audio": "🎧", "voice": "🎙", "video": "🎬", "link": "🔗", "text": "📝"}
+# Ilovada qanday ko'rsatiladi: video/rasm — oldindan ko'rinish, PDF — ilova ichida, Word/Excel/PPT — o'z tugmasi
+EXT_TYPE = {"pdf": "pdf", "doc": "doc", "docx": "doc", "odt": "doc", "rtf": "doc", "txt": "doc",
+            "xls": "sheet", "xlsx": "sheet", "ods": "sheet", "csv": "sheet",
+            "ppt": "slides", "pptx": "slides", "odp": "slides",
+            "zip": "archive", "rar": "archive", "7z": "archive",
+            "mp4": "video", "mov": "video", "webm": "video", "mkv": "video", "avi": "video", "m4v": "video",
+            "mp3": "audio", "m4a": "audio", "ogg": "audio", "oga": "audio", "wav": "audio", "aac": "audio", "opus": "audio",
+            "jpg": "image", "jpeg": "image", "png": "image", "gif": "image", "webp": "image", "heic": "image"}
 
 
 async def teacher_students(session: AsyncSession, teacher_id: int) -> list[User]:
@@ -48,12 +56,20 @@ async def student_teacher_ids(session: AsyncSession, student_id: int) -> list[in
         Enrollment.student_id == student_id, Enrollment.status.in_(ACTIVE_ENR), Enrollment.teacher_id.is_not(None)))]
 
 
+def _exercise_materials(student_id: int, teachers: list[int]):
+    """O'quvchiga berilgan mashqlarga biriktirilgan materiallar — u ularni ham ko'radi (mashqni bajarish uchun)."""
+    return select(Exercise.material_id).where(
+        Exercise.material_id.is_not(None), Exercise.deleted_at.is_(None), Exercise.status != "draft",
+        or_(Exercise.student_id == student_id, (Exercise.student_id.is_(None)) & (Exercise.author_id.in_(teachers or [-1]))))
+
+
 async def visible_for(session: AsyncSession, user: User, limit: int = 200) -> list[Material]:
     q = select(Material).where(Material.deleted_at.is_(None))
     if user.role == Role.STUDENT:
         teachers = await student_teacher_ids(session, user.id)
         q = q.where(or_(Material.student_id == user.id,
-                        (Material.student_id.is_(None)) & (Material.author_id.in_(teachers or [-1]))))
+                        (Material.student_id.is_(None)) & (Material.author_id.in_(teachers or [-1])),
+                        Material.id.in_(_exercise_materials(user.id, teachers))))
     elif user.role == Role.TEACHER:
         q = q.where(Material.author_id == user.id)
     elif user.role not in (Role.OWNER, Role.ADMIN, Role.FINANCE, Role.DEVELOPER):
@@ -67,8 +83,12 @@ async def can_see(session: AsyncSession, user: User, m: Material) -> bool:
     if user.role in (Role.OWNER, Role.ADMIN, Role.FINANCE, Role.DEVELOPER) or m.author_id == user.id:
         return True
     if user.role == Role.STUDENT:
-        return m.student_id == user.id or (m.student_id is None and
-                                           m.author_id in await student_teacher_ids(session, user.id))
+        if m.student_id == user.id:
+            return True
+        teachers = await student_teacher_ids(session, user.id)
+        if m.student_id is None and m.author_id in teachers:
+            return True
+        return m.id in set(await session.scalars(_exercise_materials(user.id, teachers)))
     return False
 
 
@@ -199,16 +219,48 @@ async def file_bytes(ctx: Ctx, m: Material) -> tuple[bytes, str] | None:
 
 
 def file_link(ctx: Ctx, m: Material, ttl: int = 6 * 3600) -> str | None:
-    """Diskdagi faylga imzolangan havola: brauzer o'zi yuklaydi/o'ynatadi (katta fayl xotiraga olinmaydi)."""
+    """Diskdagi faylga imzolangan havola: brauzer o'zi yuklaydi/o'ynatadi (katta fayl xotiraga olinmaydi).
+
+    Havola bir soat davomida o'zgarmaydi — brauzer rasm va video ko'rinishini keshdan oladi."""
     if disk_path(ctx, m) is None and not (m.tg_file_id and (m.size or 0) <= BOT_DOWNLOAD_LIMIT):
         return None
+    import time
+
     from ..webapp.room import sign
 
-    return f"/app/m/{m.id}?k=" + sign(ctx.config.bot_token, "mat", str(m.id), ttl)
+    hour = int(time.time()) // 3600 * 3600
+    return f"/app/m/{m.id}?k=" + sign(ctx.config.bot_token, "mat", str(m.id), ttl + 3600, now=hour)
+
+
+def file_type(m: Material) -> str:
+    """video | image | audio | pdf | doc | sheet | slides | archive | link | text | file"""
+    if m.kind in ("link", "text"):
+        return m.kind
+    mime = (m.mime or "").lower()
+    ext = (m.file_name or "").rsplit(".", 1)[-1].lower() if "." in (m.file_name or "") else ""
+    if mime.startswith("video/") or m.kind == "video":
+        return "video"
+    if mime.startswith("image/") or m.kind == "photo":
+        return "image"
+    if mime.startswith("audio/") or m.kind in ("audio", "voice"):
+        return "audio"
+    if mime == "application/pdf":
+        return "pdf"
+    if ext in EXT_TYPE:
+        return EXT_TYPE[ext]
+    if "word" in mime or "opendocument.text" in mime:
+        return "doc"
+    if "sheet" in mime or "excel" in mime:
+        return "sheet"
+    if "presentation" in mime or "powerpoint" in mime:
+        return "slides"
+    return "file"
 
 
 def describe(m: Material) -> dict:
+    ext = (m.file_name or "").rsplit(".", 1)[-1].upper() if "." in (m.file_name or "") else ""
     return {"id": m.id, "title": m.title, "kind": m.kind, "icon": ICON.get(m.kind, "📄"),
+            "type": file_type(m), "ext": ext[:5],
             "file_name": m.file_name, "size": m.size, "url": m.url, "text": m.text,
             "author": m.author.full_name, "author_id": m.author_id,
             "student": m.student.full_name if m.student else None, "student_id": m.student_id,

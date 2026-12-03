@@ -8,7 +8,7 @@ from urllib.parse import quote
 from aiohttp import web
 from sqlalchemy import select
 
-from ..models import Exercise, Role, StudentStatus, Submission, User
+from ..models import Exercise, Material, Role, StudentStatus, Submission, User
 from ..services import exercises as exs
 from ..services import materials
 
@@ -47,8 +47,63 @@ def _ex_json(ex: Exercise) -> dict:
             "author": ex.author.full_name, "author_id": ex.author_id,
             "student": ex.student.full_name if ex.student else None, "student_id": ex.student_id,
             "material": {"id": ex.material.id, "title": ex.material.title, "kind": ex.material.kind,
+                         "type": materials.file_type(ex.material), "icon": materials.ICON.get(ex.material.kind, "📄"),
                          "url": ex.material.url} if ex.material and not ex.material.deleted_at else None,
             "count": len(ex.questions), "types": sorted({q["type"] for q in ex.questions})}
+
+
+def mat_json(ctx, user, m: Material) -> dict:
+    """Ilovada ko'rsatish uchun: tur, imzolangan havola, fayl serverda bormi (video ko'rinishi uchun)."""
+    return dict(materials.describe(m), file_url=materials.file_link(ctx, m), local=materials.disk_path(ctx, m) is not None,
+                can_delete=materials.can_delete(user, m))
+
+
+async def _my_subs(session, user, ex_ids) -> dict[int, Submission]:
+    if user.role != Role.STUDENT or not ex_ids:
+        return {}
+    return {s.exercise_id: s for s in await session.scalars(select(Submission).where(
+        Submission.student_id == user.id, Submission.exercise_id.in_(list(ex_ids))))}
+
+
+async def exercise_counts(session, user) -> dict[int, dict]:
+    """Material → unga bog'langan mashqlar soni (o'quvchida — yana nechtasi bajarilmagan)."""
+    rows = [ex for ex in await exs.visible_for(session, user, limit=500) if ex.material_id]
+    subs = await _my_subs(session, user, {ex.id for ex in rows})
+    out: dict[int, dict] = {}
+    for ex in rows:
+        c = out.setdefault(ex.material_id, {"exercises": 0, "ex_todo": 0})
+        c["exercises"] += 1
+        sub = subs.get(ex.id)
+        if user.role == Role.STUDENT and ex.status == "published" and (sub is None or sub.status == "returned"):
+            c["ex_todo"] += 1
+    return out
+
+
+async def material_detail(session, ctx, user, request, body):
+    """Material ochilganda: ko'rish uchun havola, shu material bo'yicha mashqlar va boshqa materiallar."""
+    from .api import _int
+
+    m = await session.get(Material, _int(request.match_info["id"], "id"))
+    if m is None or not await materials.can_see(session, user, m):
+        raise _err(404, "Material topilmadi")
+    out = mat_json(ctx, user, m)
+    linked = sorted(await exs.visible_for(session, user, material_id=m.id), key=lambda e: e.id)
+    subs = await _my_subs(session, user, {ex.id for ex in linked})
+    items = []
+    for ex in linked:
+        item = _ex_json(ex)
+        if user.role == Role.STUDENT:
+            item["mine"] = _sub_json(subs.get(ex.id))
+        else:
+            item["stats"] = await exs.stats(session, ex)
+            item["can_edit"] = exs.can_edit(user, ex)
+        items.append(item)
+    others = [x for x in await materials.visible_for(session, user, limit=60) if x.id != m.id]
+    others.sort(key=lambda x: (x.author_id != m.author_id, x.student_id != m.student_id))  # avval shu o'qituvchiniki
+    counts = await exercise_counts(session, user)
+    out.update(exercises=items, related=[dict(mat_json(ctx, user, x), **counts.get(x.id, {})) for x in others[:8]],
+               can_add_exercise=user.role in AUTHORS and (m.author_id == user.id or user.role != Role.TEACHER))
+    return out
 
 
 async def _exercise(session, user, request) -> Exercise:
@@ -92,6 +147,8 @@ async def list_view(session, ctx, user, request, body):
 async def detail(session, ctx, user, request, body):
     ex = await _exercise(session, user, request)
     out = _ex_json(ex)
+    if ex.material and not ex.material.deleted_at:
+        out["material"] = mat_json(ctx, user, ex.material)  # mashq ustida — video/rasm/PDF shu yerda ochiladi
     if user.role == Role.STUDENT:
         sub = await session.scalar(select(Submission).where(Submission.exercise_id == ex.id,
                                                             Submission.student_id == user.id))
@@ -242,6 +299,7 @@ def register(add) -> None:
     add("GET", "exercises", list_view, VIEW)
     add("POST", "exercises", save, AUTHORS)
     add("GET", "exercises/{id}", detail, VIEW)
+    add("GET", "materials/{id}", material_detail, VIEW)
     add("POST", "exercises/{id}/submit", submit, (Role.STUDENT,))
     add("GET", "exercises/{id}/submissions", submissions, AUTHORS + (Role.FINANCE, Role.DEVELOPER))
     add("POST", "exercises/{id}/{action}", action, AUTHORS)

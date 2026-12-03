@@ -115,8 +115,10 @@ def has_manual(ex: Exercise) -> bool:
 
 
 # ================================================================ kim ko'radi
-async def visible_for(session: AsyncSession, user: User, limit: int = 200) -> list[Exercise]:
+async def visible_for(session: AsyncSession, user: User, limit: int = 200, material_id: int | None = None) -> list[Exercise]:
     q = select(Exercise).where(Exercise.deleted_at.is_(None))
+    if material_id is not None:
+        q = q.where(Exercise.material_id == material_id)
     if user.role == Role.STUDENT:
         teachers = await materials.student_teacher_ids(session, user.id)
         q = q.where(Exercise.status != "draft", or_(

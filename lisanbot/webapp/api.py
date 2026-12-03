@@ -786,9 +786,11 @@ async def lesson_recordings(session, ctx, user, request, body):
 async def materials_list(session, ctx, user, request, body):
     from ..services import materials
 
-    rows = await materials.visible_for(session, user)
-    out = [dict(materials.describe(m), can_delete=materials.can_delete(user, m), file_url=materials.file_link(ctx, m))
-           for m in rows]
+    from .exercise_api import exercise_counts, mat_json
+
+    counts = await exercise_counts(session, user)
+    out = [dict(mat_json(ctx, user, m), **counts.get(m.id, {"exercises": 0, "ex_todo": 0}))
+           for m in await materials.visible_for(session, user)]
     students = []
     if user.role == Role.TEACHER:
         students = [{"id": u.id, "name": u.full_name} for u in await materials.teacher_students(session, user.id)]
@@ -1300,8 +1302,9 @@ def setup(app: web.Application, ctx: Ctx) -> None:
         inline = (m.mime or "").startswith(("video/", "audio/", "image/", "application/pdf")) and not request.query.get("dl")
         disp = f"{'inline' if inline else 'attachment'}; filename*=UTF-8''{name}"
         path = materials.disk_path(ctx, m)
+        cache = "private, max-age=3600"  # havola soatiga bir marta yangilanadi — ko'rinishlar qayta yuklanmaydi
         if path is not None:
-            resp = web.FileResponse(path)
+            resp = web.FileResponse(path, headers={"Cache-Control": cache})
             resp.headers["Content-Disposition"] = disp
             if m.mime:
                 resp.content_type = m.mime
@@ -1310,7 +1313,7 @@ def setup(app: web.Application, ctx: Ctx) -> None:
         if got_bytes is None:
             return web.Response(status=404, text="Fayl serverda yo'q — botdan oling")
         return web.Response(body=got_bytes[0], content_type=m.mime or "application/octet-stream",
-                            headers={"Content-Disposition": disp})
+                            headers={"Content-Disposition": disp, "Cache-Control": cache})
 
     r = app.router
     r.add_get("/app", redirect)
