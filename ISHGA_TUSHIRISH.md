@@ -74,6 +74,10 @@ Shundan so'ng telefonda bot chatining pastidagi **«Ilova»** tugmasi ishlaydi.
 - Ko'p uchraydigan sabab: tarmoq Cloudflare'ning 7844-portini yopgan (ofis/o'quv markazi Wi-Fi, ba'zi provayderlar).
   Telefon internetiga (hotspot) ulanish yoki VPN yordam beradi. Oynadagi `⚠️ Tunnel ... ulanmadi` satrini va
   uning ostidagi `ERR ...` satrini dasturchiga yuboring.
+- Oynada `lookup api.trycloudflare.com ... getaddrinfow` yoki `Could not resolve hostname` chiqsa — bu **DNS**:
+  kompyuter (yoki provayder) bu nomlarni bermayapti. Bot endi buni o'zi aylanib o'tadi: nomni DNS-over-HTTPS
+  (1.1.1.1 / 8.8.8.8) orqali topadi va `🧭 ... to'g'ridan-to'g'ri IP bilan ulanadi` deb yozadi. Bu ham yordam
+  bermasa — DNS ni qo'lda o'zgartiring (9-bo'lim, «DNS» qatori).
 
 - Bu tezkor tunnel sinov va kichik yuklama uchun. Doimiy manzil uchun: Cloudflare akkaunti → Zero Trust → Tunnels →
   token → `.env` ga `CLOUDFLARE_TUNNEL_TOKEN=` va `PUBLIC_BASE_URL=https://sizning-domen`, yoki B-yo'l (server).
@@ -387,6 +391,8 @@ matnlar o'quvchiga boradigan bot/ilova xabarlari.
 | Xodim «Ro'yxatdan o'tmagansiz» deydi | Havola eskirgan (14 kun) — `/reinvite <id>` |
 | Kunlik hisobot kelmayapti | `WORK_GROUP_CHAT_ID` noto'g'ri yoki bot guruhda emas |
 | Bot javob bermaydi | `docker compose ps` → `docker compose logs --tail 100 bot` → xatoni Nodirga yuboring |
+| Kompyuterda: `lookup api.trycloudflare.com: getaddrinfow ... no data of the requested type` | **DNS** bu nomni bermayapti (provayder yoki kompyuter sozlamasi). Bot o'zi DNS-over-HTTPS bilan aylanib o'tadi. Bo'lmasa, Windows'da: **Win+R** → `ncpa.cpl` → ishlatayotgan ulanish (Wi-Fi/Ethernet) → o'ng tugma → **Properties** → **Internet Protocol Version 4 (TCP/IPv4)** → **Properties** → «Use the following DNS server addresses»: `1.1.1.1` va `8.8.8.8` → OK. Keyin `cmd` da `ipconfig /flushdns` va botni qayta ishga tushiring |
+| Tunnel ulandi, lekin telefonda ilova ochilmaydi (O'zbekistonda) | Telefon provayderi ham `trycloudflare.com` ni bloklagan. Android: Sozlamalar → Tarmoq → **Shaxsiy DNS (Private DNS)** → `dns.google`. iPhone: «1.1.1.1» ilovasi. AQShdagi o'quvchilarda bu muammo yo'q. Doimiy yechim — serverga o'rnatish (3-bo'lim) |
 
 ## Server o'rniga o'z kompyuteringizda sinab ko'rish
 

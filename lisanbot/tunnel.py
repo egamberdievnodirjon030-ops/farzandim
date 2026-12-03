@@ -5,6 +5,10 @@ esa bot Cloudflare'ning bepul tunnelini (``cloudflared``) o'zi ishga tushiradi: 
 akkaunt kerak emas — ``https://<tasodifiy>.trycloudflare.com`` manzil olinadi va «Ilova» tugmasi shu
 manzilga sozlanadi.
 
+Agar kompyuter (yoki provayder) DNS i ``api.trycloudflare.com`` / ``argotunnel.com`` / ``localhost.run`` nomlarini
+bermasa, nomlar DNS-over-HTTPS (1.1.1.1, 8.8.8.8) orqali topiladi va dasturlarga to'g'ridan-to'g'ri IP beriladi
+(``DnsBypass``): cloudflared ga ``--quick-service`` (mahalliy uzatgich) va ``--edge IP:7844``, ssh ga ``nokey@IP``.
+
 Cheklovlar (Cloudflare "quick tunnel"):
 * manzil har ishga tushganda o'zgaradi — bot menyu tugmasini o'zi yangilaydi;
 * sinov/kichik yuklama uchun mo'ljallangan, kafolat yo'q;
@@ -21,6 +25,7 @@ import os
 import platform
 import re
 import shutil
+import socket
 import stat
 import sys
 import tarfile
@@ -28,6 +33,9 @@ from pathlib import Path
 from typing import Awaitable, Callable
 
 import aiohttp
+from aiohttp import web
+from aiohttp.abc import AbstractResolver
+from yarl import URL
 
 from .config import PROJECT_ROOT
 
@@ -118,6 +126,170 @@ def _say(msg: str) -> None:
     print(msg, flush=True)
 
 
+# ------------------------------------------------------------------ DNS ni aylanib o'tish (DNS-over-HTTPS)
+QUICK_API = "https://api.trycloudflare.com"
+QUICK_HOST = "api.trycloudflare.com"
+EDGE_SRV = "_v2-origintunneld._tcp.argotunnel.com"
+EDGE_HOST = "region1.v2.argotunnel.com"
+EDGE_PORT = 7844
+# Cloudflare hujjatidagi tunnel serverlari (region1, region2) — DoH ham ishlamasa
+EDGE_FALLBACK = ("198.41.192.7", "198.41.192.27", "198.41.192.47", "198.41.192.67", "198.41.192.107",
+                 "198.41.200.13", "198.41.200.33", "198.41.200.53", "198.41.200.73", "198.41.200.113")
+# IP manzil bilan — o'zi DNS talab qilmaydi
+DOH_ENDPOINTS = ("https://1.1.1.1/dns-query", "https://8.8.8.8/resolve", "https://1.0.0.1/dns-query",
+                 "https://8.8.4.4/resolve")
+RTYPE = {"A": 1, "SRV": 33}
+
+
+class StaticResolver(AbstractResolver):
+    """aiohttp uchun: nom → oldindan topilgan IP lar (TLS sertifikati asl nom bo'yicha tekshiriladi)."""
+
+    def __init__(self, table: dict[str, list[str]]):
+        self.table = table
+
+    async def resolve(self, host: str, port: int = 0, family: int = socket.AF_INET) -> list[dict]:
+        ips = self.table.get(host) or ([host] if re.fullmatch(r"[\d.]+", host) else [])
+        if not ips:
+            raise OSError(f"{host}: IP topilmadi")
+        return [{"hostname": host, "host": ip, "port": port, "family": socket.AF_INET, "proto": 0,
+                 "flags": socket.AI_NUMERICHOST} for ip in ips]
+
+    async def close(self) -> None:
+        return None
+
+
+class QuickServiceRelay:
+    """cloudflared ning «quick tunnel» so'rovini (POST /tunnel) o'zimiz topgan IP orqali Cloudflare ga uzatadi.
+
+    cloudflared ``--quick-service http://127.0.0.1:<port>`` bilan ishga tushiriladi — shunda u DNS so'ramaydi.
+    """
+
+    def __init__(self, ips: list[str], upstream: str = QUICK_API):
+        self.ips, self.upstream = list(ips), upstream.rstrip("/")
+        self.url: str | None = None
+        self._runner: web.AppRunner | None = None
+        self._http: aiohttp.ClientSession | None = None
+
+    async def start(self) -> str:
+        host = URL(self.upstream).host or QUICK_HOST
+        self._http = aiohttp.ClientSession(
+            connector=aiohttp.TCPConnector(resolver=StaticResolver({host: self.ips})),
+            timeout=aiohttp.ClientTimeout(total=20), trust_env=False)
+        app = web.Application()
+        app.router.add_post("/tunnel", self._handle)
+        self._runner = web.AppRunner(app, access_log=None)
+        await self._runner.setup()
+        site = web.TCPSite(self._runner, "127.0.0.1", 0)
+        await site.start()
+        port = site._server.sockets[0].getsockname()[1]  # type: ignore[union-attr]
+        self.url = f"http://127.0.0.1:{port}"
+        return self.url
+
+    async def _handle(self, request: web.Request) -> web.Response:
+        assert self._http
+        body = await request.read()
+        headers = {k: v for k, v in request.headers.items() if k.lower() in ("content-type", "user-agent")}
+        try:
+            async with self._http.post(self.upstream + "/tunnel", data=body, headers=headers) as r:
+                data = await r.read()
+                return web.Response(status=r.status, body=data,
+                                    content_type=(r.content_type or "application/json"))
+        except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as e:
+            log.warning("quick tunnel relay: %s", e)
+            return web.Response(status=502, text=f"relay error: {e}")
+
+    async def stop(self) -> None:
+        if self._runner:
+            await self._runner.cleanup()
+            self._runner = None
+        if self._http:
+            await self._http.close()
+            self._http = None
+
+
+class DnsBypass:
+    """Tizim DNS i nomni topmasa — DNS-over-HTTPS orqali topadi va bir martagina xabar beradi."""
+
+    def __init__(self, endpoints: tuple[str, ...] = DOH_ENDPOINTS, quick_upstream: str = QUICK_API,
+                 timeout: float = 6, system_timeout: float = 5):
+        self.endpoints, self.quick_upstream = endpoints, quick_upstream
+        self.timeout, self.system_timeout = timeout, system_timeout
+        self.relay: QuickServiceRelay | None = None
+        self.used: set[str] = set()  # qaysi nomlar aylanib o'tildi
+        self._announced: set[str] = set()
+
+    async def system_ok(self, host: str) -> bool:
+        loop = asyncio.get_running_loop()
+        try:
+            res = await asyncio.wait_for(loop.getaddrinfo(host, 443, type=socket.SOCK_STREAM), self.system_timeout)
+            return bool(res)
+        except (OSError, asyncio.TimeoutError, UnicodeError):
+            return False
+
+    async def query(self, name: str, rtype: str = "A") -> list[str]:
+        """DoH (JSON) so'rov: javobdagi shu turdagi yozuvlar matni. Hech biri ishlamasa — bo'sh ro'yxat."""
+        want = RTYPE[rtype]
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=self.timeout), trust_env=False) as http:
+            for ep in self.endpoints:
+                try:
+                    async with http.get(ep, params={"name": name, "type": rtype},
+                                        headers={"accept": "application/dns-json"}) as r:
+                        if r.status != 200:
+                            continue
+                        data = await r.json(content_type=None)
+                except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError):
+                    continue
+                out = [str(a.get("data", "")).strip() for a in data.get("Answer") or [] if a.get("type") == want]
+                if out:
+                    return out
+        return []
+
+    async def resolve(self, host: str) -> list[str]:
+        return [ip for ip in await self.query(host, "A") if re.fullmatch(r"\d+\.\d+\.\d+\.\d+", ip)]
+
+    async def edge_ips(self) -> list[str]:
+        targets = []
+        for rec in await self.query(EDGE_SRV, "SRV"):  # "1 1 7844 region1.v2.argotunnel.com."
+            parts = rec.split()
+            if len(parts) == 4:
+                targets.append(parts[3].rstrip("."))
+        ips: list[str] = []
+        for t in targets or [EDGE_HOST, "region2.v2.argotunnel.com"]:
+            for ip in await self.resolve(t):
+                if ip not in ips:
+                    ips.append(ip)
+        return ips or list(EDGE_FALLBACK)
+
+    async def quick_service(self) -> str | None:
+        """api.trycloudflare.com tizim DNS ida topilmasa — mahalliy uzatgich manzili (aks holda None)."""
+        if await self.system_ok(QUICK_HOST):
+            return None
+        ips = await self.resolve(QUICK_HOST)
+        if not ips:
+            return None
+        if self.relay is None or set(self.relay.ips) != set(ips):
+            if self.relay:
+                await self.relay.stop()
+            self.relay = QuickServiceRelay(ips, self.quick_upstream)
+            await self.relay.start()
+        self.used.add(QUICK_HOST)
+        return self.relay.url
+
+    def announce(self, key: str, text: str, say: Say) -> None:
+        if key not in self._announced:
+            self._announced.add(key)
+            say(text)
+
+    async def close(self) -> None:
+        if self.relay:
+            await self.relay.stop()
+            self.relay = None
+
+
+DNS_NOTE = ("🧭 Bu kompyuterning DNS i {what} ni topa olmayapti (provayder yoki kompyuter sozlamasi bloklagan). "
+            "Bot nomni DNS-over-HTTPS (1.1.1.1 / 8.8.8.8) orqali topib, to'g'ridan-to'g'ri IP bilan ulanadi.")
+
+
 class Provider:
     """Bitta tunnel usuli: qanday ishga tushiriladi, manzil qayerda, ulanganini qanday bilamiz."""
 
@@ -132,17 +304,47 @@ class Provider:
         """Tunnel haqiqatan ulandimi (manzil chiqishi hali ulangan degani emas)."""
         return url is not None
 
+    async def prepare(self, say: Say) -> None:
+        """Har urinishdan oldin (masalan, DNS ishlamasa — IP larni topib qo'yish)."""
+
+    def failed(self, lines: list[str]) -> None:
+        """Urinish muvaffaqiyatsiz tugadi — keyingisi uchun sozlamani o'zgartirish mumkin."""
+
 
 class CloudflaredProvider(Provider):
     url_re = URL_RE
 
-    def __init__(self, binary: Path | str, protocol: str = "http2", token: str | None = None):
+    def __init__(self, binary: Path | str, protocol: str = "http2", token: str | None = None,
+                 dns: DnsBypass | None = None):
         self.binary, self.protocol, self.token = str(binary), protocol, token
         self.fixed_url = bool(token)
         self.name = f"Cloudflare ({protocol})"
+        self.dns = dns
+        self.extra: list[str] = []
+        self.bypass_ok = True  # eski cloudflared yashirin flaglarni tanimasa — o'chiriladi
+
+    async def prepare(self, say: Say) -> None:
+        self.extra = []
+        if self.dns is None or not self.bypass_ok:
+            return
+        if not self.token:
+            relay = await self.dns.quick_service()
+            if relay:
+                self.extra += ["--quick-service", relay]
+                self.dns.announce("quick", DNS_NOTE.format(what=QUICK_HOST), say)
+        if not await self.dns.system_ok(EDGE_HOST):
+            ips = await self.dns.edge_ips()
+            for ip in ips[:8]:
+                self.extra += ["--edge", f"{ip}:{EDGE_PORT}"]
+            self.dns.used.add(EDGE_HOST)
+            self.dns.announce("edge", DNS_NOTE.format(what="Cloudflare tunnel serverlari (argotunnel.com)"), say)
+
+    def failed(self, lines: list[str]) -> None:
+        if self.extra and any("flag provided but not defined" in ln for ln in lines):
+            self.bypass_ok = False  # juda eski cloudflared — oddiy usulda uriniladi
 
     def command(self, port: int) -> list[str]:
-        base = [self.binary, "tunnel", "--no-autoupdate", "--protocol", self.protocol]
+        base = [self.binary, "tunnel", "--no-autoupdate", "--protocol", self.protocol, *self.extra]
         if self.token:
             return base + ["run", "--token", self.token]
         return base + ["--url", f"http://127.0.0.1:{port}"]
@@ -157,15 +359,30 @@ class LocalhostRunProvider(Provider):
     name = "localhost.run (ssh)"
     url_re = re.compile(r"https://[-a-z0-9]+\.(?:lhr\.life|lhr\.pro|lhrtunnel\.link|localhost\.run)")
 
-    def __init__(self, ssh: Path | str, known_hosts: Path | None = None):
+    HOST = "localhost.run"
+
+    def __init__(self, ssh: Path | str, known_hosts: Path | None = None, dns: DnsBypass | None = None):
         self.ssh = str(ssh)
         self.known_hosts = known_hosts or (TOOLS_DIR / "known_hosts")
+        self.dns = dns
+        self.target = self.HOST
+
+    async def prepare(self, say: Say) -> None:
+        self.target = self.HOST
+        if self.dns is None or await self.dns.system_ok(self.HOST):
+            return
+        ips = await self.dns.resolve(self.HOST)
+        if ips:
+            self.target = ips[0]
+            self.dns.used.add(self.HOST)
+            self.dns.announce("lhr", DNS_NOTE.format(what=self.HOST), say)
 
     def command(self, port: int) -> list[str]:
         self.known_hosts.parent.mkdir(parents=True, exist_ok=True)
+        alias = ["-o", f"HostKeyAlias={self.HOST}"] if self.target != self.HOST else []
         return [self.ssh, "-T", "-o", "StrictHostKeyChecking=accept-new", "-o", f"UserKnownHostsFile={self.known_hosts}",
-                "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3", "-o", "ExitOnForwardFailure=yes",
-                "-o", "BatchMode=yes", "-R", f"80:127.0.0.1:{port}", "nokey@localhost.run"]
+                *alias, "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3", "-o", "ExitOnForwardFailure=yes",
+                "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", "-R", f"80:127.0.0.1:{port}", f"nokey@{self.target}"]
 
 
 DIAGNOSES: list[tuple[re.Pattern[str], str]] = [
@@ -173,8 +390,13 @@ DIAGNOSES: list[tuple[re.Pattern[str], str]] = [
      "Cloudflare juda ko'p urinish deb vaqtincha to'xtatdi — 10–15 daqiqa kuting."),
     (re.compile(r"x509|certificate|unknown authority", re.I),
      "Antivirus (Kaspersky/ESET/Avast) yoki proksi HTTPS ni tekshiryapti — antivirusda «HTTPS skanerlash» ni o'chiring."),
-    (re.compile(r"no such host|lookup .* (?:failed|timeout)|dns", re.I),
-     "DNS ishlamayapti — internetni tekshiring yoki DNS ni 1.1.1.1 ga o'zgartiring."),
+    (re.compile(r"getaddrinfo|no data of the requested type|no such host|could not resolve hostname|"
+                r"name or service not known|temporary failure in name resolution|nodename nor servname|"
+                r"lookup \S+(?: on \S+)?: |\bdns\b", re.I),
+     "DNS bu nomni bermayapti (provayder yoki kompyuter DNS i bloklagan) — bot DNS-over-HTTPS (1.1.1.1) orqali "
+     "aylanib o'tishga urinadi. Qo'lda: Windows'da DNS ni 1.1.1.1 va 8.8.8.8 ga o'zgartiring (ISHGA_TUSHIRISH.md, 9)."),
+    (re.compile(r"port 22: (?:connection timed out|operation timed out|connection refused)", re.I),
+     "Internet provayder ssh (22-port) ni yopgan — localhost.run ishlamaydi, Cloudflare bilan uriniladi."),
     (re.compile(r"quic.*(?:timeout|no recent network activity)|failed to dial to edge with quic", re.I),
      "Tarmoq UDP (QUIC) ni yopgan — http2 bilan qayta uriniladi."),
     (re.compile(r"7844|tls handshake|forcibly closed|wsarecv|connection reset|i/o timeout|dial tcp|"
@@ -188,8 +410,9 @@ DIAGNOSES: list[tuple[re.Pattern[str], str]] = [
 
 def diagnose(lines: list[str]) -> tuple[str, list[str]]:
     """Oxirgi satrlardan xato satrlari va o'zbekcha tushuntirish."""
-    errs = [ln for ln in lines if re.search(r"\b(?:ERR|error|failed|Fail)\b", ln, re.I)][-4:]
-    text = "\n".join(errs or lines[-4:])
+    errs = [ln for ln in lines if re.search(r"\b(?:ERR|error|failed|Fail)\b|could not|timed out|denied", ln, re.I)][-4:]
+    errs = errs or [ln for ln in lines if ln.strip()][-3:]  # sabab noma'lum bo'lsa ham asl satrlar ko'rinsin
+    text = "\n".join(errs)
     for rx, hint in DIAGNOSES:
         if rx.search(text):
             return hint, errs
@@ -228,6 +451,10 @@ class Tunnel:
         lines: list[str] = []
         self.lines = lines
         try:
+            await prov.prepare(self.say)
+        except Exception:  # noqa: BLE001 — tayyorlov xatosi urinishni to'xtatmasin
+            log.exception("tunnel prepare")
+        try:
             self.proc = await asyncio.create_subprocess_exec(
                 *prov.command(self.port), stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.STDOUT, **kw)
@@ -262,6 +489,7 @@ class Tunnel:
         if not done:
             lines.append("ERR ulanish vaqti tugadi (timeout)")
         await self._kill()
+        prov.failed(lines)
         return url, False, lines
 
     # ---- asosiy sikl
@@ -338,6 +566,12 @@ class Tunnel:
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await self._task
         await self._kill()
+        for dns in {id(d): d for d in (getattr(p, "dns", None) for p in self.providers) if d}.values():
+            await dns.close()
+
+    @property
+    def dns(self) -> DnsBypass | None:
+        return next((p.dns for p in self.providers if getattr(p, "dns", None)), None)
 
 
 def find_ssh() -> Path | None:
@@ -348,10 +582,12 @@ def find_ssh() -> Path | None:
     return win if win.is_file() else None
 
 
-async def build_providers(mode: str = "auto", protocol: str = "auto", token: str | None = None) -> list[Provider]:
+async def build_providers(mode: str = "auto", protocol: str = "auto", token: str | None = None,
+                          bypass_dns: bool = True) -> list[Provider]:
     """TUNNEL / TUNNEL_PROTOCOL sozlamasi bo'yicha usullar ro'yxati (birinchisi — asosiy)."""
     mode = (mode or "auto").lower()
     out: list[Provider] = []
+    dns = DnsBypass() if bypass_dns else None
     if mode in ("auto", "cloudflared", "cloudflare"):
         try:
             binary = await ensure_binary()
@@ -360,21 +596,33 @@ async def build_providers(mode: str = "auto", protocol: str = "auto", token: str
             binary = None
         if binary:
             protos = [protocol] if protocol in ("http2", "quic") else ["http2", "quic"]
-            out += [CloudflaredProvider(binary, p, token) for p in protos]
+            out += [CloudflaredProvider(binary, p, token, dns=dns) for p in protos]
     if mode in ("auto", "localhostrun", "ssh") and not token:
         ssh = find_ssh()
         if ssh:
-            out.append(LocalhostRunProvider(ssh))
+            out.append(LocalhostRunProvider(ssh, dns=dns))
     if not out:
         raise TunnelError("Tunnel uchun dastur topilmadi (cloudflared yuklanmadi, ssh yo'q).")
     return out
 
 
-async def wait_reachable(url: str, timeout: float = 45) -> bool:
-    """Yangi trycloudflare manzili DNS da paydo bo'lishi bir necha soniya oladi."""
+async def wait_reachable(url: str, timeout: float = 45, dns: DnsBypass | None = None) -> bool:
+    """Yangi trycloudflare manzili DNS da paydo bo'lishi bir necha soniya oladi.
+
+    ``dns`` berilsa va tizim DNS i bu nomni bermasa — tekshiruv DoH orqali topilgan IP bilan qilinadi.
+    """
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=8)) as http:
+    connector = None
+    host = URL(url).host or ""
+    if dns is not None and host and not await dns.system_ok(host):
+        while loop.time() < deadline:  # yangi nom DoH da ham bir necha soniyada paydo bo'ladi
+            ips = await dns.resolve(host)
+            if ips:
+                connector = aiohttp.TCPConnector(resolver=StaticResolver({host: ips}))
+                break
+            await asyncio.sleep(2)
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=8), connector=connector) as http:
         while loop.time() < deadline:
             try:
                 async with http.get(url.rstrip("/") + "/health") as r:

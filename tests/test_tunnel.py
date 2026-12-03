@@ -10,6 +10,7 @@ import tarfile
 import textwrap
 
 import pytest
+import aiohttp
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
@@ -230,7 +231,7 @@ async def test_startup_sets_menu_button_to_tunnel_url(tmp_path, ctx, monkeypatch
     async def providers(*a, **kw):
         return [tn.CloudflaredProvider(cf, "http2")]
 
-    async def reachable(url, timeout=45):
+    async def reachable(url, timeout=45, dns=None):
         return True
 
     monkeypatch.setattr(tn, "build_providers", providers)
@@ -266,3 +267,166 @@ async def test_startup_continues_when_tunnel_cannot_connect(tmp_path, ctx, monke
     assert t is not None and "fonda urinishda davom etadi" in out
     assert ctx.config.public_base_url is None
     await t.stop()
+
+
+# ------------------------------------------------------------------ DNS bloklangan (foydalanuvchi holati, Windows)
+USER_DNS_ERR = ('failed to request quick Tunnel: Post "https://api.trycloudflare.com/tunnel": dial tcp: lookup '
+                'api.trycloudflare.com: getaddrinfow: The requested name is valid, but no data of the requested type '
+                'was found.')
+
+
+def test_diagnose_dns_not_port():
+    hint, errs = tn.diagnose(["INF Requesting new quick Tunnel on trycloudflare.com...", USER_DNS_ERR])
+    assert "DNS" in hint and "7844" not in hint and errs == [USER_DNS_ERR]
+    hint, errs = tn.diagnose(["ssh: Could not resolve hostname localhost.run: No such host is known."])
+    assert "DNS" in hint and errs
+    # sabab noma'lum bo'lsa ham asl satrlar ko'rsatiladi (oldin bo'sh qolardi)
+    hint, errs = tn.diagnose(["", "Welcome!", "something odd"])
+    assert "dasturchiga" in hint and errs == ["Welcome!", "something odd"]
+    assert "22-port" in tn.diagnose(["ssh: connect to host localhost.run port 22: Connection timed out"])[0]
+
+
+class FakeDns(tn.DnsBypass):
+    """Tizim DNS i hech narsani bermaydi, DoH esa beradi."""
+
+    def __init__(self, table: dict[str, list[str]], edges=("198.41.192.7", "198.41.200.13")):
+        super().__init__(endpoints=())
+        self.table, self.edges = table, list(edges)
+
+    async def system_ok(self, host):
+        return False
+
+    async def resolve(self, host):
+        return self.table.get(host, [])
+
+    async def edge_ips(self):
+        return self.edges
+
+
+async def test_doh_query_follows_endpoints_and_srv():
+    answers = {
+        ("api.trycloudflare.com", "A"): [{"type": 5, "data": "x.cdn.cloudflare.net."}, {"type": 1, "data": "104.16.1.1"}],
+        ("_v2-origintunneld._tcp.argotunnel.com", "SRV"): [{"type": 33, "data": "1 1 7844 region1.v2.argotunnel.com."}],
+        ("region1.v2.argotunnel.com", "A"): [{"type": 1, "data": "198.41.192.7"}, {"type": 1, "data": "198.41.192.27"}],
+    }
+
+    async def doh(request):
+        assert request.headers["accept"] == "application/dns-json"
+        key = (request.query["name"], request.query["type"])
+        return web.json_response({"Status": 0, "Answer": answers.get(key, [])}, content_type="application/dns-json")
+
+    app = web.Application()
+    app.router.add_get("/dns-query", doh)
+    async with TestServer(app) as srv:
+        dead = "http://127.0.0.1:9/dns-query"  # birinchisi ishlamaydi — keyingisiga o'tadi
+        dns = tn.DnsBypass(endpoints=(dead, str(srv.make_url("/dns-query"))), timeout=3)
+        assert await dns.resolve("api.trycloudflare.com") == ["104.16.1.1"]
+        assert await dns.edge_ips() == ["198.41.192.7", "198.41.192.27"]
+        assert await dns.resolve("nothing.example") == []
+    # DoH ham ishlamasa — Cloudflare hujjatidagi zaxira IP lar
+    assert await tn.DnsBypass(endpoints=("http://127.0.0.1:9/x",), timeout=1).edge_ips() == list(tn.EDGE_FALLBACK)
+
+
+async def test_relay_forwards_quick_tunnel_request():
+    seen = {}
+
+    async def api(request):
+        seen.update(ua=request.headers.get("User-Agent"), ct=request.headers.get("Content-Type"), host=request.host)
+        return web.json_response({"success": True, "result": {"id": "11111111-2222-3333-4444-555555555555",
+                                                              "hostname": "delta-d.trycloudflare.com",
+                                                              "account_tag": "acc", "secret": "c2VjcmV0"}})
+
+    app = web.Application()
+    app.router.add_post("/tunnel", api)
+    async with TestServer(app) as srv:
+        relay = tn.QuickServiceRelay(["127.0.0.1"], upstream=f"http://api.fake:{srv.port}")
+        url = await relay.start()
+        try:
+            async with aiohttp.ClientSession() as http:
+                async with http.post(url + "/tunnel", headers={"User-Agent": "cloudflared/2026.1",
+                                                               "Content-Type": "application/json"}) as r:
+                    data = await r.json()
+            assert r.status == 200 and data["result"]["hostname"] == "delta-d.trycloudflare.com"
+            assert seen["ua"] == "cloudflared/2026.1" and seen["host"].startswith("api.fake")  # asl nom saqlanadi
+        finally:
+            await relay.stop()
+
+
+async def test_cloudflared_bypasses_blocked_dns(tmp_path):
+    cf, argv = fake_program(tmp_path, "cloudflared", [
+        {"out": ["INF |  https://eps-e.trycloudflare.com  |", REG], "sleep": 30}])
+    dns = FakeDns({"api.trycloudflare.com": ["104.16.1.1"]})
+    c = Collector()
+    t = tn.Tunnel(8080, [tn.CloudflaredProvider(cf, "http2", dns=dns), tn.CloudflaredProvider(cf, "quic", dns=dns)],
+                  on_url=c.on_url, say=c.say, connect_timeout=10)
+    try:
+        assert await t.start(wait=10) == "https://eps-e.trycloudflare.com"
+        run = argv_runs(argv)[0]
+        qs = run[run.index("--quick-service") + 1]
+        assert qs.startswith("http://127.0.0.1:") and dns.relay and dns.relay.url == qs
+        assert run.count("--edge") == 2 and "198.41.192.7:7844" in run
+        assert run[-2:] == ["--url", "http://127.0.0.1:8080"]
+        assert sum("DNS-over-HTTPS" in m for m in c.msgs) == 2  # api va edge — har biri bir marta
+        assert t.dns is dns and {"api.trycloudflare.com", "region1.v2.argotunnel.com"} <= dns.used
+    finally:
+        await t.stop()
+    assert dns.relay is None  # uzatgich to'xtatildi
+
+
+async def test_old_cloudflared_without_hidden_flags_runs_plain(tmp_path):
+    cf, argv = fake_program(tmp_path, "cloudflared", [
+        {"out": ["Incorrect Usage: flag provided but not defined: -quick-service"], "sleep": 0.1, "exit": 1},
+        {"out": ["INF |  https://zeta-z.trycloudflare.com  |", REG], "sleep": 30}])
+    dns = FakeDns({"api.trycloudflare.com": ["104.16.1.1"]})
+    t = tn.Tunnel(8080, [tn.CloudflaredProvider(cf, "http2", dns=dns)], say=Collector().say, connect_timeout=5,
+                  backoff=(0.05,))
+    try:
+        assert await t.start(wait=10) == "https://zeta-z.trycloudflare.com"
+        runs = argv_runs(argv)
+        assert "--quick-service" in runs[0] and "--quick-service" not in runs[1] and "--edge" not in runs[1]
+    finally:
+        await t.stop()
+
+
+async def test_localhost_run_connects_by_ip_when_dns_blocked(tmp_path):
+    ssh, argv = fake_program(tmp_path, "ssh", [
+        {"out": ["abcd1234.lhr.life tunneled with tls termination, https://abcd1234.lhr.life"], "sleep": 30}])
+    c = Collector()
+    prov = tn.LocalhostRunProvider(ssh, known_hosts=tmp_path / "kh", dns=FakeDns({"localhost.run": ["35.1.2.3"]}))
+    t = tn.Tunnel(8080, [prov], on_url=c.on_url, say=c.say, connect_timeout=10)
+    try:
+        assert await t.start(wait=10) == "https://abcd1234.lhr.life"
+        run = argv_runs(argv)[0]
+        assert run[-1] == "nokey@35.1.2.3" and "HostKeyAlias=localhost.run" in run
+        assert any("localhost.run" in m and "DNS-over-HTTPS" in m for m in c.msgs)
+    finally:
+        await t.stop()
+
+
+async def test_startup_warns_when_tunnel_domain_blocked(tmp_path, ctx, monkeypatch, capsys):
+    from lisanbot import main
+    from lisanbot.bot import keyboards
+
+    cf, _ = fake_program(tmp_path, "cloudflared", [{"out": ["INF |  https://eta-h.trycloudflare.com  |", REG]}])
+    dns = FakeDns({"api.trycloudflare.com": ["104.16.1.1"]})
+
+    async def providers(*a, **kw):
+        return [tn.CloudflaredProvider(cf, "http2", dns=dns)]
+
+    got = {}
+
+    async def reachable(url, timeout=45, dns=None):
+        got["dns"] = dns
+        return True
+
+    monkeypatch.setattr(tn, "build_providers", providers)
+    monkeypatch.setattr(tn, "wait_reachable", reachable)
+    old = keyboards.WEBAPP_URL
+    try:
+        t = await main.start_tunnel(ctx, FakeBot())
+        out = capsys.readouterr().out
+        assert got["dns"] is dns and "bloklangan" in out and "dns.google" in out
+        assert ctx.config.public_base_url == "https://eta-h.trycloudflare.com"
+        await t.stop()
+    finally:
+        keyboards.WEBAPP_URL = old

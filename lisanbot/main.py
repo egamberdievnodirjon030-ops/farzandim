@@ -166,9 +166,17 @@ async def start_tunnel(ctx: Ctx, bot: Bot):
 
     async def on_new_url(url: str) -> None:
         ctx.config = replace(ctx.config, public_base_url=url)
-        if not await tn.wait_reachable(url, timeout=30):
+        dns = t.dns
+        if not await tn.wait_reachable(url, timeout=30, dns=dns):
             log.warning("Tunnel manzili hali javob bermayapti: %s", url)
         await apply_public_url(ctx, bot)
+        host = url.split("//", 1)[-1].split("/", 1)[0]
+        if dns is not None and dns.used and not ctx.extra.get("dns_warned") and not await dns.system_ok(host):
+            ctx.extra["dns_warned"] = True
+            banner("⚠️  Bu internet tarmog'ining DNS i *.trycloudflare.com manzillarini bermayapti (bloklangan).",
+                   "   Tunnel aylanib o'tib ulandi. AQShdagi o'quvchilar ilovani odatdagidek ochadi.",
+                   "   Shu provayderdagi telefonlarda (O'zbekistondagi xodimlar) ilova ochilmasa: telefonda",
+                   "   «Shaxsiy DNS» (Private DNS) → dns.google qo'ying, yoki botni serverga o'rnating (ISHGA_TUSHIRISH.md, 3).")
         if ctx.extra.get("tunnel_announced"):
             print(f"📱 Telefon ilovasi yangi manzilda: {ctx.config.webapp_url} («Ilova» tugmasi yangilandi)", flush=True)
         ctx.extra["tunnel_announced"] = True
