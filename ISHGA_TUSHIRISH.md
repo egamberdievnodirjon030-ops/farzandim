@@ -257,6 +257,10 @@ rahbar nomi bilan ham yoziladi. Qaytish: pastdagi **«↩️ Rahbar rejimiga qay
 paneldagi **«Qaytish»** yoki `/as off`. Tezkor: `/as 12` (ID — `/staff` yoki o'quvchilar ro'yxatidan).
 O'quvchi nomidan rozilik («Roziman») berilmaydi — uni faqat o'quvchining o'zi beradi.
 
+**Umida** (moliya) ham shu tugma bilan kira oladi, lekin **faqat administrator o'rnida** — administrator
+ishlamagan kunlari uning vazifalarini vaqtincha bajarish uchun (ilovada «Administrator o'rnida ishlash»).
+Boshqa rollarga Umida kira olmaydi; har bir amal jurnalda uning nomi bilan ham yoziladi.
+
 ## 5g. Dars materiallari
 
 O'qituvchi PDF, Word, rasm, audio, video (**500 MB gacha** — `.env` dagi `UPLOAD_MAX_MB` bilan o'zgartiriladi),
@@ -282,10 +286,65 @@ Kompyuter panelida (`/panel`) chap menyuda, telefonda — pastdagi **«Yana»** 
 |---|---|
 | **Xodimlar** | qo'shish (`/invite`), yangi havola (`/reinvite`), **botdan uzish** (`/unlink`), o'chirish/qayta yoqish (`/deactivate`, `/activate`), smena (`/shift`), Zoom (`/zoom`), zona (`/tz`), sotuv maqsadi (`/target`), «uning ko'zi bilan» |
 | **O'quvchilar** → o'quvchi → «Boshqa amallar» | botdan uzish, o'chirish, yangi havola, daraja (`/level`), chegirma (`/discount`), yo'qotildi/qaytarish (`/lost`), natija bonusi (`/result`), bo'lib to'lash (`/installment`, so'rov), zona, ma'lumotlarni tahrirlash |
-| **Sozlamalar** | barcha siyosatlar (`/settings`, `/set`), kurs narxlari (`/price`), dollar kursi (`/fx`), Excel eksport (`/export`), tizim holati (`/health`) |
+| **Sozlamalar** | barcha siyosatlar (`/settings`, `/set`), kurs narxlari (`/price`), **yangi kurs** (faqat Axmadali), dollar kursi (`/fx`), Excel eksport — bazani yuklab olish (`/export`, **faqat Axmadali**), tizim holati (`/health`) |
 | **Hisobot** | kunlik hisobot (`📈 Hisobot`) |
 | **Darslar** → dars | administrator: boshlandi/tugadi, kelmadi, bekor, yozuv tasdiqlandi (`/lesson`) |
 | **Vazifalar** | freeze tasdiqlash/rad, murojaatga javob va yopish (`/close`), jadval, ko'chirish |
+
+## 5i. Xodimlar vazifalari — platformada qayerda
+
+Beshta vazifa hujjati (Axmadali, Umida, Nozima, Durdona/Zulfiniso, o'qituvchi) bo'yicha qo'shilganlar.
+Telefonda bo'limlar pastdagi **«Yana»** ichida, kompyuter panelida — chap menyuda.
+
+**Axmadali (strateg)**
+
+| Vazifa | Qayerda |
+|---|---|
+| Narx, chegirma, o'qituvchi stavkasi | Sozlamalar (faqat Axmadali o'zgartiradi) |
+| Narx/chegirma matnlari va boshqa matnlarni tasdiqlash | **Xabar matnlari** → «Tasdiq kutmoqda» → Tasdiqlash / Rad |
+| Yangi kurs (yopiq ro'yxat) | Sozlamalar → Kurslar → **«Yangi kurs»** |
+| Zelle va so'm to'lovlarini yakuniy tekshirish | To'lovlar → «Tekshirilmagan» → ✅ / ⚠️. **Tekshirmaguningizcha** bu to'lov tushumga kirmaydi va sotuv menejerining $5 bonusi «kutilmoqda» turadi. «Muammo» — Umidaga qizil vazifa, to'lov tekshirilmagan bo'lib qoladi |
+| Kartani o'chirish, bazani yuklab olish | Xodim/o'quvchi → «O'chirish»; Sozlamalar → Excel eksport — **boshqada bu huquq yo'q** |
+| Sotuv menejeri oylik maqsadi, administrator coin vaznlari | Xodimlar → odam → «Maqsad»; Sozlamalar |
+| LTV maqsadi | **LTV va reklama** → «LTV maqsadini belgilash» (bot o'lchagan kunlar soni ko'rinadi) |
+| Moliya, cho'ntaklar, LTV, reklama hisoboti | Moliya; **LTV va reklama** (tushum va foyda bo'yicha; manba, kurs, sotuv menejeri, o'qituvchi kesimida; CPL, CAC, ROAS) |
+| Shikoyatlar | **Shikoyatlar** (faqat siz va Umida) |
+| Barcha yozishmalar | **Yozishmalar** — har bir ochish jurnalga yoziladi |
+| «To'xtataman / pulni qaytaring» | Qizil vazifa → «Freeze / o'qituvchi» va «Yozishmalar» tugmalari |
+
+**Umida (asosiy menejer)**
+
+| Vazifa | Qayerda |
+|---|---|
+| O'qituvchilar oyligi (10-sanagacha) | Oyliklar → Hisoblash → Tasdiqlash → To'landi |
+| Qaytarish xabarlarini tasdiqlash (6 oy) | Ish jarayonlari → «Yo'qotilgan o'quvchilarga oylik xabar» |
+| Kunlik hisobot, CRM, sotuv muddati buzilishlari | Hisobot; Vazifalar (qizil) |
+| Shikoyatlar | **Shikoyatlar** → «Hal qilindi» (qanday hal qilinganini yozasiz) |
+| O'qituvchi almashtirish, lidni boshqa menejerga berish, bosqichni orqaga qaytarish | O'quvchi kartasi; Lidlar → lid → «Boshqa menejerga» / «Orqaga qaytarish» (sabab majburiy) |
+| Xabar matnlarini tahrirlash | **Xabar matnlari** → Tahrirlash → Axmadali tasdiqlagach kuchga kiradi (narx va chegirma matnlari — yo'q; tugma matnlari — o'zgarmaydi) |
+| O'qituvchi kunlik maksimum dars soni | Xodimlar → o'qituvchi → «Kunlik maksimum» |
+| Moliya, LTV, reklama hisoboti, reklama xarajatini kiritish | Moliya; **LTV va reklama** → «Xarajat qo'shish» |
+| Barcha yozishmalar | **Yozishmalar** (jurnalga yoziladi) |
+| Administrator ishlamasa | «Administrator o'rnida ishlash» |
+| ~100 o'quvchini ko'chirishni tekshirish | Vazifalar → «Import tekshiruvi» |
+
+**Nozima (administrator)** — Ish jarayonlari: o'qituvchilar bo'sh vaqtini tasdiqlash (3 soat), jadvaldan
+(Excel/CSV) o'quvchilarni ko'chirish, qaytarish xabarlarini yozish; Vazifalar: o'rinbosar topish
+(«O'rinbosar tanlash»), dars yozuvini o'quvchiga ochish (24 soat), to'lovdan 7 kun oldin eslatma.
+
+**Durdona, Zulfiniso (sotuv)** — Lidlar: lidni «Olish» (15 daqiqa), «Qo'ng'iroq natijasi» (30 daqiqa,
+natija va qayta murojaat sanasi), manba va daraja, tavsiya qilgan o'quvchi; sinov darsiga qo'shilish va
+o'qituvchi chiqqandan keyin o'quvchi bilan 1 soatgacha gaplashish; boshqa menejer lidlari ko'rinmaydi.
+
+**O'qituvchi** — «Haftalik bo'sh vaqtim» (smena ichida), «Kela olmayman» (o'rinbosar so'rovi), sinov darsining
+8 qadami (video dars ichida belgilanadi — sotuv menejeri ko'radi), dars chatida kontakt almashinuvi yashiriladi.
+
+**O'quvchi** — Profil → **«Shikoyat yozish»** (faqat Axmadali va Umida ko'radi); dars yozuvini so'rash.
+
+**Hali tashqi qaror kutayotganlar:** IP telefoniya va qo'ng'iroq yozuvlari (provayder tanlanmagan — shuning uchun
+«sinovdan keyingi suhbat AI tahlili» ham hozircha yo'q), Meta/WhatsApp tasdiqlari, AQSh shtatlarida qo'ng'iroq
+yozuviga rozilikning yuridik tekshiruvi. Xodimlar ilovasidagi matnlar (o'zbekcha interfeys) kodda — tahrirlanadigan
+matnlar o'quvchiga boradigan bot/ilova xabarlari.
 
 ## 6. Ilova va panel
 
