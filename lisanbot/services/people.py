@@ -187,7 +187,7 @@ async def _retire_duplicate_lead(session: AsyncSession, lead: User, into: User) 
     from .tasks import close_by_ref
 
     lead.tg_id = None
-    lead.is_active = False
+    lead.is_active = False  # «O'chirilganlar» da turadi, boshqa hech qayerda ko'rinmaydi
     lead.lost_reason = f"Takroriy: {into.full_name} ({ROLE_UZ.get(into.role, into.role)}) profiliga birlashtirildi"[:200]
     if not into.phone and lead.phone:
         into.phone = lead.phone
@@ -218,8 +218,7 @@ async def redeem(session: AsyncSession, token: str, tg_id: int, tg_username: str
             other.tg_id = None  # o'chirilgan profil Telegram akkauntni band qilib turmaydi
             await audit(session, user, "invite.release_inactive", "user", other.id)
             await session.flush()
-        elif (other.role == Role.STUDENT and other.status in StudentStatus.PIPELINE
-              and not await has_history(session, other)):
+        elif other.role == Role.STUDENT and not await has_history(session, other):  # lid, yo'qotilgan — farqi yo'q
             await _retire_duplicate_lead(session, other, user)
             merged = other
         else:
@@ -266,24 +265,26 @@ async def set_student_active(session: AsyncSession, actor: User, st: User, activ
     st.is_active = active
     lessons_q = select(Lesson).where(Lesson.student_id == st.id, Lesson.starts_at > now)
     n_lessons = n_tasks = 0
+    old_tg = st.tg_id
     if not active:
+        st.tg_id = None  # to'liq o'chirish: botdan ham uziladi, Telegram akkaunt bo'shaydi
         for les in await session.scalars(lessons_q.where(Lesson.status == "scheduled")):
             les.status, les.note = "cancelled", STUDENT_OFF
             n_lessons += 1
         for task in await session.scalars(select(Task).where(Task.student_id == st.id, Task.status == "open")):
             task.status, task.comment, task.done_at = "cancelled", STUDENT_OFF, now
             n_tasks += 1
-        if st.tg_id:
+        if old_tg:
             from sqlalchemy import delete
 
-            await session.execute(delete(Outbox).where(Outbox.chat_id == st.tg_id, Outbox.sent_at.is_(None)))
+            await session.execute(delete(Outbox).where(Outbox.chat_id == old_tg, Outbox.sent_at.is_(None)))
     else:
         for les in await session.scalars(lessons_q.where(Lesson.status == "cancelled", Lesson.note == STUDENT_OFF)):
             les.status, les.note = "scheduled", None
             n_lessons += 1
     await audit(session, actor, "user.activate" if active else "user.deactivate", "user", st.id,
                 {"lessons": n_lessons, "tasks": n_tasks})
-    return {"lessons": n_lessons, "tasks": n_tasks}
+    return {"lessons": n_lessons, "tasks": n_tasks, "unlinked": bool(old_tg and not active)}
 
 
 def config_role(ctx: Ctx, tg_id: int, username: str | None) -> str | None:
@@ -372,7 +373,7 @@ async def teacher_rate_for(session: AsyncSession, teacher: User) -> int:
 
 
 async def search_students(session: AsyncSession, q: str, limit: int = 10, sales_id: int | None = None) -> list[User]:
-    stmt = select(User).where(User.role == Role.STUDENT)
+    stmt = select(User).where(User.role == Role.STUDENT, User.is_active.is_(True))  # o'chirilganlar — faqat o'z ro'yxatida
     if q.strip().isdigit():
         stmt = stmt.where(User.id == int(q))
     else:

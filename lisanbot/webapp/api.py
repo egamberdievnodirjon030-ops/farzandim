@@ -538,12 +538,10 @@ async def students_list(session, ctx, user, request, body):
     now = utcnow()
     q = request.query.get("q", "").strip()
     deleted = request.query.get("deleted") == "1"  # o'chirilganlar — qayta yoqish uchun
-    lost = request.query.get("lost") == "1"  # yo'qotilganlar — ortiqchasini o'chirish yoki lidlarga qaytarish uchun
     if q:
         rows = await people.search_students(session, q, 40, sales_id=user.id if user.role == Role.SALES else None)
-    elif deleted or lost:
-        stmt = select(User).where(User.role == Role.STUDENT, User.is_active.is_(False)) if deleted else \
-            select(User).where(User.role == Role.STUDENT, User.is_active.is_(True), User.status == StudentStatus.LOST)
+    elif deleted:
+        stmt = select(User).where(User.role == Role.STUDENT, User.is_active.is_(False))
         if user.role == Role.SALES:
             stmt = stmt.where(User.sales_id == user.id)
         rows = list(await session.scalars(stmt.order_by(User.id.desc()).limit(200)))
@@ -569,9 +567,7 @@ async def students_list(session, ctx, user, request, body):
         out.append(item)
     mine = [User.sales_id == user.id] if user.role == Role.SALES else []
     deleted_n = await session.scalar(select(func.count(User.id)).where(User.role == Role.STUDENT, User.is_active.is_(False), *mine))
-    lost_n = await session.scalar(select(func.count(User.id)).where(User.role == Role.STUDENT, User.is_active.is_(True),
-                                                                   User.status == StudentStatus.LOST, *mine))
-    return {"students": out, "deleted": deleted_n or 0, "lost": lost_n or 0}
+    return {"students": out, "deleted": deleted_n or 0}
 
 
 # ================================================================ sotuv

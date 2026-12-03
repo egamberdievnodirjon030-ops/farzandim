@@ -1,5 +1,6 @@
 """1) Xodim havolani ochishdan oldin kontakt yuborib qo'ysa — lid bo'lib qolmaydi, o'z roliga o'tadi.
-2) O'quvchini o'chirish: ro'yxatdan chiqadi, darslari va eslatmalari to'xtaydi, qayta yoqsa — qaytadi."""
+2) O'quvchini o'chirish — to'liq: botdan uziladi, ro'yxatlardan chiqadi, darslari va eslatmalari to'xtaydi,
+   faqat «O'chirilganlar» da turadi; qayta yoqsa — darslari qaytadi."""
 from __future__ import annotations
 
 from datetime import timedelta
@@ -108,7 +109,9 @@ async def test_deleting_student_hides_and_stops_everything_and_restore_brings_ba
         await payments.payment_due_job(s, ctx, now + timedelta(days=40))
         await s.commit()
     status, _ = await call(client, 7001, "me")
-    assert status == 403  # ilovaga kira olmaydi
+    assert status in (401, 403)  # ilovaga kira olmaydi
+    async with ctx.sessionmaker() as s:
+        assert (await s.get(User, sid)).tg_id is None  # botdan uzildi
     # qayta yoqish — kelgusi darslar qaytadi
     status, r = await call(client, OWNER, f"people/{sid}/activate", {})
     assert status == 200 and "qaytdi" in r["message"]
@@ -117,8 +120,7 @@ async def test_deleting_student_hides_and_stops_everything_and_restore_brings_ba
                                                              Lesson.starts_at > now)))) == len(future)
     status, d = await call(client, OWNER, "students")
     assert sid in {x["id"] for x in d["students"]}
-    status, _ = await call(client, 7001, "me")
-    assert status == 200
+    assert "Yangi havola" in r["message"]  # botga qaytish uchun yangi havola kerak
 
 
 async def test_deleted_lead_disappears_from_sales_pipeline(client, ctx, team):  # noqa: F811
@@ -138,22 +140,55 @@ async def test_deleted_lead_disappears_from_sales_pipeline(client, ctx, team):  
     assert lid not in ids
 
 
-async def test_lost_students_leave_act_as_list_and_can_be_cleaned_up(client, ctx, team):  # noqa: F811
+async def test_lost_students_leave_act_as_list_and_deleting_removes_them_completely(client, ctx, team):  # noqa: F811
     async with ctx.sessionmaker() as s:
         sales = await s.get(User, team["sales"])
         junk, _ = await people.create_person(s, Role.STUDENT, "Durdona (takroriy)", sales, invite=False)
         junk.status = StudentStatus.LOST
         junk.lost_reason = "xodim ekan"
+        junk.tg_id = 7401
         await s.commit()
         jid = junk.id
     status, d = await call(client, OWNER, "as/people?role=student")
     assert jid not in {x["id"] for x in d["people"]}  # «Kimning ko'zi bilan» — yo'qotilgan ko'rinmaydi
     status, d = await call(client, OWNER, "as/roles")
     assert next(r for r in d["roles"] if r["role"] == "student")["count"] == 0
+    status, d = await call(client, OWNER, "students?q=Durdona")
+    assert jid in {x["id"] for x in d["students"]}
+    # o'chirish — to'liq: botdan uziladi, qidiruvda ham chiqmaydi, faqat «O'chirilganlar» da
+    status, r = await call(client, OWNER, f"people/{jid}/deactivate", {})
+    assert status == 200 and "botdan uzildi" in r["message"]
+    async with ctx.sessionmaker() as s:
+        j = await s.get(User, jid)
+        assert not j.is_active and j.tg_id is None
     status, d = await call(client, OWNER, "students")
-    assert d["lost"] == 1 and jid not in {x["id"] for x in d["students"]}
-    status, d = await call(client, OWNER, "students?lost=1")
+    assert "lost" not in d and d["deleted"] == 1 and jid not in {x["id"] for x in d["students"]}
+    status, d = await call(client, OWNER, "students?q=Durdona")
+    assert jid not in {x["id"] for x in d["students"]}
+    status, d = await call(client, OWNER, "students?deleted=1")
     assert [x["id"] for x in d["students"]] == [jid]
-    status, _ = await call(client, OWNER, f"people/{jid}/deactivate", {})
+
+
+async def test_staff_link_takes_over_lost_profile_without_history(h: Harness, client, ctx, team):  # noqa: F811
+    """Ikromov holati: admin avval o'quvchi bo'lib qolgan (#30, «yo'qotilgan»), endi shaxsiy havolasini ochadi."""
+    async with ctx.sessionmaker() as s:
+        owner = await s.get(User, team["owner"])
+        old, _ = await people.create_person(s, Role.STUDENT, "Ikromov Akhmadali", owner, invite=False)
+        old.status = StudentStatus.LOST
+        old.tg_id = 7402
+        await s.commit()
+        old_id = old.id
+    uid, token = await staff_invite(ctx, team, Role.ADMIN, "Ikromov Akhmadali")
+    await h.send(7402, f"/start i_{token}")
+    assert not any("Shaxsiy havola ishlamadi" in t for t in h.tg.texts(7402))
+    async with ctx.sessionmaker() as s:
+        me = await s.scalar(select(User).where(User.tg_id == 7402))
+        assert me.id == uid and me.role == Role.ADMIN
+        o = await s.get(User, old_id)
+        assert not o.is_active and o.tg_id is None
     status, d = await call(client, OWNER, "students")
-    assert d["lost"] == 0 and d["deleted"] == 1
+    assert old_id not in {x["id"] for x in d["students"]}
+    status, d = await call(client, OWNER, "students?deleted=1")
+    assert old_id in {x["id"] for x in d["students"]}
+    status, d = await call(client, 7402, "me")
+    assert d["user"]["role"] == "admin"

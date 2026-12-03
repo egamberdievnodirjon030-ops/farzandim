@@ -133,8 +133,8 @@ async def _a_deactivate(session, ctx, user, p: User, body):
     if p.role == Role.STUDENT:
         r = await people.set_student_active(session, user, p, False)
         extra = f" Kelgusi {r['lessons']} ta darsi bekor qilindi." if r["lessons"] else ""
-        return {"message": f"⛔️ {p.full_name} o'chirildi — ro'yxatlardan chiqdi, botga va ilovaga kira olmaydi.{extra} "
-                           f"Qaytarish: O'quvchilar → «O'chirilganlar»."}
+        return {"message": f"⛔️ {p.full_name} o'chirildi — botdan uzildi, ro'yxatlardan chiqdi, faqat «O'chirilganlar» da "
+                           f"turadi.{extra}"}
     p.is_active = False
     await audit(session, user, "user.deactivate", "user", p.id)
     warn = ""
@@ -146,11 +146,9 @@ async def _a_deactivate(session, ctx, user, p: User, body):
 
 async def _a_activate(session, ctx, user, p: User, body):
     if p.role == Role.STUDENT:
-        if p.tg_id and await session.scalar(select(User.id).where(User.tg_id == p.tg_id, User.id != p.id)):
-            p.tg_id = None  # bu Telegram akkaunt endi boshqa profilda — yangi havola kerak bo'ladi
         r = await people.set_student_active(session, user, p, True)
         extra = f" {r['lessons']} ta kelgusi darsi qaytdi." if r["lessons"] else ""
-        return {"message": f"✅ {p.full_name} qayta faol.{extra}"}
+        return {"message": f"✅ {p.full_name} qayta faol.{extra} Botga kirishi uchun «Yangi havola» bering."}
     p.is_active = True
     await audit(session, user, "user.activate", "user", p.id)
     return {"message": f"✅ {p.full_name} qayta faol"}
