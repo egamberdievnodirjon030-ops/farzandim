@@ -175,6 +175,7 @@ def student_menu(lang: str) -> ReplyKeyboardMarkup:
 
 
 STAFF_BUTTONS = {
+    "marketing": "📈 Marketing",
     "today": "📅 Bugungi darslar",
     "coins": "💰 Kassam",
     "tasks": "📋 Vazifalar",
@@ -203,6 +204,7 @@ def staff_menu(role: str) -> ReplyKeyboardMarkup:
         Role.OWNER: [["roles"], ["finance", "payroll"], ["payments", "students"], ["leads", "newlead"],
                      ["staff", "settings"], ["tasks", "addtask"], ["today", "report"]],
         Role.DEVELOPER: [["staff", "report"], ["tasks", "settings"]],
+        Role.MARKETING: [["marketing"]],
     }
     rows = layout.get(role, [["tasks"]])
     return ReplyKeyboardMarkup(

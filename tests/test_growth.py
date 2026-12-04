@@ -354,3 +354,84 @@ async def test_growth_api(ctx, team, monkeypatch):
         assert lst["feeds"] == []
     finally:
         await client.close()
+
+
+# ================================================================ targetolog (marketing) roli
+async def test_marketer_role(ctx, team, monkeypatch):
+    async def fake_fetch(url):
+        return SHEET.encode()
+
+    monkeypatch.setattr(leadfeed, "fetch", fake_fetch)
+    async with ctx.sessionmaker() as s:
+        from .conftest import make_staff
+
+        mk = await make_staff(s, Role.MARKETING, "Sardor Target", 2007)
+        await s.commit()
+    assert Role.MARKETING in Role.STAFF
+    sid = await new_lead(ctx, team, sales_id=team["sales"])
+    client = TestClient(TestServer(build_app(ctx)))
+    await client.start_server()
+    try:
+        status, me = await call(client, 2007, "me")
+        assert status == 200 and me["user"]["role"] == "marketing"
+        # marketing statistikasi va lid jadvallari — to'liq
+        url = "https://docs.google.com/spreadsheets/d/SHEET9/edit"
+        assert (await call(client, 2007, "marketing?period=7d"))[0] == 200
+        assert (await call(client, 2007, "leadfeeds/preview", {"url": url}))[0] == 200
+        status, r = await call(client, 2007, "leadfeeds", {"url": url, "title": "IG", "source": "TikTok"})
+        assert status == 200 and r["feed"]["source"] == "TikTok"
+        fid = r["feed"]["id"]
+        assert (await call(client, 2007, f"leadfeeds/{fid}", {"title": "IG yangi"}))[0] == 200
+        assert (await call(client, 2007, f"leadfeeds/{fid}/sync", {}))[0] == 200
+        status, lst = await call(client, 2007, "leadfeeds")
+        assert status == 200 and lst["feeds"][0]["title"] == "IG yangi"
+        # reklama xarajati: kiritadi, ko'radi, o'chiradi (manbani o'zi yozadi)
+        status, a = await call(client, 2007, "analytics/ads", {"source": "TikTok", "usd": "150", "note": "dekabr"})
+        assert status == 200
+        status, rep = await call(client, 2007, "analytics/ads")
+        assert status == 200 and rep["total_spend"] == 15000
+        assert (await call(client, 2007, f"analytics/ads/{a['id']}/delete", {}))[0] == 200
+        assert (await call(client, 2007, f"leadfeeds/{fid}/delete", {}))[0] == 200
+        # moliya, LTV, o'quvchi kontaktlari, Quo sozlamalari, xodimlar — yopiq
+        for path in ("analytics/ltv", "quo/status", f"students/{sid}/contact", "sales/leads", "finance", "people",
+                     "students", "payments"):
+            assert (await call(client, 2007, path))[0] == 403, path
+        assert (await call(client, 2007, "people", {"role": "sales", "name": "X Y"}))[0] == 403
+        # rahbar targetolog taklif qila oladi
+        status, d = await call(client, 1001, "people")
+        assert "marketing" in {x["role"] for x in d["roles"]}
+        status, inv = await call(client, 1001, "people", {"role": "marketing", "name": "Yangi Target"})
+        assert status == 200 and inv["invite"]
+    finally:
+        await client.close()
+    async with ctx.sessionmaker() as s:
+        text = await leadfeed.digest(s, ctx)
+        assert "Marketing" in text and "Oxirgi 7 kun" in text and mk.id
+
+
+async def test_marketing_digest_scheduled(ctx, team, monkeypatch):
+    from lisanbot.models import JobRun, Outbox
+    from lisanbot.scheduler import Scheduler
+    from lisanbot.services import integrations
+
+    from .conftest import make_staff
+
+    async def no_fx(session):
+        return None
+
+    monkeypatch.setattr(integrations, "update_fx", no_fx)
+    async with ctx.sessionmaker() as s:
+        await make_staff(s, Role.MARKETING, "Sardor Target", 2007)
+        await s.commit()
+    now = datetime(2026, 12, 2, 4, 5)  # 09:05 Toshkent
+    fid = await make_feed(ctx, team["owner"], import_existing=True)
+    await run_sync(ctx, fid, "created_time,full_name,phone_number,campaign_name\n"
+                             "2026-12-01 15:00,A One,+19175551001,Camp A\n", now)
+    sch = Scheduler(ctx)
+    await sch.tick(now)
+    await sch.tick(now)  # ikkinchi marta yuborilmaydi
+    async with ctx.sessionmaker() as s:
+        assert await s.scalar(select(JobRun).where(JobRun.name == "marketing_digest"))
+        sent = [o for o in await s.scalars(select(Outbox)) if (o.dedup_key or "").startswith("mkdigest:")]
+        assert len(sent) == 1 and sent[0].chat_id == 2007
+        assert "Camp A" in sent[0].text and "Kecha (1-dekabr): <b>1</b> ta lid" in sent[0].text

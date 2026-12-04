@@ -6,6 +6,8 @@ from ..services import leadfeed, quo
 
 TOP = (Role.OWNER, Role.FINANCE)
 TECH = TOP + (Role.DEVELOPER,)
+MKT = TOP + (Role.MARKETING,)  # targetolog: jadvallarni ulaydi va sozlaydi
+MKT_VIEW = TECH + (Role.MARKETING,)
 SALESY = (Role.SALES, Role.OWNER, Role.FINANCE, Role.ADMIN, Role.DEVELOPER)
 
 
@@ -116,13 +118,13 @@ async def student_contact(session, ctx, user, request, body):
 
 
 def register(add) -> None:
-    add("GET", "marketing", marketing, TECH)
-    add("GET", "leadfeeds", feeds_list, TECH)
-    add("POST", "leadfeeds/preview", feed_preview, TOP)
-    add("POST", "leadfeeds", feed_create, TOP)
-    add("POST", "leadfeeds/{id}", feed_update, TOP)
-    add("POST", "leadfeeds/{id}/sync", feed_sync, TOP)
-    add("POST", "leadfeeds/{id}/delete", feed_delete, TOP)
+    add("GET", "marketing", marketing, MKT_VIEW)
+    add("GET", "leadfeeds", feeds_list, MKT_VIEW)
+    add("POST", "leadfeeds/preview", feed_preview, MKT)
+    add("POST", "leadfeeds", feed_create, MKT)
+    add("POST", "leadfeeds/{id}", feed_update, MKT)
+    add("POST", "leadfeeds/{id}/sync", feed_sync, MKT)
+    add("POST", "leadfeeds/{id}/delete", feed_delete, MKT)
     add("GET", "quo/status", quo_status, TECH)
     add("POST", "quo/check", quo_check, TECH)
     add("POST", "quo/users", quo_map, TOP)

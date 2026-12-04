@@ -119,6 +119,14 @@ async def report_now(message: Message, session: AsyncSession, ctx: Ctx) -> None:
     await message.answer(await reports.daily_report(session, ctx, wd))
 
 
+@router.message(StateFilter(None), F.text == B["marketing"], HasRole(Role.MARKETING, Role.OWNER, Role.FINANCE))
+@router.message(Command("marketing"), HasRole(Role.MARKETING, Role.OWNER, Role.FINANCE, Role.DEVELOPER))
+async def marketing_now(message: Message, session: AsyncSession, ctx: Ctx) -> None:
+    from ...services import leadfeed
+
+    await message.answer(await leadfeed.digest(session, ctx))
+
+
 # ================================================================ egasi: siyosat va narxlar
 @router.message(StateFilter(None), F.text == B["settings"], TOP)
 @router.message(Command("settings"), TOP)
@@ -229,7 +237,8 @@ async def installment(message: Message, command: CommandObject, session: AsyncSe
 
 # ================================================================ xodimlar
 INVITE_ROLES = [(Role.TEACHER, "O'qituvchi"), (Role.ADMIN, "Administrator"), (Role.SALES, "Sotuv menejeri"),
-                (Role.FINANCE, "Asosiy menejer (moliya)"), (Role.OWNER, "Egasi"), (Role.DEVELOPER, "Dasturchi")]
+                (Role.FINANCE, "Asosiy menejer (moliya)"), (Role.OWNER, "Egasi"), (Role.DEVELOPER, "Dasturchi"),
+                (Role.MARKETING, "Targetolog")]  # yangi rol oxirida: eski tugmalardagi tartib raqami o'zgarmaydi
 
 
 @router.message(StateFilter(None), F.text == B["staff"], TOP)

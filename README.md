@@ -16,7 +16,7 @@ v1.1 hujjatdagi qarorlar asosida qurilgan. Hujjatdagi kamchiliklar va ularning y
 
 | Bo'lim | Botda |
 |---|---|
-| Profillar, huquqlar | Rollar: owner, finance, sales, admin, teacher, student, developer. Bir martalik taklif havolalari. O'qituvchi o'quvchi telefoni/Telegramini ko'rmaydi |
+| Profillar, huquqlar | Rollar: owner, finance, sales, admin, teacher, student, developer, marketing (targetolog). Bir martalik taklif havolalari. O'qituvchi o'quvchi telefoni/Telegramini ko'rmaydi |
 | Dars jarayoni | «Dars boshlandi / Tugadi / O'quvchi kelmadi», kechikish jarimasi, o'qituvchi kelmasa — o'quvchida tugma, no-show siyosati, ko'chirish (6 soat / 3 marta, o'qituvchi 12 soat), to'qnashuv nazorati |
 | To'lov | Paket modeli (to'langan darslar balansi), chegirmalar (1-to'lov 10% / sodiqlik / prepay, qo'shilmaydi), Stripe havolasi + webhook, Zelle va so'm (CBU kursi) chek orqali, bo'lib to'lash, eslatmalar 3 va 1 kun, 3 kun grace, 4-kuni to'xtatish |
 | Freeze | 30 kungacha, yiliga 3 marta, to'lov sanasi avtomatik suriladi |
@@ -41,6 +41,7 @@ Bot ichida to'liq ilova: chat pastidagi «Ilova» tugmasi yoki `/app`. Har kim o
 | Administrator | Nazorat paneli · Vazifalar (SLA taymeri, jadval tuzish, yangi vaqt belgilash) · Yozuvsiz darslarni tekshirish · O'quvchilar (xavf, qarz, qidiruv) |
 | Sotuv | Lidlar (yangi lid, sinov belgilash, to'lovga o'tkazish, havola ulashish, chegirma sanog'i) · To'lovlarni tasdiqlash · Kassa |
 | Umida / Axmadali | Moliya (tushum, cho'ntaklar, retention, xavf) · Oyliklar (hisoblash, tasdiqlash, to'landi) · To'lovlar va Axmadali tekshiruvi |
+| Targetolog | Marketing statistikasi (lidlar dinamikasi, manba/kampaniya kesimi, voronka, menejerlar) · Reklama xarajati (CPL, CAC, ROAS) · Lid jadvallari (Google Sheets ulash va sozlash). O'quvchi kontaktlari va moliyasiz |
 
 - Har so'rov Telegram `initData` imzosi bilan tekshiriladi (bot tokeni bilan HMAC, 24 soat). Huquqlar bot bilan bir xil.
 - Yorug'/qorong'i rejim Telegram mavzusidan olinadi; haptic, BackButton, tasdiqlash oynalari — Telegram'ning o'zidan.
@@ -74,6 +75,8 @@ Sessiya 7 kun, cookie HttpOnly; chiqishda serverda bekor qilinadi; Telegram akka
 - **O'quvchi:** Jadval, To'lov, Ko'chirish, Natijam, O'qituvchiga yozish, Yordam, Freeze, Til.
 - **O'qituvchi:** «📅 Bugungi darslar» → Boshlandi / Tugadi / O'quvchi kelmadi / Ko'chirish / ✉️. «💰 Kassam».
 - **Administrator:** «📋 Vazifalar», `/schedule`, `/move`, `/verify`, `/debtors`, `/risk`, `/lesson`, `/close`, `/fx`.
+- **Targetolog:** «📈 Marketing» yoki `/marketing` — kecha va 7 kun qisqacha (har kuni 9:00 da o'zi keladi).
+  To'liq statistika, xarajat va lid jadvallari — ilovada.
 - **Umida:** `/finance`, `/payroll`, `/payroll_close`, `/assign` (o'qituvchini almashtirish), `/result`.
 - **Axmadali:** `/settings`, `/set`, `/price`, `/discount`, `/installment`, `/target`, `/invite`, `/staff`,
   har bir to'lov xabarida «✅ Tekshirildi / ⚠️ Muammo».

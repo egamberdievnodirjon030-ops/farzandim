@@ -38,6 +38,8 @@ HELP = {
                 "/target &lt;sales_id&gt; &lt;coin&gt; · /installment &lt;id&gt; &lt;oy&gt; &lt;1-qism $&gt; [stripe|zelle|uzs]\n"
                 "/finance · /payroll · /export",
     Role.DEVELOPER: "/health · /settings · /staff · /invite",
+    Role.MARKETING: "📈 Marketing — kecha va oxirgi 7 kun qisqacha (har kuni ertalab o'zi ham keladi)\n"
+                    "To'liq statistika, reklama xarajati va lid jadvallari — ilovada",
 }
 PANEL_HINT = "\n\n💻 Kompyuterda ochish: /panel"
 HELP = {role: text + PANEL_HINT for role, text in HELP.items()}

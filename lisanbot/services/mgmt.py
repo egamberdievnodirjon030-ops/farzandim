@@ -265,7 +265,7 @@ async def ad_report(session: AsyncSession, ctx: Ctx, period: str) -> dict:
 
 async def ad_spend_add(session: AsyncSession, actor: User, period: str, source: str, amount_cents: int,
                        note: str | None) -> AdSpend:
-    if actor.role not in (Role.OWNER, Role.FINANCE):
+    if actor.role not in (Role.OWNER, Role.FINANCE, Role.MARKETING):
         raise PermissionError("Ruxsat yo'q")
     period_bounds(period, "UTC")  # format tekshiruvi
     if not source.strip() or amount_cents <= 0:

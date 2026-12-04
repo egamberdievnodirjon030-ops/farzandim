@@ -409,8 +409,9 @@ def student_card(student: User, viewer: User) -> str:
 
 # ================================================================ rahbar istalgan rol sifatida
 ROLE_UZ = {Role.OWNER: "Rahbar", Role.FINANCE: "Moliya", Role.SALES: "Sotuv", Role.ADMIN: "Administrator",
-           Role.TEACHER: "O'qituvchi", Role.STUDENT: "O'quvchi", Role.DEVELOPER: "Dasturchi"}
-SWITCH_ROLES = (Role.ADMIN, Role.SALES, Role.FINANCE, Role.TEACHER, Role.STUDENT, Role.DEVELOPER)
+           Role.TEACHER: "O'qituvchi", Role.STUDENT: "O'quvchi", Role.DEVELOPER: "Dasturchi",
+           Role.MARKETING: "Targetolog"}
+SWITCH_ROLES = (Role.ADMIN, Role.SALES, Role.FINANCE, Role.TEACHER, Role.STUDENT, Role.DEVELOPER, Role.MARKETING)
 
 
 # Kim kim sifatida kira oladi: Axmadali — hamma rol; Umida — administrator ishlamasa, uning o'rniga (vaqtincha)

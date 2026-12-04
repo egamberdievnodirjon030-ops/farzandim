@@ -28,7 +28,7 @@ from ..services.tasks import close_by_ref, create_task
 TOP = (Role.OWNER, Role.DEVELOPER)
 OFFICE = (Role.OWNER, Role.FINANCE, Role.SALES, Role.ADMIN, Role.DEVELOPER)
 INVITE_ROLES = {Role.TEACHER: "O'qituvchi", Role.ADMIN: "Administrator", Role.SALES: "Sotuv menejeri",
-                Role.FINANCE: "Asosiy menejer (moliya)", Role.DEVELOPER: "Dasturchi", Role.OWNER: "Rahbar"}
+                Role.MARKETING: "Targetolog", Role.FINANCE: "Asosiy menejer (moliya)", Role.DEVELOPER: "Dasturchi", Role.OWNER: "Rahbar"}
 
 
 def _err():

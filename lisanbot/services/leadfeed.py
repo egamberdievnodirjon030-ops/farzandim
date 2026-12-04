@@ -275,7 +275,7 @@ async def sync(session: AsyncSession, ctx: Ctx, feed: LeadFeed, now: datetime | 
         first_fail = feed.last_error is None
         feed.last_error = msg[:300]
         if first_fail and feed.last_ok_at is not None:  # ishlab turgan jadval to'xtadi — bir marta xabar
-            for u in await users_with_role(session, Role.OWNER, Role.FINANCE):
+            for u in await users_with_role(session, Role.OWNER, Role.FINANCE, Role.MARKETING):
                 await notify(session, u, f"Lidlar jadvali o'qilmayapti: <b>{esc(feed.title)}</b>\n{esc(msg)}",
                              dedup=f"feedfail:{feed.id}:{now:%Y%m%d}")
         return {"ok": False, "error": feed.last_error}
@@ -628,3 +628,51 @@ async def _has_calls(session: AsyncSession) -> bool:
     from ..models import PhoneCall
 
     return bool(await session.scalar(select(PhoneCall.id).limit(1)))
+
+
+# ================================================================ targetolog uchun qisqa hisobot (bot)
+_MONTHS = ("yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr")
+
+
+def _mins(m: float) -> str:
+    return f"{round(m)} daq" if m < 60 else f"{m / 60:.1f} soat".replace(".0 ", " ")
+
+
+async def digest(session: AsyncSession, ctx: Ctx, now: datetime | None = None) -> str:
+    """Kecha va oxirgi 7 kun: lidlar, manbalar, voronka, javob tezligi, kampaniyalar, jadval xatolari."""
+    now = now or utcnow()
+    s = await stats(session, ctx, "7d", now=now)
+    today = local(now, ctx.tz).date().isoformat()
+    past = [d for d in s["series"] if d["day"] < today]
+    lines = ["📈 <b>Marketing</b>"]
+    if past:
+        y = past[-1]
+        _, mm, dd = y["day"].split("-")
+        by = ", ".join(f"{esc(k)} {v}" for k, v in sorted(y["by"].items(), key=lambda kv: -kv[1]) if v)
+        lines.append(f"Kecha ({int(dd)}-{_MONTHS[int(mm) - 1]}): <b>{y['total']}</b> ta lid" + (f" — {by}" if by else ""))
+    t = s["total"]
+    u = t["unique"] or 0
+
+    def pct(a: int) -> str:
+        return f"{round(100 * a / u)}%" if u else "—"
+
+    lines.append(f"Oxirgi 7 kun: <b>{t['leads']}</b> lid · bog'lanildi {pct(t['contacted'])} · "
+                 f"sinov {t['trial']} · to'lov {t['paid']}")
+    if s["prev"]["leads"]:
+        d = round(100 * (t["leads"] - s["prev"]["leads"]) / s["prev"]["leads"])
+        lines.append(f"Oldingi 7 kunga nisbatan: {'+' if d >= 0 else ''}{d}%")
+    if s["median_response_min"] is not None:
+        lines.append(f"Menejerlar birinchi javobi (median): {_mins(s['median_response_min'])}")
+    camps = [r for r in s["by"]["campaign"] if r["key"] != "—"][:3]
+    if camps:
+        lines.append("Kampaniyalar: " + "; ".join(
+            f"{esc(r['key'])} — {r['leads']} lid, sinov {r['trial']}, to'lov {r['paid']}" for r in camps))
+    if t["dup"] or t["bad"]:
+        lines.append(f"Takror: {t['dup']} · raqamsiz: {t['bad']}")
+    for f in s["feeds"]:
+        if f["enabled"] and f["error"]:
+            lines.append(f"⚠️ Jadval o'qilmayapti: {esc(f['title'])} — {esc(f['error'])}")
+    if not s["feeds"]:
+        lines.append("Lidlar jadvali hali ulanmagan: ilova → Lid jadvallari → «Jadval ulash»")
+    lines.append("To'liq statistika: ilova → Marketing")
+    return "\n".join(lines)

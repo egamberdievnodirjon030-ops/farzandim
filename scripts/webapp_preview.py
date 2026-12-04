@@ -33,7 +33,7 @@ from lisanbot.webapp.auth import sign  # noqa: E402
 from lisanbot.web import build_app  # noqa: E402
 
 TOKEN = "123456:PREVIEW"
-TG = {"owner": 1001, "finance": 1002, "sales": 1003, "admin": 1004, "teacher": 1005, "student": 1006}
+TG = {"owner": 1001, "finance": 1002, "sales": 1003, "admin": 1004, "teacher": 1005, "student": 1006, "marketing": 1007}
 
 
 async def demo_data(ctx: Ctx) -> None:
@@ -45,6 +45,7 @@ async def demo_data(ctx: Ctx) -> None:
             (Role.OWNER, "Axmadali", {}), (Role.FINANCE, "Umida", {}), (Role.SALES, "Durdona", {}),
             (Role.ADMIN, "Nozima", {"shift": "16:00-23:00"}),
             (Role.TEACHER, "Malika Karimova", {"zoom_link": "https://zoom.us/j/1112223333", "zoom_meeting_id": "1112223333"}),
+            (Role.MARKETING, "Sardor Rahimov", {}),
         ]:
             u, inv = await people.create_person(s, role, name, None, tz="Asia/Tashkent", **extra)
             await people.redeem_invite(s, inv.token, TG[role], None)
@@ -211,6 +212,12 @@ async def demo_marketing(ctx: Ctx) -> None:
                 u.sales_id, u.claimed_at = sales.id, u.created_at
                 if rnd.random() < 0.8:
                     u.contacted_at = u.created_at + timedelta(minutes=rnd.randint(2, 60))
+        from lisanbot.domain.timeutil import month_key
+        from lisanbot.models import AdSpend
+
+        mon = month_key(now, ctx.tz)
+        for src, usd, note in [("Instagram", 640, "Truck CDL — dekabr"), ("Facebook", 180, None), ("TikTok", 90, "sinov kampaniya")]:
+            s.add(AdSpend(period=mon, source=src, amount_cents=usd * 100, note=note))
         await s.commit()
 
 

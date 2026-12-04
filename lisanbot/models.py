@@ -22,8 +22,9 @@ class Role:
     TEACHER = "teacher"
     STUDENT = "student"
     DEVELOPER = "developer"  # Nodir
+    MARKETING = "marketing"  # targetolog: reklama, lid jadvallari, marketing statistikasi (o'quvchi kontaktlarisiz)
 
-    STAFF = (OWNER, FINANCE, SALES, ADMIN, DEVELOPER)
+    STAFF = (OWNER, FINANCE, SALES, ADMIN, DEVELOPER, MARKETING)
     # O'quvchi telefoni/Telegrami ni ko'ra oladiganlar (3-bo'lim)
     CONTACT_VIEWERS = (OWNER, FINANCE, SALES, ADMIN)
     FINANCE_VIEWERS = (OWNER, FINANCE)

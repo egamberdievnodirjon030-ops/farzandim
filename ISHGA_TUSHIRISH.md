@@ -534,13 +534,36 @@ Zapier yoki Make orqali). Jadval havolasini panelga bir marta ulaysiz — keyin 
 Shundan keyin bot jadvalni **har 5 daqiqada** tekshiradi. Yangi anketa → yangi lid (manbasi «Instagram»,
 kampaniyasi bilan) → sotuv menejerlariga vazifa va xabar. Raqami bazada bor bo'lsa — takror lid yaratilmaydi;
 yo'qotilgan o'quvchi qaytib anketa to'ldirsa — menejerga «qaytdi» vazifasi chiqadi. Jadval ochilmay qolsa
-(yopib qo'yilsa) Axmadali va Umidaga bir marta xabar keladi.
+(yopib qo'yilsa) Axmadali, Umida va targetologga bir marta xabar keladi.
 
-**Marketing** bo'limida (Axmadali, Umida, Nodir): 7/30/90 kun yoki oy bo'yicha — lidlar soni va o'tgan davrga
+**Marketing** bo'limida (Axmadali, Umida, Nodir, targetolog): 7/30/90 kun yoki oy bo'yicha — lidlar soni va o'tgan davrga
 nisbatan o'zgarishi, kunlik grafik (manbalar kesimida), voronka (lid → bog'lanildi → gaplashildi → sinov → to'lov),
 manba/kampaniya/reklama to'plami/reklama/forma kesimida jadval, sotuv menejerlari (birinchi javob tezligi,
 me'yor ichida bog'langanlar, konversiya), qo'ng'iroqlar. Oy tanlansa — reklama xarajati bo'yicha lid narxi (CPL)
-va o'quvchi narxi (CAC); xarajat «LTV va reklama» bo'limida kiritiladi.
+va o'quvchi narxi (CAC); xarajat «LTV va reklama» bo'limida (targetologda — «Reklama xarajati») kiritiladi.
+
+### Targetolog roli
+
+Targetolog (reklamachi) uchun alohida rol bor — u marketingning hamma ishini o'zi qiladi, lekin o'quvchilar
+ro'yxati, telefon raqamlari, moliya, oyliklar va sozlamalarni ko'rmaydi.
+
+**Qo'shish:** Panel → **Xodimlar** → **«+»** (Xodim qo'shish) → rol **«Targetolog»** → ism → havola chiqadi.
+Havolani targetologga yuboring — u botda «Start» bosadi va kiradi. (Botda ham: `/invite` → «Targetolog».)
+
+**Targetolog nimani ko'radi va qiladi:**
+
+| Bo'lim | Nima bor |
+|---|---|
+| **Statistika** | Lidlar dinamikasi (7/30/90 kun, oy), manbalar grafigi, voronka, manba / kampaniya / reklama to'plami / reklama / forma kesimida jadval, sotuv menejerlarining javob tezligi va konversiyasi, qo'ng'iroqlar |
+| **Reklama xarajati** | Oy bo'yicha xarajatni manba bilan kiritadi (yangi manba nomini o'zi yozadi — masalan «YouTube»), o'chiradi. Lid narxi (CPL), o'quvchi narxi (CAC), ROAS o'zi hisoblanadi |
+| **Lid jadvallari** | Google Sheets jadvalini ulaydi, ustunlarni moslaydi, «Yangilash» bilan darhol tekshiradi, uzadi. Qanday jadval kerakligi shu sahifada yozilgan |
+
+**Bot:** har kuni soat **9:00** da targetologga qisqa hisobot keladi — kechagi lidlar (manbalar bo'yicha),
+oxirgi 7 kun (lid, bog'lanildi %, sinov, to'lov, o'tgan haftaga nisbatan o'zgarish), eng yaxshi 3 kampaniya,
+takror va raqamsiz anketalar, jadval xatolari. Istalgan payt: **«📈 Marketing»** tugmasi yoki `/marketing`.
+
+Targetolog ko'rmaydi: lidlarning ism-telefon ro'yxati va lid kartasi, o'quvchilar, to'lovlar, moliya, LTV va foyda,
+oyliklar, xodimlar, Quo sozlamalari. Axmadali «Rollar bo'yicha kirish» → «Targetolog» orqali uning ekranini ko'ra oladi.
 
 ## 5k. IP telefoniya — Quo
 

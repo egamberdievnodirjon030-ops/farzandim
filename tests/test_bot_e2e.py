@@ -421,3 +421,19 @@ async def test_every_command_without_arguments_answers_without_error(h: Harness)
         await h.send(OWNER_TG, "/cancel") if "cancel" in commands else None
     everything = [getattr(m, "text", None) or "" for m in h.tg.calls]
     assert not [x for x in everything if "Xatolik" in x or "xatosi" in x]
+
+
+async def test_marketer_invited_and_gets_digest(h: Harness, ctx):
+    from lisanbot.bot.handlers.management import INVITE_ROLES
+    from lisanbot.bot.keyboards import STAFF_BUTTONS
+    from lisanbot.models import Role
+
+    await h.send(OWNER_TG, "salom")
+    idx = [r for r, _ in INVITE_ROLES].index(Role.MARKETING)
+    await _invite(h, idx, "Sardor Target", "-", 3007)
+    await h.send(3007, STAFF_BUTTONS["marketing"])
+    last = h.tg.texts(3007)[-1]
+    assert "Marketing" in last and "Oxirgi 7 kun" in last
+    n = len(h.tg.texts(3007))
+    await h.send(3007, "/finance")  # moliya yopiq
+    assert h.tg.texts(3007)[n:] == ["Menyudan tanlang yoki «🆘 Yordam» ni bosing."]

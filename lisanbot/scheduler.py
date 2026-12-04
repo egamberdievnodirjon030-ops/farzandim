@@ -154,6 +154,12 @@ class Scheduler:
             from .services.ops import winback_job
 
             await winback_job(session, ctx, now)
+        if lt.hour >= 9 and await _once(session, "marketing_digest", str(today)):
+            from .services.core import users_with_role
+
+            if await users_with_role(session, Role.MARKETING):  # targetologga ertalabki qisqa hisobot
+                await notify_roles(session, [Role.MARKETING], await leadfeed.digest(session, ctx, now),
+                                   dedup=f"mkdigest:{today}")
         if lt.hour >= 8 and await _once(session, "fx", str(today)):
             await integrations.update_fx(session)
         if lt.hour >= 3 and await _once(session, "backup", str(today)):

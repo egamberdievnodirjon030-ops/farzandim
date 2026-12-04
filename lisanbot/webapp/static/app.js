@@ -361,7 +361,7 @@ function leftText(ms) {
 
 // ------------------------------------------------------------------ rollar va menyular
 const STATUS_UZ = { agreed: "rozi bo'ldi", active: "faol", frozen: "freeze", suspended: "to'xtatilgan", lead: "lid", trial_scheduled: "sinov", trial_done: "sinov o'tdi", lost: "yo'qotilgan", ended: "tugagan" };
-const ROLE_NAMES = { owner: "Rahbar", finance: "Moliya", sales: "Sotuv", admin: "Administrator", teacher: "O'qituvchi", student: "O'quvchi", developer: "Dasturchi" };
+const ROLE_NAMES = { owner: "Rahbar", finance: "Moliya", sales: "Sotuv", admin: "Administrator", teacher: "O'qituvchi", student: "O'quvchi", developer: "Dasturchi", marketing: "Targetolog" };
 function tabsFor(role) {
   const tb = (id, ic, label) => ({ id, ic, label });
   const more = tb("more", "grid", "Yana");
@@ -373,6 +373,7 @@ function tabsFor(role) {
     case "sales": return [tb("leads", "bolt", "Lidlar"), tb("payments", "inbox", "To'lovlar"), tb("students", "users", "O'quvchilar"), tb("tasks", "tasks", "Vazifalar"), more];
     case "finance": return [tb("dash", "chart", "Moliya"), tb("payroll", "coin", "Oyliklar"), tb("payments", "inbox", "To'lovlar"), tb("tasks", "tasks", "Vazifalar"), more];
     case "owner": return [tb("dash", "chart", "Moliya"), tb("payments", "inbox", "To'lovlar"), tb("students", "users", "O'quvchilar"), tb("leads", "bolt", "Lidlar"), more];
+    case "marketing": return [tb("marketing", "trend", "Marketing"), tb("ads", "coin", "Xarajat"), tb("feeds", "table", "Jadvallar")];
     default: return [tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), tb("people", "user", "Xodimlar"), more];
   }
 }
@@ -402,6 +403,7 @@ function navFor(role) {
     case "sales": return list(tb("leads", "bolt", "Lidlar"), tb("payments", "inbox", "To'lovlar"), tb("students", "users", "O'quvchilar"), tb("tasks", "tasks", "Vazifalar"), tb("wallet", "wallet", "Kassa"));
     case "developer": return list(grp("Umumiy"), tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), tb("students", "users", "O'quvchilar"),
       grp("Tizim"), tb("marketing", "trend", "Marketing"), tb("people", "user", "Xodimlar"), tb("report", "file", "Hisobot"), tb("settings", "cog", "Sozlamalar"));
+    case "marketing": return list(grp("Marketing"), tb("marketing", "trend", "Statistika"), tb("ads", "coin", "Reklama xarajati"), tb("feeds", "table", "Lid jadvallari"));
     default: return tabsFor(role);
   }
 }
@@ -873,7 +875,7 @@ SCREENS.people = {
   fab: (d) => (d.can_invite ? `<button class="fab" data-act="person-new" aria-label="Xodim qo'shish">${icon("plus", 26)}</button>` : ""),
   view(d) {
     const f = S.filter.prole || "all";
-    const roles = [["all", "Hammasi"], ["teacher", "O'qituvchilar"], ["admin", "Admin"], ["sales", "Sotuv"], ["finance", "Moliya"], ["off", "O'chirilgan"]];
+    const roles = [["all", "Hammasi"], ["teacher", "O'qituvchilar"], ["admin", "Admin"], ["sales", "Sotuv"], ["marketing", "Targetolog"], ["finance", "Moliya"], ["off", "O'chirilgan"]];
     const list = d.people.filter((p) => (f === "all" ? p.active : f === "off" ? !p.active : p.active && p.role === f));
     const cnt = (k) => d.people.filter((p) => (k === "all" ? p.active : k === "off" ? !p.active : p.active && p.role === k)).length;
     const chips = `<div class="chips">${roles.map(([k, n]) => `<button class="chip" data-act="filter" data-k="prole" data-v="${k}" aria-pressed="${f === k}">${n}<span class="n">${cnt(k)}</span></button>`).join("")}</div>`;
@@ -1068,6 +1070,18 @@ SCREENS.analytics = {
       : `<div class="card"><div class="list">${rows.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.key)}</div><div class="s">${r.students} o'quvchi · ${r.months} oy · tushum ${money(r.revenue)}</div></div>
         <div style="text-align:right"><div class="amt">${money(r.ltv)}</div><div class="tiny">foyda ${money(r.ltv_profit)}</div></div></div>`).join("")}</div></div>`)
       : `<div class="card">${empty("chart", "Hali ma'lumot yo'q", "Tasdiqlangan (va Zelle/so'm uchun — tekshirilgan) to'lovlar kerak")}</div>`;
+    return `<section class="hero"><div class="label">${icon("chart", 16)} LTV — bitta o'quvchidan jami tushum</div>
+      <div class="when num" style="font-size:2.1rem">${money(L.ltv)}</div>
+      <div class="meta"><span class="glass">Foyda bo'yicha ${money(L.ltv_profit)}</span><span class="glass">${L.students} o'quvchi</span><span class="glass">Maqsad: ${esc(target)}</span></div>
+      ${isOwner() ? `<div class="btns"><button class="btn btn-white sm" data-act="ltv-target">${icon("star", 16)} LTV maqsadini belgilash</button></div>` : ""}</section>
+    <div class="chips">${LTV_DIMS.map(([k, n]) => `<button class="chip" data-act="filter" data-k="ltvdim" data-v="${k}" aria-pressed="${dim === k}">${n}</button>`).join("")}</div>
+    ${ltvRows}
+    ${adsHtml(A)}`;
+  },
+};
+
+// Reklama hisoboti: oy bo'yicha xarajat, lid, sinov, to'lov, CPL, CAC, ROAS va xarajat kiritish
+function adsHtml(A, title = true) {
     const adRows = A.rows.length ? (S.wide ? table(["Manba", ["Xarajat", "r"], ["Lid", "r"], ["Sinov", "r"], ["To'lagan", "r"], ["Konv.", "r"], ["Tushum", "r"], ["CPL", "r"], ["CAC", "r"], ["ROAS", "r"]],
       A.rows.map((r) => `<tr><td><b>${esc(srcName(r.source))}</b></td><td class="r num">${r.spend ? money(r.spend) : "—"}</td><td class="r">${r.leads}</td><td class="r">${r.trials}</td><td class="r">${r.paid}</td><td class="r">${pct(r.conv)}</td>
         <td class="r num">${money(r.revenue)}</td><td class="r num">${r.cpl ? money(r.cpl) : "—"}</td><td class="r num">${r.cac ? money(r.cac) : "—"}</td><td class="r"><b>${roas(r.roas)}</b></td></tr>`))
@@ -1076,31 +1090,24 @@ SCREENS.analytics = {
         <div class="s">CPL ${r.cpl ? money(r.cpl) : "—"} · CAC ${r.cac ? money(r.cac) : "—"}</div></div>
         <div style="text-align:right"><div class="amt">${money(r.revenue)}</div><div class="tiny">ROAS ${roas(r.roas)}</div></div></div>`).join("")}</div></div>`)
       : `<div class="card">${empty("chart", "Bu oyda reklama ma'lumoti yo'q")}</div>`;
-    return `<section class="hero"><div class="label">${icon("chart", 16)} LTV — bitta o'quvchidan jami tushum</div>
-      <div class="when num" style="font-size:2.1rem">${money(L.ltv)}</div>
-      <div class="meta"><span class="glass">Foyda bo'yicha ${money(L.ltv_profit)}</span><span class="glass">${L.students} o'quvchi</span><span class="glass">Maqsad: ${esc(target)}</span></div>
-      ${isOwner() ? `<div class="btns"><button class="btn btn-white sm" data-act="ltv-target">${icon("star", 16)} LTV maqsadini belgilash</button></div>` : ""}</section>
-    <div class="chips">${LTV_DIMS.map(([k, n]) => `<button class="chip" data-act="filter" data-k="ltvdim" data-v="${k}" aria-pressed="${dim === k}">${n}</button>`).join("")}</div>
-    ${ltvRows}
-    <h2 class="sec">Reklama hisoboti<small>CAC = xarajat ÷ birinchi to'lov · ROAS = tushum ÷ xarajat</small></h2>
+    return `${title ? `<h2 class="sec">Reklama hisoboti<small>CAC = xarajat ÷ birinchi to'lov · ROAS = tushum ÷ xarajat</small></h2>` : ""}
     ${periodNav()}
     <div class="grid2 tiles"><div class="card stat"><span class="k">Reklama xarajati</span><span class="v">${money(A.total_spend)}</span></div>
       <div class="card stat"><span class="k">Shu manbalardan tushum</span><span class="v">${money(A.total_revenue)}</span><span class="tiny">ROAS ${roas(A.roas)}</span></div></div>
     ${adRows}
     <div class="card"><b>${icon("plus", 16)} Xarajat qo'shish (${esc(A.period)})</b>
-      <div class="row wrap" style="gap:8px;margin-top:8px"><select class="input" id="ad-src" style="max-width:200px">${A.sources.map((x) => `<option>${esc(x)}</option>`).join("")}</select>
+      <div class="row wrap" style="gap:8px;margin-top:8px"><input class="input" id="ad-src" list="ad-src-l" placeholder="Manba" value="${esc(A.sources[0] || "")}" style="max-width:200px"><datalist id="ad-src-l">${[...new Set([...A.sources, ...A.rows.map((r) => r.source).filter((x) => x !== "—")])].map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
         <input class="input" id="ad-usd" inputmode="decimal" placeholder="$ summa" style="max-width:140px"><input class="input" id="ad-note" placeholder="Izoh (ixtiyoriy)" style="max-width:240px">
         <button class="btn primary" data-act="ads-add">${icon("check", 18)} Qo'shish</button></div>
       ${A.spend.length ? `<div class="list" style="margin-top:8px">${A.spend.map((x) => `<div class="item"><div class="grow"><div class="t">${esc(x.source)} · ${money(x.amount)}</div>${x.note ? `<div class="s">${esc(x.note)}</div>` : ""}</div>
         <button class="btn plain sm" data-act="ads-del" data-id="${x.id}" aria-label="O'chirish">${icon("trash", 16)}</button></div>`).join("")}</div>` : ""}</div>`;
-  },
-};
+}
 
 // ================================================================== MARKETING: lidlar dinamikasi, manbalar, voronka, menejerlar, qo'ng'iroqlar
 const MK_PERIODS = [["7d", "7 kun"], ["30d", "30 kun"], ["90d", "90 kun"], ["month", "Oy"]];
 const MK_DIMS = [["source", "Manba"], ["campaign", "Kampaniya"], ["adset", "Reklama to'plami"], ["ad", "Reklama"], ["form", "Forma"]];
 const mkPeriod = () => (S.filter.mkp === "month" ? S.period : S.filter.mkp || "30d");
-const canFeeds = () => ["owner", "finance"].includes(S.me.user.role);
+const canFeeds = () => ["owner", "finance", "marketing"].includes(S.me.user.role);
 const num = (n) => (n ?? 0).toLocaleString("en-US");
 const share = (a, b) => (b ? Math.round((100 * a) / b) : null);
 function fmtMin(m) {
@@ -1305,6 +1312,28 @@ SCREENS.marketing = {
   },
 };
 
+SCREENS.ads = {
+  load: () => api("analytics/ads?period=" + S.period),
+  view(A) {
+    return `<div class="tiny" style="margin-bottom:2px">Oylik reklama xarajatini manba bo'yicha kiriting — lid narxi (CPL), o'quvchi narxi (CAC) va ROAS o'zi hisoblanadi.
+      CAC = xarajat ÷ birinchi to'lov · ROAS = tushum ÷ xarajat.</div>${adsHtml(A, false)}`;
+  },
+};
+SCREENS.feeds = {
+  load: () => api("leadfeeds"),
+  view(d) {
+    return `${feedsHtml(d.feeds)}
+      <section class="card"><div class="card-h"><b>Jadval qanday bo'lishi kerak</b></div>
+        <ol class="tiny" style="margin:0;padding-left:18px;line-height:1.75">
+          <li>Meta «Lead Ads» anketalari Google Sheets'ga tushadi (Meta integratsiyasi, Zapier yoki Make orqali).</li>
+          <li>Jadvalda: <b>Ulashish → Havolaga ega har kim → Ko'ruvchi</b>. Google Docs (matn) emas — aynan Sheets.</li>
+          <li>Ustunlar: ism va telefon shart; sana, kampaniya, reklama to'plami, reklama, forma bo'lsa — statistika shular kesimida chiqadi.</li>
+          <li>Bot jadvalni har 5 daqiqada o'qiydi. Yangi anketa — yangi lid, sotuv menejeriga darhol vazifa. Raqami bazada bo'lsa — takror hisoblanadi.</li>
+          <li>Bitta kampaniya yoki forma uchun alohida jadval bo'lsa — har birini alohida ulang, manbasini to'g'ri yozing (Instagram, Facebook, TikTok...).</li>
+        </ol></section>`;
+  },
+};
+
 // ---- lid kartasi ichida: qo'ng'iroqlar va anketa
 function callsHtml(calls) {
   return calls.map((c) => {
@@ -1372,7 +1401,7 @@ function mappingHtml(cols, map, labels, p = null) {
     <details class="more" ${miss.length || !p ? "open" : ""} style="margin-top:8px"><summary>Ustunlar moslashuvi</summary><div class="map-grid" style="margin-top:8px">${MAP_ORDER.filter((f) => labels[f]).map(sel).join("")}</div></details>`;
 }
 function feedSheet(f) {
-  const srcs = S.data.marketing?.source_order || [];
+  const srcs = S.data.marketing?.source_order || S.data.feeds?.sources || [];
   const cur = f?.source || "Instagram";
   const opts = [...new Set([cur, ...srcs])];
   S.sel.fdAuto = f ? f.mapping : null;
@@ -1381,10 +1410,10 @@ function feedSheet(f) {
     <div class="field"><label for="fd-url">Havola</label><div class="row" style="gap:8px"><input class="input" id="fd-url" inputmode="url" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(f?.url || "")}">
       <button class="btn soft" data-act="feed-preview">${f ? "Tekshirish" : "Ochish"}</button></div></div>
     <div class="grid2"><div class="field"><label for="fd-title">Nomi</label><input class="input" id="fd-title" placeholder="Instagram — dekabr kampaniyasi" value="${esc(f?.title || "")}"></div>
-      <div class="field"><label for="fd-src">Manba</label><select class="input" id="fd-src">${opts.map((x) => `<option ${x === cur ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></div></div>
+      <div class="field"><label for="fd-src">Manba</label><input class="input" id="fd-src" list="fd-src-l" value="${esc(cur)}" placeholder="Instagram"><datalist id="fd-src-l">${opts.map((x) => `<option value="${esc(x)}">`).join("")}</datalist></div></div>
     ${f ? `<label class="check"><input type="checkbox" id="fd-on" ${f.enabled ? "checked" : ""}><span>Faol — har 5 daqiqada yangi anketalarni olib turadi</span></label>`
       : `<label class="check"><input type="checkbox" id="fd-old"><span>Jadvaldagi hozirgi qatorlarni ham lid qilish<div class="tiny">Belgilanmasa — faqat bundan keyin kelgan anketalar lid bo'ladi, eskilari faqat statistikaga yoziladi</div></span></label>`}
-    <div id="fd-prev">${f && f.columns.length ? mappingHtml(f.columns, f.mapping, S.data.marketing?.labels || FEED_LABELS) : ""}</div>
+    <div id="fd-prev">${f && f.columns.length ? mappingHtml(f.columns, f.mapping, S.data.feeds?.labels || FEED_LABELS) : ""}</div>
     <button class="btn primary block" data-act="sheet-submit">${icon("check", 18)} ${f ? "Saqlash" : "Ulash"}</button>
     ${f ? `<button class="btn plain block" data-act="feed-delete" data-id="${f.id}" style="color:var(--bad)">${icon("trash", 16)} Jadvalni uzish</button>` : ""}`,
   (root) => root.querySelector(".sheet").classList.add("wide"));
@@ -1403,7 +1432,7 @@ function feedSheet(f) {
     if (!r) return;
     closeSheet();
     toast(r.sync ? (r.sync.ok ? syncText(r.sync) : "Saqlandi, lekin jadval ochilmadi: " + (r.sync.error || "")) : "Saqlandi", r.sync && !r.sync.ok ? "bad" : "ok");
-    load("marketing", true);
+    load(S.tab, true);
   };
 }
 const FEED_LABELS = { name: "Ism", phone: "Telefon", date: "Sana", campaign: "Kampaniya", adset: "Reklama to'plami", ad: "Reklama", form: "Forma", platform: "Platforma", state: "Shtat", email: "Email", id: "Lid ID" };
@@ -2261,7 +2290,7 @@ function textSheet({ title, sub = "", placeholder = "", button, extra = "", onSu
 
 // ------------------------------------------------------------------ rahbar: rollar bo'yicha kirish (Umida — faqat administrator o'rnida)
 const actLabel = () => ((S.me.act_roles || []).length === 1 ? "Administrator o'rnida ishlash" : "Rollar bo'yicha kirish");
-const ACT_ROLES = [["teacher", "O'qituvchi"], ["student", "O'quvchi"], ["admin", "Admin"], ["sales", "Sotuv"], ["finance", "Moliya"], ["developer", "Dasturchi"]];
+const ACT_ROLES = [["teacher", "O'qituvchi"], ["student", "O'quvchi"], ["admin", "Admin"], ["sales", "Sotuv"], ["finance", "Moliya"], ["developer", "Dasturchi"], ["marketing", "Targetolog"]];
 async function actSheet() {
   const allowed = S.me.act_roles || [];
   if (!allowed.includes(S.sel.actRole)) S.sel.actRole = allowed.includes("teacher") ? "teacher" : allowed[0];
@@ -2543,11 +2572,11 @@ const A = {
   },
   "ads-add": async () => {
     const body = { period: S.period, source: $("#ad-src").value, usd: $("#ad-usd").value, note: $("#ad-note").value };
-    if (await run(() => api("analytics/ads", { method: "POST", body }), "✅ Xarajat qo'shildi")) load("analytics", true);
+    if (await run(() => api("analytics/ads", { method: "POST", body }), "✅ Xarajat qo'shildi")) load(S.tab, true);
   },
   "ads-del": async (el) => {
     if (!confirm("Xarajat yozuvini o'chirasizmi?")) return;
-    if (await run(() => api(`analytics/ads/${el.dataset.id}/delete`, { method: "POST" }), "🗑 O'chirildi")) load("analytics", true);
+    if (await run(() => api(`analytics/ads/${el.dataset.id}/delete`, { method: "POST" }), "🗑 O'chirildi")) load(S.tab, true);
   },
   "cmp-resolve": (el) => textSheet({ title: "Shikoyat qanday hal qilindi?", placeholder: "Masalan: o'qituvchi bilan gaplashildi, 1 dars bepul qo'shildi", button: "Saqlash",
     async onSubmit() {
@@ -3087,12 +3116,12 @@ const A = {
   "mk-period": (el) => { S.filter.mkp = el.dataset.v; haptic("select"); load("marketing"); },
   "mk-source": (el) => { S.filter.mksrc = el.value; load("marketing"); },
   "feed-new": () => feedSheet(null),
-  "feed-edit": (el) => feedSheet((S.data.marketing?.feeds || []).find((f) => f.id === +el.dataset.id)),
+  "feed-edit": (el) => feedSheet([...(S.data.feeds?.feeds || []), ...(S.data.marketing?.feeds || [])].find((f) => f.id === +el.dataset.id)),
   "feed-sync": async (el) => {
     el.disabled = true;
     const r = await run(() => api(`leadfeeds/${el.dataset.id}/sync`, { method: "POST" }));
     if (r) toast(r.ok ? syncText(r.sync) : r.sync.error || "Jadval ochilmadi", r.ok ? "ok" : "bad");
-    load("marketing", true);
+    load(S.tab, true);
   },
   "feed-preview": async () => {
     const url = $("#fd-url").value.trim();
@@ -3106,7 +3135,7 @@ const A = {
   },
   "feed-delete": async (el) => {
     if (!(await confirmDialog("Jadval uzilsinmi? Undan kelgan lidlar va statistika qoladi."))) return;
-    if (await run(() => api(`leadfeeds/${el.dataset.id}/delete`, { method: "POST" }), "Jadval uzildi")) { closeSheet(); load("marketing", true); }
+    if (await run(() => api(`leadfeeds/${el.dataset.id}/delete`, { method: "POST" }), "Jadval uzildi")) { closeSheet(); load(S.tab, true); }
   },
   // ---- Quo
   "quo-check": async (el) => {
