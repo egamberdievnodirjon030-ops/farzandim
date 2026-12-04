@@ -39,8 +39,6 @@ else
     read -rp "  Login: " SB_USER
     [[ "$SB_USER" =~ ^u[0-9]{3,}(-sub[0-9]+)?$ ]] || warn "Login u123456 ko'rinishida bo'ladi"
   done
-  read -rsp "  Parol: " SB_PASS; echo
-  [ -n "$SB_PASS" ] || die "Parol bo'sh"
   HOST="${SB_USER}.your-storagebox.de"
   SHARE="backup"; [[ "$SB_USER" == *-sub* ]] && SHARE="$SB_USER"  # sub-hisobning papkasi o'z nomi bilan
 
@@ -60,30 +58,35 @@ else
     modprobe cifs 2>/dev/null || die "Serverda CIFS moduli yo'q. Buyruq: apt-get install linux-modules-extra-$(uname -r) — so'ng skriptni qayta ishga tushiring."
   fi
   mkdir -p "$MNT"
-  ( umask 077; printf 'username=%s\npassword=%s\n' "$SB_USER" "$SB_PASS" > "$CRED" )
-  chmod 600 "$CRED"
   mountpoint -q "$MNT" && umount "$MNT" || true
-  # c) ulash: avval shifrlangan, bo'lmasa oddiy. _netdev/nofail faqat fstab uchun (pastda)
+  # c) parol va ulash: avval shifrlangan, bo'lmasa oddiy. _netdev/nofail faqat fstab uchun (pastda).
+  #    Parol qabul qilinmasa — qayta so'raydi (yashirin yozuvda bitta belgi tushib qolishi oson).
   BASE_OPTS="credentials=$CRED,uid=10001,gid=10001,file_mode=0660,dir_mode=0770"
-  OPTS=""; ERRS=""
-  for extra in ",vers=3.0,seal,iocharset=utf8" ",vers=3.0,iocharset=utf8" ",vers=3.0" ""; do
-    if E=$(mount -t cifs "//$HOST/$SHARE" "$MNT" -o "$BASE_OPTS$extra" 2>&1); then OPTS="$BASE_OPTS$extra"; break; fi
-    ERRS+="$E"$'\n'
-  done
-  if [ -z "$OPTS" ]; then
+  OPTS=""
+  for try in 1 2 3; do
+    read -rsp "  Parol (ekranda ko'rinmaydi): " SB_PASS; echo
+    [ -n "$SB_PASS" ] || { warn "Parol bo'sh"; continue; }
+    ( umask 077; printf 'username=%s\npassword=%s\n' "$SB_USER" "$SB_PASS" > "$CRED" )
+    chmod 600 "$CRED"
+    ERRS=""
+    for extra in ",vers=3.0,seal,iocharset=utf8" ",vers=3.0,iocharset=utf8" ",vers=3.0" ""; do
+      if E=$(mount -t cifs "//$HOST/$SHARE" "$MNT" -o "$BASE_OPTS$extra" 2>&1); then OPTS="$BASE_OPTS$extra"; break; fi
+      ERRS+="$E"$'\n'
+    done
+    [ -n "$OPTS" ] && break
     echo "  Xato:"
     printf '%s' "$ERRS" | grep -i "error" | sort -u | sed 's/^/    /' || true
     dmesg 2>/dev/null | grep -i cifs | tail -n 3 | sed 's/^/    /' || true
     case "$ERRS" in
-      *"error(13)"*) die "Storage Box login yoki parolni qabul qilmadi.
-  1) Hetzner Console → Storage Box → «Samba» yoqilganini tekshiring.
-  2) O'sha yerda «Reset password» bilan yangi parol qo'ying (faqat harf va raqam bo'lsa — xato kamroq), 1-2 daqiqa kuting.
-  3) Skriptni qayta ishga tushiring. Parolni yozganda ekranda hech narsa ko'rinmaydi — bu normal." ;;
+      *"error(13)"*) warn "Storage Box parolni qabul qilmadi. Qayta yozing — nuqta, katta-kichik harflarga e'tibor bering ($try/3)." ;;
       *"error(2)"*) die "Storage Box'da «$SHARE» papkasi topilmadi. Asosiy login (u123456) bilan kiring, sub-hisob emas." ;;
       *"error(110)"*|*"error(112)"*|*"error(115)"*) die "Storage Box javob bermadi. «Samba» yoqilganini tekshiring va 2-3 daqiqadan keyin qayta urinib ko'ring." ;;
       *) die "Ulanmadi. Yuqoridagi «Xato» qatorlarini screenshot qilib yuboring." ;;
     esac
-  fi
+  done
+  [ -n "$OPTS" ] || die "Parol 3 marta qabul qilinmadi.
+  Hetzner Console → Storage Box → «Reset password» bilan yangi parol qo'ying (faqat harf va raqam), 1-2 daqiqa kuting
+  va skriptni qayta ishga tushiring."
   # server qayta yonganda ham ulansin (eski qator o'rniga yangisi)
   sed -i "\\#[[:space:]]$MNT[[:space:]]#d" /etc/fstab
   printf '//%s/%s %s cifs %s,_netdev,nofail 0 0\n' "$HOST" "$SHARE" "$MNT" "$OPTS" >> /etc/fstab
