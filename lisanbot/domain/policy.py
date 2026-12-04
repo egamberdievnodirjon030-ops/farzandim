@@ -145,8 +145,8 @@ class Policy:
     )
 
     # ---- To'lov rekvizitlari (o'quvchiga ko'rsatiladi) -----------------------
-    zelle_details: str = "Zelle: (kiritilmagan — /settings orqali)"
-    uzs_details: str = "Karta (so'm): (kiritilmagan — /settings orqali)"
+    zelle_details: str = "Zelle: (kiritilmagan — panel → Sozlamalar)"
+    uzs_details: str = "Karta (so'm): (kiritilmagan — panel → Sozlamalar)"
     uzs_round_to: int = 1000
 
     # ---- Video dars (ilova ichida) ---------------------------------------------
@@ -199,4 +199,49 @@ POLICY_DESCRIPTIONS: dict[str, str] = {
     "feedback_every_lessons": "Feedback har N darsda (0=o'chiq)",
     "zelle_details": "Zelle rekvizitlari",
     "uzs_details": "So'm karta rekvizitlari",
+    "uzs_round_to": "So'mdagi summani yaxlitlash (masalan 1000 — minggacha)",
+    "weeks_per_package": "Bir paket necha hafta",
+    "lesson_minutes": "Bir dars davomiyligi (daqiqa)",
+    "loyalty_tiers": "Sodiqlik chegirmasi: [dan oy, gacha oy, %]",
+    "prepay_discounts": "Oldindan to'lov chegirmasi: {oylar soni: %}",
+    "payment_reminder_days": "To'lov eslatmasi — muddatdan necha kun oldin",
+    "installment_max_parts": "Bo'lib to'lash — eng ko'pi necha qism",
+    "installment_close_days": "Bo'lib to'lashni yopish muddati (kun)",
+    "freeze_max_days": "Muzlatish — eng ko'pi necha kun",
+    "freeze_max_per_year": "Muzlatish — yiliga necha marta",
+    "student_reschedule_min_hours": "O'quvchi darsni necha soat oldin ko'chira oladi",
+    "student_reschedules_per_package": "O'quvchi bir paketda necha marta ko'chira oladi",
+    "teacher_reschedule_min_hours": "O'qituvchi darsni necha soat oldin ko'chira oladi",
+    "teacher_late_cancel_fine_cents": "O'qituvchi kech bekor qilsa jarima (sent)",
+    "makeup_within_hours": "Qayta dars necha soat ichida belgilanadi",
+    "no_show_wait_min": "O'qituvchi o'quvchini necha daqiqa kutadi",
+    "teacher_no_show_after_min": "O'qituvchi kelmasa — necha daqiqadan keyin belgilash mumkin",
+    "teacher_no_show_fine_cents": "O'qituvchi darsga kelmasa jarima (sent)",
+    "min_lesson_minutes": "Darsning eng qisqa davomiyligi (daqiqa) — undan qisqasi tekshiruvga",
+    "teacher_rate_first_student_cents": "O'qituvchi stavkasi — birinchi o'quvchi (sent/dars)",
+    "teacher_rate_cents": "O'qituvchi stavkasi — oddiy (sent/dars)",
+    "probation_lessons": "Sinov muddati — necha dars (probation rejimida)",
+    "renewal_bonus_cents": "O'quvchi to'lovni yangilasa o'qituvchiga bonus (sent)",
+    "result_bonus_cents": "Natija uchun bonus (sent)",
+    "payout_day": "Oylik to'lanadigan kun (keyingi oyning sanasi)",
+    "sales_bonus_cents": "Sotuvchiga yangi o'quvchi uchun bonus (sent)",
+    "sales_followup_hours": "Lidga qayta qo'ng'iroq — necha soatdan keyin",
+    "sales_discount_warning_min": "Chegirma tugashidan necha daqiqa oldin ogohlantirish",
+    "admin_fixed_cents": "Administrator — qat'iy qism (sent)",
+    "retention_bonus_cents": "O'quvchilarni ushlab qolish bonusi (sent)",
+    "retention_threshold_pct": "Ushlab qolish bonusi chegarasi (%)",
+    "marketing_pct": "Tushumdan marketingga (%)",
+    "system_pct": "Tushumdan tizim xarajatlariga (%)",
+    "stripe_fee_pct_x100": "Stripe komissiyasi (foiz × 100, masalan 440 = 4.40%)",
+    "stripe_fee_fixed_cents": "Stripe qat'iy komissiyasi (sent)",
+    "feedback_first_after_lessons": "Birinchi feedback — necha darsdan keyin",
+    "red_feedback_max": "Qizil feedback chegarasi (shu va past)",
+    "yellow_feedback": "Sariq feedback bahosi",
+    "contact_allowlist": "Yozishmalarda ruxsat etilgan kontaktlar",
+    "workday_start": "Ish kuni boshlanishi (Toshkent vaqti)",
+    "report_time": "Kunlik hisobot vaqti (Toshkent vaqti)",
+    "day_end_tasks_before_min": "Kun tugashidan necha daqiqa oldin vazifalar eslatmasi",
+    "sla_minutes": "Vazifa guruhlari muddati (daqiqa)",
+    "task_weights": "Vazifa og'irliklari (administrator KPI)",
+    "trial_template_steps": "Sinov darsi bosqichlari",
 }

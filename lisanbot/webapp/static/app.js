@@ -978,7 +978,8 @@ function storageHtml(st) {
     <div class="between"><span>Storage Box</span><b${st.archive.state === "missing" ? ' style="color:var(--bad)"' : ""}>${esc(ARCHIVE_STATE[st.archive.state] || st.archive.state)}${st.archive.free_gb != null ? ` · ${gb(st.archive)}` : ""}</b></div>
     <div class="between"><span>Dars yozuvlari</span><b>serverda ${n("local")}${st.archive.state === "off" ? "" : ` · Storage Box'da ${n("archive")}`}</b></div>
     <div class="tiny" style="margin-top:4px">${st.keep_days ? `Yozuv ${st.keep_days} kun saqlanadi (o'chirilgani: ${r.gone ? r.gone.count : 0} ta)` : "Yozuvlar muddatsiz saqlanadi"}${st.archive.state === "off" ? "" : `; ${st.local_days} kundan keyin Storage Box'ga ko'chadi`}.
-      Serverda ${st.min_free_gb} GB dan kam joy qolsa, eski yozuvlar o'zi ko'chiriladi yoki o'chiriladi va sizga xabar keladi.</div></div>`;
+      Serverda ${st.min_free_gb} GB dan kam joy qolsa, eski yozuvlar o'zi ko'chiriladi yoki o'chiriladi va sizga xabar keladi.</div>
+    ${st.archive.state === "ok" ? "" : `<div class="tiny" style="margin-top:4px">${st.archive.state === "off" ? "Ulash" : "Qayta ulash"}: serverda <code>cd /opt/lisan &amp;&amp; sudo bash deploy/storagebox.sh</code> — login va parolni so'raydi (qo'llanma, 4b).</div>`}</div>`;
 }
 const POLICY_GROUPS = [["Chegirma va narx", /discount|price|rate|fee|bonus|fine|cents|pct|installment/], ["Darslar", /lesson|late|no_show|resched|freeze|trial|feedback|minutes/],
   ["Vazifa va hisobot", /task|sla|report|kpi|risk|reminder|hours|work/], ["To'lov rekvizitlari", /details|zelle|uzs|stripe/]];
