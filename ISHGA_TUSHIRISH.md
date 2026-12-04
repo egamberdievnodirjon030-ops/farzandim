@@ -271,7 +271,7 @@ Ulash (bir marta):
 1. https://console.hetzner.com → loyiha → **Storage Boxes** → **Create Storage Box** → joylashuv **Falkenstein**
    (Germaniya) → **BX21 (5 TB)** → parol o'rnating. (Menyu nomlari biroz farq qilishi mumkin; topilmasa:
    hetzner.com → Storage Box → Order.) Login `u123456` ko'rinishida bo'ladi.
-2. Storage Box sozlamalarida **SMB support** ni yoqing (Samba).
+2. Storage Box sozlamalarida **Samba** ni yoqing (SMB). Yoqilgach 2-3 daqiqa kuting.
 3. Serverda:
    ```bash
    cd /opt/lisan && sudo bash deploy/storagebox.sh
