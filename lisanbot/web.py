@@ -1,6 +1,7 @@
 """HTTP server: Stripe, Zoom va Quo webhooklari, /health (tashqi monitoring uchun)."""
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 
@@ -13,6 +14,7 @@ from .services import integrations, payments, quo
 from .services.core import Ctx
 
 log = logging.getLogger(__name__)
+_bg: set[asyncio.Task] = set()  # fondagi webhook ishlari (yig'ib olinmasin)
 
 
 def build_app(ctx: Ctx) -> web.Application:
@@ -85,6 +87,32 @@ def build_app(ctx: Ctx) -> web.Application:
         log.info("quo %s -> %s", event.get("type"), res)
         return web.json_response({"ok": True, "result": res})
 
+    async def amocrm_hook(request: web.Request) -> web.Response:
+        # amoCRM → lid/kontakt o'zgardi: panelda darhol yangilanadi (aks holda har daqiqalik sinxronda)
+        import secrets as _secrets
+
+        from .services import crm
+
+        secret = ctx.config.crm_webhook_secret
+        given = request.match_info.get("secret", "")
+        if not secret or not _secrets.compare_digest(given.encode(), secret.encode()):
+            return web.Response(status=404)
+        c = crm.get(ctx)
+        if c is None:
+            return web.Response(status=404)
+        form = {k: str(v) for k, v in (await request.post()).items()}
+
+        async def apply() -> None:
+            try:
+                await crm.call(c.engine.handle_webhook, form)
+            except Exception:  # keyingi sinxron baribir yangilaydi
+                log.exception("amoCRM webhook")
+
+        task = asyncio.create_task(apply())  # amoCRM javobni 2 soniyada kutadi — ishni fonda qilamiz
+        _bg.add(task)
+        task.add_done_callback(_bg.discard)
+        return web.Response(text="ok")
+
     async def go(request: web.Request) -> web.Response:
         # Reklama tugmasi → shu sahifa: bosish yoziladi (Meta kampaniya/reklama nomlari bilan) va Telegram bot ochiladi
         from .services import adbot
@@ -116,6 +144,7 @@ def build_app(ctx: Ctx) -> web.Application:
     app.router.add_post("/webhooks/stripe", stripe_hook)
     app.router.add_post("/webhooks/zoom", zoom_hook)
     app.router.add_post("/webhooks/quo", quo_hook)
+    app.router.add_post("/webhooks/amocrm/{secret}", amocrm_hook)
     app.router.add_get("/go/{code}", go)
     return app
 

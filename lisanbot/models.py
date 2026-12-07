@@ -80,6 +80,7 @@ class User(Base):
     churn_flag_at: Mapped[datetime | None] = mapped_column(DateTime)
     lost_reason: Mapped[str | None] = mapped_column(String(200))
     source: Mapped[str | None] = mapped_column(String(40))  # lid manbasi (reklama/kanal) — LTV va reklama hisoboti
+    amo_lead_id: Mapped[int | None] = mapped_column(BigInteger, index=True)  # CRM: amoCRM'dagi lid (bitta voronka)
     referred_by_id: Mapped[int | None] = mapped_column(Integer)  # tavsiya qilgan o'quvchi (referral)
     claimed_at: Mapped[datetime | None] = mapped_column(DateTime)  # sotuvchi lidni «oldi» (15 daqiqa)
     contacted_at: Mapped[datetime | None] = mapped_column(DateTime)  # birinchi aloqa urinishi (30 daqiqa)

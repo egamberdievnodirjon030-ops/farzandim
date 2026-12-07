@@ -122,6 +122,14 @@ class Config:
     quo_api_key: str | None = None  # Quo → Settings → API → API key (qo'ng'iroq tafsilotlari, xulosa, matn)
     quo_webhook_secret: str | None = None  # Quo → Settings → Webhooks → webhook → «Signing secret»
     quo_api_url: str = "https://api.openphone.com"
+    # amoCRM — CRM bo'limi ikki tomonlama sinxron (token: amoCRM → Настройки → Интеграции → «Ключи и доступы»)
+    amo_subdomain: str | None = None  # ahmadalikromov21 (…amocrm.ru dan oldingi qism)
+    amo_domain: str = "amocrm.ru"
+    amo_token: str | None = None  # uzoq muddatli token — faqat serverdagi .env da
+    crm_db_path: str = "crm/lisan_crm.sqlite3"  # amoCRM nusxasi va yuborish navbati
+    crm_webhook_secret: str | None = None  # amoCRM → Web hooks: https://<domen>/webhooks/amocrm/<shu so'z>
+    crm_sync_interval: int = 60  # soniya
+    crm_timezone: str = "Asia/Tashkent"  # amoCRM akkauntining vaqt zonasi
     anthropic_model: str = "claude-opus-5-5"
     healthcheck_url: str | None = None  # healthchecks.io "dead man's switch"
     # Kompyuterda https: auto — PUBLIC_BASE_URL https bo'lmasa cloudflared tunnel o'zi ochiladi; off — o'chiq
@@ -213,6 +221,13 @@ class Config:
             quo_api_key=g("QUO_API_KEY", "OPENPHONE_API_KEY"),
             quo_webhook_secret=g("QUO_WEBHOOK_SECRET", "OPENPHONE_WEBHOOK_SECRET"),
             quo_api_url=(g("QUO_API_URL", default="https://api.openphone.com") or "").rstrip("/"),
+            amo_subdomain=(g("AMO_SUBDOMAIN") or "").strip().lower() or None,
+            amo_domain=g("AMO_DOMAIN", default="amocrm.ru") or "amocrm.ru",
+            amo_token=g("AMO_TOKEN"),
+            crm_db_path=g("CRM_DB_PATH", default="crm/lisan_crm.sqlite3") or "crm/lisan_crm.sqlite3",
+            crm_webhook_secret=g("CRM_WEBHOOK_SECRET"),
+            crm_sync_interval=max(15, _int(g("CRM_SYNC_INTERVAL")) or 60),
+            crm_timezone=g("CRM_TIMEZONE", default="Asia/Tashkent") or "Asia/Tashkent",
             anthropic_model=g("ANTHROPIC_MODEL", default="claude-opus-5-5"),
             healthcheck_url=g("HEALTHCHECK_URL"),
             tunnel=(g("TUNNEL", default="auto") or "auto").lower(),

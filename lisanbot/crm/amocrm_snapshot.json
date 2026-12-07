@@ -1,0 +1,144 @@
+{
+  "_comment": "Lisan Academy amoCRM akkaunti tuzilmasi (2026-12-07 holatiga). Kod ishga tushganda bu ma'lumotlarni amoCRM'dan qayta o'qiydi; bu fayl ma'lumotnoma va demo rejim uchun.",
+  "account": {
+    "id": 33303362,
+    "name": "Lisan Academy",
+    "subdomain": "ahmadalikromov21",
+    "country": "UZ",
+    "currency": "USD",
+    "language": "ru",
+    "timezone": "Asia/Tashkent",
+    "timezone_offset": "+05:00",
+    "is_unsorted_on": true,
+    "is_loss_reason_enabled": false
+  },
+  "users": [
+    {"id": 14308826, "name": "Lisan Academy", "is_admin": true, "is_active": true, "group_id": 0},
+    {"id": 14314882, "name": "Nozima", "is_admin": false, "is_active": true, "group_id": 745854, "role_id": 1263042},
+    {"id": 14314894, "name": "Durdona", "is_admin": false, "is_active": true, "group_id": 0, "role_id": 1263042}
+  ],
+  "groups": [{"id": 0, "name": "Отдел продаж"}, {"id": 745854, "name": "Menejer"}],
+  "roles": [{"id": 1263042, "name": "Menejer", "leads_view": "M"}],
+  "task_types": [
+    {"id": 1, "name": "Связаться", "code": "FOLLOW_UP"},
+    {"id": 2, "name": "Встреча", "code": "MEETING"},
+    {"id": 4, "name": "Мульти-услуга", "code": ""}
+  ],
+  "pipelines": [
+    {
+      "id": 11370426, "name": "Call-Center (UZB)", "sort": 1, "is_main": true, "is_archive": false,
+      "statuses": [
+        {"id": 89097566, "name": "Неразобранное", "sort": 10, "type": 1, "color": "#c1c1c1"},
+        {"id": 89285310, "name": "Instagram", "sort": 20, "type": 0, "color": "#ff8f92"},
+        {"id": 89285314, "name": "Telegram", "sort": 30, "type": 0, "color": "#eb93ff"},
+        {"id": 89097570, "name": "Yangi lead", "sort": 40, "type": 0, "color": "#99ccff"},
+        {"id": 89097574, "name": "Bog'lanib bo'madi", "sort": 50, "type": 0, "color": "#ff8f92"},
+        {"id": 89097578, "name": "Ma'lumot berildi", "sort": 60, "type": 0, "color": "#ffcc66"},
+        {"id": 89368326, "name": "Guruh linki yuborildi", "sort": 70, "type": 0, "color": "#99ccff"},
+        {"id": 89250870, "name": "ustoz kerak", "sort": 80, "type": 0, "color": "#99ccff"},
+        {"id": 89097582, "name": "Sinov darsi belgilandi", "sort": 90, "type": 0, "color": "#ffcccc"},
+        {"id": 89137554, "name": "Sinov darsi bo'ldi / O'ylayabti", "sort": 100, "type": 0, "color": "#eb93ff"},
+        {"id": 89407062, "name": "to'lov kutilyapti", "sort": 110, "type": 0, "color": "#99ccff"},
+        {"id": 142, "name": "To'lov qildi", "sort": 10000, "type": 0, "color": "#CCFF66"},
+        {"id": 143, "name": "Rad etildi / Otkaz", "sort": 11000, "type": 0, "color": "#D5D8DB"}
+      ]
+    },
+    {
+      "id": 11391478, "name": "Call-Center (RUSS)", "sort": 2, "is_main": false, "is_archive": false,
+      "statuses": [
+        {"id": 89249122, "name": "Неразобранное", "sort": 10, "type": 1, "color": "#c1c1c1"},
+        {"id": 89249126, "name": "инстаграм", "sort": 20, "type": 0, "color": "#ff8f92"},
+        {"id": 89249130, "name": "Телеграм", "sort": 30, "type": 0, "color": "#ffce5a"},
+        {"id": 89249134, "name": "Новый лид", "sort": 40, "type": 0, "color": "#98cbff"},
+        {"id": 89368274, "name": "Не удалось связаться", "sort": 50, "type": 0, "color": "#ff8f92"},
+        {"id": 89368278, "name": "Информация предоставлена", "sort": 60, "type": 0, "color": "#eb93ff"},
+        {"id": 89368282, "name": "Пробный урок назначен", "sort": 70, "type": 0, "color": "#fff000"},
+        {"id": 89368286, "name": "Нужен преподаватель", "sort": 80, "type": 0, "color": "#ff8f92"},
+        {"id": 89368290, "name": "Пробный урок состоялся / Думает", "sort": 90, "type": 0, "color": "#ffce5a"},
+        {"id": 89368294, "name": "Ссылка на группу отправлена", "sort": 100, "type": 0, "color": "#99ccff"},
+        {"id": 142, "name": "Полная оплата произведена", "sort": 10000, "type": 0, "color": "#CCFF66"},
+        {"id": 143, "name": "Отказ", "sort": 11000, "type": 0, "color": "#D5D8DB"}
+      ]
+    }
+  ],
+  "lead_fields": [
+    {"id": 1442951, "name": "To'lagan summa", "type": "text", "sort": 501},
+    {"id": 1442971, "name": "Qarzdorlik summasi:", "type": "text", "sort": 502},
+    {"id": 1442931, "name": "To'lov holati:", "type": "select", "sort": 503,
+     "enums": [{"id": 962535, "value": "To'liq to'langan"}, {"id": 962537, "value": "Qisman"}, {"id": 962539, "value": "Qarzdorlik bor"}]},
+    {"id": 1442973, "name": "To'lov usuli:", "type": "select", "sort": 504,
+     "enums": [{"id": 962565, "value": "Zell"}, {"id": 962567, "value": "Visa"}, {"id": 962569, "value": "Mastercard"}]},
+    {"id": 1443193, "name": "*Call-Center*", "type": "text", "sort": 505},
+    {"id": 1442661, "name": "Telegram username:", "type": "text", "sort": 506},
+    {"id": 1442663, "name": "Jinsi:", "type": "select", "sort": 507,
+     "enums": [{"id": 962315, "value": "Erkak"}, {"id": 962317, "value": "Ayol"}]},
+    {"id": 1442665, "name": "Yoshi:", "type": "numeric", "sort": 508},
+    {"id": 1442667, "name": "Yashash manzili:", "type": "text", "sort": 509},
+    {"id": 1442683, "name": "Kasbi:", "type": "text", "sort": 510},
+    {"id": 1442687, "name": "Istochnik:", "type": "select", "sort": 511,
+     "enums": [{"id": 962351, "value": "Instagram"}, {"id": 962353, "value": "Telegram"}, {"id": 962355, "value": "Target"}, {"id": 962357, "value": "Tanish orqali"}]},
+    {"id": 1442695, "name": "Qiziqgan kursi:", "type": "select", "sort": 512,
+     "enums": [{"id": 962365, "value": "General English"}, {"id": 962367, "value": "Sprint Speaking"}, {"id": 962369, "value": "English for truck drivers"}, {"id": 962371, "value": "English for U.S. Citizenship"}, {"id": 962373, "value": "English for Nursing"}]},
+    {"id": 1442699, "name": "Hozrgi ingliz tili darajasi:", "type": "select", "sort": 513,
+     "enums": [{"id": 962381, "value": "Beginner"}, {"id": 962383, "value": "Elementary"}, {"id": 962385, "value": "Pre-intermediate"}, {"id": 962387, "value": "Intermediate"}, {"id": 962389, "value": "Upper-Intermediate+"}]},
+    {"id": 1443087, "name": "*Sotuv bo'limi*", "type": "text", "sort": 514},
+    {"id": 1442837, "name": "Sotuv menejeri", "type": "select", "sort": 515,
+     "enums": [{"id": 962463, "value": "Nozima"}, {"id": 962465, "value": "Durdona"}]},
+    {"id": 1442841, "name": "Sinov darsi kuni:", "type": "date_time", "sort": 516},
+    {"id": 1442845, "name": "Sinov darsi holati:", "type": "select", "sort": 517,
+     "enums": [{"id": 962467, "value": "Belgilandi"}, {"id": 962469, "value": "O'tdi"}, {"id": 962471, "value": "Qatnashmadi"}]},
+    {"id": 1442857, "name": "Biriktirilgan o'qituvchi:", "type": "select", "sort": 518,
+     "enums": [
+       {"id": 962489, "value": "Zayliddinova Kamola"}, {"id": 962491, "value": "Azimova Nilufar"},
+       {"id": 962493, "value": "Sobirova Sabrina"}, {"id": 962495, "value": "Bahodirova Shodiyona"},
+       {"id": 968379, "value": "Pazlitdinova Marvarida"}, {"id": 968381, "value": "Inobataliyeva Zulfiniso"},
+       {"id": 968383, "value": "Salixova Kamila"}, {"id": 968385, "value": "Shodiya Ubaydullayeva"},
+       {"id": 968387, "value": "To'xtasinova Shahnoza"}, {"id": 968389, "value": "Razzakbergenova Feruza"},
+       {"id": 968391, "value": "Nasriddinova Azizabonu"}, {"id": 968393, "value": "Bekmurodova Lobar"},
+       {"id": 968395, "value": "Bekmurodova Zarifa"}, {"id": 968397, "value": "Axmedova Rushana"},
+       {"id": 968399, "value": "Abdusalimova Nilufar"}, {"id": 968401, "value": "Xusniddin Sobirjonov"},
+       {"id": 968403, "value": "Muxiddinov Ibroxim"}, {"id": 968405, "value": "Shokirova Jasmina"},
+       {"id": 968407, "value": "Zubaida Ghazanfar"}, {"id": 998947, "value": "Jo'rayeva Dildora"}
+     ]},
+    {"id": 1442859, "name": "Dars boshlanadigan sana:", "type": "date_time", "sort": 519},
+    {"id": 1442861, "name": "Hafta kunlari:", "type": "select", "sort": 520,
+     "enums": [{"id": 962497, "value": "Toq kunlar"}, {"id": 962499, "value": "Juft kunlar"}, {"id": 962501, "value": "Dam olish kunlari"}, {"id": 962503, "value": "Har kuni"}]},
+    {"id": 1442867, "name": "Dars vaqti (Tashkent Time)", "type": "date_time", "sort": 521},
+    {"id": 1442869, "name": "Dars tugaydigan sana:", "type": "date", "sort": 522},
+    {"id": 1442881, "name": "O'quvchi statusi:", "type": "select", "sort": 523,
+     "enums": [{"id": 962509, "value": "Aktiv"}, {"id": 962511, "value": "Akademik ta'til"}, {"id": 962513, "value": "Bitiruvchi"}, {"id": 962515, "value": "Drop-out"}]},
+    {"id": 1443023, "name": "Umumiy darslar soni:", "type": "numeric", "sort": 524},
+    {"id": 1568095, "name": "Guruh linki", "type": "url", "sort": 525,
+     "required_statuses": [{"pipeline_id": 11391478, "status_id": 89368294}, {"pipeline_id": 11370426, "status_id": 89368326}]},
+    {"id": 1442855, "name": "Otkaz sababi:", "type": "select", "sort": 526,
+     "required_statuses": [{"pipeline_id": 11370426, "status_id": 143}],
+     "enums": [
+       {"id": 962477, "value": "Narxi qimmatlik qildi"}, {"id": 962479, "value": "Onlayn format ma'qul kelmadi"},
+       {"id": 962481, "value": "Hozir moliyaviy imkoniyati yo'q"}, {"id": 962483, "value": "Keyinroq o'qimoqchi"},
+       {"id": 962485, "value": "Aloqaga chiqmay qo'ydi"}, {"id": 962487, "value": "Ko'tarmadi"},
+       {"id": 999181, "value": "Adashib tushdi"}
+     ]}
+  ],
+  "lead_tracking_fields_note": "Bundan tashqari 25 ta tizim (tracking_data) maydoni bor: utm_*, roistat, referrer, openstat_*, gclid, fbclid, Meta Ads ID ... — faqat o'qiladi.",
+  "contact_fields": [
+    {"id": 1423265, "name": "Должность", "type": "text", "code": "POSITION"},
+    {"id": 1423267, "name": "Телефон", "type": "multitext", "code": "PHONE"},
+    {"id": 1423269, "name": "Email", "type": "multitext", "code": "EMAIL"},
+    {"id": 1532229, "name": "Telegram username:", "type": "url"}
+  ],
+  "loss_reasons_builtin": ["Слишком дорого", "Пропала потребность", "Не устроили условия", "Выбрали других"],
+  "existing_webhooks": [
+    {"target": "qp1-nova.ru (telefon/email standartlashtirish)", "events": ["add_company", "add_contact", "update_company", "update_contact"]},
+    {"target": "s4-nova.ru (kontakt dublikatlari)", "events": ["add_contact", "update_contact"]},
+    {"target": "qp1-nova.ru (lid dublikatlari)", "events": ["add_lead", "update_lead"]},
+    {"target": "apps.exode.online amocrm-enroll (Exode LMS'ga yozish)", "events": ["status_lead"]}
+  ],
+  "field_groups": ["Основное", "Файлы", "Статистика", "Whatcrm | TG"],
+  "stats_2026_12_07": {
+    "leads_total": 333, "leads_uzb": 333, "leads_rus": 0,
+    "won": 47, "lost": 10, "contacts": 910, "tasks_total": 19, "tasks_open": 9,
+    "unsorted_chats_total": 902, "unsorted_accepted": 303,
+    "lead_created_range": ["2026-10-06", "2026-10-27"],
+    "note_types": {"common": 16, "call_in": 16, "call_out": 35}
+  }
+}

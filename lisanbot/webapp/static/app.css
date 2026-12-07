@@ -670,3 +670,123 @@ details.more[open] summary::before{content:"▾"}
 .tiny.opt{display:flex;align-items:center;gap:6px}
 .tiny.opt i{width:13px;flex:none}
 .tiny.opt.right{color:var(--ok)}
+
+/* ======================================================================
+   CRM: amoCRM voronkasi (kanban), lid kartasi, vazifalar
+   Bosqich rangi (--stage) — amoCRM'dagi rang: faqat ustun tepasidagi ingichka chiziq va nuqtada
+   ====================================================================== */
+.lnk{border:0;background:none;padding:0;color:var(--brand);font:inherit;font-size:inherit;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.lnk:hover{text-decoration:underline}
+.c-bad{color:var(--bad)}
+.c-warn{color:var(--warn)}
+.crm-off .muted{max-width:72ch}
+.crm-steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:.9rem;color:var(--ink-2)}
+.crm-steps code,.crm-off code,.card code{font-size:.84em;background:var(--surface-2);border:1px solid var(--line);border-radius:5px;padding:0 5px}
+.crm-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.crm-bar .input{width:auto;min-width:150px}
+.crm-bar .input.q{flex:1 1 260px;max-width:420px}
+.crm-bar .grow{flex:1}
+.crm-sum{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;font-size:.84rem;color:var(--ink-2)}
+.crm-sum .grow{flex:1}
+.crm-sum svg{vertical-align:-2px}
+.sdot{display:inline-block;width:8px;height:8px;border-radius:99px;background:var(--stage,var(--line-2));flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.sdot.lg{width:12px;height:12px}
+.board{display:flex;gap:10px;overflow-x:auto;align-items:flex-start;padding:2px 2px 12px;scrollbar-width:thin;margin:0 -2px}
+.bcol{flex:0 0 268px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-lg);display:flex;flex-direction:column;
+  max-height:calc(100vh - 220px);min-width:0;transition:background .12s}
+.bcol-h{padding:9px 12px 7px;border-top:3px solid var(--stage);border-radius:var(--r-lg) var(--r-lg) 0 0;display:flex;flex-direction:column;gap:1px}
+.bcol-h .nm{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:.84rem;line-height:1.3}
+.bcol-h .nm span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bcol-h .n{font-weight:500;color:var(--ink-3);font-size:.78rem}
+.bcol-h .meta{font-size:.76rem;color:var(--ink-3);font-variant-numeric:tabular-nums;min-height:1.2em}
+.bcol-b{padding:2px 8px 8px;display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:48px;scrollbar-width:thin}
+.bcol.closed{background:color-mix(in srgb,var(--surface-2) 60%,var(--bg))}
+.bcol.over{background:var(--brand-soft);border-color:color-mix(in srgb,var(--brand) 45%,var(--line))}
+.bempty{font-size:.78rem;color:var(--ink-3);padding:8px 4px;text-align:center}
+.bcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:9px 10px 8px;display:flex;flex-direction:column;gap:4px;
+  cursor:pointer;font-size:.84rem;box-shadow:var(--shadow);outline:none;transition:border-color .12s,box-shadow .12s}
+.bcard:hover{border-color:var(--line-2)}
+.bcard:focus-visible{border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 16%,transparent)}
+.bcard[draggable="true"]{cursor:grab}
+.bcard.drag{opacity:.35}
+.bcard .t{display:flex;justify-content:space-between;gap:8px;font-weight:500;line-height:1.3}
+.bcard .t .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.bcard .p{font-variant-numeric:tabular-nums;color:var(--ink-2);white-space:nowrap;font-weight:500}
+.bcard .s{font-size:.76rem;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bcard .tags{display:flex;flex-wrap:wrap;gap:4px}
+.bcard .tags span{font-size:.7rem;padding:0 6px;border-radius:5px;background:var(--surface-2);color:var(--ink-2);line-height:1.6;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bcard .f{display:flex;align-items:center;gap:8px;font-size:.73rem;color:var(--ink-3);margin-top:1px}
+.bcard .f .grow{flex:1}
+.bcard .due{display:inline-flex;align-items:center;gap:4px}
+.bcard .due.late{color:var(--bad);font-weight:500}
+.bcard .due.today{color:var(--warn);font-weight:500}
+.bcard .due.none{color:var(--warn)}
+.bcard .sync{color:var(--warn);display:inline-flex}
+.bcard.pend{border-style:dashed}
+.cards > .bcard{font-size:.9rem;padding:12px 14px}
+
+/* lid kartasi (keng oyna) */
+@media (min-width:960px){.sheet.xwide{width:min(1120px,calc(100vw - 48px));padding:18px 22px}}
+.lc-head{display:flex;flex-direction:column;gap:6px}
+.lc-top{display:flex;align-items:center;gap:8px}
+.lc-name{font-size:1.1rem;font-weight:600;letter-spacing:-.015em;border-color:transparent;background:transparent;padding-left:6px;min-height:40px}
+.lc-name:hover{border-color:var(--line-2);background:var(--surface)}
+.stages{display:flex;gap:3px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.stages::-webkit-scrollbar{display:none}
+.stages button{flex:1 0 auto;border:0;background:var(--surface-2);color:var(--ink-3);font-size:.74rem;font-weight:500;padding:6px 10px;border-radius:5px;
+  white-space:nowrap;position:relative;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.stages button:not(:disabled):hover{color:var(--ink);background:var(--surface-3)}
+.stages button.done{color:var(--ink-2);background:color-mix(in srgb,var(--stage) 30%,var(--surface-2))}
+.stages button.cur{color:var(--ink);background:color-mix(in srgb,var(--stage) 70%,var(--surface));box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);font-weight:600}
+.stages button:disabled{cursor:default}
+.stage-end{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.stage-end .input.sm{width:auto;max-width:220px}
+.input.sm{min-height:34px;padding:6px 10px;font-size:.86rem}
+.lc-grid{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+@media (min-width:960px){.lc-grid{grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr)}}
+.lc-main{display:flex;flex-direction:column;gap:10px;min-width:0}
+.lc-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+.lc-fields.one{grid-template-columns:1fr}
+.lc-fields .field.wide{grid-column:1/-1}
+.lc-fields .field label{font-size:.76rem;color:var(--ink-3)}
+@media (max-width:520px){.lc-fields{grid-template-columns:1fr}}
+@media (max-width:959px){.lc-side{order:-1}}  /* telefonda: kontakt, vazifa, izoh — tepada */
+.lc-sec{border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);padding:0 12px}
+.lc-sec > summary{cursor:pointer;list-style:none;padding:10px 0;font-weight:600;font-size:.88rem;display:flex;align-items:center;gap:8px}
+.lc-sec > summary::-webkit-details-marker{display:none}
+.lc-sec > summary::before{content:"";width:6px;height:6px;border-right:1.6px solid var(--ink-3);border-bottom:1.6px solid var(--ink-3);transform:rotate(-45deg);transition:transform .12s;margin:0 2px}
+.lc-sec[open] > summary::before{transform:rotate(45deg)}
+.lc-sec[open] > .lc-fields{padding-bottom:12px}
+.req{color:var(--bad);font-style:normal}
+.ro{font-size:.88rem;color:var(--ink-2);padding:6px 0;word-break:break-word}
+.ms{display:flex;flex-wrap:wrap;gap:6px}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:.86rem;border:1px solid var(--line-2);border-radius:var(--r-sm);padding:5px 9px;background:var(--surface);cursor:pointer}
+.field > .chk{align-self:flex-start;margin-top:18px}
+.chk input{accent-color:var(--brand);margin:0}
+.url-in{display:flex;gap:6px;align-items:center}
+.lc-save{position:sticky;bottom:-20px;background:var(--surface);padding:10px 0 4px;display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);z-index:2}
+.lc-side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.lc-box{border:1px solid var(--line);border-radius:var(--r-md);padding:12px;background:var(--surface);display:flex;flex-direction:column;gap:8px}
+.lc-bh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lc-bh b{font-size:.9rem}
+.lc-ct{display:flex;flex-direction:column;gap:2px;font-size:.88rem}
+.lc-ct .row{gap:4px}
+.lc-ct a{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.lc-task{display:flex;gap:10px;align-items:flex-start;font-size:.86rem;padding:6px 0;border-bottom:1px solid var(--line)}
+.lc-task:last-of-type{border-bottom:0}
+.lc-task.done{color:var(--ink-3)}
+.lc-task .grow{flex:1;min-width:0}
+.lc-add{display:flex;flex-direction:column;gap:6px;padding-top:4px}
+.lc-add .row{gap:6px}
+.lc-add .chips .chip{padding:3px 8px;font-size:.76rem}
+.lc-done > summary{cursor:pointer;padding:4px 0}
+.lc-notes{display:flex;flex-direction:column;gap:10px;max-height:420px;overflow-y:auto}
+.lc-note{display:flex;gap:10px;font-size:.86rem}
+.lc-note .ic{color:var(--ink-3);padding-top:2px}
+.lc-note .nt{white-space:pre-wrap;word-break:break-word}
+.lc-note.pend{opacity:.7}
+.tcheck{width:20px;height:20px;flex:none;border-radius:99px;border:1.6px solid var(--line-2);background:var(--surface);display:grid;place-items:center;padding:0;margin-top:1px;cursor:pointer;color:#fff}
+.tcheck:hover:not(:disabled){border-color:var(--ok);background:var(--ok-soft)}
+.tcheck.on{background:var(--ok);border-color:var(--ok);cursor:default}
+.task-row.done .t{color:var(--ink-3);text-decoration:line-through}
+.task-row .btn{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-flex}

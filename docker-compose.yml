@@ -27,6 +27,7 @@ services:
       BACKUP_DIR: /app/backups
       MATERIALS_DIR: /app/materials
       RECORDINGS_DIR: /app/recordings
+      CRM_DB_PATH: /app/crm/lisan_crm.sqlite3
       TURN_SECRET: ${TURN_SECRET:-}  # pastdagi turn xizmati bilan bir xil sir (video darslar)
     depends_on:
       db:
@@ -35,6 +36,7 @@ services:
       - ./backups:/app/backups
       - ./materials:/app/materials
       - ./recordings:/app/recordings
+      - ./crm:/app/crm  # amoCRM nusxasi (CRM bo'limi)
       # Storage Box (deploy/storagebox.sh ulaydi): ARCHIVE_PATH ichidagi box/ papkasiga keyinroq ulangan disk ham
       # konteynerga ko'rinadi (rslave). Sozlanmagan bo'lsa — bo'sh ./archive, ishlatilmaydi.
       - type: bind

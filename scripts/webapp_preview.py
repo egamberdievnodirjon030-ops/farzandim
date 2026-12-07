@@ -300,11 +300,23 @@ def links(base: str) -> dict[str, str]:
     return out
 
 
+async def demo_crm(ctx: Ctx, folder: Path) -> None:
+    """CRM bo'limi: soxta amoCRM (haqiqiy sxema — Lisan voronkalari va maydonlari, lidlar to'qima)."""
+    from lisanbot.crm.demo import FakeAmoClient
+    from lisanbot.services import crm
+
+    c = crm.setup(ctx, FakeAmoClient(seed=11, n_leads=140), demo=True, db_path=str(folder / "crm.sqlite3"))
+    async with ctx.sessionmaker() as s:
+        await crm.cycle(s, ctx, c, utcnow())
+        await s.commit()
+
+
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8090)
     ap.add_argument("--db", default=None)
     ap.add_argument("--links-json", default=None, help="havolalarni faylga yozish")
+    ap.add_argument("--no-crm", action="store_true", help="amoCRM ulanmagan holatni ko'rish")
     ap.add_argument("--local-panel", action="store_true",
                     help="bot kompyuterda tunnel bilan ishlayotgandek: panelda «Shu kompyuterda ochish» tugmasi")
     args = ap.parse_args()
@@ -319,6 +331,8 @@ async def main() -> None:
     await demo_data(ctx)
     await demo_marketing(ctx)
     await demo_adbot(ctx)
+    if not args.no_crm:
+        await demo_crm(ctx, Path(db).parent)
     runner = web.AppRunner(build_app(ctx))
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", args.port).start()

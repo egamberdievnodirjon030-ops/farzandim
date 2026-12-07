@@ -215,8 +215,21 @@ class Scheduler:
                 except asyncio.TimeoutError:
                     pass
 
+        async def crm_loop():
+            # amoCRM: ikki tomonlama sinxron + platforma lidlarini amoCRM'ga yozish (bitta voronka).
+            # Tarmoq so'rovlari sekin bo'lishi mumkin — alohida, eslatmalarni to'smaydi
+            from .services import crm
+
+            while not self._stop.is_set():
+                if crm.get(self.ctx) is not None:
+                    await self._run("crm", crm.job, utcnow())
+                try:
+                    await asyncio.wait_for(self._stop.wait(), timeout=max(15, self.ctx.config.crm_sync_interval))
+                except asyncio.TimeoutError:
+                    pass
+
         tasks = [asyncio.create_task(outbox_loop()), asyncio.create_task(storage_loop()),
-                 asyncio.create_task(feeds_loop())]
+                 asyncio.create_task(feeds_loop()), asyncio.create_task(crm_loop())]
         try:
             while not self._stop.is_set():
                 await self.tick()

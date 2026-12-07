@@ -10,3 +10,4 @@ recordings/
 archive/
 .pytest_cache/
 tools/
+/crm/
