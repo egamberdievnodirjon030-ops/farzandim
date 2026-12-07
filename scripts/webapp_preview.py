@@ -600,6 +600,58 @@ async def demo_lms(ctx: Ctx) -> None:
         await s.commit()
 
 
+async def demo_history(ctx: Ctx) -> None:
+    """«Bosh sahifa» grafiklari uchun 3 oylik tarix: o'sib borayotgan tushum, kunlik darslar, bugungi jadval."""
+    import random
+
+    from lisanbot.models import Payment, User
+
+    rnd = random.Random(7)
+    now = utcnow()
+    async with ctx.sessionmaker() as s:
+        teachers = list(await s.scalars(select(User).where(User.role == Role.TEACHER).order_by(User.id)))
+        sales = await s.scalar(select(User).where(User.role == Role.SALES))
+        course = await s.scalar(select(Course).where(Course.code == "truck"))
+        names = ["Aziz Karimov", "Nilufar Usmonova", "Jahongir Rasulov", "Malika Tursunova", "Rustam Ismoilov", "Zarina Qosimova",
+                 "Behruz Sobirov", "Lola Hamidova", "Farrux Nazarov", "Sevara Aliyeva", "Ulug'bek Jo'rayev", "Mohira Raxmonova",
+                 "Doniyor Xolmatov", "Shaxnoza Ergasheva", "Islom Mirzayev", "Kamila Yo'ldosheva"]
+        rows = []
+        for i, name in enumerate(names):
+            u, _ = await people.create_person(s, Role.STUDENT, name, sales, state="NY", tz="America/New_York",
+                                              course_id=course.id, phone=f"+1 917 555 2{i:03d}", sales_id=sales.id)
+            u.status, u.consent_at = StudentStatus.ACTIVE, now
+            u.risk_level = "medium" if i % 7 == 3 else "low"
+            enr = await payments.create_enrollment(s, ctx, u, course, 3, teachers[i % len(teachers)], sales)
+            enr.status = "active"
+            enr.next_due_at = now + timedelta(days=rnd.randint(3, 26))
+            rows.append((u, enr))
+        await s.flush()
+        # to'lovlar: har kim taxminan 4 haftada bir; yangi o'quvchilar sekin qo'shilib boradi → tushum o'sadi
+        for i, (u, enr) in enumerate(rows):
+            day = 118 - i * 6 - rnd.randint(0, 5)
+            first = True
+            while day >= 0:
+                amt = rnd.choice([24000, 36000, 36000, 48000])
+                at = now - timedelta(days=day, hours=rnd.randint(0, 9))
+                s.add(Payment(student_id=u.id, enrollment_id=enr.id, months=1, lessons=12, list_cents=amt, amount_cents=amt,
+                              method="stripe", status="confirmed", is_first=first, confirmed_at=at, created_at=at))
+                first = False
+                day -= rnd.randint(26, 31)
+        # so'nggi 15 kundagi darslar (o'tgan / qoldirilgan) va bugungi jadval
+        for d in range(15, 0, -1):
+            day0 = (now - timedelta(days=d)).replace(hour=13, minute=0, second=0, microsecond=0)
+            for j, (u, enr) in enumerate(rnd.sample(rows, rnd.randint(4, 9))):
+                st = rnd.choices(["done", "no_show_student", "no_show_teacher", "cancelled"], weights=[86, 8, 2, 4])[0]
+                s.add(Lesson(student_id=u.id, teacher_id=enr.teacher_id, enrollment_id=enr.id, starts_at=day0 + timedelta(hours=j),
+                             status=st, charged=st != "cancelled", recording="confirmed"))
+        today = now.replace(minute=0, second=0, microsecond=0)
+        for j, (u, enr) in enumerate(rows[:6]):
+            at = today + timedelta(hours=j - 3)
+            s.add(Lesson(student_id=u.id, teacher_id=enr.teacher_id, enrollment_id=enr.id, starts_at=at,
+                         status="done" if at + timedelta(hours=1) < now else "scheduled", recording="confirmed"))
+        await s.commit()
+
+
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8090)
@@ -619,6 +671,7 @@ async def main() -> None:
         ctx.extra["local_panel"] = f"http://localhost:{args.port}"
     await seed(ctx)
     await demo_data(ctx)
+    await demo_history(ctx)
     await demo_marketing(ctx)
     await demo_adbot(ctx)
     if not args.no_crm:

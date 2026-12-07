@@ -878,6 +878,29 @@ nusxaga ko'chirish uchun.
   Telegram Desktop'dan: botga `/panel` yozing → **«💻 Panelga kirish»** tugmasi.
   Sessiya 7 kun saqlanadi; chiqish — panel chap pastidagi tugma.
 
+### Bosh sahifa va yangi interfeys
+
+Xodim (rahbar, moliya, administrator, sotuvchi, dasturchi) ilovani ochganda birinchi **«Bosh sahifa»** chiqadi —
+bitta qarashda hammasi:
+
+| Blok | Nima ko'rsatadi | Kim ko'radi |
+|---|---|---|
+| Ko'rsatkichlar (yuqorida) | Tushum, faol o'quvchilar, darslar, davomat, yangi lidlar, lid → to'lov. Yonida yashil/qizil strelka — **o'tgan oyning shu kunlari** bilan solishtirish (1–7 dekabr ↔ 1–7 noyabr), ostida 12 haftalik trend | pul — faqat rahbar va moliya |
+| Diqqat talab qiladi | Muddati o'tgan vazifalar, qizil xabarlar, qarzdorlar, xavfi yuqori o'quvchilar, tekshirilmagan darslar, kutayotgan to'lovlar, amaliyot tekshiruvi, saralanmagan lidlar. Eng muhimi tepada; bosilsa — kerakli bo'lim ochiladi | hamma xodim |
+| Tushum grafigi | 12 hafta bo'yicha; ustun ustiga sichqoncha olib borilsa — hafta va summa | rahbar, moliya |
+| Darslar grafigi | So'nggi 14 kun: o'tildi / qoldirildi | rahbar, moliya, administrator |
+| Lidlar | Haftalik yangi lidlar va shu oy kelganlar qayerda: jarayonda / to'lov qildi / rad etildi | rahbar, moliya, sotuvchi (faqat o'z lidlari) |
+| Bugungi darslar, vazifalarim, o'quvchilar tarkibi, Ta'lim | Kunlik ish ro'yxati | roliga qarab |
+
+Boshqa qulayliklar (kompyuter paneli):
+
+- **Tezkor qidiruv — `Ctrl + K`** (Mac'da `⌘ K`) yoki `/`: bo'lim nomi yoki o'quvchi ismini yozing → `Enter`.
+  O'quvchi kartasi shu yerning o'zida ochiladi.
+- **Chap menyu guruhlari yig'iladi** (Ta'lim, Jamoa, CRM, Moliya, Tizim — sarlavhasini bosing); yuqoridagi tugma
+  menyuni **ixcham ikonlar qatoriga** aylantiradi. Tanlov shu kompyuterda eslab qolinadi.
+- **Qorong'i / yorug' mavzu** — chap pastdagi oy/quyosh tugmasi (Telegram ichida Telegram mavzusi ishlaydi).
+- **Moliya** sahifasida kunlik tushum grafigi (karta / Zelle / so'm) va o'tgan oy bilan solishtirish.
+
 ## 7. Kundalik ishlar
 
 | Nima | Buyruq (serverda, `/opt/lisan` ichida) |

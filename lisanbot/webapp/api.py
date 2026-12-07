@@ -516,6 +516,12 @@ async def teacher_message(session, ctx, user, request, body):
 
 
 # ================================================================ administrator
+async def dashboard_view(session, ctx, user, request, body):
+    from ..services import dashboard
+
+    return await dashboard.build(session, ctx, user)
+
+
 async def admin_overview(session, ctx, user, request, body):
     now = utcnow()
     tasks = await open_tasks_for(session, user, 200)
@@ -1177,7 +1183,32 @@ async def ticket_answer(session, ctx, user, request, body):
 
 # ================================================================ moliya
 async def finance_view(session, ctx, user, request, body):
-    return await reports.finance_numbers(session, ctx, request.query.get("period") or month_key(utcnow(), ctx.tz))
+    from ..domain.timeutil import local
+
+    period = request.query.get("period") or month_key(utcnow(), ctx.tz)
+    out = await reports.finance_numbers(session, ctx, period)
+    # kunlik tushum (to'lov usuli bo'yicha) va o'tgan oy bilan solishtirish — moliya sahifasidagi grafik uchun
+    start, end = reports.period_bounds(period, ctx.tz)
+    pstart, _ = reports.period_bounds(reports.prev_period(period), ctx.tz)
+    pays = [p for p in await session.scalars(select(Payment).where(
+        Payment.status == "confirmed", Payment.confirmed_at >= pstart, Payment.confirmed_at < end)) if reports.counted(p)]
+    days: dict[str, dict[str, int]] = {}
+    d = local(start, ctx.tz).date()
+    while d < local(end, ctx.tz).date():
+        days[d.isoformat()] = {}
+        d += timedelta(days=1)
+    for p in pays:
+        if p.confirmed_at >= start:
+            v = days.setdefault(local(p.confirmed_at, ctx.tz).date().isoformat(), {})
+            v[p.method] = v.get(p.method, 0) + p.amount_cents
+    out["daily"] = [{"day": k, "v": v} for k, v in sorted(days.items())]
+    # joriy oy hali tugamagan: o'tgan oyning shu kunigacha bo'lgan qismi bilan solishtiriladi (1–7 dek ↔ 1–7 noy)
+    today = local(utcnow(), ctx.tz).date()
+    mtd = period == month_key(utcnow(), ctx.tz)
+    out["prev_gross"] = sum(p.amount_cents for p in pays if p.confirmed_at < start
+                            and (not mtd or local(p.confirmed_at, ctx.tz).day <= today.day))
+    out["prev_label"] = "O'tgan oyning shu kunlarigacha" if mtd else "O'tgan oy"
+    return out
 
 
 async def payroll_view(session, ctx, user, request, body):
@@ -1463,6 +1494,7 @@ def setup(app: web.Application, ctx: Ctx) -> None:
 
     adm = (Role.ADMIN, Role.OWNER, Role.FINANCE, Role.DEVELOPER)
     add("GET", "admin/overview", admin_overview, adm)
+    add("GET", "dashboard", dashboard_view, OFFICE)  # «Bosh sahifa»: KPI, trendlar, diqqat talab qiladi, bugun
     add("GET", "admin/verify", admin_verify_list, (Role.ADMIN, Role.OWNER))
     add("POST", "admin/verify", admin_verify, (Role.ADMIN, Role.OWNER))
     add("GET", "students", students_list, OFFICE)

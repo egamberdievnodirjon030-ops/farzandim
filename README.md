@@ -34,13 +34,16 @@ v1.1 hujjatdagi qarorlar asosida qurilgan. Hujjatdagi kamchiliklar va ularning y
 
 ## Telegram Mini App (bot ichidagi ilova)
 
-Bot ichida to'liq ilova: chat pastidagi «Ilova» tugmasi yoki `/app`. Har kim o'z roliga mos ekranni ko'radi:
+Bot ichida to'liq ilova: chat pastidagi «Ilova» tugmasi yoki `/app`. Har kim o'z roliga mos ekranni ko'radi.
+Xodimlar **«Bosh sahifa»** dan boshlaydi: asosiy ko'rsatkichlar (o'tgan oyning shu kunlari bilan solishtirish va
+12 haftalik trend), «Diqqat talab qiladi» ro'yxati, tushum / darslar / lidlar grafiklari, bugungi darslar va vazifalar.
+Pul ko'rsatkichlari — faqat rahbar va moliyaga, sotuvchi — faqat o'z lidlarini ko'radi.
 
 | Rol | Ekranlar |
 |---|---|
 | O'quvchi | Keyingi dars (sanoq, «Darsga kirish»), qolgan darslar, keyingi to'lov, Before/After progress · Jadval · Ta'lim (kurslar, mashqlar, materiallar) · To'lov (paket tanlash, chegirma sanog'i, Stripe/Zelle/so'm) · Profil (til, qoidalar) · ko'chirish, freeze, yordam, o'qituvchiga yozish, darsni baholash |
 | O'qituvchi | Bugungi darslar (Boshlandi / Tugadi / Kelmadi, jonli taymer) · O'quvchilar · Amaliyot tekshiruvi (kurs topshiriqlari) · Kassa (coin, oylik maqsad) · Vazifalar |
-| Administrator | Nazorat paneli · Vazifalar (SLA taymeri, jadval tuzish, yangi vaqt belgilash) · Yozuvsiz darslarni tekshirish · O'quvchilar (xavf, qarz, qidiruv) |
+| Administrator | Bosh sahifa (bugungi darslar, davomat, tekshiruv) · Vazifalar (SLA taymeri, jadval tuzish, yangi vaqt belgilash) · Yozuvsiz darslarni tekshirish · O'quvchilar (xavf, qarz, qidiruv) |
 | Sotuv | Lidlar (yangi lid, sinov belgilash, to'lovga o'tkazish, havola ulashish, chegirma sanog'i) · To'lovlarni tasdiqlash · Kassa |
 | Umida / Axmadali | Moliya (tushum, cho'ntaklar, retention, xavf) · Oyliklar (hisoblash, tasdiqlash, to'landi) · To'lovlar va Axmadali tekshiruvi |
 | Targetolog | Marketing statistikasi (lidlar dinamikasi, manba/kampaniya kesimi, voronka, menejerlar) · Reklama xarajati (CPL, CAC, ROAS) · Lid manbalari (reklama → bot havolalari, botdagi anketa, Google Sheets jadvallari). O'quvchi kontaktlari va moliyasiz |
@@ -65,7 +68,8 @@ Stack: `docker-compose.yml` (PostgreSQL 16, bot, Caddy). Yangilash — `deploy/u
 
 ## Kompyuter paneli
 
-`https://<domen>/panel/` — xuddi shu ilova, keng ekran uchun: chap menyu, jadvallar (o'quvchilar, to'lovlar, oyliklar),
+`https://<domen>/panel/` — xuddi shu ilova, keng ekran uchun: chap menyu (guruhlari yig'iladi, ixcham ikonlar rejimi),
+tezkor qidiruv `Ctrl + K` (bo'lim yoki o'quvchi), qorong'i/yorug' mavzu, jadvallar (o'quvchilar, to'lovlar, oyliklar),
 lidlar ustunlarda (Lid → Sinov → Sinov o'tdi), formalar oyna ko'rinishida. Kirish parolsiz:
 QR kodni telefonda skanerlab botda «✅ Kirish» bosiladi, yoki botda `/panel` — bir martalik havola.
 Sessiya 7 kun, cookie HttpOnly; chiqishda serverda bekor qilinadi; Telegram akkaunt almashsa (`/reinvite`) eski sessiya ishlamaydi.
@@ -140,7 +144,8 @@ lisanbot/
   domain/      sof biznes qoidalari (narx, chegirma, no-show, freeze, xavf, KPI, vaqt zonalari)
   services/    bazaga yozadigan logika (darslar, to'lovlar, coinlar, vazifalar, hisobotlar, integratsiyalar;
                crm.py — voronka, crm_inbox.py — CRM lid manbalari;
-               lms.py, lms_grading.py, lms_stats.py — Ta'lim: kurslar, amaliyot, tekshiruv, statistika)
+               lms.py, lms_grading.py, lms_stats.py — Ta'lim: kurslar, amaliyot, tekshiruv, statistika;
+               dashboard.py — «Bosh sahifa»: rollar bo'yicha ko'rsatkichlar, trendlar, diqqat talab qiladigan ishlar)
   bot/         Telegram handlerlar (rollar bo'yicha), klaviaturalar, middleware
   scheduler.py fon ishlari (eslatmalar, nazorat, kunlik reja/hisobot, backup)
   web.py       Stripe/Zoom/Quo/Meta/sayt formasi webhooklari, /health
