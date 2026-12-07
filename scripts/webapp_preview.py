@@ -449,12 +449,164 @@ async def demo_crm(ctx: Ctx) -> None:
         await s.commit()
 
 
+async def demo_lms(ctx: Ctx) -> None:
+    """Ta'lim (kurslar): modul → dars → bloklar va amaliyot, guruh, kutubxona, tekshiruvdagi ishlar."""
+    from lisanbot.models import LmsAttempt, Material, User
+    from lisanbot.services import lms as L
+
+    now = utcnow()
+    async with ctx.sessionmaker() as s:
+        owner = await s.scalar(select(User).where(User.role == Role.OWNER))
+        teacher = await s.scalar(select(User).where(User.tg_id == TG["teacher"]))
+        ali = await s.scalar(select(User).where(User.tg_id == TG["student"]))
+        studs = list(await s.scalars(select(User).where(User.role == Role.STUDENT, User.id != ali.id).limit(6)))
+
+        lib = []
+        for title, folder, url in (
+            ("Present Simple — jadval", "Grammatika", "https://example.com/present-simple.pdf"),
+            ("100 ta kundalik fe'l", "Lug'at", "https://example.com/verbs.pdf"),
+            ("Speaking savollari (A1)", "Speaking", "https://example.com/speaking-a1.pdf"),
+        ):
+            m = Material(author_id=owner.id, title=title, kind="link", url=url, library=True, folder=folder, public=True)
+            s.add(m)
+            lib.append(m)
+        s.add(Material(author_id=owner.id, title="Dars rejasi shabloni", kind="text", library=True, folder="O'qituvchilar",
+                       text="1. Salomlashish\n2. Yangi mavzu\n3. Amaliyot\n4. Uyga vazifa"))
+        await s.flush()
+
+        c = await L.create_course(s, owner, "Ingliz tili — Boshlang'ich (A1)", {
+            "short": "Noldan boshlovchilar uchun: grammatika, lug'at va speaking",
+            "description": "<p>Har bir darsda video, matn va amaliyot. Darslar ketma-ket ochiladi.</p>",
+            "level": "A1", "status": "published", "gamification": True, "stars_per_lesson": 10, "stars_per_point": 2,
+            "certificate_enabled": True, "certificate_min_score": 60, "chat_url": "https://t.me/lisan_a1_group"})
+        mod1 = (await L.tree(s, c.id))[0]["module"]
+        await L.update_module(s, owner, mod1, {"title": "1-modul. Tanishuv", "status": "published"})
+        mod2 = await L.create_module(s, owner, c, "2-modul. Kundalik hayot")
+        await L.update_module(s, owner, mod2, {"status": "published"})
+
+        l1 = await L.create_lesson(s, owner, mod1, "1.1 Salomlashish va tanishuv")
+        await L.update_lesson(s, owner, l1, {"status": "published", "pinned": [lib[2].id]})
+        for btype, data in (
+            ("text", {"title": "Bugungi dars", "html": "<p>Bugun o'zingizni tanishtirishni o'rganamiz:</p>"
+                      "<ul><li><b>Hello!</b> — Salom!</li><li><b>My name is ...</b> — Mening ismim ...</li>"
+                      "<li><b>I am from ...</b> — Men ...danman</li></ul>"}),
+            ("video", {"title": "Video dars", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                       "description": "Videoni oxirigacha ko'ring, keyin savolga javob bering."}),
+            ("message", {"author": "Malika Karimova", "tone": "tip",
+                         "html": "<p>Har bir iborani ovoz chiqarib 3 marta takrorlang — talaffuz tez o'rnashadi.</p>"}),
+            ("quiz", {"task": {"type": "single", "title": "«Men O'zbekistondanman» inglizchada qanday?",
+                               "data": {"options": ["I am from Uzbekistan", "I from Uzbekistan", "Me is Uzbekistan"],
+                                        "correct": "o1"}, "explanation": "I bilan doim am ishlatiladi."}}),
+            ("files", {"title": "Qo'shimcha materiallar", "material_ids": [lib[0].id, lib[1].id]}),
+            ("divider", {"title": "Mustahkamlash"}),
+            ("checklist", {"title": "Darsdan keyin", "items": ["Videoni ko'rdim", "Iboralarni 3 marta takrorladim",
+                                                               "Tezkor savolga javob berdim"]}),
+            ("poll", {"question": "Dars qanchalik tushunarli bo'ldi?", "options": ["Juda oson", "Normal", "Qiyin"]}),
+            ("button", {"text": "Guruh chatiga o'tish", "url": "https://t.me/lisan_a1_group", "style": "telegram",
+                        "note": "Savollaringizni guruhda bering"}),
+        ):
+            await L.create_block(s, owner, l1, btype, data=data)
+
+        l2 = await L.create_lesson(s, owner, mod1, "1.2 To be: am / is / are")
+        await L.update_lesson(s, owner, l2, {"status": "published", "p_enabled": True, "p_mode": "test", "p_pass": 70,
+                                             "p_attempts": 3, "p_description": "Avtomatik tekshiriladi, 70% dan o'tasiz."})
+        await L.create_block(s, owner, l2, "text", data={"title": "Qoida", "html": "<p><b>I</b> am, <b>you/we/they</b> are, "
+                                                         "<b>he/she/it</b> is.</p>"})
+        await L.create_block(s, owner, l2, "audio", data={"title": "Talaffuz", "url": "https://example.com/to-be.mp3"})
+        await L.create_block(s, owner, l2, "code", data={"language": "", "code": "I am\nYou are\nHe is\nShe is\nIt is"})
+        await L.import_tasks(s, owner, l2, (
+            "? Men ... o'qituvchiman.\n+ am\n- is\n- are\n* I bilan doim am ishlatiladi.\n\n"
+            "? She ... a student. «is» to'g'ri.\n= to'g'ri\n\n"
+            "? Bo'sh joylarni to'ldiring\n~ I [am] from Uzbekistan. You [are|'re] from Brazil.\n\n"
+            "? So'zlarni tartiblang\n> She is my sister\n\n"
+            "? Juftliklarni toping\nI = am\nYou = are\nHe = is"))
+        await L.create_task(s, owner, l2, "multiple", title="Qaysilari to'g'ri?",
+                            data={"options": ["We are friends", "He are tall", "They are here"], "correct": ["o1", "o3"]})
+
+        l3 = await L.create_lesson(s, owner, mod1, "1.3 O'zim haqimda (yozma va og'zaki)")
+        await L.update_lesson(s, owner, l3, {"status": "published", "p_enabled": True, "p_mode": "learning",
+                                             "p_description": "O'qituvchi tekshiradi va izoh qoldiradi."})
+        await L.create_block(s, owner, l3, "text", data={"title": "Namuna", "html": "<p>Hello! My name is Aziz. "
+                                                         "I am 20. I am from Tashkent.</p>"})
+        await L.create_task(s, owner, l3, "essay", title="O'zingiz haqingizda 5 ta gap yozing", data={"min_words": 15})
+        await L.create_task(s, owner, l3, "speaking", title="O'zingizni ovozli tanishtiring",
+                            data={"max_seconds": 60, "sample_text": "Hello! My name is ... I am from ..."})
+        await L.create_task(s, owner, l3, "short", title="«Salom» inglizchada", data={"accepted": ["Hello", "Hi"]})
+
+        l4 = await L.create_lesson(s, owner, mod2, "2.1 Kun tartibi")
+        await L.update_lesson(s, owner, l4, {"status": "published", "p_enabled": True, "p_mode": "exam", "p_pass": 60,
+                                             "p_attempts": 1, "p_time_min": 15, "p_display": "sequential"})
+        await L.create_block(s, owner, l4, "embed", data={"title": "Quizlet: kundalik fe'llar",
+                                                          "url": "https://quizlet.com/embed/example", "height": 420})
+        await L.create_task(s, owner, l4, "true_false", title="«I get up at 7» — «Men 7 da turaman»", data={"correct": True})
+        await L.create_task(s, owner, l4, "short", title="«nonushta» inglizchada", data={"accepted": ["breakfast"]})
+        l5 = await L.create_lesson(s, owner, mod2, "2.2 Ovqatlanish (tayyorlanmoqda)")
+        await L.create_block(s, owner, l5, "text", data={"title": "Qoralama", "html": "<p>Tez orada.</p>"})
+
+        c2 = await L.create_course(s, owner, "IELTS Speaking intensiv", {"short": "Part 1-2-3 bo'yicha mashg'ulotlar",
+                                                                         "level": "B2", "status": "draft"})
+        await L.create_lesson(s, owner, (await L.tree(s, c2.id))[0]["module"], "Part 1: savollar turlari")
+
+        g = await L.save_group(s, owner, c, {"title": "A1 — ertalabki guruh", "curator_id": teacher.id,
+                                             "chat_url": "https://t.me/lisan_a1_group", "access_days": 180})
+        await L.enroll(s, owner, c, [ali, *studs], group=g)
+        await s.flush()
+
+        # Ali: 1.1 o'qildi, 1.2 test topshirildi, 1.3 yozma/og'zaki — tekshiruvda
+        await L.mark_read(s, ctx.tz, ali, l1, c)
+        b_quiz = next(b for b in await L.lesson_blocks(s, l1.id) if b.type == "quiz")
+        await L.check_quiz(s, ctx.tz, ali, b_quiz, {"choice": "o1"})
+        await L.lesson_feedback(s, ctx.tz, ali, l1, c, 1, "Juda tushunarli!")
+        a = await L.start_attempt(s, ctx.tz, ali, l2, c)
+        answers = {"single": {"choice": "o1"}, "true_false": {"value": True}, "fill_gaps": {"gaps": ["am", "are"]},
+                   "word_order": {"tokens": ["w0", "w1", "w2", "w3"]}, "multiple": {"choices": ["o1", "o3"]},
+                   "matching": {"pairs": {"p1": "p1", "p2": "p2", "p3": "p3"}}}
+        for t in await L.lesson_tasks(s, l2.id):
+            if t.type in answers:
+                await L.save_answer(s, ali, a.id, t.id, answers[t.type])
+        await L.submit(s, a, ali)
+        await L.mark_read(s, ctx.tz, ali, l2, c)
+        a3 = await L.start_attempt(s, ctx.tz, ali, l3, c)
+        for t in await L.lesson_tasks(s, l3.id):
+            if t.type == "essay":
+                await L.save_answer(s, ali, a3.id, t.id, {"text": "Hello! My name is Ali. I am 19 years old. I am from "
+                                                                   "New York. I am a student. I like football."})
+            elif t.type == "short":
+                await L.save_answer(s, ali, a3.id, t.id, {"text": "Hello"})
+        await L.submit(s, a3, ali)
+        await L.mark_read(s, ctx.tz, ali, l3, c)
+
+        # boshqa o'quvchilar: kimdir 1.1 da to'xtagan, kimdir yozma ishini kecha topshirgan (24 soatdan oshgan)
+        for i, st in enumerate(studs[:4]):
+            await L.mark_read(s, ctx.tz, st, l1, c)
+            if i % 2 == 0:
+                at = await L.start_attempt(s, ctx.tz, st, l2, c)
+                for t in await L.lesson_tasks(s, l2.id):
+                    wrong = {"single": {"choice": "o2"}, "true_false": {"value": False}, "fill_gaps": {"gaps": ["is", "are"]},
+                             "word_order": {"tokens": ["w1", "w0", "w2", "w3"]}, "multiple": {"choices": ["o1", "o2"]},
+                             "matching": {"pairs": {"p1": "p2", "p2": "p1", "p3": "p3"}}}
+                    await L.save_answer(s, st, at.id, t.id, (answers if i == 0 else wrong)[t.type])
+                await L.submit(s, at, st)
+            if i == 1:
+                at = await L.start_attempt(s, ctx.tz, st, l3, c)
+                for t in await L.lesson_tasks(s, l3.id):
+                    if t.type == "essay":
+                        await L.save_answer(s, st, at.id, t.id, {"text": f"My name is {st.full_name.split()[0]}. I am from "
+                                                                        "Samarkand. I have a cat. I like tea."})
+                await L.submit(s, at, st)
+                at.submitted_at = now - timedelta(hours=30)
+        for at in await s.scalars(select(LmsAttempt).where(LmsAttempt.status == "done")):
+            at.submitted_at = at.submitted_at or now
+        await s.commit()
+
+
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8090)
     ap.add_argument("--db", default=None)
     ap.add_argument("--links-json", default=None, help="havolalarni faylga yozish")
     ap.add_argument("--no-crm", action="store_true", help="CRM'ni bo'sh holatda ko'rish (demo lidlarsiz)")
+    ap.add_argument("--no-lms", action="store_true", help="Ta'lim kurslarini bo'sh holatda ko'rish")
     ap.add_argument("--local-panel", action="store_true",
                     help="bot kompyuterda tunnel bilan ishlayotgandek: panelda «Shu kompyuterda ochish» tugmasi")
     args = ap.parse_args()
@@ -471,6 +623,8 @@ async def main() -> None:
     await demo_adbot(ctx)
     if not args.no_crm:
         await demo_crm(ctx)
+    if not args.no_lms:
+        await demo_lms(ctx)
     runner = web.AppRunner(build_app(ctx))
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", args.port).start()

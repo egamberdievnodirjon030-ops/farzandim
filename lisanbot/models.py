@@ -476,6 +476,10 @@ class Material(Base):
     size: Mapped[int | None] = mapped_column(Integer)
     url: Mapped[str | None] = mapped_column(String(1000))
     text: Mapped[str | None] = mapped_column(Text)
+    # Ta'lim kutubxonasi (kurslar uchun umumiy fayllar): o'qituvchi-o'quvchi ro'yxatlariga chiqmaydi
+    library: Mapped[bool] = mapped_column(Boolean, default=False)
+    folder: Mapped[str | None] = mapped_column(String(120))
+    public: Mapped[bool] = mapped_column(Boolean, default=False)  # kutubxonada o'quvchilarga ham ko'rinadi
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
 
@@ -889,3 +893,220 @@ class CrmMessage(Base):
     status: Mapped[str] = mapped_column(String(8), default="ok")  # ok | failed
     error: Mapped[str | None] = mapped_column(String(300))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+# ================================================================== Ta'lim: kurslar (darslik), amaliyot, tekshiruv
+class LmsCourse(Base):
+    """Darslik kursi: modul → dars → bloklar + amaliyot. Kim ko'radi: platform_course_id (yo'nalish) o'quvchilari
+    (auto_access) va qo'lda qo'shilganlar (LmsMember)."""
+    __tablename__ = "lms_courses"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    short: Mapped[str | None] = mapped_column(String(500))
+    description: Mapped[str | None] = mapped_column(Text)  # tozalangan HTML
+    level: Mapped[str | None] = mapped_column(String(40))
+    color: Mapped[str] = mapped_column(String(9), default="#2563eb")
+    platform_course_id: Mapped[int | None] = mapped_column(ForeignKey("courses.id"))
+    auto_access: Mapped[bool] = mapped_column(Boolean, default=True)
+    status: Mapped[str] = mapped_column(String(10), default="draft", index=True)  # draft | published | archived
+    free_navigation: Mapped[bool] = mapped_column(Boolean, default=False)  # False — darslar ketma-ket ochiladi
+    protect_copy: Mapped[bool] = mapped_column(Boolean, default=False)
+    gamification: Mapped[bool] = mapped_column(Boolean, default=True)
+    stars_per_lesson: Mapped[int] = mapped_column(Integer, default=10)
+    stars_per_point: Mapped[int] = mapped_column(Integer, default=1)
+    certificate_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    certificate_min_score: Mapped[int] = mapped_column(Integer, default=0)
+    chat_url: Mapped[str | None] = mapped_column(String(300))  # kurs Telegram guruhi
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class LmsGroup(Base):
+    """Kurs guruhi: kurator (o'qituvchi) faqat o'z guruhi ishlarini tekshiradi."""
+    __tablename__ = "lms_groups"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("lms_courses.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(120))
+    curator_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    chat_url: Mapped[str | None] = mapped_column(String(300))
+    access_days: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class LmsMember(Base):
+    """Kursga yozilgan o'quvchi. source: admin (qo'lda) | auto (yo'nalish bo'yicha, birinchi ochganda)."""
+    __tablename__ = "lms_members"
+    __table_args__ = (UniqueConstraint("course_id", "user_id", name="uq_lms_member"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("lms_courses.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    group_id: Mapped[int | None] = mapped_column(ForeignKey("lms_groups.id", ondelete="SET NULL"), index=True)
+    access_until: Mapped[datetime | None] = mapped_column(DateTime)
+    source: Mapped[str] = mapped_column(String(8), default="admin")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class LmsModule(Base):
+    __tablename__ = "lms_modules"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("lms_courses.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(10), default="published")  # draft | published
+
+
+class LmsLesson(Base):
+    """Dars: bloklar (nazariya) + amaliyot sozlamalari (p_*). Amaliyot topshiriqlari — LmsTask."""
+    __tablename__ = "lms_lessons"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("lms_courses.id", ondelete="CASCADE"), index=True)
+    module_id: Mapped[int] = mapped_column(ForeignKey("lms_modules.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(10), default="draft")  # draft | published
+    pinned: Mapped[list | None] = mapped_column(JSON)  # biriktirilgan fayllar (Material id)
+    p_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    p_mode: Mapped[str] = mapped_column(String(10), default="learning")  # learning | test | exam
+    p_description: Mapped[str | None] = mapped_column(Text)
+    p_pass: Mapped[int | None] = mapped_column(Integer)  # o'tish bali, %
+    p_attempts: Mapped[int | None] = mapped_column(Integer)
+    p_time_min: Mapped[int | None] = mapped_column(Integer)
+    p_deadline_days: Mapped[int | None] = mapped_column(Integer)
+    p_display: Mapped[str] = mapped_column(String(10), default="list")  # list | sequential
+    p_shuffle_tasks: Mapped[bool] = mapped_column(Boolean, default=False)
+    p_shuffle_options: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class LmsBlock(Base):
+    """Dars bloki: text | video | audio | files | message | quiz | checklist | poll | button | divider | embed | code."""
+    __tablename__ = "lms_blocks"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lms_lessons.id", ondelete="CASCADE"), index=True)
+    type: Mapped[str] = mapped_column(String(12))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    visible: Mapped[bool] = mapped_column(Boolean, default=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class LmsTask(Base):
+    """Amaliyot topshirig'i (9 tur). lesson_id bo'sh va in_bank — topshiriqlar bazasida."""
+    __tablename__ = "lms_tasks"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lesson_id: Mapped[int | None] = mapped_column(ForeignKey("lms_lessons.id", ondelete="CASCADE"), index=True)
+    in_bank: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    variant: Mapped[int] = mapped_column(Integer, default=1)
+    type: Mapped[str] = mapped_column(String(12))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    title: Mapped[str] = mapped_column(Text, default="")
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    points: Mapped[float] = mapped_column(Float, default=1.0)
+    explanation: Mapped[str | None] = mapped_column(Text)
+    media_id: Mapped[int | None] = mapped_column(ForeignKey("materials.id"))
+    tags: Mapped[str | None] = mapped_column(String(300))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class LmsAttempt(Base):
+    """Amaliyot urinishi. status: in_progress | review (qo'lda tekshiruv kutilmoqda) | done."""
+    __tablename__ = "lms_attempts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lms_lessons.id", ondelete="CASCADE"), index=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("lms_courses.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    variant: Mapped[int] = mapped_column(Integer, default=1)
+    mode: Mapped[str] = mapped_column(String(10), default="learning")
+    status: Mapped[str] = mapped_column(String(12), default="in_progress", index=True)
+    task_ids: Mapped[list] = mapped_column(JSON, default=list)
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    deadline_at: Mapped[datetime | None] = mapped_column(DateTime)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    score: Mapped[float] = mapped_column(Float, default=0.0)
+    max_score: Mapped[float] = mapped_column(Float, default=0.0)
+    percent: Mapped[float] = mapped_column(Float, default=0.0)
+    passed: Mapped[bool | None] = mapped_column(Boolean)
+
+
+class LmsAnswer(Base):
+    __tablename__ = "lms_answers"
+    __table_args__ = (UniqueConstraint("attempt_id", "task_id", name="uq_lms_answer"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    attempt_id: Mapped[int] = mapped_column(ForeignKey("lms_attempts.id", ondelete="CASCADE"), index=True)
+    task_id: Mapped[int] = mapped_column(Integer, index=True)
+    answer: Mapped[dict] = mapped_column(JSON, default=dict)
+    file_path: Mapped[str | None] = mapped_column(String(255))  # ovozli/yozma javob fayli (MATERIALS_DIR ichida)
+    file_name: Mapped[str | None] = mapped_column(String(200))
+    mime: Mapped[str | None] = mapped_column(String(100))
+    locked: Mapped[bool] = mapped_column(Boolean, default=False)
+    auto_score: Mapped[float] = mapped_column(Float, default=0.0)
+    manual_score: Mapped[float | None] = mapped_column(Float)
+    is_correct: Mapped[bool | None] = mapped_column(Boolean)
+    needs_review: Mapped[bool] = mapped_column(Boolean, default=False)
+    comment: Mapped[str | None] = mapped_column(Text)
+    reviewed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class LmsProgress(Base):
+    """O'quvchining darsdagi holati + darsga baho (👍/👎)."""
+    __tablename__ = "lms_progress"
+    __table_args__ = (UniqueConstraint("user_id", "lesson_id", name="uq_lms_progress"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lms_lessons.id", ondelete="CASCADE"), index=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("lms_courses.id", ondelete="CASCADE"), index=True)
+    opened_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    practice_opened_at: Mapped[datetime | None] = mapped_column(DateTime)  # muddat shundan hisoblanadi
+    feedback: Mapped[int | None] = mapped_column(Integer)  # 1 | -1
+    feedback_text: Mapped[str | None] = mapped_column(Text)
+
+
+class LmsBlockState(Base):
+    """Dars ichidagi interaktiv blok holati: chek-list belgilari, tezkor savol javobi, so'rovnoma ovozi."""
+    __tablename__ = "lms_block_states"
+    __table_args__ = (UniqueConstraint("user_id", "block_id", name="uq_lms_block_state"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    block_id: Mapped[int] = mapped_column(ForeignKey("lms_blocks.id", ondelete="CASCADE"), index=True)
+    state: Mapped[dict] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class LmsStar(Base):
+    """Yulduzlar: dars tugatilgani (lesson) va amaliyot ballari (practice) uchun."""
+    __tablename__ = "lms_stars"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("lms_courses.id", ondelete="CASCADE"), index=True)
+    amount: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(String(10))
+    ref_id: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class LmsActivity(Base):
+    """O'quvchi shu kuni o'qidi (ketma-ket kunlar hisobi uchun; kun — kompaniya vaqt zonasida)."""
+    __tablename__ = "lms_activity"
+    __table_args__ = (UniqueConstraint("user_id", "day", name="uq_lms_activity"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    day: Mapped[date] = mapped_column(Date, index=True)
+
+
+class LmsCertificate(Base):
+    __tablename__ = "lms_certificates"
+    __table_args__ = (UniqueConstraint("user_id", "course_id", name="uq_lms_certificate"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(20), unique=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("lms_courses.id", ondelete="CASCADE"), index=True)
+    score: Mapped[float] = mapped_column(Float, default=0.0)
+    issued_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

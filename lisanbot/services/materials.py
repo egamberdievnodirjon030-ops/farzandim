@@ -65,7 +65,8 @@ def _exercise_materials(student_id: int, teachers: list[int]):
 
 
 async def visible_for(session: AsyncSession, user: User, limit: int = 200) -> list[Material]:
-    q = select(Material).where(Material.deleted_at.is_(None))
+    # Ta'lim kutubxonasi fayllari (kurslar uchun) bu ro'yxatga kirmaydi — ular «Kutubxona» va darslarda
+    q = select(Material).where(Material.deleted_at.is_(None), Material.library.is_not(True))
     if user.role == Role.STUDENT:
         teachers = await student_teacher_ids(session, user.id)
         q = q.where(or_(Material.student_id == user.id,
@@ -81,6 +82,8 @@ async def visible_for(session: AsyncSession, user: User, limit: int = 200) -> li
 async def can_see(session: AsyncSession, user: User, m: Material) -> bool:
     if m.deleted_at is not None:
         return False
+    if m.library:  # kutubxona: xodimlar hammasini, o'quvchi — ochiq qilinganini (darsdagi fayllar — imzolangan havola)
+        return user.role != Role.STUDENT or bool(m.public)
     if user.role in (Role.OWNER, Role.ADMIN, Role.FINANCE, Role.DEVELOPER) or m.author_id == user.id:
         return True
     if user.role == Role.STUDENT:

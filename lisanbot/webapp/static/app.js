@@ -369,8 +369,8 @@ function tabsFor(role) {
   const more = tb("more", "grid", "Yana");
   switch (role) {
     case "student": return S.me.full === false ? [tb("home", "home", t("tab_home")), tb("profile", "user", t("tab_profile"))]
-      : [tb("home", "home", t("tab_home")), tb("schedule", "calendar", t("tab_schedule")), tb("study", "pen", t("tab_exercises")), tb("pay", "card", t("tab_pay")), tb("profile", "user", t("tab_profile"))];
-    case "teacher": return [tb("today", "calendar", "Darslar"), tb("students", "users", "O'quvchilar"), tb("study", "pen", "Mashqlar"), tb("wallet", "wallet", "Kassa"), tb("tasks", "tasks", "Vazifalar")];
+      : [tb("home", "home", t("tab_home")), tb("schedule", "calendar", t("tab_schedule")), tb("study", "grad", t("tab_learn")), tb("pay", "card", t("tab_pay")), tb("profile", "user", t("tab_profile"))];
+    case "teacher": return [tb("today", "calendar", "Darslar"), tb("students", "users", "O'quvchilar"), tb("lms_review", "inbox", "Tekshirish"), tb("tasks", "tasks", "Vazifalar"), more];
     // tartib hamma joyda bir xil: Ta'lim → Jamoa → CRM → Moliya
     case "admin": return [tb("today", "calendar", "Darslar"), tb("students", "users", "O'quvchilar"), tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), more];
     case "sales": return [tb("students", "users", "O'quvchilar"), tb("tasks", "tasks", "Vazifalar"), tb("crm", "kanban", "Voronka"), tb("payments", "inbox", "To'lovlar"), more];
@@ -392,17 +392,17 @@ function navFor(role) {
   // CRM — o'zimizning voronka: Voronka, Chatlar, vazifalar, kontaktlar, hisobot; sozlamalar — rahbariyat
   const crmBase = () => [tb("crm", "kanban", "Voronka"), tb("crm_chats", "msg", "Chatlar"), tb("crm_tasks", "clock", "CRM vazifalari"), tb("crm_contacts", "contacts", "Kontaktlar")];
   switch (role) {
-    case "owner": return list(grp("Ta'lim"), tb("students", "users", "O'quvchilar"), tb("today", "calendar", "Darslar"), tb("verify", "shield", "Tekshiruv"), tb("study", "pen", "Mashq va materiallar"),
+    case "owner": return list(grp("Ta'lim"), tb("students", "users", "O'quvchilar"), tb("today", "calendar", "Darslar"), tb("lms", "grad", "Kurslar"), tb("lms_review", "inbox", "Amaliyot tekshiruvi"), tb("lms_library", "book", "Kutubxona"), tb("verify", "shield", "Tekshiruv"), tb("study", "pen", "Mashq va materiallar"),
       grp("Jamoa"), tb("overview", "home", "Nazorat"), tb("tasks", "tasks", "Vazifalar"), tb("people", "user", "Xodimlar"), tb("ops", "grid", "Ish jarayonlari"), tb("complaints", "alert", "Shikoyatlar"), tb("convos", "msg", "Yozishmalar"),
       grp("CRM"), ...crmBase(), leads(), tb("crm_report", "chart", "Sotuv hisoboti"), tb("marketing", "trend", "Marketing"), tb("feeds", "send", "Lid manbalari"), tb("crm_settings", "cog", "CRM sozlamalari"),
       grp("Moliya"), tb("dash", "chart", "Moliya"), tb("payments", "inbox", "To'lovlar"), tb("payroll", "coin", "Oyliklar"), tb("analytics", "trend", "LTV va reklama"),
       grp("Tizim"), tb("texts", "file", "Xabar matnlari"), tb("report", "file", "Hisobot"), tb("settings", "cog", "Sozlamalar"));
-    case "finance": return list(grp("Ta'lim"), tb("students", "users", "O'quvchilar"),
+    case "finance": return list(grp("Ta'lim"), tb("students", "users", "O'quvchilar"), tb("lms", "grad", "Kurslar"), tb("lms_review", "inbox", "Amaliyot tekshiruvi"), tb("lms_library", "book", "Kutubxona"),
       grp("Jamoa"), tb("overview", "home", "Nazorat"), tb("tasks", "tasks", "Vazifalar"), tb("people", "user", "Xodimlar"), tb("ops", "grid", "Ish jarayonlari"), tb("complaints", "alert", "Shikoyatlar"), tb("convos", "msg", "Yozishmalar"),
       grp("CRM"), ...crmBase(), leads(), tb("crm_report", "chart", "Sotuv hisoboti"), tb("marketing", "trend", "Marketing"), tb("feeds", "send", "Lid manbalari"), tb("crm_settings", "cog", "CRM sozlamalari"),
       grp("Moliya"), tb("dash", "chart", "Moliya"), tb("payments", "inbox", "To'lovlar"), tb("payroll", "coin", "Oyliklar"), tb("analytics", "trend", "LTV va reklama"),
       grp("Tizim"), tb("texts", "file", "Xabar matnlari"), tb("report", "file", "Hisobot"), tb("settings", "cog", "Sozlamalar"));
-    case "admin": return list(grp("Ta'lim"), tb("today", "calendar", "Darslar"), tb("verify", "shield", "Tekshiruv"), tb("students", "users", "O'quvchilar"), tb("study", "pen", "Mashq va materiallar"),
+    case "admin": return list(grp("Ta'lim"), tb("today", "calendar", "Darslar"), tb("verify", "shield", "Tekshiruv"), tb("students", "users", "O'quvchilar"), tb("lms", "grad", "Kurslar"), tb("lms_review", "inbox", "Amaliyot tekshiruvi"), tb("lms_library", "book", "Kutubxona"), tb("study", "pen", "Mashq va materiallar"),
       grp("Jamoa"), tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), tb("ops", "grid", "Ish jarayonlari"), tb("people", "user", "Xodimlar"),
       grp("CRM"), tb("crm", "kanban", "Voronka"), tb("crm_chats", "msg", "Chatlar"), tb("crm_tasks", "clock", "CRM vazifalari"), leads(),
       grp("Moliya"), tb("payments", "inbox", "To'lovlar"), tb("wallet", "wallet", "Kassa"),
@@ -411,10 +411,13 @@ function navFor(role) {
       grp("Jamoa"), tb("tasks", "tasks", "Vazifalar"),
       grp("CRM"), ...crmBase(), leads(), tb("crm_report", "chart", "Sotuv hisoboti"),
       grp("Moliya"), tb("payments", "inbox", "To'lovlar"), tb("wallet", "wallet", "Kassa"));
-    case "developer": return list(grp("Ta'lim"), tb("students", "users", "O'quvchilar"),
+    case "developer": return list(grp("Ta'lim"), tb("students", "users", "O'quvchilar"), tb("lms", "grad", "Kurslar"), tb("lms_review", "inbox", "Amaliyot tekshiruvi"), tb("lms_library", "book", "Kutubxona"),
       grp("Jamoa"), tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), tb("people", "user", "Xodimlar"),
       grp("CRM"), ...crmBase(), tb("marketing", "trend", "Marketing"), tb("crm_settings", "cog", "CRM sozlamalari"),
       grp("Tizim"), tb("report", "file", "Hisobot"), tb("settings", "cog", "Sozlamalar"));
+    case "teacher": return list(grp("Ta'lim"), tb("today", "calendar", "Darslar"), tb("students", "users", "O'quvchilar"), tb("lms_review", "inbox", "Amaliyot tekshiruvi"), tb("lms", "grad", "Kurslar"), tb("study", "pen", "Mashq va materiallar"),
+      grp("Jamoa"), tb("tasks", "tasks", "Vazifalar"),
+      grp("Moliya"), tb("wallet", "wallet", "Kassa"));
     case "marketing": return list(grp("Marketing"), tb("marketing", "trend", "Statistika"), tb("feeds", "send", "Lid manbalari"), tb("ads", "coin", "Reklama xarajati"), tb("crm_report", "chart", "Sotuv hisoboti"));
     default: return tabsFor(role);
   }
@@ -470,7 +473,7 @@ function sidebar() {
   const u = S.me.user, badges = S.badges || {};
   return `<aside class="sidebar">
     <div class="side-brand"><div class="boot-mark sm">L</div><div><b>Lisan Academy</b><div class="tiny">Boshqaruv paneli</div></div></div>
-    <nav class="side-nav" aria-label="Menyu">${navNow().map((x, i, all) => `${x.g && x.g !== all[i - 1]?.g ? `<div class="side-group">${esc(x.g)}</div>` : ""}<button data-act="tab" data-tab="${x.id}" ${S.tab === x.id ? 'aria-current="page"' : ""}>
+    <nav class="side-nav" aria-label="Menyu">${navNow().map((x, i, all) => `${x.g && x.g !== all[i - 1]?.g ? `<div class="side-group">${esc(x.g)}</div>` : ""}<button data-act="tab" data-tab="${x.id}" ${curTab() === x.id ? 'aria-current="page"' : ""}>
       ${icon(x.ic, 18)}<span>${esc(x.label)}</span>${badges[x.id] ? `<i class="badge">${badges[x.id]}</i>` : ""}</button>`).join("")}</nav>
     ${S.me.can_switch ? `<button class="side-act" data-act="act-open">${icon("eye", 18)}<span>${actLabel()}</span></button>` : ""}
     ${localPanel() ? `<button class="side-act" data-act="local-open" title="Bot ishlayotgan kompyuterda: internet almashsa ham panel uzilmaydi">${icon("home", 18)}<span>Shu kompyuterda ochish</span></button>` : ""}
@@ -482,9 +485,10 @@ function sidebar() {
 function tabbar() {
   const tabs = tabsFor(S.me.user.role);
   const badges = S.badges || {};
-  const inMore = !tabs.some((x) => x.id === S.tab);
+  const cur = curTab();
+  const inMore = !tabs.some((x) => x.id === cur);
   return `<nav class="tabbar" aria-label="Menyu">${tabs.map((x) => `
-    <button data-act="tab" data-tab="${x.id}" ${S.tab === x.id || (x.id === "more" && inMore) ? 'aria-current="page"' : ""}>
+    <button data-act="tab" data-tab="${x.id}" ${cur === x.id || (x.id === "more" && inMore) ? 'aria-current="page"' : ""}>
       ${icon(x.ic, 22)}<span>${esc(x.label)}</span>${badges[x.id] ? `<i class="badge">${badges[x.id] > 99 ? "99+" : badges[x.id]}</i>` : ""}
     </button>`).join("")}</nav>`;
 }
@@ -497,7 +501,7 @@ function render() {
   const scr = SCREENS[S.tab];
   const data = S.data[S.tab];
   const body = data === undefined ? skeleton() : data instanceof Error ? errorView(data) : scr.view(data);
-  const head = scr.top && !S.wide ? scr.top(data) : topbar();
+  const head = scr.head ? scr.head(data) : scr.top && !S.wide ? scr.top(data) : topbar();
   const fab = scr.fab && data && !(data instanceof Error) ? scr.fab(data) : "";
   document.documentElement.classList.toggle("wide", S.wide);
   const bar = actingBar();
@@ -509,6 +513,8 @@ function render() {
     : `<main class="page${fade}">${bar}${head}${body}</main>${fab}${tabbar()}`;
   hydrate($("#app"));
   tick();
+  if (!S.sheet) try { LMS_SUB.has(S.tab) ? tg?.BackButton?.show() : tg?.BackButton?.hide(); } catch (_) { /* */ }
+  lmsRenderHook();
 }
 
 // Rahbar boshqa odam sifatida ishlayotganini doim ko'rsatib turadi
@@ -561,7 +567,7 @@ function closeSheet(silent) {
   closeViewer();
   $("#sheet-root").innerHTML = "";
   S.sheet = null;
-  try { tg?.BackButton?.hide(); } catch (_) { /* */ }
+  try { if (!LMS_SUB.has(S.tab)) tg?.BackButton?.hide(); } catch (_) { /* */ }
   if (!silent) haptic("light");
 }
 
@@ -1663,16 +1669,29 @@ SCREENS.texts = {
 // ================================================================== MASHQ VA MATERIALLAR
 const EX_TYPES = { choice: "Test", short: "Qisqa javob", text: "Yozma", audio: "Ovozli javob", file: "Fayl / rasm" };
 const EX_ST = { draft: ["Qoralama", "grey"], published: ["E'lon qilingan", "ok"], closed: ["Yopiq", "violet"] };
+// O'quvchida: Kurslar (darslik) · Mashqlar (o'qituvchi bergan) · Materiallar
+const studySeg = (d) => {
+  const ok = d.lms ? ["lms", "ex", "mat"] : ["ex", "mat"];
+  if (ok.includes(S.filter.study)) return S.filter.study;
+  return d.lms && (d.lms.courses.length || !d.ex.exercises.length) ? "lms" : "ex";
+};
 SCREENS.study = {
-  load: async () => { const [ex, mat] = await Promise.all([api("exercises"), api("materials")]); return { ex, mat }; },
-  fab: (d) => ((S.filter.study || "ex") === "ex" ? (d.ex.can_create ? `<button class="fab" data-act="ex-new" aria-label="Mashq yaratish">${icon("plus", 26)}</button>` : "")
-    : SCREENS.materials.fab(d.mat)),
-  view(d) {
-    const seg = S.filter.study || "ex";
+  load: async () => {
     const student = S.me.user.role === "student";
-    const tabs = `<div class="seg" style="margin-bottom:4px">${[["ex", student ? t("tab_exercises") : "Mashqlar"], ["mat", t("tab_materials")]].map(([k, n]) =>
+    const [ex, mat, lms] = await Promise.all([api("exercises"), api("materials"), student ? api("lms/home").catch(() => null) : null]);
+    return { ex, mat, lms };
+  },
+  fab: (d) => {
+    const seg = studySeg(d);
+    return seg === "lms" ? "" : seg === "ex" ? (d.ex.can_create ? `<button class="fab" data-act="ex-new" aria-label="Mashq yaratish">${icon("plus", 26)}</button>` : "") : SCREENS.materials.fab(d.mat);
+  },
+  view(d) {
+    const seg = studySeg(d);
+    const student = S.me.user.role === "student";
+    const segs = [...(d.lms ? [["lms", t("lms_courses")]] : []), ["ex", student ? t("tab_exercises") : "Mashqlar"], ["mat", t("tab_materials")]];
+    const tabs = `<div class="seg" style="margin-bottom:4px">${segs.map(([k, n]) =>
       `<button data-act="filter" data-k="study" data-v="${k}" aria-pressed="${seg === k}">${esc(n)}</button>`).join("")}</div>`;
-    return tabs + (seg === "mat" ? SCREENS.materials.view(d.mat) : exList(d.ex));
+    return tabs + (seg === "lms" ? lmsStudentHome(d.lms) : seg === "mat" ? SCREENS.materials.view(d.mat) : exList(d.ex));
   },
 };
 
@@ -2106,7 +2125,7 @@ function hydrate(root) {
 }
 
 // Katta fayl: bo'laklab (8 MB) yuklash — uzilsa shu bo'lakni qayta yuboradi, foiz ko'rsatiladi
-async function uploadChunked(file, onProgress) {
+async function uploadChunked(file, onProgress, path = "materials/chunk") {
   const uid = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, "0")).join("");
   const CH = 8 * 1048576;
   const auth = PANEL ? { "X-Lisan-Panel": "1" } : { Authorization: "tma " + INIT_DATA };
@@ -2117,7 +2136,7 @@ async function uploadChunked(file, onProgress) {
     for (let attempt = 0; ; attempt++) {
       let res;
       try {
-        res = await fetch(`/app/api/materials/chunk?uid=${uid}&seq=${seq}`, { method: "POST", credentials: "same-origin",
+        res = await fetch(`/app/api/${path}?uid=${uid}&seq=${seq}`, { method: "POST", credentials: "same-origin",
           headers: { ...auth, "Content-Type": "application/octet-stream" }, body: part });
       } catch (e) { res = null; }
       if (res && res.ok) break;
@@ -4269,6 +4288,2040 @@ Object.assign(A, {
   },
 });
 
+// ================================================================== TA'LIM (darslik): kurslar → modullar → darslar → amaliyot
+// O'quvchi: «Ta'lim» bo'limi (kurslar, dars, amaliyot). Xodimlar: Kurslar, Amaliyot tekshiruvi, Kutubxona.
+// Hammasi platformaning o'z akkauntlari bilan — alohida login yo'q. API: /app/api/lms/*
+
+const LMS_T = {
+  uz: {
+    tab_learn: "Ta'lim", lms_courses: "Kurslar", lms_continue: "Davom etish", lms_left_at: "Siz to'xtagan joy", lms_stars: "Yulduz",
+    lms_streak_l: "kun ketma-ket", lms_certs: "Sertifikatlar", lms_rating: "Reyting", lms_week: "Bu hafta", lms_all_time: "Hamma vaqt",
+    lms_no_courses: "Hozircha kurs yo'q", lms_no_courses_hint: "Sizni kursga qo'shishganda shu yerda chiqadi",
+    lms_lessons_n: "{a}/{b} dars", lms_checking: "{n} ta ish o'qituvchida tekshirilmoqda", lms_feedback: "O'qituvchi izohlari",
+    lms_contents: "Mundarija", lms_group_chat: "Guruh chati", lms_about: "Kurs haqida", lms_locked: "Avval oldingi darslarni yakunlang",
+    lms_read: "Darsni o'qib chiqdim", lms_done: "Dars yakunlandi", lms_need_practice: "Darsni yakunlash uchun amaliyotni bajaring",
+    lms_prev: "Oldingi", lms_next: "Keyingi", lms_useful: "Dars foydali bo'ldimi?", lms_like: "Ha", lms_dislike: "Yo'q", lms_thanks: "Rahmat!",
+    lms_files: "Dars materiallari", lms_practice: "Amaliyot", lms_mode_learning: "O'rganish", lms_mode_test: "Test", lms_mode_exam: "Imtihon",
+    lms_hint_learning: "Har bir javobni darhol tekshirib, to'g'ri javobni ko'rasiz", lms_hint_test: "Natija va xatolar oxirida ko'rinadi",
+    lms_hint_exam: "To'g'ri javoblar ko'rsatilmaydi — faqat ball", lms_start: "Amaliyotni boshlash", lms_resume: "Davom ettirish",
+    lms_retry: "Qayta urinish", lms_tasks_n: "{n} ta topshiriq", lms_pass: "o'tish bali {n}%", lms_time: "{n} daqiqa",
+    lms_attempts_left: "{n} ta urinish qoldi", lms_deadline: "muddat", lms_best: "Eng yaxshi natija", lms_history: "Urinishlar",
+    lms_check: "Tekshirish", lms_correct: "To'g'ri", lms_wrong: "Noto'g'ri", lms_partly: "Qisman to'g'ri", lms_answer_is: "To'g'ri javob",
+    lms_submit: "Yakunlash va topshirish", lms_submit_q: "{n} ta topshiriqqa javob berilmagan. Baribir topshirasizmi?", lms_submit_ok: "Topshirildi",
+    lms_result: "Natija", lms_passed: "O'tdingiz", lms_failed: "O'tish bali to'planmadi", lms_in_review: "O'qituvchi tekshirmoqda — natija keyin chiqadi",
+    lms_pending: "tekshiruvda", lms_time_left: "Qolgan vaqt", lms_true: "To'g'ri", lms_false: "Noto'g'ri", lms_choose: "Tanlang",
+    lms_tap_words: "So'zlarni bosib gap tuzing", lms_words: "{n} so'z", lms_min_words: "kamida {n} so'z", lms_attach: "Fayl biriktirish",
+    lms_rec: "Ovoz yozish", lms_rec_stop: "To'xtatish", lms_rec_again: "Qayta yozish", lms_rec_saved: "Javob saqlandi", lms_listen: "Tinglash",
+    lms_mic: "Mikrofonga ruxsat bering yoki audio faylni biriktiring", lms_uploading: "Yuklanmoqda…", lms_comment: "O'qituvchi izohi",
+    lms_explanation: "Izoh", lms_votes: "{n} ovoz", lms_open: "Ochish", lms_cert_got: "Kurs tugatildi — sertifikat", lms_score: "{a} / {b} ball",
+    lms_library: "Kutubxona", lms_finished: "Kurs tugatildi", lms_no_lessons: "Darslar hali qo'shilmagan", lms_attempt_n: "{n}-urinish",
+    lms_st_done: "tekshirildi", lms_st_review: "tekshiruvda", lms_st_in_progress: "jarayonda", lms_to_lesson: "Darsga qaytish",
+    lms_progress: "{n}% tugatildi", lms_now: "hozirgi", lms_task: "Topshiriq", lms_of: "{a} / {b}", lms_teacher: "O'qituvchi",
+    lms_time_up: "Vaqt tugadi — javoblar topshirildi", lms_answered: "{a}/{b} javob berildi", lms_sample: "Namuna matn", lms_saved_file: "Fayl saqlangan",
+    lms_rating_hint: "Yulduzlar dars va amaliyot uchun beriladi", lms_me: "Siz", lms_no_rating: "Hali yulduz yo'q", lms_verify: "Tekshirish havolasi",
+    lms_exercises: "Mashqlar", lms_open_course: "Kursni ochish", lms_completed_n: "{n} ta dars tugatildi", lms_pts: "{n} ball",
+  },
+  ru: {
+    tab_learn: "Обучение", lms_courses: "Курсы", lms_continue: "Продолжить", lms_left_at: "Вы остановились здесь", lms_stars: "Звёзды",
+    lms_streak_l: "дн. подряд", lms_certs: "Сертификаты", lms_rating: "Рейтинг", lms_week: "Неделя", lms_all_time: "За всё время",
+    lms_no_courses: "Пока нет курсов", lms_no_courses_hint: "Курс появится здесь, когда вас добавят",
+    lms_lessons_n: "{a}/{b} уроков", lms_checking: "На проверке у преподавателя: {n}", lms_feedback: "Комментарии преподавателя",
+    lms_contents: "Содержание", lms_group_chat: "Чат группы", lms_about: "О курсе", lms_locked: "Сначала завершите предыдущие уроки",
+    lms_read: "Урок изучен", lms_done: "Урок пройден", lms_need_practice: "Чтобы завершить урок, выполните практику",
+    lms_prev: "Назад", lms_next: "Далее", lms_useful: "Урок был полезен?", lms_like: "Да", lms_dislike: "Нет", lms_thanks: "Спасибо!",
+    lms_files: "Материалы урока", lms_practice: "Практика", lms_mode_learning: "Обучение", lms_mode_test: "Тест", lms_mode_exam: "Экзамен",
+    lms_hint_learning: "Каждый ответ проверяется сразу, видно правильный ответ", lms_hint_test: "Результат и ошибки — в конце",
+    lms_hint_exam: "Правильные ответы не показываются — только баллы", lms_start: "Начать практику", lms_resume: "Продолжить",
+    lms_retry: "Ещё попытка", lms_tasks_n: "Заданий: {n}", lms_pass: "проходной балл {n}%", lms_time: "{n} мин",
+    lms_attempts_left: "Осталось попыток: {n}", lms_deadline: "срок", lms_best: "Лучший результат", lms_history: "Попытки",
+    lms_check: "Проверить", lms_correct: "Верно", lms_wrong: "Неверно", lms_partly: "Частично верно", lms_answer_is: "Правильный ответ",
+    lms_submit: "Завершить и отправить", lms_submit_q: "Без ответа заданий: {n}. Всё равно отправить?", lms_submit_ok: "Отправлено",
+    lms_result: "Результат", lms_passed: "Пройдено", lms_failed: "Проходной балл не набран", lms_in_review: "Проверяет преподаватель — результат будет позже",
+    lms_pending: "на проверке", lms_time_left: "Осталось", lms_true: "Верно", lms_false: "Неверно", lms_choose: "Выберите",
+    lms_tap_words: "Нажимайте слова, чтобы составить предложение", lms_words: "слов: {n}", lms_min_words: "минимум {n} слов", lms_attach: "Прикрепить файл",
+    lms_rec: "Записать голос", lms_rec_stop: "Стоп", lms_rec_again: "Перезаписать", lms_rec_saved: "Ответ сохранён", lms_listen: "Прослушать",
+    lms_mic: "Разрешите микрофон или прикрепите аудиофайл", lms_uploading: "Загрузка…", lms_comment: "Комментарий преподавателя",
+    lms_explanation: "Пояснение", lms_votes: "голосов: {n}", lms_open: "Открыть", lms_cert_got: "Курс пройден — сертификат", lms_score: "{a} из {b} баллов",
+    lms_library: "Библиотека", lms_finished: "Курс пройден", lms_no_lessons: "Уроков пока нет", lms_attempt_n: "Попытка {n}",
+    lms_st_done: "проверено", lms_st_review: "на проверке", lms_st_in_progress: "в процессе", lms_to_lesson: "К уроку",
+    lms_progress: "Пройдено {n}%", lms_now: "сейчас", lms_task: "Задание", lms_of: "{a} из {b}", lms_teacher: "Преподаватель",
+    lms_time_up: "Время вышло — ответы отправлены", lms_answered: "Отвечено {a}/{b}", lms_sample: "Текст-образец", lms_saved_file: "Файл сохранён",
+    lms_rating_hint: "Звёзды даются за уроки и практику", lms_me: "Вы", lms_no_rating: "Пока нет звёзд", lms_verify: "Ссылка для проверки",
+    lms_exercises: "Задания", lms_open_course: "Открыть курс", lms_completed_n: "Пройдено уроков: {n}", lms_pts: "{n} балл.",
+  },
+  en: {
+    tab_learn: "Learning", lms_courses: "Courses", lms_continue: "Continue", lms_left_at: "Pick up where you left off", lms_stars: "Stars",
+    lms_streak_l: "day streak", lms_certs: "Certificates", lms_rating: "Leaderboard", lms_week: "This week", lms_all_time: "All time",
+    lms_no_courses: "No courses yet", lms_no_courses_hint: "A course shows up here once you're added to it",
+    lms_lessons_n: "{a}/{b} lessons", lms_checking: "{n} awaiting teacher review", lms_feedback: "Teacher feedback",
+    lms_contents: "Contents", lms_group_chat: "Group chat", lms_about: "About the course", lms_locked: "Finish the previous lessons first",
+    lms_read: "Mark as read", lms_done: "Lesson complete", lms_need_practice: "Do the practice to complete the lesson",
+    lms_prev: "Previous", lms_next: "Next", lms_useful: "Was this lesson helpful?", lms_like: "Yes", lms_dislike: "No", lms_thanks: "Thanks!",
+    lms_files: "Lesson files", lms_practice: "Practice", lms_mode_learning: "Learning", lms_mode_test: "Test", lms_mode_exam: "Exam",
+    lms_hint_learning: "Each answer is checked right away, with the correct answer shown", lms_hint_test: "Score and mistakes are shown at the end",
+    lms_hint_exam: "Correct answers aren't shown — only the score", lms_start: "Start practice", lms_resume: "Resume",
+    lms_retry: "Try again", lms_tasks_n: "{n} tasks", lms_pass: "pass mark {n}%", lms_time: "{n} min",
+    lms_attempts_left: "{n} attempts left", lms_deadline: "due", lms_best: "Best result", lms_history: "Attempts",
+    lms_check: "Check", lms_correct: "Correct", lms_wrong: "Incorrect", lms_partly: "Partly correct", lms_answer_is: "Correct answer",
+    lms_submit: "Finish and submit", lms_submit_q: "{n} tasks have no answer. Submit anyway?", lms_submit_ok: "Submitted",
+    lms_result: "Result", lms_passed: "Passed", lms_failed: "Below the pass mark", lms_in_review: "Your teacher is reviewing — the result comes later",
+    lms_pending: "in review", lms_time_left: "Time left", lms_true: "True", lms_false: "False", lms_choose: "Choose",
+    lms_tap_words: "Tap the words to build the sentence", lms_words: "{n} words", lms_min_words: "at least {n} words", lms_attach: "Attach a file",
+    lms_rec: "Record", lms_rec_stop: "Stop", lms_rec_again: "Record again", lms_rec_saved: "Answer saved", lms_listen: "Listen",
+    lms_mic: "Allow the microphone or attach an audio file", lms_uploading: "Uploading…", lms_comment: "Teacher comment",
+    lms_explanation: "Explanation", lms_votes: "{n} votes", lms_open: "Open", lms_cert_got: "Course completed — certificate", lms_score: "{a} of {b} points",
+    lms_library: "Library", lms_finished: "Course completed", lms_no_lessons: "No lessons yet", lms_attempt_n: "Attempt {n}",
+    lms_st_done: "reviewed", lms_st_review: "in review", lms_st_in_progress: "in progress", lms_to_lesson: "Back to lesson",
+    lms_progress: "{n}% complete", lms_now: "now", lms_task: "Task", lms_of: "{a} of {b}", lms_teacher: "Teacher",
+    lms_time_up: "Time is up — your answers were submitted", lms_answered: "{a}/{b} answered", lms_sample: "Sample text", lms_saved_file: "File saved",
+    lms_rating_hint: "Stars are earned for lessons and practice", lms_me: "You", lms_no_rating: "No stars yet", lms_verify: "Verification link",
+    lms_exercises: "Exercises", lms_open_course: "Open course", lms_completed_n: "{n} lessons completed", lms_pts: "{n} pt",
+  },
+};
+for (const l of Object.keys(LMS_T)) Object.assign(T[l], LMS_T[l]);
+
+Object.assign(ICONS, {
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  flame: '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1-3.8 2.3-5 .2 1.7 1 2.8 2.2 3.3C11 8.6 11.3 5.6 12 3Z"/>',
+  award: '<circle cx="12" cy="9" r="6"/><path d="m8.5 14-1.5 7 5-2.5 5 2.5-1.5-7"/>',
+  like: '<path d="M7 11v9H4v-9h3Zm0 0 4-7a2 2 0 0 1 2.9 2.2L13 10h5.6a2 2 0 0 1 2 2.4l-1.4 6A2 2 0 0 1 17.2 20H7"/>',
+  dislike: '<path d="M7 13V4H4v9h3Zm0 0 4 7a2 2 0 0 0 2.9-2.2L13 14h5.6a2 2 0 0 0 2-2.4l-1.4-6A2 2 0 0 0 17.2 4H7"/>',
+  grip: '<circle cx="9" cy="6" r="1.1"/><circle cx="15" cy="6" r="1.1"/><circle cx="9" cy="12" r="1.1"/><circle cx="15" cy="12" r="1.1"/><circle cx="9" cy="18" r="1.1"/><circle cx="15" cy="18" r="1.1"/>',
+  eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c5.5 0 9.5 7 9.5 7a17 17 0 0 1-3 3.7M6.6 6.6C3.9 8.3 2.5 12 2.5 12s4 7 9.5 7a9.6 9.6 0 0 0 4.4-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  up: '<path d="m6 15 6-6 6 6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  minus: '<path d="M5 12h14"/>',
+  code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
+  type: '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
+  back: '<path d="M10 5 3 12l7 7M3 12h18"/>',
+});
+
+// ------------------------------------------------------------------ navigatsiya: ichki sahifalar (kurs, dars, muharrir, amaliyot)
+const LMS_SUB = new Set(["lms_course", "lms_lesson", "lms_edit", "lms_attempt"]);
+const LMS_ED = ["owner", "finance", "admin", "developer"];
+S.lms = { stack: [], p: {} };
+const lmsIsEditor = () => LMS_ED.includes(S.me.user.role);
+const lmsStudent = () => S.me.user.role === "student";
+const lmsHomeTab = () => S.lms.stack[0]?.tab || (lmsStudent() ? "study" : "lms");
+// Menyuda qaysi bo'lim yonib tursin: ichki sahifada — u ochilgan bo'lim
+const curTab = () => (LMS_SUB.has(S.tab) ? lmsHomeTab() : S.tab);
+
+function lmsGo(tab, params = {}, replace = false) {
+  if (S.sheet) closeSheet(true);
+  if (!LMS_SUB.has(S.tab)) S.lms.stack = [{ tab: S.tab }];
+  else if (!replace) S.lms.stack.push({ tab: S.tab, p: { ...S.lms.p } });
+  S.lms.p = { ...S.lms.p, ...params };
+  S.data[tab] = undefined;
+  go(tab);
+}
+function lmsBack() {
+  if (S.sheet) closeSheet(true);
+  const prev = S.lms.stack.length > 1 ? S.lms.stack.pop() : { tab: lmsHomeTab() };
+  if (prev.p) S.lms.p = prev.p;
+  if (LMS_SUB.has(prev.tab)) S.data[prev.tab] = undefined;
+  go(prev.tab);
+}
+// Ichki sahifa sarlavhasi: orqaga tugmasi + nom + o'ng tomonda tugmalar
+function lmsHead(over, title, right = "") {
+  return `<header class="lm-head"><button class="icon-btn" data-act="lms-back" aria-label="Orqaga" title="Orqaga">${icon("back", 20)}</button>
+    <div class="grow"><div class="hello">${esc(over || "")}</div><h1 class="lm-title">${esc(title || "…")}</h1></div>${right}</header>`;
+}
+const lmsBar = (pct, color) => `<div class="lm-bar"${color ? ` style="--cc:${esc(color)}"` : ""}><i style="width:${Math.max(0, Math.min(100, pct || 0))}%"></i></div>`;
+const lmsModeLabel = (m) => t("lms_mode_" + (m || "learning"));
+const LMS_STATUS = { draft: ["Qoralama", "grey"], published: ["E'lon qilingan", "ok"], archived: ["Arxiv", "gold"] };
+const lmsStatus = (s) => pill((LMS_STATUS[s] || LMS_STATUS.draft)[1], (LMS_STATUS[s] || LMS_STATUS.draft)[0]);
+const lmsAbs = (url) => (/^https?:/.test(url || "") ? url : location.origin + (url || ""));
+function lmsAgo(iso) {
+  if (!iso) return "";
+  const h = (Date.now() - new Date(iso).getTime()) / 3600000;
+  if (h < 1) return `${Math.max(1, Math.round(h * 60))} daq oldin`;
+  if (h < 24) return `${Math.round(h)} soat oldin`;
+  return `${Math.round(h / 24)} kun oldin`;
+}
+
+// ------------------------------------------------------------------ bloklar (o'quvchiga ko'rinishi; muharrirda — oldindan ko'rish)
+function lmsEmbedUrl(url) {
+  const u = String(url || "");
+  const yt = ytId(u);
+  if (yt) return `https://www.youtube-nocookie.com/embed/${yt}?rel=0&playsinline=1`;
+  let m = u.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  if (m) return `https://player.vimeo.com/video/${m[1]}`;
+  m = u.match(/kinescope\.io\/(?:embed\/)?([\w-]+)/);
+  if (m) return `https://kinescope.io/embed/${m[1]}`;
+  m = u.match(/rutube\.ru\/video\/(\w+)/);
+  if (m) return `https://rutube.ru/play/embed/${m[1]}`;
+  return "";
+}
+const lmsIsFile = (u, exts) => new RegExp(`\\.(${exts})(\\?|#|$)`, "i").test(u || "");
+
+function lmsFileRow(f) {
+  const ext = f.type === "link" ? "URL" : f.ext || (f.type || "FAYL").toUpperCase().slice(0, 4);
+  let btns = "";
+  if (f.type === "link") btns = `<button class="btn soft sm" data-act="open-url" data-url="${esc(f.url)}">${icon("ext", 15)} ${esc(t("lms_open"))}</button>`;
+  else if (f.url) {
+    if (f.type === "pdf") btns += `<button class="btn soft sm" data-act="pdf-read" data-src="${esc(f.url)}" data-title="${esc(f.title)}">${icon("book", 15)}</button>`;
+    if (f.type === "image") btns += `<button class="btn soft sm" data-act="mat-zoom" data-src="${esc(f.url)}">${icon("eye", 15)}</button>`;
+    btns += PANEL ? `<a class="btn soft sm" href="${esc(f.url)}&dl=1" download="${esc(f.name || f.title)}">${icon("download", 15)}</a>`
+      : `<button class="btn soft sm" data-act="mat-open" data-url="${esc(f.url)}" data-name="${esc(f.name || f.title)}">${icon("download", 15)}</button>`;
+  }
+  return `<div class="lm-file"><span class="lm-ext">${esc(ext)}</span><div class="grow"><b>${esc(f.title || f.name)}</b><div class="tiny">${esc(fmtSize(f.size))}</div></div><div class="btns nowrap">${btns}</div></div>`;
+}
+
+function lmsMediaHtml(kind, b) {
+  const d = b.data || {}, m = b.media;
+  if (kind === "video") {
+    if (m?.url && m.type === "video") return `<video class="mv-video" controls playsinline preload="metadata" src="${esc(m.url)}"></video>`;
+    const url = m?.url || d.url;
+    const emb = lmsEmbedUrl(url);
+    if (emb) return `<div class="mv-yt"><iframe src="${esc(emb)}" title="${esc(d.title || "Video")}" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
+    if (lmsIsFile(url, "mp4|webm|mov|m4v")) return `<video class="mv-video" controls playsinline preload="metadata" src="${esc(url)}"></video>`;
+    return url ? `<button class="btn soft block" data-act="open-url" data-url="${esc(url)}">${icon("play", 18)} ${esc(d.title || "Video")}</button>` : "";
+  }
+  const url = m?.url || d.url;
+  if (!url) return "";
+  if (m?.url || lmsIsFile(url, "mp3|m4a|ogg|oga|wav|webm|aac|opus")) return `<div class="mv-audio"><span class="mp-wave">${"<i></i>".repeat(24)}</span><audio controls preload="metadata" src="${esc(url)}"></audio></div>`;
+  return `<button class="btn soft block" data-act="open-url" data-url="${esc(url)}">${icon("music", 18)} ${esc(d.title || "Audio")}</button>`;
+}
+
+const LMS_TONE = { tip: "brand", info: "grey", warning: "gold" };
+// opts: {editor} — muharrirda interaktiv qismlar o'chiq
+function lmsBlockHtml(b, opts = {}) {
+  const d = b.data || {}, ed = !!opts.editor;
+  const title = (x) => (x ? `<h3 class="lb-t">${esc(x)}</h3>` : "");
+  switch (b.type) {
+    case "text": return `${title(d.title)}<div class="lms-html">${d.html || (ed ? '<p class="tiny">Matn hali yozilmagan</p>' : "")}</div>`;
+    case "video": case "audio": {
+      const body = lmsMediaHtml(b.type, b);
+      return `${title(d.title)}${body || (ed ? `<div class="tiny">${b.type === "video" ? "Video" : "Audio"} tanlanmagan</div>` : "")}${d.description ? `<div class="lb-desc">${esc(d.description)}</div>` : ""}`;
+    }
+    case "files": return `${title(d.title)}${(b.files || []).length ? `<div class="lm-files">${b.files.map(lmsFileRow).join("")}</div>` : ed ? '<div class="tiny">Fayl tanlanmagan</div>' : ""}`;
+    case "message": return `<div class="lb-msg ${LMS_TONE[d.tone] || "brand"}"><div class="avatar xs">${esc(initials(d.author || t("lms_teacher")))}</div>
+      <div class="lb-bubble"><b>${esc(d.author || t("lms_teacher"))}</b><div class="lms-html">${d.html || ""}</div></div></div>`;
+    case "quiz": return ed ? lmsQuizPreview(d.task || {}) : lmsQuizHtml(b);
+    case "checklist": {
+      const done = new Set(b.state?.done || []);
+      return `${title(d.title)}<div class="lb-check">${(d.items || []).map((x, i) => `<label class="check"><input type="checkbox" data-change="lms-chk" data-id="${b.id}" data-i="${i}" ${done.has(i) ? "checked" : ""} ${ed ? "disabled" : ""}><span>${esc(x)}</span></label>`).join("")}</div>`;
+    }
+    case "poll": return lmsPollHtml(b, ed);
+    case "button": {
+      const cls = d.style === "outline" ? "soft" : "primary";
+      return `<button class="btn ${cls} block lb-btn${d.style === "telegram" ? " tg" : ""}" data-act="open-url" data-url="${esc(d.url || "")}" ${d.url ? "" : "disabled"}>${icon(d.style === "telegram" ? "send" : "ext", 18)} ${esc(d.text || "Ochish")}</button>${d.note ? `<div class="tiny" style="text-align:center">${esc(d.note)}</div>` : ""}`;
+    }
+    case "divider": return `<div class="lb-div"><span>${esc(d.title || "")}</span></div>`;
+    case "embed": return `${title(d.title)}${d.url ? `<iframe class="lb-embed" src="${esc(d.url)}" style="height:${+d.height || 520}px" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" title="${esc(d.title || "Embed")}"></iframe>` : ed ? '<div class="tiny">Havola kiritilmagan</div>' : ""}`;
+    case "code": return `<pre class="lb-code">${d.language ? `<span class="lb-lang">${esc(d.language)}</span>` : ""}${esc(d.code || "")}</pre>`;
+    default: return "";
+  }
+}
+
+function lmsPollHtml(b, ed) {
+  const d = b.data || {}, r = b.results;
+  const opts = d.options || [];
+  if (r && !ed) {
+    return `<div class="lb-poll"><b>${esc(d.question || "")}</b>${opts.map((o, i) => `<button class="lb-pv${r.mine === i ? " mine" : ""}" data-act="lms-poll" data-id="${b.id}" data-i="${i}">
+      <i style="width:${r.percents[i] || 0}%"></i><span>${esc(o)}</span><b class="num">${r.percents[i] || 0}%</b></button>`).join("")}
+      <div class="tiny">${esc(t("lms_votes", { n: r.total }))}</div></div>`;
+  }
+  return `<div class="lb-poll"><b>${esc(d.question || (ed ? "Savol yozilmagan" : ""))}</b>${opts.map((o, i) => `<button class="btn soft block" data-act="lms-poll" data-id="${b.id}" data-i="${i}" ${ed ? "disabled" : ""}>${esc(o)}</button>`).join("")}</div>`;
+}
+
+// Dars ichidagi tezkor savol: muharrirdagi qisqa ko'rinish
+function lmsQuizPreview(task) {
+  const d = task.data || {};
+  let body = "";
+  if (task.type === "single" || task.type === "multiple") {
+    const right = [].concat(d.correct || []);
+    body = (d.options || []).map((o) => `<div class="tiny opt${right.includes(o.id) ? " right" : ""}">${right.includes(o.id) ? icon("check", 13) : "<i></i>"}${esc(o.text || "—")}</div>`).join("");
+  } else if (task.type === "true_false") body = `<div class="tiny">✓ ${d.correct ? "To'g'ri" : "Noto'g'ri"}</div>`;
+  else if (task.type === "short") body = `<div class="tiny">✓ ${esc((d.accepted || []).join(" / ") || "—")}</div>`;
+  else if (task.type === "fill_gaps") body = `<div class="tiny">${esc(d.text || "")}</div>`;
+  return `<div class="lb-quiz"><div class="lb-qh">${icon("help", 16)} Tezkor savol</div><b>${esc(task.title || "Savol yozilmagan")}</b>${body}</div>`;
+}
+
+// Tezkor savol (o'quvchi): topshiriq bilan bir xil kiritish, «Tekshirish» — baholanmaydi
+function lmsQuizHtml(b) {
+  const task = b.data?.task;
+  if (!task) return "";
+  const key = "q" + b.id;
+  const st = b.state;
+  LT[key] = { task, ans: LT[key]?.ans || st?.answer || {}, locked: !!st, result: st ? { correct: st.correct, detail: st.detail, solution: st.solution } : null };
+  return `<div class="lb-quiz" id="ltw-${key}">${lmsQuizInner(b.id)}</div>`;
+}
+function lmsQuizInner(bid) {
+  const key = "q" + bid, s = LT[key];
+  return `<div class="lb-qh">${icon("help", 16)} ${esc(t("lms_check"))}</div><div class="lt-q">${esc(s.task.title)}</div>
+    <div class="lt-in" id="lt-${key}">${ltInput(key)}</div>${s.result ? ltResult(key) : ""}
+    ${s.locked ? `<button class="btn plain sm" data-act="lms-quiz-again" data-id="${bid}">${icon("refresh", 15)} ${esc(t("lms_retry"))}</button>`
+      : `<button class="btn primary sm" data-act="lms-quiz" data-id="${bid}">${icon("check", 15)} ${esc(t("lms_check"))}</button>`}`;
+}
+
+// ------------------------------------------------------------------ o'quvchi: Ta'lim bosh sahifasi
+function lmsWeekDay(w) {
+  if (S.lang === "uz" || !lmsStudent()) return w.label;
+  try { return new Date(w.day + "T12:00:00Z").toLocaleDateString(S.lang, { weekday: "short", timeZone: "UTC" }); } catch (_) { return w.label; }
+}
+function lmsStudentHome(d) {
+  if (!d) return `<div class="card">${empty("grad", t("lms_no_courses"), t("lms_no_courses_hint"))}</div>`;
+  const today = d.week.length ? d.week[d.week.length - 1].day : "";
+  const cont = d.continue ? `<section class="hero lm-hero" style="--cc:${esc(d.continue.course.color)}"><div class="label">${icon("play", 15)} ${esc(t("lms_left_at"))}</div>
+      <div class="when lm-hero-t">${esc(d.continue.lesson)}</div><div class="lm-hero-s">${esc(d.continue.course.title)} · ${esc(t("lms_progress", { n: d.continue.percent }))}</div>
+      ${lmsBar(d.continue.percent, "#fff")}<button class="btn btn-white" data-act="lms-lesson" data-id="${d.continue.lesson_id}">${icon("play", 16)} ${esc(t("lms_continue"))}</button></section>` : "";
+  const stats = `<div class="card lm-stats"><div class="lm-st2">
+      <button class="lm-stat" data-act="lms-rating"><span class="lm-ic gold">${icon("star", 18)}</span><span><b class="num">${d.stars}</b><small>${esc(t("lms_stars"))}</small></span></button>
+      <div class="lm-stat"><span class="lm-ic bad">${icon("flame", 18)}</span><span><b class="num">${d.streak}</b><small>${esc(t("lms_streak_l"))}</small></span></div>
+      ${d.certificates ? `<button class="lm-stat" data-act="lms-certs"><span class="lm-ic ok">${icon("award", 18)}</span><span><b class="num">${d.certificates}</b><small>${esc(t("lms_certs"))}</small></span></button>` : ""}</div>
+    <div class="lm-week" aria-label="${esc(t("lms_week"))}">${d.week.map((w) => `<span class="${w.active ? "on" : ""}${w.day === today ? " today" : ""}"><i>${w.active ? icon("check", 12) : ""}</i><small>${esc(lmsWeekDay(w))}</small></span>`).join("")}</div></div>`;
+  const waiting = d.waiting ? `<div class="banner brand"><span>${icon("clock", 18)}</span><div class="grow">${esc(t("lms_checking", { n: d.waiting }))}</div></div>` : "";
+  const courses = d.courses.length ? `<h2 class="sec">${esc(t("lms_courses"))}<small>${d.courses.length}</small></h2><div class="lm-courses">${d.courses.map((c) => `
+      <button class="lm-cc" data-act="lms-course" data-id="${c.id}" style="--cc:${esc(c.color)}"><span class="lm-cc-ic">${icon("grad", 20)}</span>
+        <span class="grow"><b>${esc(c.title)}</b>${c.short ? `<span class="tiny">${esc(c.short)}</span>` : ""}${lmsBar(c.percent, c.color)}
+        <span class="tiny">${esc(t("lms_lessons_n", { a: c.completed, b: c.total }))} · ${c.percent}%${c.stars ? ` · ★ ${c.stars}` : ""}</span></span>${icon("chevR", 18)}</button>`).join("")}</div>`
+    : `<div class="card">${empty("grad", t("lms_no_courses"), t("lms_no_courses_hint"))}</div>`;
+  const fb = d.feedback.length ? `<h2 class="sec">${esc(t("lms_feedback"))}</h2><div class="card"><div class="list">${d.feedback.map((f) => `
+      <div class="item click" data-act="lms-attempt" data-id="${f.attempt_id}"><span class="ic lm-ic brand">${icon("msg", 16)}</span><div class="grow"><div class="t">${esc(f.lesson)}</div>
+        <div class="s">${esc(f.comment || "—")}</div></div>${f.score !== null && f.score !== undefined ? pill("ok", String(f.score)) : ""}</div>`).join("")}</div></div>` : "";
+  return `${cont}${stats}${waiting}${courses}${fb}
+    <div class="btns"><button class="btn soft sm" data-act="lms-rating">${icon("chart", 16)} ${esc(t("lms_rating"))}</button>
+      <button class="btn soft sm" data-act="lms-lib-student">${icon("book", 16)} ${esc(t("lms_library"))}</button></div>`;
+}
+
+async function lmsRatingSheet(period = "week", course = "") {
+  const d = await run(() => api(`lms/rating?period=${period}${course ? "&course=" + course : ""}`));
+  if (!d) return;
+  const meId = S.me.user.id;
+  openSheet(`<h3>${icon("chart", 20)} ${esc(t("lms_rating"))}</h3>
+    <div class="seg">${[["week", t("lms_week")], ["all", t("lms_all_time")]].map(([k, n]) => `<button data-act="lms-rating" data-p="${k}" data-c="${course}" aria-pressed="${period === k}">${esc(n)}</button>`).join("")}</div>
+    ${d.streak !== null && d.streak !== undefined ? `<div class="btns tight"><span class="pill gold">★ ${d.my_stars}</span><span class="pill bad">${icon("flame", 12)} ${d.streak} ${esc(t("lms_streak_l"))}</span></div>` : ""}
+    ${d.rows.length ? `<div class="list lm-rank">${d.rows.map((r) => `<div class="item${r.user_id === meId ? " me" : ""}"><span class="lm-place p${r.place}">${r.place}</span>
+      <div class="grow"><div class="t">${esc(r.name)}${r.user_id === meId ? ` · ${esc(t("lms_me"))}` : ""}</div></div><b class="num">★ ${r.stars}</b></div>`).join("")}</div>`
+      : empty("star", t("lms_no_rating"), t("lms_rating_hint"))}
+    <div class="tiny">${esc(t("lms_rating_hint"))}</div>`);
+}
+
+async function lmsCertsSheet() {
+  const d = await run(() => api("lms/certificates"));
+  if (!d) return;
+  openSheet(`<h3>${icon("award", 20)} ${esc(t("lms_certs"))}</h3>${d.items.map((c) => `<div class="lm-cert" style="--cc:${esc(c.color)}">
+      <span class="lm-ic ok">${icon("award", 22)}</span><div class="grow"><b>${esc(c.course)}</b><div class="tiny">${esc(fmtDate(c.issued_at, false))} · ${c.score}% · <span class="num">${esc(c.code)}</span></div></div>
+      <button class="btn soft sm" data-act="open-url" data-url="${esc(lmsAbs(c.url))}">${icon("ext", 15)}</button></div>`).join("") || empty("award", t("lms_certs"))}`);
+}
+
+async function lmsLibStudent() {
+  const d = await run(() => api("lms/library"));
+  if (!d) return;
+  openSheet(`<h3>${icon("book", 20)} ${esc(t("lms_library"))}</h3>${d.items.length ? `<div class="lm-files">${d.items.map((m) => lmsFileRow(lmsLibAsMedia(m))).join("")}</div>` : empty("book", t("lms_library"))}`);
+}
+const lmsLibAsMedia = (m) => ({ id: m.id, title: m.title, type: m.type, name: m.file_name, size: m.size, url: m.type === "link" ? m.url : m.file_url,
+  ext: (m.file_name || "").includes(".") ? m.file_name.split(".").pop().toUpperCase().slice(0, 5) : "" });
+
+// ------------------------------------------------------------------ kurs: o'quvchiga mundarija, xodimga — boshqaruv
+SCREENS.lms_course = {
+  load: () => { S.lmsSub = null; return api(`lms/courses/${S.lms.p.course}`); },
+  head: (d) => {
+    const ok = d && !(d instanceof Error);
+    const staff = ok && !lmsStudent();
+    const right = staff ? `${lmsStatus(d.course.status)}${d.can_edit ? `<button class="icon-btn" data-act="lms-course-menu" title="Amallar" aria-label="Amallar">${icon("dots", 20)}</button>` : ""}` : "";
+    return lmsHead(lmsStudent() ? t("lms_courses") : "Kurslar", ok ? d.course.title : "", right);
+  },
+  view: (d) => (lmsStudent() ? lmsOutline(d) : lmsCourseStaff(d)),
+};
+
+function lmsStateIcon(st) {
+  return st === "done" ? icon("check", 15) : st === "locked" ? icon("lock", 14) : st === "current" ? icon("play", 13) : "";
+}
+function lmsOutline(d) {
+  const c = d.course;
+  const head = `<section class="card lm-cp" style="--cc:${esc(c.color)}"><div class="row">${ring(d.completed, d.total, c.color)}
+      <div class="grow"><b>${esc(t("lms_progress", { n: d.percent }))}</b><div class="tiny">${esc(t("lms_lessons_n", { a: d.completed, b: d.total }))}${c.level ? " · " + esc(c.level) : ""}</div>
+      ${d.stars ? `<div class="tiny">★ ${d.stars}</div>` : ""}</div></div>
+      <div class="btns">${d.current_id ? `<button class="btn primary sm" data-act="lms-lesson" data-id="${d.current_id}">${icon("play", 15)} ${esc(t("lms_continue"))}</button>` : ""}
+        ${d.chat_url ? `<button class="btn soft sm" data-act="open-url" data-url="${esc(d.chat_url)}">${icon("send", 15)} ${esc(t("lms_group_chat"))}</button>` : ""}
+        <button class="btn soft sm" data-act="lms-rating" data-c="${c.id}">${icon("chart", 15)} ${esc(t("lms_rating"))}</button></div></section>`;
+  const cert = d.certificate ? `<div class="banner ok"><span>${icon("award", 18)}</span><div class="grow"><b>${esc(t("lms_cert_got"))}</b>
+      <div class="tiny">${d.certificate.score}% · <span class="num">${esc(d.certificate.code)}</span></div></div><button class="btn soft sm" data-act="lms-certs">${icon("eye", 15)}</button></div>` : "";
+  const about = c.description ? `<details class="card lm-about"><summary>${icon("book", 16)} ${esc(t("lms_about"))}</summary><div class="lms-html">${c.description}</div></details>` : "";
+  const mods = d.tree.filter((m) => m.lessons.length);
+  return `${head}${cert}${about}${mods.length ? mods.map((m) => `<h2 class="sec">${esc(m.title)}<small>${m.done}/${m.lessons.length}</small></h2>
+    <div class="card lm-ol">${m.lessons.map((l) => `<button class="lm-row ${l.state}" data-act="lms-lesson" data-id="${l.id}" data-state="${l.state}">
+      <span class="lm-dot">${lmsStateIcon(l.state)}</span><span class="grow"><span class="t">${esc(l.title)}</span>
+      ${l.practice ? `<span class="s">${icon("pen", 12)} ${esc(t("lms_practice"))} · ${esc(lmsModeLabel(l.mode))}</span>` : ""}</span>
+      ${l.state === "current" ? pill("brand", t("lms_now")) : l.state === "locked" ? "" : icon("chevR", 16)}</button>`).join("")}</div>`).join("")
+    : `<div class="card">${empty("book", t("lms_no_lessons"))}</div>`}`;
+}
+
+// ------------------------------------------------------------------ dars (o'quvchi; xodim uchun — «o'quvchi ko'zi bilan»)
+SCREENS.lms_lesson = {
+  load: () => api(`lms/lessons/${S.lms.p.lesson}`),
+  head: (d) => {
+    const ok = d && !(d instanceof Error);
+    return lmsHead(ok ? d.course.title : "", ok ? d.lesson.title : "", ok ? `<button class="icon-btn" data-act="lms-toc" title="${esc(t("lms_contents"))}" aria-label="${esc(t("lms_contents"))}">${icon("list", 20)}</button>` : "");
+  },
+  view(d) {
+    const pr = d.progress, protect = d.course.protect_copy && !d.preview;
+    const top = `<div class="lm-lp">${lmsBar(d.percent, d.course.color)}<span class="tiny num">${d.percent}%</span></div>`;
+    const prev = d.preview ? `<div class="banner brand"><span>${icon("eye", 18)}</span><div class="grow"><b>O'quvchi ko'zi bilan</b><div class="tiny">Belgilash, savollar va amaliyot faqat o'quvchida ishlaydi${d.lesson.status === "draft" ? " · dars hali qoralama — o'quvchilar ko'rmaydi" : ""}</div></div>
+      ${lmsIsEditor() ? `<button class="btn soft sm" data-act="lms-edit" data-id="${d.lesson.id}">${icon("pen", 15)} Tahrirlash</button>` : ""}</div>` : "";
+    const blocks = d.blocks.map((b) => `<section class="lb lb-${b.type}" id="lb-${b.id}">${lmsBlockHtml(b)}</section>`).join("");
+    const pinned = d.pinned.length ? `<section class="lb"><h3 class="lb-t">${icon("file", 16)} ${esc(t("lms_files"))}</h3><div class="lm-files">${d.pinned.map(lmsFileRow).join("")}</div></section>` : "";
+    let finish = "";
+    if (!d.preview) {
+      if (pr.completed) finish = `<div class="banner ok"><span>${icon("check", 18)}</span><div class="grow"><b>${esc(t("lms_done"))}</b></div></div>`;
+      else if (!pr.read) finish = `<button class="btn primary block" data-act="lms-read" data-id="${d.lesson.id}">${icon("check", 18)} ${esc(t("lms_read"))}</button>`;
+      else if (d.practice.has) finish = `<div class="banner"><span>${icon("pen", 18)}</span><div class="grow">${esc(t("lms_need_practice"))}</div></div>`;
+    }
+    const fbk = !d.preview && (pr.read || pr.completed) ? `<div class="lm-fb"><span>${esc(t("lms_useful"))}</span>
+      <button class="btn ${pr.feedback === 1 ? "ok" : "soft"} sm" data-act="lms-fb" data-id="${d.lesson.id}" data-v="1">${icon("like", 16)} ${esc(t("lms_like"))}</button>
+      <button class="btn ${pr.feedback === -1 ? "bad" : "soft"} sm" data-act="lms-fb" data-id="${d.lesson.id}" data-v="-1">${icon("dislike", 16)} ${esc(t("lms_dislike"))}</button></div>` : "";
+    const nav = `<div class="lm-nav">${d.prev ? `<button class="btn soft" data-act="lms-lesson" data-id="${d.prev.id}" data-replace="1">${icon("chevL", 16)} <span>${esc(t("lms_prev"))}</span></button>` : "<span></span>"}
+      ${d.next ? `<button class="btn ${pr.completed || d.preview ? "primary" : "soft"}" data-act="lms-lesson" data-id="${d.next.id}" data-replace="1" ${d.next_locked && !d.preview ? 'data-state="locked"' : ""}>
+        <span>${esc(t("lms_next"))}</span> ${icon(d.next_locked && !d.preview ? "lock" : "chevR", 16)}</button>` : "<span></span>"}</div>`;
+    return `<div class="lm-narrow">${top}${prev}<article class="lm-lesson${protect ? " noselect" : ""}">${blocks || `<div class="card">${empty("book", "—")}</div>`}${pinned}</article>
+      ${lmsPracticeCard(d)}${finish}${fbk}${nav}</div>`;
+  },
+};
+
+function lmsPracticeCard(d) {
+  const p = d.practice;
+  if (!p.has) return "";
+  const meta = [t("lms_tasks_n", { n: p.tasks }), p.pass ? t("lms_pass", { n: p.pass }) : "", p.time_min ? t("lms_time", { n: p.time_min }) : "",
+    p.attempts_left !== null && p.attempts_left !== undefined ? t("lms_attempts_left", { n: p.attempts_left }) : "",
+    p.deadline ? `${t("lms_deadline")} ${fmtDate(p.deadline, false)}` : ""].filter(Boolean);
+  const best = p.best ? `<div class="lm-best"><span>${esc(t("lms_best"))}</span><b class="num">${p.best.percent}%</b><span class="tiny">${esc(t("lms_score", { a: p.best.score, b: p.best.max_score }))}</span>
+      ${p.best.passed === true ? pill("ok", t("lms_passed")) : p.best.passed === false && p.pass ? pill("bad", t("lms_failed")) : ""}</div>` : "";
+  let btn;
+  if (d.preview) btn = `<div class="tiny">O'quvchi shu yerdan boshlaydi · muharrirda «Amaliyot» bo'limi</div>`;
+  else if (p.active_id) btn = `<button class="btn primary block" data-act="lms-attempt" data-id="${p.active_id}">${icon("play", 18)} ${esc(t("lms_resume"))}</button>`;
+  else if (p.can_start) btn = `<button class="btn primary block" data-act="lms-start" data-id="${d.lesson.id}">${icon("pen", 18)} ${esc(p.history.length ? t("lms_retry") : t("lms_start"))}</button>`;
+  else btn = `<div class="tiny">${esc(p.reason || "")}</div>`;
+  const hist = p.history.filter((a) => a.status !== "in_progress");
+  return `<section class="card lm-pc"><div class="card-h"><b>${icon("pen", 16)} ${esc(t("lms_practice"))}</b>${pill("brand", p.mode_label ? lmsModeLabel(p.mode) : "")}</div>
+    ${p.description ? `<div class="muted" style="white-space:pre-wrap">${esc(p.description)}</div>` : ""}
+    <div class="tiny">${esc(t("lms_hint_" + p.mode))}</div><div class="lm-meta">${meta.map((x) => `<span>${esc(x)}</span>`).join("")}</div>${best}${btn}
+    ${hist.length ? `<details class="lm-hist"><summary>${esc(t("lms_history"))} · ${hist.length}</summary>${hist.map((a, i) => `<button class="lm-hrow" data-act="lms-attempt" data-id="${a.id}">
+      <span>${esc(t("lms_attempt_n", { n: hist.length - i }))}</span><span class="tiny">${esc(fmtDate(a.submitted_at || a.started_at, false))}</span>
+      ${a.status === "review" ? pill("gold", t("lms_st_review")) : `<b class="num">${a.percent}%</b>`}</button>`).join("")}</details>` : ""}</section>`;
+}
+
+function lmsTocSheet(d) {
+  openSheet(`<h3>${icon("list", 20)} ${esc(t("lms_contents"))}</h3><div class="tiny">${esc(d.course.title)} · ${d.percent}%</div>
+    ${d.tree.filter((m) => m.lessons.length).map((m) => `<h2 class="sec">${esc(m.title)}</h2><div class="lm-ol">${m.lessons.map((l) => `<button class="lm-row ${l.state}${l.id === d.lesson.id ? " here" : ""}" data-act="lms-lesson" data-id="${l.id}" data-state="${d.preview ? "" : l.state}" data-replace="1">
+      <span class="lm-dot">${lmsStateIcon(l.state)}</span><span class="grow"><span class="t">${esc(l.title)}</span></span></button>`).join("")}</div>`).join("")}`);
+}
+
+// ------------------------------------------------------------------ topshiriq kiritish (amaliyot va tezkor savol uchun umumiy)
+// LT[key] = {task (javobsiz ko'rinish), ans, locked, result, save?: (key) => void}
+const LT = {};
+const ltDis = (s) => (s.locked ? "disabled" : "");
+
+function ltInput(key) {
+  const s = LT[key], task = s.task, a = s.ans || {}, dis = ltDis(s);
+  const sol = s.result?.solution || {}, det = s.result?.detail || {};
+  switch (task.type) {
+    case "single": case "multiple": {
+      const multi = task.type === "multiple";
+      const chosen = multi ? a.choices || [] : [a.choice];
+      const right = sol.correct === undefined ? null : [].concat(sol.correct);
+      return `<div class="lt-opts">${(task.options || []).map((o) => {
+        const on = chosen.includes(o.id);
+        const cls = right ? (right.includes(o.id) ? " right" : on ? " wrong" : "") : "";
+        return `<button class="lt-opt${cls}" data-act="lt-opt" data-k="${key}" data-v="${esc(o.id)}" aria-pressed="${on}" ${dis}><span class="lt-mk ${multi ? "sq" : ""}"></span><span class="grow">${esc(o.text)}</span></button>`;
+      }).join("")}</div>`;
+    }
+    case "true_false": {
+      const right = sol.correct === undefined ? null : sol.correct;
+      return `<div class="lt-tf">${[[true, t("lms_true")], [false, t("lms_false")]].map(([v, n]) => {
+        const on = a.value === v;
+        const cls = right === null ? "" : right === v ? " right" : on ? " wrong" : "";
+        return `<button class="lt-opt${cls}" data-act="lt-tf" data-k="${key}" data-v="${v ? 1 : 0}" aria-pressed="${on}" ${dis}><span class="lt-mk"></span><span class="grow">${esc(n)}</span></button>`;
+      }).join("")}</div>`;
+    }
+    case "short": {
+      const cls = s.result ? (s.result.correct === true ? " right" : s.result.correct === false ? " wrong" : "") : "";
+      return `<input class="input lt-short${cls}" data-lt="${key}" data-f="text" value="${esc(a.text || "")}" placeholder="${esc(task.placeholder || "")}" autocomplete="off" ${dis}>`;
+    }
+    case "fill_gaps": {
+      const gaps = a.gaps || [], flags = det.gaps || [];
+      const bank = task.bank ? [...new Set(task.bank)] : null;
+      return `<div class="lt-gaps">${(task.segments || []).map((g) => {
+        if (g.t !== undefined) return `<span>${esc(g.t)}</span>`;
+        const v = gaps[g.gap] || "", cls = flags.length ? (flags[g.gap] ? " right" : " wrong") : "";
+        if (bank) return `<select class="lt-gap${cls}" data-lt="${key}" data-f="gap" data-i="${g.gap}" ${dis}><option value="">…</option>${bank.map((w) => `<option${w === v ? " selected" : ""}>${esc(w)}</option>`).join("")}</select>`;
+        return `<input class="lt-gap${cls}" data-lt="${key}" data-f="gap" data-i="${g.gap}" value="${esc(v)}" size="${Math.max(4, v.length + 1)}" autocomplete="off" autocapitalize="off" ${dis}>`;
+      }).join("")}</div>${sol.gaps && flags.some((x) => !x) ? `<div class="lt-sol">${esc(t("lms_answer_is"))}: ${esc(sol.gaps.join(", "))}</div>` : ""}`;
+    }
+    case "matching": {
+      const pairs = a.pairs || {}, flags = det.pairs || {};
+      return `<div class="lt-match">${(task.lefts || []).map((l) => {
+        const cls = Object.keys(flags).length ? (flags[l.id] ? " right" : " wrong") : "";
+        const rightTxt = sol.pairs && !flags[l.id] ? (task.rights || []).find((r) => r.id === sol.pairs[l.id])?.text : "";
+        return `<div class="lt-mrow${cls}"><span class="lt-ml">${esc(l.text)}</span><select class="input sm" data-lt="${key}" data-f="pair" data-i="${esc(l.id)}" ${dis}>
+          <option value="">${esc(t("lms_choose"))}</option>${(task.rights || []).map((r) => `<option value="${esc(r.id)}"${pairs[l.id] === r.id ? " selected" : ""}>${esc(r.text)}</option>`).join("")}</select>
+          ${rightTxt ? `<span class="lt-sol">→ ${esc(rightTxt)}</span>` : ""}</div>`;
+      }).join("")}</div>`;
+    }
+    case "word_order": {
+      const chosen = a.tokens || [], byId = Object.fromEntries((task.tokens || []).map((x) => [x.id, x.text]));
+      const pool = (task.tokens || []).filter((x) => !chosen.includes(x.id));
+      const cls = s.result ? (s.result.correct ? " right" : " wrong") : "";
+      return `<div class="lt-built${cls}">${chosen.length ? chosen.map((id, i) => `<button class="lt-tok on" data-act="lt-untok" data-k="${key}" data-i="${i}" ${dis}>${esc(byId[id] || "")}</button>`).join("")
+          : `<span class="tiny">${esc(t("lms_tap_words"))}</span>`}</div>
+        <div class="lt-pool">${pool.map((x) => `<button class="lt-tok" data-act="lt-tok" data-k="${key}" data-v="${esc(x.id)}" ${dis}>${esc(x.text)}</button>`).join("")}</div>
+        ${sol.sentence && !s.result.correct ? `<div class="lt-sol">${esc(t("lms_answer_is"))}: ${esc(sol.sentence)}</div>` : ""}`;
+    }
+    case "essay": {
+      const n = (a.text || "").trim().split(/\s+/).filter(Boolean).length;
+      return `<textarea class="input lt-essay" data-lt="${key}" data-f="text" rows="6" placeholder="${esc(task.placeholder || "")}" ${dis}>${esc(a.text || "")}</textarea>
+        <div class="tiny" id="ltw-n-${key}">${esc(t("lms_words", { n }))}${task.min_words ? " · " + esc(t("lms_min_words", { n: task.min_words })) : ""}</div>
+        ${task.allow_file ? ltFileUi(key, "*/*") : ""}`;
+    }
+    case "speaking":
+      return `${task.sample_text ? `<div class="lt-sample"><div class="tiny">${esc(t("lms_sample"))}</div>${esc(task.sample_text)}</div>` : ""}<div class="lt-rec" id="ltr-${key}">${ltRecUi(key)}</div>`;
+    default: return "";
+  }
+}
+
+// Fayl biriktirish (yozma javob) — saqlangan bo'lsa tinglash/ko'rish
+function ltFileUi(key, accept) {
+  const s = LT[key];
+  return `<div class="lt-file">${s.has_file ? `<button class="btn plain sm" data-act="lt-play" data-k="${key}">${icon("file", 15)} ${esc(t("lms_saved_file"))}</button>` : ""}
+    ${s.locked ? "" : `<label class="btn soft sm">${icon("upload", 15)} ${esc(t("lms_attach"))}<input type="file" hidden accept="${accept}" data-change="lt-file" data-k="${key}"></label>`}</div>`;
+}
+
+// Ovozli javob: brauzerda yozish → darhol serverga; avvalgi yozuvni tinglash
+function ltRecUi(key) {
+  const s = LT[key], r = s.rec;
+  if (r?.state === "rec") return `<button class="btn bad" data-act="lt-rec-stop" data-k="${key}">${icon("stop", 18)} ${esc(t("lms_rec_stop"))} <b class="num" data-since="${r.since}">00:00</b></button>
+    <span class="tiny">max ${s.task.max_seconds || 120} s</span>`;
+  if (r?.state === "up") return `<span class="tiny">${esc(t("lms_uploading"))}</span>`;
+  const audio = r?.url ? `<audio controls src="${r.url}"></audio>` : s.has_file ? `<button class="btn plain sm" data-act="lt-play" data-k="${key}">${icon("play", 15)} ${esc(t("lms_listen"))}</button>` : "";
+  if (s.locked) return audio || `<span class="tiny">—</span>`;
+  return `${audio}<div class="btns tight"><button class="btn ${s.has_file ? "soft" : "primary"}" data-act="lt-rec" data-k="${key}">${icon(s.has_file ? "refresh" : "mic", 18)} ${esc(t(s.has_file ? "lms_rec_again" : "lms_rec"))}</button>
+    <label class="btn plain sm">${icon("upload", 15)} ${esc(t("lms_attach"))}<input type="file" hidden accept="audio/*" data-change="lt-file" data-k="${key}"></label></div>
+    ${s.has_file ? `<div class="tiny">${icon("check", 12)} ${esc(t("lms_rec_saved"))}</div>` : ""}`;
+}
+
+function ltResult(key) {
+  const s = LT[key], r = s.result;
+  if (!r) return "";
+  const sol = r.solution || {};
+  const st = r.pending ? ["gold", t("lms_in_review")] : r.correct === true ? ["ok", t("lms_correct")] : r.correct === false && r.score > 0 ? ["gold", t("lms_partly")]
+    : r.correct === false ? ["bad", t("lms_wrong")] : null;
+  const typ = s.task.type;
+  let ans = "";
+  if (typ === "short" && sol.accepted && r.correct !== true) ans = sol.accepted.join(" / ");
+  return `<div class="lt-res ${st ? st[0] : ""}">${st ? `<b>${icon(st[0] === "ok" ? "check" : st[0] === "bad" ? "x" : "clock", 15)} ${esc(st[1])}</b>` : ""}
+    ${r.max !== undefined && r.score !== undefined && !r.pending ? `<span class="num tiny">${esc(t("lms_score", { a: +(+r.score).toFixed(2), b: r.max }))}</span>` : ""}
+    ${ans ? `<div>${esc(t("lms_answer_is"))}: <b>${esc(ans)}</b></div>` : ""}
+    ${sol.explanation ? `<div class="lt-exp"><b>${esc(t("lms_explanation"))}:</b> ${esc(sol.explanation)}</div>` : ""}
+    ${r.comment ? `<div class="lt-exp"><b>${esc(t("lms_comment"))}:</b> ${esc(r.comment)}</div>` : ""}</div>`;
+}
+
+function ltRedraw(key) {
+  const box = $("#lt-" + key);
+  if (box) box.innerHTML = ltInput(key);
+}
+function ltChanged(key) {
+  const s = LT[key];
+  if (s?.save) s.save(key);
+}
+
+// Kiritish hodisalari: matn, bo'sh joy, moslashtirish
+function ltOnInput(el, final) {
+  const key = el.dataset.lt, s = LT[key];
+  if (!s || s.locked) return;
+  const a = (s.ans = s.ans || {});
+  if (el.dataset.f === "text") {
+    a.text = el.value;
+    if (s.task.type === "essay") {
+      const n = el.value.trim().split(/\s+/).filter(Boolean).length, box = $("#ltw-n-" + key);
+      if (box) box.textContent = t("lms_words", { n }) + (s.task.min_words ? " · " + t("lms_min_words", { n: s.task.min_words }) : "");
+    }
+  } else if (el.dataset.f === "gap") {
+    a.gaps = a.gaps || [];
+    a.gaps[+el.dataset.i] = el.value;
+    for (let i = 0; i < a.gaps.length; i++) if (a.gaps[i] === undefined) a.gaps[i] = "";
+    if (el.tagName === "INPUT") el.size = Math.max(4, el.value.length + 1);
+  } else if (el.dataset.f === "pair") {
+    a.pairs = a.pairs || {};
+    if (el.value) a.pairs[el.dataset.i] = el.value; else delete a.pairs[el.dataset.i];
+  }
+  if (final || el.tagName === "SELECT") ltChanged(key);
+  else { clearTimeout(s.timer); s.timer = setTimeout(() => ltChanged(key), 900); }
+}
+document.addEventListener("input", (e) => { if (e.target.dataset?.lt) ltOnInput(e.target, false); });
+document.addEventListener("change", (e) => { if (e.target.dataset?.lt) ltOnInput(e.target, true); });
+
+// ------------------------------------------------------------------ amaliyot (urinish): o'quvchi bajaradi; xodim — ko'radi
+SCREENS.lms_attempt = {
+  load: () => api(`lms/attempts/${S.lms.p.attempt}`),
+  head: (d) => {
+    const ok = d && !(d instanceof Error);
+    const timer = ok && d.attempt.status === "in_progress" && d.attempt.deadline_at
+      ? `<span class="lt-timer" title="${esc(t("lms_time_left"))}">${icon("clock", 15)} <b class="num" data-until="${lmsLocalDeadline(d)}">--:--</b></span>` : "";
+    return lmsHead(ok ? `${t("lms_practice")} · ${lmsModeLabel(d.practice.mode)}` : t("lms_practice"), ok ? d.lesson.title : "", timer);
+  },
+  view: (d) => lmsAttemptView(d),
+};
+// Server va telefon soati farqini hisobga olib — taymer to'g'ri tugashi uchun
+function lmsLocalDeadline(d) {
+  const skew = d.server_time ? new Date(d.server_time).getTime() - (d._loaded || Date.now()) : 0;
+  return new Date(new Date(d.attempt.deadline_at).getTime() - skew).toISOString();
+}
+
+function lmsAttemptView(d) {
+  d._loaded = d._loaded || Date.now();
+  const a = d.attempt, live = a.status === "in_progress", mine = lmsStudent();
+  const learning = d.practice.mode === "learning";
+  d.tasks.forEach((x) => {
+    const key = "a" + x.id, old = LT[key];
+    LT[key] = { task: x, ans: old && old.aid === a.id && live ? old.ans : x.answer || {}, locked: x.locked || !mine, result: x.result || null,
+      has_file: x.has_file, answer_id: x.answer_id, aid: a.id, rec: old?.aid === a.id ? old.rec : null, save: live && mine ? lmsSaveAnswer : null };
+  });
+  const answered = d.tasks.filter((x) => lmsAnswered(LT["a" + x.id])).length;
+  let head = "";
+  if (!live) {
+    const review = a.status === "review";
+    const ok = a.passed === true, bad = a.passed === false && d.practice.pass;
+    head = `<section class="card lm-sum ${review ? "gold" : ok ? "ok" : bad ? "bad" : ""}"><div class="row">${ring(Math.round(a.percent), 100, review ? "var(--gold)" : ok ? "var(--ok)" : bad ? "var(--bad)" : "var(--brand)")}
+      <div class="grow"><b>${esc(t("lms_result"))}: ${a.percent}%</b><div class="tiny">${esc(t("lms_score", { a: a.score, b: a.max_score }))}${a.submitted_at ? " · " + esc(fmtDate(a.submitted_at, false)) + " " + fmtTime(a.submitted_at) : ""}</div>
+      ${review ? `<div class="tiny c-warn">${esc(t("lms_in_review"))}</div>` : ok ? pill("ok", t("lms_passed")) : bad ? pill("bad", t("lms_failed")) : ""}</div></div>
+      <button class="btn soft sm" data-act="lms-back">${icon("chevL", 15)} ${esc(t("lms_to_lesson"))}</button></section>`;
+  } else {
+    head = `${d.practice.description ? `<div class="card flat" style="white-space:pre-wrap">${esc(d.practice.description)}</div>` : ""}
+      <div class="lt-top"><span class="tiny">${esc(t("lms_hint_" + d.practice.mode))}</span><span class="tiny num" id="lt-count">${esc(t("lms_answered", { a: answered, b: d.tasks.length }))}</span></div>`;
+  }
+  const seq = live && d.practice.display === "sequential" && d.tasks.length > 1;
+  const step = Math.min(S.lms.p.step || 0, d.tasks.length - 1);
+  const list = d.tasks.map((x, i) => (seq && i !== step ? "" : lmsTaskCard(x, i, d.tasks.length, live, learning))).join("");
+  const dots = seq ? `<div class="lt-dots">${d.tasks.map((x, i) => `<button class="${i === step ? "on" : ""}${lmsAnswered(LT["a" + x.id]) ? " done" : ""}" data-act="lt-step" data-i="${i}" aria-label="${i + 1}">${i + 1}</button>`).join("")}</div>` : "";
+  const stepNav = seq ? `<div class="lm-nav"><button class="btn soft" data-act="lt-step" data-i="${step - 1}" ${step ? "" : "disabled"}>${icon("chevL", 16)} ${esc(t("lms_prev"))}</button>
+      ${step < d.tasks.length - 1 ? `<button class="btn soft" data-act="lt-step" data-i="${step + 1}">${esc(t("lms_next"))} ${icon("chevR", 16)}</button>` : "<span></span>"}</div>` : "";
+  const submit = live && mine && (!seq || step === d.tasks.length - 1)
+    ? `<button class="btn primary block" data-act="lt-submit" data-id="${a.id}">${icon("send", 18)} ${esc(t("lms_submit"))}</button>` : "";
+  return `<div class="lm-narrow">${head}${dots}<div class="cards">${list}</div>${stepNav}${submit}</div>`;
+}
+
+function lmsTaskCard(x, i, n, live, learning) {
+  const key = "a" + x.id, s = LT[key];
+  const canCheck = live && learning && !s.locked && !["essay", "speaking"].includes(x.type) && lmsStudent();
+  return `<section class="card lt-card" id="ltw-${key}"><div class="lt-h"><span class="lt-n">${i + 1}</span><span class="tiny">${esc(x.label)} · ${esc(t("lms_pts", { n: x.points }))}</span></div>
+    ${x.title ? `<div class="lt-q">${esc(x.title)}</div>` : ""}${x.media ? lmsTaskMedia(x.media) : ""}
+    <div class="lt-in" id="lt-${key}">${ltInput(key)}</div>
+    <div id="ltres-${key}">${ltResult(key)}</div>
+    ${canCheck ? `<button class="btn soft sm" data-act="lt-check" data-k="${key}">${icon("check", 15)} ${esc(t("lms_check"))}</button>` : ""}</section>`;
+}
+function lmsTaskMedia(m) {
+  if (m.type === "image" && m.url) return `<button class="mv-imgbtn lt-img" data-act="mat-zoom" data-src="${esc(m.url)}"><img class="mv-img" src="${esc(m.url)}" alt=""></button>`;
+  if (m.type === "audio" && m.url) return `<audio class="lt-audio" controls preload="metadata" src="${esc(m.url)}"></audio>`;
+  if (m.type === "video" && m.url) return `<video class="mv-video" controls playsinline preload="metadata" src="${esc(m.url)}"></video>`;
+  return lmsFileRow(m);
+}
+
+function lmsAnswered(s) {
+  if (!s) return false;
+  const a = s.ans || {};
+  switch (s.task.type) {
+    case "single": return !!a.choice;
+    case "multiple": return !!(a.choices || []).length;
+    case "true_false": return typeof a.value === "boolean";
+    case "short": case "essay": return !!(a.text || "").trim() || !!s.has_file;
+    case "fill_gaps": return (a.gaps || []).some((g) => String(g || "").trim());
+    case "matching": return !!Object.keys(a.pairs || {}).length;
+    case "word_order": return !!(a.tokens || []).length;
+    case "speaking": return !!s.has_file;
+    default: return false;
+  }
+}
+function lmsCountAnswered() {
+  const d = S.data.lms_attempt, box = $("#lt-count");
+  if (!d || !box || d instanceof Error) return;
+  box.textContent = t("lms_answered", { a: d.tasks.filter((x) => lmsAnswered(LT["a" + x.id])).length, b: d.tasks.length });
+  const dot = document.querySelectorAll(".lt-dots button");
+  dot.forEach((b, i) => b.classList.toggle("done", lmsAnswered(LT["a" + d.tasks[i]?.id])));
+}
+
+// Javob o'zgarishi bilan serverga saqlanadi (internet uzilsa — keyingi o'zgarishda yana)
+async function lmsSaveAnswer(key) {
+  const s = LT[key];
+  lmsCountAnswered();
+  if (!s?.aid || s.locked) return;
+  try { await api(`lms/attempts/${s.aid}/answer/${s.task.id}`, { method: "POST", body: { answer: s.ans || {} } }); }
+  catch (e) {
+    if (e.status === 400 || e.status === 403) { toast(e.message, "bad"); if (/vaqt|tugagan|yakun/i.test(e.message)) load("lms_attempt", true); }
+  }
+}
+
+async function lmsUploadAnswer(key, blob, name) {
+  const s = LT[key];
+  const fd = new FormData();
+  fd.append("file", blob, name);
+  if (s.rec) s.rec.state = "up";
+  if (s.task.type === "speaking") { const box = $("#ltr-" + key); if (box) box.innerHTML = ltRecUi(key); }
+  try {
+    const r = await upload(`lms/attempts/${s.aid}/file/${s.task.id}`, fd);
+    s.has_file = true;
+    s.answer_id = r.answer_id;
+    if (s.rec) s.rec.state = "done";
+    toast(t("lms_rec_saved"), "ok");
+  } catch (e) {
+    if (s.rec) s.rec.state = s.rec.url ? "done" : null;
+    toast(e.message || "Xatolik", "bad");
+  }
+  if (s.task.type === "speaking") { const box = $("#ltr-" + key); if (box) box.innerHTML = ltRecUi(key); } else ltRedraw(key);
+  lmsCountAnswered();
+}
+
+async function ltRecStart(key) {
+  const s = LT[key];
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find((m) => window.MediaRecorder?.isTypeSupported?.(m)) || "";
+    const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    const chunks = [];
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    rec.onstop = () => {
+      stream.getTracks().forEach((tr) => tr.stop());
+      clearTimeout(s.rec?.limit);
+      const type = rec.mimeType || "audio/webm";
+      const blob = new Blob(chunks, { type });
+      s.rec = { state: "done", url: URL.createObjectURL(blob) };
+      lmsUploadAnswer(key, blob, "ovoz." + (type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm"));
+    };
+    rec.start();
+    s.rec = { state: "rec", rec, since: new Date().toISOString(), limit: setTimeout(() => rec.state === "recording" && rec.stop(), (s.task.max_seconds || 120) * 1000) };
+    const box = $("#ltr-" + key);
+    if (box) box.innerHTML = ltRecUi(key);
+    tick();
+    haptic("medium");
+  } catch (_) {
+    toast(t("lms_mic"), "bad");
+  }
+}
+
+// Vaqt tugasa — javoblar o'zi topshiriladi (server ham muddatdan keyin qabul qilmaydi)
+setInterval(() => {
+  const d = S.data.lms_attempt;
+  if (S.tab !== "lms_attempt" || !d || d instanceof Error || d.attempt.status !== "in_progress" || !d.attempt.deadline_at || !lmsStudent()) return;
+  if (new Date(lmsLocalDeadline(d)).getTime() > Date.now() - 1500 || S.lms.autoSent === d.attempt.id) return;
+  S.lms.autoSent = d.attempt.id;
+  api(`lms/attempts/${d.attempt.id}/submit`, { method: "POST", body: {} }).catch(() => {}).finally(() => { toast(t("lms_time_up")); load("lms_attempt", true); });
+}, 1000);
+
+// ------------------------------------------------------------------ xodimlar: kurslar ro'yxati
+SCREENS.lms = {
+  load: () => api("lms/home"),
+  fab: (d) => (d.can_edit && !S.wide ? `<button class="fab" data-act="lms-new" aria-label="Yangi kurs">${icon("plus", 26)}</button>` : ""),
+  view(d) {
+    const k = d.kpi;
+    const kp = `<div class="kpis lm-kpis">${kpi("O'qiyotganlar", k.learners, `${k.active_7d} ta 7 kunda faol`)}${kpi("Tugatilgan darslar", k.lessons_done, lmsDelta(k.lessons_delta), "Oxirgi 30 kun")}
+      ${kpi("Topshirilgan amaliyot", k.submitted, lmsDelta(k.submitted_delta))}${kpi("O'rtacha natija", k.avg_percent + "%")}
+      <button class="kpi lm-kpi-btn" data-act="tab" data-tab="lms_review"><span class="k">Tekshiruv kutmoqda</span><span class="v${k.oldest_wait_h > 24 ? " c-bad" : ""}">${k.waiting}</span>
+        <span class="d">${k.waiting ? `eng eskisi ${k.oldest_wait_h} soat` : "hammasi tekshirilgan"}</span></button>
+      ${kpi("Tekshirish tezligi", k.review_avg_h ? k.review_avg_h + " soat" : "—", k.review_24h_pct !== null && k.review_24h_pct !== undefined ? `${k.review_24h_pct}% — 24 soat ichida` : "")}</div>`;
+    const f = S.filter.lmsSt || "all";
+    const cnt = (s) => d.courses.filter((c) => s === "all" || c.status === s).length;
+    const chips = `<div class="filters"><div class="chips">${[["all", "Hammasi"], ["published", "E'lon qilingan"], ["draft", "Qoralama"], ...(d.can_edit ? [["archived", "Arxiv"]] : [])]
+      .map(([v, n]) => `<button class="chip" data-act="filter" data-k="lmsSt" data-v="${v}" aria-pressed="${f === v}">${n}<span class="n">${cnt(v)}</span></button>`).join("")}</div>
+      ${d.can_edit ? `<span class="grow"></span><label class="btn plain sm">${icon("upload", 15)} JSON import<input type="file" hidden accept=".json,application/json" data-change="lms-import"></label>
+        ${S.wide ? `<button class="btn primary sm" data-act="lms-new">${icon("plus", 15)} Yangi kurs</button>` : ""}` : ""}</div>`;
+    const list = d.courses.filter((c) => f === "all" || c.status === f);
+    const intro = !d.courses.length ? `<div class="card">${empty("grad", "Kurs yo'q", d.can_edit ? "«Yangi kurs» bilan boshlang: modul → dars → bloklar va amaliyot" : "Rahbariyat kurs yaratganda shu yerda chiqadi")}</div>` : "";
+    return `${kp}${chips}${intro}<div class="lm-grid">${list.map((c) => `<button class="lm-course" data-act="lms-course" data-id="${c.id}" style="--cc:${esc(c.color)}">
+      <span class="lm-cover"><span>${icon("grad", 22)}</span>${lmsStatus(c.status)}</span>
+      <span class="lm-cb"><b>${esc(c.title)}</b>${c.short ? `<span class="tiny">${esc(c.short)}</span>` : ""}
+      <span class="lm-cm"><span>${icon("layers", 13)} ${c.modules} modul</span><span>${icon("book", 13)} ${c.published_lessons}/${c.lessons} dars</span><span>${icon("users", 13)} ${c.learners}</span>
+      ${c.waiting ? `<span class="c-warn">${icon("clock", 13)} ${c.waiting}</span>` : ""}</span></span></button>`).join("")}</div>`;
+  },
+};
+const lmsDelta = (v) => (v === null || v === undefined ? "" : `<span class="${v >= 0 ? "up" : "down"}">${v >= 0 ? "+" : ""}${v}%</span> oldingi davrga`);
+
+// ------------------------------------------------------------------ xodimlar: kurs ichida — bo'limlar
+const LMS_CTABS = [["structure", "Tuzilma", "layers"], ["settings", "Sozlamalar", "cog"], ["groups", "Guruhlar", "users"], ["students", "O'quvchilar", "user"], ["stats", "Statistika", "chart"]];
+function lmsCourseStaff(d) {
+  const tabs = LMS_CTABS.filter(([k]) => d.can_edit || !["settings", "groups"].includes(k));
+  const cur = tabs.some(([k]) => k === S.filter.lmsC) ? S.filter.lmsC : "structure";
+  const bar = `<div class="tabs">${tabs.map(([k, n, ic]) => `<button data-act="lms-ctab" data-v="${k}" aria-pressed="${cur === k}">${icon(ic, 15)} ${n}</button>`).join("")}</div>`;
+  let body = "";
+  if (cur === "structure") body = lmsStructure(d);
+  else if (cur === "settings") body = lmsSettings(d);
+  else if (cur === "groups") body = lmsGroups(d);
+  else {  // oldingi javob xotirada bo'lsa — darhol (oyna o'lchami o'zgarganda qayta yuklanmaydi)
+    const sub = S.lmsSub;
+    body = sub && sub.key === lmsSubKey(d) ? `<div id="lm-sub" data-loaded="1">${cur === "students" ? lmsStudentsView(d, sub.r) : lmsCourseStats(d, sub.r)}</div>`
+      : `<div id="lm-sub">${skeleton()}</div>`;
+  }
+  return bar + body;
+}
+const lmsSubKey = (d) => `${S.filter.lmsC}:${d.course.id}:${S.filter.lmsG || ""}:${S.filter.lmsQ || ""}`;
+// O'quvchilar va statistika — alohida so'rov (kurs ochilganda emas, bo'lim tanlanganda)
+async function lmsSubLoad() {
+  const d = S.data.lms_course;
+  const cur = S.filter.lmsC;
+  if (S.tab !== "lms_course" || !d || d instanceof Error || !["students", "stats"].includes(cur)) return;
+  if (!$("#lm-sub")) return;
+  const key = lmsSubKey(d);
+  let html;
+  try {
+    const g = S.filter.lmsG || "", q = S.filter.lmsQ || "";
+    const r = await api(cur === "students" ? `lms/courses/${d.course.id}/students?group=${g}&q=${encodeURIComponent(q)}` : `lms/courses/${d.course.id}/stats`);
+    S.lmsSub = { key, r };
+    html = cur === "students" ? lmsStudentsView(d, r) : lmsCourseStats(d, r);
+  } catch (e) { html = `<div class="card">${empty("alert", e.message)}</div>`; }
+  const box = $("#lm-sub");  // kutish paytida ekran qayta chizilgan bo'lishi mumkin
+  if (!box || S.tab !== "lms_course" || S.data.lms_course !== d || lmsSubKey(d) !== key) return;
+  box.innerHTML = html;
+  box.dataset.loaded = "1";
+  hydrate(box);
+}
+
+// ---- Tuzilma: modullar va darslar (sudrab tashlash — kompyuterda; tugmalar bilan — hamma joyda)
+function lmsStructure(d) {
+  const ed = d.can_edit;
+  const mods = d.tree;
+  const lrow = (l, i, m, mi) => `<div class="lm-lr" ${ed && S.wide ? `draggable="true" data-drag="lesson" data-id="${l.id}"` : ""} data-lid="${l.id}">
+      ${ed && S.wide ? `<span class="lm-grip" title="Sudrab ko'chiring">${icon("grip", 16)}</span>` : ""}${/^\d+(\.\d+)*[.)]?\s/.test(l.title) ? "" : `<span class="lm-num num">${mi + 1}.${i + 1}</span>`}
+      <button class="lm-lt" data-act="${ed ? "lms-edit" : "lms-lesson"}" data-id="${l.id}"><span class="t">${esc(l.title)}</span>
+        <span class="s">${l.blocks} blok${l.tasks ? ` · ${l.tasks} topshiriq` : ""}${l.practice ? ` · ${esc(lmsModeLabel(l.mode))}` : ""}</span></button>
+      ${l.status === "published" ? pill("ok", "E'lon") : pill("grey", "Qoralama")}
+      <div class="lm-acts">${ed ? `<button class="icon-btn sm" data-act="lms-lmove" data-id="${l.id}" data-d="-1" title="Yuqoriga" ${i === 0 && mi === 0 ? "disabled" : ""}>${icon("up", 16)}</button>
+        <button class="icon-btn sm" data-act="lms-lmove" data-id="${l.id}" data-d="1" title="Pastga" ${i === m.lessons.length - 1 && mi === mods.length - 1 ? "disabled" : ""}>${icon("down", 16)}</button>` : ""}
+        <button class="icon-btn sm" data-act="lms-lesson" data-id="${l.id}" title="O'quvchi ko'zi bilan">${icon("eye", 16)}</button>
+        ${ed ? `<button class="icon-btn sm" data-act="lms-lmenu" data-id="${l.id}" title="Amallar">${icon("dots", 16)}</button>` : ""}</div></div>`;
+  const mcard = (m, mi) => `<section class="card lm-mod" data-mid="${m.id}" ${ed && S.wide ? 'data-drop="module"' : ""}>
+      <div class="lm-mh">${ed ? `<div class="lm-acts"><button class="icon-btn sm" data-act="lms-mmove" data-id="${m.id}" data-d="-1" ${mi === 0 ? "disabled" : ""} title="Modulni yuqoriga">${icon("up", 16)}</button>
+        <button class="icon-btn sm" data-act="lms-mmove" data-id="${m.id}" data-d="1" ${mi === mods.length - 1 ? "disabled" : ""} title="Modulni pastga">${icon("down", 16)}</button></div>` : ""}
+        <div class="grow"><b>${esc(m.title)}</b><div class="tiny">${m.lessons.length} dars</div></div>
+        ${m.status === "published" ? "" : pill("grey", "Yashirin")}
+        ${ed ? `<button class="icon-btn sm" data-act="lms-mmenu" data-id="${m.id}" title="Modul amallari">${icon("dots", 16)}</button>` : ""}</div>
+      <div class="lm-lessons">${m.lessons.map((l, i) => lrow(l, i, m, mi)).join("") || `<div class="tiny lm-empty">Bu modulda dars yo'q</div>`}</div>
+      ${ed ? `<button class="btn ghost sm lm-add" data-act="lms-lnew" data-id="${m.id}">${icon("plus", 15)} Dars qo'shish</button>` : ""}</section>`;
+  const intro = ed ? `<div class="banner brand"><span>${icon("layers", 18)}</span><div class="grow tiny">Kurs → modul → dars. Darsni bosing — muharrir ochiladi (bloklar va amaliyot).
+      ${S.wide ? "Darslarni sichqoncha bilan sudrab boshqa joyga yoki modulga ko'chirish mumkin." : "Tartibni ↑ ↓ tugmalari bilan o'zgartiring."} Dars o'quvchiga «E'lon» holatida va modul yashirin bo'lmaganda ko'rinadi.</div></div>` : "";
+  return `${intro}${mods.map(mcard).join("")}${ed ? `<button class="btn soft block" data-act="lms-mnew">${icon("plus", 18)} Modul qo'shish</button>` : ""}`;
+}
+
+function lmsLayout(tree) { return tree.map((m) => ({ id: m.id, lessons: m.lessons.map((l) => l.id) })); }
+async function lmsSaveLayout(tree) {
+  const d = S.data.lms_course;
+  render();
+  if (!(await run(() => api(`lms/courses/${d.course.id}/reorder`, { method: "POST", body: { layout: lmsLayout(tree) } })))) load("lms_course", true);
+}
+function lmsMoveLesson(id, dir) {
+  const tree = S.data.lms_course.tree;
+  const flat = tree.flatMap((m, mi) => m.lessons.map((l, li) => ({ m: mi, l: li, id: l.id })));
+  const pos = flat.findIndex((x) => x.id === id);
+  if (pos < 0) return;
+  const { m, l } = flat[pos];
+  const lesson = tree[m].lessons[l];
+  if (dir < 0) {
+    if (l > 0) { tree[m].lessons.splice(l, 1); tree[m].lessons.splice(l - 1, 0, lesson); }
+    else if (m > 0) { tree[m].lessons.splice(l, 1); tree[m - 1].lessons.push(lesson); }
+  } else if (l < tree[m].lessons.length - 1) { tree[m].lessons.splice(l, 1); tree[m].lessons.splice(l + 1, 0, lesson); }
+  else if (m < tree.length - 1) { tree[m].lessons.splice(l, 1); tree[m + 1].lessons.unshift(lesson); }
+  lmsSaveLayout(tree);
+}
+
+// Sudrab tashlash (kompyuter): dars → boshqa dars ustiga (oldiga) yoki modul bo'sh joyiga (oxiriga)
+document.addEventListener("dragstart", (e) => {
+  const el = e.target.closest?.("[data-drag]");
+  if (!el) return;
+  S.lms.drag = { kind: el.dataset.drag, id: +el.dataset.id };
+  e.dataTransfer.effectAllowed = "move";
+  try { e.dataTransfer.setData("text/plain", el.dataset.id); } catch (_) { /* */ }
+  el.classList.add("dragging");
+});
+document.addEventListener("dragend", (e) => { e.target.closest?.("[data-drag]")?.classList.remove("dragging"); document.querySelectorAll(".drop-over").forEach((x) => x.classList.remove("drop-over")); });
+document.addEventListener("dragover", (e) => {
+  if (!S.lms.drag) return;
+  const tgt = e.target.closest?.(S.lms.drag.kind === "lesson" ? "[data-lid], [data-drop='module']" : "[data-bid]");
+  if (!tgt) return;
+  e.preventDefault();
+  document.querySelectorAll(".drop-over").forEach((x) => x !== tgt && x.classList.remove("drop-over"));
+  tgt.classList.add("drop-over");
+});
+document.addEventListener("drop", (e) => {
+  const dr = S.lms.drag;
+  S.lms.drag = null;
+  if (!dr) return;
+  document.querySelectorAll(".drop-over").forEach((x) => x.classList.remove("drop-over"));
+  if (dr.kind === "lesson" && S.tab === "lms_course") {
+    const tree = S.data.lms_course.tree;
+    const row = e.target.closest("[data-lid]"), mod = e.target.closest("[data-mid]");
+    if (!mod) return;
+    e.preventDefault();
+    let lesson = null;
+    tree.forEach((m) => { const i = m.lessons.findIndex((l) => l.id === dr.id); if (i >= 0) lesson = m.lessons.splice(i, 1)[0]; });
+    if (!lesson) return;
+    const tm = tree.find((m) => m.id === +mod.dataset.mid);
+    const at = row ? tm.lessons.findIndex((l) => l.id === +row.dataset.lid) : -1;
+    if (at >= 0 && +row.dataset.lid !== dr.id) tm.lessons.splice(at, 0, lesson); else tm.lessons.push(lesson);
+    lmsSaveLayout(tree);
+  } else if (dr.kind === "block" && S.tab === "lms_edit") {
+    const row = e.target.closest("[data-bid]");
+    if (!row) return;
+    e.preventDefault();
+    const d = S.data.lms_edit, from = d.blocks.findIndex((b) => b.id === dr.id), to = d.blocks.findIndex((b) => b.id === +row.dataset.bid);
+    if (from < 0 || to < 0 || from === to) return;
+    const [b] = d.blocks.splice(from, 1);
+    d.blocks.splice(to, 0, b);
+    lmsSaveBlockOrder();
+  }
+});
+
+// ---- Sozlamalar
+function lmsSettings(d) {
+  const c = d.course, m = d.meta;
+  const chk = (k, label, hint = "") => `<label class="check"><input type="checkbox" name="${k}" ${c[k] ? "checked" : ""}><span>${label}${hint ? `<span class="tiny" style="display:block">${hint}</span>` : ""}</span></label>`;
+  return `<form class="card lm-form" id="lm-cset" onsubmit="return false">
+    <div class="field"><label>Kurs nomi</label><input class="input" name="title" value="${esc(c.title)}" maxlength="200"></div>
+    <div class="field"><label>Qisqa tavsif (kartada)</label><input class="input" name="short" value="${esc(c.short)}" maxlength="500"></div>
+    <div class="grid2"><div class="field"><label>Daraja</label><input class="input" name="level" value="${esc(c.level)}" placeholder="A1, Beginner…" maxlength="40"></div>
+      <div class="field"><label>Holati</label><select class="input" name="status">${Object.entries(LMS_STATUS).map(([k, v]) => `<option value="${k}"${c.status === k ? " selected" : ""}>${v[0]}</option>`).join("")}</select></div></div>
+    <div class="field"><label>Rang</label><div class="lm-colors">${m.colors.map((x) => `<label><input type="radio" name="color" value="${x}" ${c.color === x ? "checked" : ""}><i style="background:${x}"></i></label>`).join("")}</div></div>
+    <div class="field"><label>Kurs haqida (o'quvchi kurs sahifasida ko'radi)</label>${lmsRte("lm-cdesc", c.description)}</div>
+    <h2 class="sec">Kirish</h2>
+    <div class="field"><label>Platformadagi kurs</label><select class="input" name="platform_course_id"><option value="">— har qanday kurs —</option>${m.platform_courses.map((p) => `<option value="${p.id}"${c.platform_course_id === p.id ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div>
+    ${chk("auto_access", "Faol o'quvchilarga avtomatik ochilsin", "Shu platforma kursida o'qiyotgan (faol, freeze, rozi bo'lgan) o'quvchilar qo'shimcha qo'shilmasdan ko'radi. O'chirilsa — faqat «O'quvchilar» bo'limida qo'shilganlar.")}
+    ${chk("free_navigation", "Erkin harakat", "Yoqilmasa darslar ketma-ket ochiladi: oldingisi tugamaguncha keyingisi yopiq")}
+    ${chk("protect_copy", "Matnni nusxalashdan himoya", "Darsdagi matnni belgilab nusxalab bo'lmaydi")}
+    <div class="field"><label>Telegram guruh havolasi (kurs uchun umumiy)</label><input class="input" name="chat_url" value="${esc(c.chat_url)}" placeholder="https://t.me/…"></div>
+    <h2 class="sec">Rag'bat</h2>
+    ${chk("gamification", "Yulduzlar va reyting")}
+    <div class="grid2"><div class="field"><label>Har bir dars uchun yulduz</label><input class="input" type="number" min="0" max="1000" name="stars_per_lesson" value="${c.stars_per_lesson}"></div>
+      <div class="field"><label>Amaliyotdagi 1 ball uchun</label><input class="input" type="number" min="0" max="100" name="stars_per_point" value="${c.stars_per_point}"></div></div>
+    ${chk("certificate_enabled", "Kurs tugaganda sertifikat", "Hamma darslar tugatilsa va o'rtacha natija chegaradan yuqori bo'lsa — avtomatik beriladi, tekshirish havolasi bilan")}
+    <div class="field"><label>Sertifikat uchun o'rtacha natija, %</label><input class="input" type="number" min="0" max="100" name="certificate_min_score" value="${c.certificate_min_score}"></div>
+    <button class="btn primary block" data-act="lms-cset">${icon("check", 18)} Saqlash</button></form>`;
+}
+function lmsFormData(form) {
+  const out = {};
+  form.querySelectorAll("input[name], select[name], textarea[name]").forEach((el) => {
+    if (el.type === "checkbox") out[el.name] = el.checked;
+    else if (el.type === "radio") { if (el.checked) out[el.name] = el.value; }
+    else if (el.type === "number") out[el.name] = el.value === "" ? null : +el.value;
+    else out[el.name] = el.value;
+  });
+  return out;
+}
+
+// ---- Guruhlar: kurator (tekshiruvchi o'qituvchi), Telegram chat, kirish muddati
+function lmsGroups(d) {
+  return `<div class="banner brand"><span>${icon("users", 18)}</span><div class="grow tiny">Guruh — o'quvchilar to'plami: kurator (shu guruh ishlarini tekshiradi va bildirishnoma oladi), Telegram chati va kirish muddati. O'quvchini guruhga «O'quvchilar» bo'limida qo'shasiz.</div></div>
+    ${d.groups.length ? `<div class="card"><div class="list">${d.groups.map((g) => `<div class="item"><span class="ic lm-ic brand">${icon("users", 16)}</span>
+      <div class="grow"><div class="t">${esc(g.title)}</div><div class="s">${esc([g.curator ? "kurator: " + g.curator : "kurator yo'q", `${g.members} o'quvchi`, g.access_days ? `${g.access_days} kun kirish` : "muddatsiz"].join(" · "))}</div>
+      ${g.chat_url ? `<div class="s">${icon("send", 12)} ${esc(g.chat_url)}</div>` : ""}</div>
+      <div class="btns nowrap"><button class="btn soft sm" data-act="lms-group" data-id="${g.id}">${icon("pen", 15)}</button><button class="btn bad sm" data-act="lms-gdel" data-id="${g.id}">${icon("trash", 15)}</button></div></div>`).join("")}</div></div>`
+      : `<div class="card">${empty("users", "Guruh yo'q", "Guruhsiz ham ishlaydi: o'quvchini to'g'ridan-to'g'ri kursga qo'shish mumkin")}</div>`}
+    <button class="btn soft block" data-act="lms-group">${icon("plus", 18)} Guruh qo'shish</button>`;
+}
+function lmsGroupSheet(id) {
+  const d = S.data.lms_course, g = d.groups.find((x) => x.id === id) || { title: "", curator_id: null, chat_url: "", access_days: null };
+  openSheet(`<h3>${id ? "Guruhni tahrirlash" : "Yangi guruh"}</h3><form id="lm-gform" class="lm-form" onsubmit="return false">
+    <div class="field"><label>Nomi</label><input class="input" name="title" value="${esc(g.title)}" placeholder="Masalan: Speaking — kechki guruh" maxlength="120"></div>
+    <div class="field"><label>Kurator (ishlarni tekshiradi)</label><select class="input" name="curator_id"><option value="">— tanlanmagan —</option>${d.meta.curators.map((u) => `<option value="${u.id}"${g.curator_id === u.id ? " selected" : ""}>${esc(u.name)} · ${esc(ROLE_NAMES[u.role] || u.role)}</option>`).join("")}</select></div>
+    <div class="field"><label>Telegram guruh havolasi</label><input class="input" name="chat_url" value="${esc(g.chat_url)}" placeholder="https://t.me/+…"></div>
+    <div class="field"><label>Kirish muddati, kun (bo'sh — muddatsiz)</label><input class="input" type="number" min="1" max="3650" name="access_days" value="${g.access_days || ""}"></div></form>
+    <button class="btn primary block" data-act="sheet-submit">${icon("check", 18)} Saqlash</button>`);
+  S.sheetSubmit = async () => {
+    const f = lmsFormData($("#lm-gform"));
+    const body = { id: id || null, title: f.title, curator_id: f.curator_id ? +f.curator_id : null, chat_url: f.chat_url, access_days: f.access_days };
+    if (await run(() => api(`lms/courses/${d.course.id}/groups`, { method: "POST", body }), "✅ Saqlandi")) { closeSheet(); load("lms_course", true); }
+  };
+}
+
+// ---- O'quvchilar: qayerda to'xtagan, natija, kirish; ommaviy qo'shish
+function lmsStudentsView(d, r) {
+  const g = S.filter.lmsG || "";
+  const groups = d.groups.length ? `<div class="chips">${[["", "Hammasi"], ...d.groups.map((x) => [String(x.id), x.title])].map(([v, n]) => `<button class="chip" data-act="lms-sg" data-v="${v}" aria-pressed="${g === v}">${esc(n)}</button>`).join("")}</div>` : "";
+  const tools = `<div class="filters"><input class="input grow" type="search" id="lm-sq" placeholder="Ism bo'yicha qidirish…" value="${esc(S.filter.lmsQ || "")}" data-lms-search="1">
+    ${r.can_edit ? `<button class="btn primary sm" data-act="lms-enroll">${icon("plus", 15)} O'quvchi qo'shish</button>` : ""}</div>`;
+  const auto = d.course.auto_access ? `<div class="tiny">Kursga avtomatik kirish yoqilgan: ${d.course.platform_course_id ? "shu platforma kursidagi" : "barcha"} faol o'quvchilar ro'yxatda. Qo'lda qo'shilganlar — «qo'shilgan» belgisi bilan.</div>` : "";
+  if (!r.students.length) return `${tools}${groups}${auto}<div class="card">${empty("users", "O'quvchi yo'q", r.can_edit ? "«O'quvchi qo'shish» — ro'yxatdan belgilang yoki telefon/ism ro'yxatini joylang" : "")}</div>`;
+  const rows = r.students.map((s) => `<tr><td><b>${esc(s.name)}</b>${s.member ? ` ${pill("brand", "qo'shilgan")}` : ""}${s.group ? `<div class="tiny">${esc(s.group)}</div>` : ""}</td>
+    <td class="r"><span class="rate"><span class="num">${s.percent}%</span><span class="bar"><i style="width:${s.percent}%"></i></span></span><div class="tiny">${s.completed} dars</div></td>
+    <td>${esc(s.current)}</td><td class="r num">${s.avg_score !== null && s.avg_score !== undefined ? s.avg_score + "%" : "—"}</td><td class="r num">★ ${s.stars}</td>
+    <td>${s.last ? esc(lmsAgo(s.last)) : "—"}${s.access_until ? `<div class="tiny">kirish ${esc(fmtDate(s.access_until, false))} gacha</div>` : ""}</td>
+    <td class="r">${r.can_edit && s.member ? `<button class="icon-btn sm" data-act="lms-unenroll" data-id="${s.id}" title="Kursdan chiqarish">${icon("userx", 15)}</button>` : ""}</td></tr>`);
+  return `${tools}${groups}${auto}${table(["O'quvchi", ["Progress", "r"], "Hozirgi dars", ["O'rtacha", "r"], ["Yulduz", "r"], "Oxirgi faollik", ""], rows)}`;
+}
+
+async function lmsEnrollSheet() {
+  const d = S.data.lms_course;
+  S.sel.lmsPick = new Set();
+  openSheet(`<h3>${icon("users", 20)} O'quvchi qo'shish</h3>
+    <div class="seg" id="lm-en-mode"><button data-act="lms-en-mode" data-v="list" aria-pressed="true">Ro'yxatdan</button><button data-act="lms-en-mode" data-v="text" aria-pressed="false">Matndan (ommaviy)</button></div>
+    <div id="lm-en-list"><input class="input" type="search" id="lm-en-q" placeholder="Ism bo'yicha qidirish…" data-lms-pick="1"><div class="list lm-pick" id="lm-en-res">${skeleton()}</div></div>
+    <div id="lm-en-text" hidden><textarea class="input" id="lm-en-txt" rows="7" placeholder="Har qatorda bitta: telefon (+998…), @username yoki to'liq ism"></textarea>
+      <div class="tiny">Excel yoki Telegramdan nusxa olib joylashingiz mumkin. Topilmaganlar ro'yxati qo'shilgandan keyin ko'rsatiladi.</div></div>
+    <div class="grid2"><div class="field"><label>Guruh</label><select class="input" id="lm-en-g"><option value="">— guruhsiz —</option>${d.groups.map((g) => `<option value="${g.id}">${esc(g.title)}</option>`).join("")}</select></div>
+      <div class="field"><label>Kirish muddati, kun</label><input class="input" id="lm-en-days" type="number" min="1" max="3650" placeholder="muddatsiz"></div></div>
+    <div id="lm-en-out"></div><button class="btn primary block" data-act="lms-en-save">${icon("check", 18)} Qo'shish</button>`);
+  lmsPickLoad();
+}
+async function lmsPickLoad() {
+  const q = $("#lm-en-q")?.value || "";
+  let r;
+  try { r = await api(`lms/students-pick?q=${encodeURIComponent(q)}`); } catch (e) { return toast(e.message, "bad"); }
+  const box = $("#lm-en-res");
+  if (!box) return;
+  box.innerHTML = r.students.length ? r.students.map((s) => `<label class="check lm-pk"><input type="checkbox" data-change="lms-pk" value="${s.id}" ${S.sel.lmsPick.has(s.id) ? "checked" : ""}>
+      <span class="grow">${esc(s.name)} <span class="tiny">${esc(STATUS_UZ[s.status] || s.status || "")}</span></span></label>`).join("") : empty("users", "Topilmadi");
+}
+
+// ---- Statistika: qayerda to'xtashadi, qaysi topshiriq qiyin, reyting
+function lmsCourseStats(d, r) {
+  const k = `<div class="kpis lm-kpis">${kpi("O'qiyotganlar", r.learners)}${kpi("Kursni tugatgan", r.finished)}${kpi("O'rtacha progress", r.avg_progress + "%")}${kpi("O'rtacha natija", r.avg_percent + "%")}${kpi("Sertifikatlar", r.certificates)}</div>`;
+  const maxOpen = Math.max(1, ...r.funnel.map((x) => x.opened));
+  const funnel = r.funnel.length ? table(["Dars", ["Ochgan", "r"], ["Tugatgan", "r"], ["Amaliyot", "r"], ["O'rtacha", "r"], ["Kutmoqda", "r"], ["Baho", "r"], ""],
+    r.funnel.map((x) => `<tr><td><b>${esc(x.title)}</b><div class="tiny">${esc(x.module)}</div></td>
+      <td class="r"><span class="rate"><span class="num">${x.opened}</span><span class="bar"><i style="width:${Math.round((100 * x.opened) / maxOpen)}%"></i></span></span></td>
+      <td class="r num">${x.done} <span class="tiny">${x.done_pct}%</span></td><td class="r num">${x.attempts}</td>
+      <td class="r num">${x.avg_percent !== null && x.avg_percent !== undefined ? x.avg_percent + "%" : "—"}</td><td class="r num${x.waiting ? " c-warn" : ""}">${x.waiting || "—"}</td>
+      <td class="r num">${x.likes || x.dislikes ? `<span class="c-ok">${x.likes}</span> / <span class="c-bad">${x.dislikes}</span>` : "—"}</td>
+      <td class="r">${x.attempts ? `<button class="btn plain xs" data-act="lms-lstats" data-id="${x.id}">${icon("chart", 13)}</button>` : ""}</td></tr>`)) : `<div class="card">${empty("chart", "Hali ma'lumot yo'q")}</div>`;
+  const drop = r.funnel.length > 1 ? (() => {
+    let worst = null;
+    for (let i = 1; i < r.funnel.length; i++) {
+      const a = r.funnel[i - 1].opened, b = r.funnel[i].opened;
+      if (a >= 3 && (!worst || a - b > worst.lost)) worst = { lost: a - b, from: r.funnel[i - 1].title, to: r.funnel[i].title, pct: Math.round((100 * (a - b)) / a) };
+    }
+    return worst && worst.lost > 0 ? `<div class="banner"><span>${icon("alert", 18)}</span><div class="grow"><b>Eng ko'p to'xtash joyi</b><div class="tiny">«${esc(worst.from)}» dan keyin ${worst.lost} o'quvchi (${worst.pct}%) «${esc(worst.to)}» ni ochmagan</div></div></div>` : "";
+  })() : "";
+  const hard = r.hardest.length ? `<h2 class="sec">Eng qiyin topshiriqlar</h2><div class="card"><div class="list">${r.hardest.map((x) => `<div class="item"><div class="grow"><div class="t">${esc(x.title || x.label)}</div>
+      <div class="s">${esc(x.lesson)} · ${esc(x.label)} · ${x.answers} javob</div></div><b class="num ${x.avg_pct < 50 ? "c-bad" : ""}">${x.avg_pct}%</b></div>`).join("")}</div></div>` : "";
+  const rating = r.rating.length ? `<h2 class="sec">Haftalik reyting<small>yulduzlar</small></h2><div class="card"><div class="list lm-rank">${r.rating.map((x) => `<div class="item"><span class="lm-place p${x.place}">${x.place}</span><div class="grow"><div class="t">${esc(x.name)}</div></div><b class="num">★ ${x.stars}</b></div>`).join("")}</div></div>` : "";
+  return `${k}${drop}<h2 class="sec">Darslar bo'yicha voronka</h2>${funnel}${hard}${rating}`;
+}
+
+async function lmsLessonStats(id) {
+  const r = await run(() => api(`lms/lessons/${id}/stats`));
+  if (!r) return;
+  const labels = ["0–19%", "20–39%", "40–59%", "60–79%", "80–100%"], max = Math.max(1, ...r.buckets);
+  openSheet(`<h3>${icon("chart", 20)} ${esc(r.lesson.title)}</h3>
+    <div class="kpis">${kpi("Urinishlar", r.attempts)}${kpi("O'quvchilar", r.students)}${kpi("O'rtacha natija", r.avg_percent + "%")}${kpi("Tekshiruvda", r.waiting)}</div>
+    <h2 class="sec">Natijalar taqsimoti</h2><div class="lm-bk">${r.buckets.map((n, i) => `<div><span class="tiny">${labels[i]}</span><span class="bar"><i style="width:${Math.round((100 * n) / max)}%"></i></span><b class="num">${n}</b></div>`).join("")}</div>
+    <h2 class="sec">Topshiriqlar</h2><div class="list">${r.tasks.map((x, i) => `<div class="item"><span class="lm-num num">${i + 1}</span><div class="grow"><div class="t">${esc(x.title || x.label)}</div>
+      <div class="s">${esc(x.label)}${x.variant > 1 ? ` · ${x.variant}-variant` : ""} · ${x.answers} javob</div></div>${x.correct_pct !== null && x.correct_pct !== undefined ? `<b class="num ${x.correct_pct < 50 ? "c-bad" : ""}">${x.correct_pct}%</b>` : "—"}</div>`).join("")}</div>
+    ${r.mistakes.length ? `<h2 class="sec">Ko'p uchraydigan xato javoblar</h2>${r.mistakes.map((m) => `<div class="card flat"><b>${esc(m.title)}</b>${m.items.map((x) => `<div class="between tiny"><span>«${esc(x.text)}»</span><b>${x.count} marta</b></div>`).join("")}</div>`).join("")}` : ""}`);
+}
+
+// ------------------------------------------------------------------ dars muharriri (rahbariyat): bloklar + amaliyot
+const LMS_BLOCK_IC = { text: "type", video: "video", audio: "music", files: "file", message: "msg", quiz: "help", checklist: "tasks", poll: "chart",
+  button: "link", divider: "minus", embed: "ext", code: "code" };
+SCREENS.lms_edit = {
+  load: () => api(`lms/lessons/${S.lms.p.edit}/edit`),
+  head: (d) => {
+    const ok = d && !(d instanceof Error);
+    const right = ok ? `${d.can_edit ? `<button class="btn ${d.lesson.status === "published" ? "soft" : "primary"} sm" data-act="lms-lpub" data-id="${d.lesson.id}" data-v="${d.lesson.status === "published" ? "draft" : "published"}">
+        ${d.lesson.status === "published" ? `${icon("eyeoff", 15)} Yashirish` : `${icon("send", 15)} E'lon qilish`}</button>` : ""}
+      <button class="icon-btn" data-act="lms-lesson" data-id="${d.lesson.id}" title="O'quvchi ko'zi bilan" aria-label="O'quvchi ko'zi bilan">${icon("eye", 20)}</button>` : "";
+    return lmsHead(ok ? d.course.title : "", ok ? d.lesson.title : "", right);
+  },
+  view(d) {
+    const tab = S.filter.lmsE === "practice" ? "practice" : "content";
+    const bar = `<div class="tabs"><button data-act="lms-etab" data-v="content" aria-pressed="${tab === "content"}">${icon("book", 15)} Kontent · ${d.blocks.length}</button>
+      <button data-act="lms-etab" data-v="practice" aria-pressed="${tab === "practice"}">${icon("pen", 15)} Amaliyot · ${d.tasks.length}</button>
+      <button data-act="lms-lstats" data-id="${d.lesson.id}">${icon("chart", 15)} Statistika</button></div>`;
+    const title = d.can_edit ? `<div class="lm-etitle"><span class="tiny">${d.lesson.status === "published" ? pill("ok", "E'lon qilingan") : pill("grey", "Qoralama — o'quvchilar ko'rmaydi")}</span>
+      <button class="btn ghost sm" data-act="lms-lrename" data-id="${d.lesson.id}">${icon("pen", 14)} Nomini o'zgartirish</button></div>` : "";
+    return `<div class="lm-narrow wide-ed">${bar}${title}${tab === "practice" ? lmsPracticeEditor(d) : lmsContentEditor(d)}</div>`;
+  },
+};
+
+function lmsContentEditor(d) {
+  const ed = d.can_edit;
+  const ins = (after) => (ed ? `<div class="lm-ins"><button class="lm-ins-b" data-act="lms-badd" data-after="${after || ""}" title="Shu yerga blok qo'shish">${icon("plus", 14)}</button></div>` : "");
+  const blocks = d.blocks.map((b, i) => `<section class="lm-eb${b.visible ? "" : " hidden-b"}" data-bid="${b.id}" ${ed && S.wide ? 'draggable="true" data-drag="block"' : ""} data-id="${b.id}">
+      <div class="lm-ebh">${ed && S.wide ? `<span class="lm-grip">${icon("grip", 15)}</span>` : ""}<span class="lm-num num">№${i + 1}</span>
+        <span class="lm-bt">${icon(LMS_BLOCK_IC[b.type] || "file", 14)} ${esc(lmsBlockLabel(d, b.type))}</span>
+        ${b.visible ? "" : pill("gold", "O'quvchilarga ko'rinmaydi")}<span class="grow"></span>
+        ${ed ? `<button class="icon-btn sm" data-act="lms-bmove" data-id="${b.id}" data-d="-1" ${i ? "" : "disabled"} title="Yuqoriga">${icon("up", 15)}</button>
+        <button class="icon-btn sm" data-act="lms-bmove" data-id="${b.id}" data-d="1" ${i < d.blocks.length - 1 ? "" : "disabled"} title="Pastga">${icon("down", 15)}</button>
+        <button class="icon-btn sm" data-act="lms-bvis" data-id="${b.id}" title="${b.visible ? "O'quvchilardan yashirish" : "O'quvchilarga ko'rsatish"}">${icon(b.visible ? "eye" : "eyeoff", 15)}</button>
+        <button class="icon-btn sm" data-act="lms-bcopy" data-id="${b.id}" title="Nusxa">${icon("copy", 15)}</button>
+        <button class="icon-btn sm" data-act="lms-bdel" data-id="${b.id}" title="O'chirish">${icon("trash", 15)}</button>` : ""}</div>
+      <div class="lm-ebb lb lb-${b.type}" ${ed ? `data-act="lms-bedit" data-id="${b.id}" role="button" tabindex="0" title="Tahrirlash uchun bosing"` : ""}>${lmsBlockHtml(b, { editor: true })}</div></section>${ins(b.id)}`).join("");
+  const pinned = `<section class="card"><div class="card-h"><b>${icon("file", 16)} Darsga biriktirilgan fayllar</b>${ed ? `<button class="btn soft sm" data-act="lms-pin">${icon("plus", 15)} Kutubxonadan</button>` : ""}</div>
+      ${d.pinned.length ? `<div class="lm-files">${d.pinned.map((f) => `<div class="lm-file"><span class="lm-ext">${esc(f.ext || "FAYL")}</span><div class="grow"><b>${esc(f.title)}</b><div class="tiny">${esc(fmtSize(f.size))}</div></div>
+        ${ed ? `<button class="icon-btn sm" data-act="lms-unpin" data-id="${f.id}" title="Olib tashlash">${icon("x", 15)}</button>` : ""}</div>`).join("")}</div>`
+        : `<div class="tiny">Dars oxirida «Dars materiallari» bo'lib chiqadi (PDF, ish varag'i, audio)</div>`}</section>`;
+  return `${d.blocks.length ? "" : `<div class="card">${empty("book", "Dars bo'sh", "Bloklar qo'shing: matn, video, audio, fayllar, savol, chek-list…")}</div>`}
+    ${ins("")}${blocks}${ed ? `<button class="btn soft block" data-act="lms-badd">${icon("plus", 18)} Blok qo'shish</button>` : ""}${pinned}`;
+}
+const lmsBlockLabel = (d, type) => d.meta.block_types.find((x) => x.id === type)?.label || type;
+
+function lmsBlockTypeSheet(after) {
+  const d = S.data.lms_edit;
+  openSheet(`<h3>Blok qo'shish</h3><div class="lm-types">${d.meta.block_types.map((x) => `<button class="lm-type" data-act="lms-bnew" data-v="${x.id}" data-after="${after || ""}">
+    <span class="lm-ic brand">${icon(LMS_BLOCK_IC[x.id] || "file", 18)}</span><span><b>${esc(x.label)}</b><span class="tiny">${esc(x.hint)}</span></span></button>`).join("")}</div>`);
+}
+
+// ---- Matn muharriri (contenteditable): sarlavha, qalin, ro'yxat, havola, iqtibos — server baribir tozalaydi
+function lmsRte(id, html) {
+  const b = (cmd, ic, title, val = "") => `<button type="button" data-act="rte" data-cmd="${cmd}" data-val="${val}" data-rte="${id}" title="${title}">${ic}</button>`;
+  return `<div class="rte"><div class="rte-bar">${b("bold", "<b>B</b>", "Qalin")}${b("italic", "<i>I</i>", "Kursiv")}${b("underline", "<u>U</u>", "Tagiga chizish")}
+    ${b("formatBlock", "H2", "Sarlavha", "h2")}${b("formatBlock", "H3", "Kichik sarlavha", "h3")}${b("formatBlock", "¶", "Oddiy matn", "p")}
+    ${b("insertUnorderedList", "•", "Ro'yxat")}${b("insertOrderedList", "1.", "Raqamli ro'yxat")}${b("formatBlock", "❝", "Iqtibos", "blockquote")}
+    ${b("createLink", icon("link", 14), "Havola")}${b("removeFormat", icon("x", 14), "Formatni tozalash")}</div>
+    <div class="rte-area lms-html" id="${id}" contenteditable="true">${html || "<p><br></p>"}</div></div>`;
+}
+
+function lmsBlockEditor(id) {
+  const d = S.data.lms_edit, b = d.blocks.find((x) => x.id === id);
+  if (!b || !d.can_edit) return;
+  const v = b.data || {};
+  const inp = (k, label, val, ph = "", type = "text") => `<div class="field"><label>${label}</label><input class="input" name="${k}" type="${type}" value="${esc(val ?? "")}" placeholder="${esc(ph)}"></div>`;
+  const area = (k, label, val, ph = "", rows = 4) => `<div class="field"><label>${label}</label><textarea class="input" name="${k}" rows="${rows}" placeholder="${esc(ph)}">${esc(val ?? "")}</textarea></div>`;
+  let f = "";
+  S.sel.lmsMedia = null;
+  switch (b.type) {
+    case "text": f = inp("title", "Sarlavha (ixtiyoriy)", v.title) + `<div class="field"><label>Matn</label>${lmsRte("lm-rte", v.html)}</div>`; break;
+    case "video": case "audio":
+      S.sel.lmsMedia = b.media ? [b.media] : [];
+      f = inp("title", "Sarlavha", v.title) + inp("url", b.type === "video" ? "Havola (YouTube, Vimeo, Kinescope, Rutube yoki .mp4)" : "Havola (.mp3 va h.k.)", v.url, "https://…")
+        + `<div class="field"><label>yoki kutubxonadagi fayl</label><div id="lm-media"></div></div>` + area("description", "Tavsif", v.description, "", 3); break;
+    case "files":
+      S.sel.lmsMedia = (b.files || []).slice();
+      f = inp("title", "Sarlavha", v.title, "Masalan: Ish varag'i") + `<div class="field"><label>Fayllar</label><div id="lm-media"></div></div>`; break;
+    case "message":
+      f = inp("author", "Kimdan", v.author, "O'qituvchi") + `<div class="field"><label>Ko'rinishi</label><select class="input" name="tone">${[["tip", "Maslahat (ko'k)"], ["info", "Eslatma (kulrang)"], ["warning", "Diqqat (sariq)"]].map(([k, n]) => `<option value="${k}"${v.tone === k ? " selected" : ""}>${n}</option>`).join("")}</select></div>`
+        + `<div class="field"><label>Xabar</label>${lmsRte("lm-rte", v.html)}</div>`; break;
+    case "quiz": {
+      const task = v.task || { type: "single", data: {} };
+      S.sel.lmsTask = { type: task.type, title: task.title || "", data: JSON.parse(JSON.stringify(task.data || {})), explanation: task.explanation || "", points: 1 };
+      S.sel.lmsTaskQuiz = true;
+      f = `<div class="field"><label>Savol turi</label><select class="input" data-change="lms-qtype">${["single", "multiple", "true_false", "short", "fill_gaps"].map((k) => `<option value="${k}"${task.type === k ? " selected" : ""}>${esc(d.meta.task_types.find((x) => x.id === k)?.label || k)}</option>`).join("")}</select></div>
+        <div id="lm-tform">${lmsTaskForm(S.sel.lmsTask, true)}</div>`; break;
+    }
+    case "checklist": f = inp("title", "Sarlavha", v.title) + area("items", "Bandlar (har qatorda bittadan)", (v.items || []).join("\n"), "", 6); break;
+    case "poll": f = inp("question", "Savol", v.question) + area("options", "Variantlar (har qatorda bittadan)", (v.options || []).join("\n"), "", 5); break;
+    case "button": f = inp("text", "Tugma matni", v.text) + inp("url", "Havola", v.url, "https://t.me/…")
+      + `<div class="field"><label>Ko'rinishi</label><select class="input" name="style">${[["primary", "Asosiy"], ["outline", "Oddiy"], ["telegram", "Telegram"]].map(([k, n]) => `<option value="${k}"${v.style === k ? " selected" : ""}>${n}</option>`).join("")}</select></div>`
+      + inp("note", "Tugma ostidagi izoh", v.note); break;
+    case "divider": f = inp("title", "Bo'lim nomi", v.title, "Masalan: 2-qism. Mashqlar"); break;
+    case "embed": f = inp("title", "Sarlavha", v.title) + inp("url", "Havola (https — Google Forms, Notion, Quizlet…)", v.url, "https://") + inp("height", "Balandligi, px", v.height || 520, "", "number"); break;
+    case "code": f = inp("language", "Til / izoh", v.language) + area("code", "Matn", v.code, "", 10); break;
+  }
+  openSheet(`<h3>${icon(LMS_BLOCK_IC[b.type] || "file", 20)} ${esc(lmsBlockLabel(d, b.type))}</h3><form id="lm-bform" class="lm-form" onsubmit="return false">${f}</form>
+    <label class="check"><input type="checkbox" id="lm-bvis" ${b.visible ? "checked" : ""}><span>O'quvchilarga ko'rinadi</span></label>
+    <button class="btn primary block" data-act="sheet-submit">${icon("check", 18)} Saqlash</button>`, () => lmsMediaDraw(b.type));
+  S.sheetSubmit = async () => {
+    const form = $("#lm-bform"), data = lmsFormData(form);
+    if ($("#lm-rte")) data.html = $("#lm-rte").innerHTML;
+    if (b.type === "checklist") data.items = (data.items || "").split("\n").map((x) => x.trim()).filter(Boolean);
+    if (b.type === "poll") data.options = (data.options || "").split("\n").map((x) => x.trim()).filter(Boolean);
+    if (b.type === "video" || b.type === "audio") data.material_id = S.sel.lmsMedia?.[0]?.id || null;
+    if (b.type === "files") data.material_ids = (S.sel.lmsMedia || []).map((m) => m.id);
+    if (b.type === "quiz") { lmsTaskCollect(); const tk = S.sel.lmsTask; data.task = { type: tk.type, title: tk.title, data: tk.data, explanation: tk.explanation }; }
+    const r = await run(() => api(`lms/blocks/${b.id}`, { method: "POST", body: { data, visible: $("#lm-bvis").checked } }), "✅ Saqlandi");
+    if (!r) return;
+    Object.assign(b, r.block);
+    closeSheet();
+    render();
+  };
+}
+
+// Blokdagi media: tanlangan fayllar + kutubxonadan tanlash/yuklash (shu oynaning ichida)
+function lmsMediaDraw(btype) {
+  const box = $("#lm-media");
+  if (!box) return;
+  const multi = btype === "files" || btype === "pin";
+  const list = S.sel.lmsMedia || [];
+  box.innerHTML = `${list.length ? `<div class="lm-files">${list.map((m, i) => `<div class="lm-file"><span class="lm-ext">${esc(m.ext || (m.type || "").toUpperCase().slice(0, 4) || "FAYL")}</span>
+      <div class="grow"><b>${esc(m.title)}</b><div class="tiny">${esc(fmtSize(m.size))}</div></div><button type="button" class="icon-btn sm" data-act="lms-munpick" data-i="${i}" data-t="${btype}">${icon("x", 15)}</button></div>`).join("")}</div>` : ""}
+    ${multi || !list.length ? `<button type="button" class="btn soft sm" data-act="lms-mpick" data-t="${btype}">${icon("book", 15)} Kutubxonadan tanlash</button>` : ""}<div id="lm-mp"></div>`;
+}
+async function lmsMediaPicker(btype) {
+  const box = $("#lm-mp");
+  if (!box) return;
+  box.innerHTML = skeleton();
+  const want = btype === "video" ? ["video"] : btype === "audio" ? ["audio"] : btype === "task" ? ["image", "audio", "video"] : null;
+  let r;
+  try { r = await api("lms/library"); } catch (e) { box.innerHTML = ""; return toast(e.message, "bad"); }
+  const items = r.items.filter((m) => !want || want.includes(m.type));
+  const accept = want ? want.map((x) => x + "/*").join(",") : "";
+  box.innerHTML = `<div class="lm-mpick">${items.length ? items.map((m) => `<button type="button" class="lm-mrow" data-act="lms-mchoose" data-id="${m.id}" data-t="${btype}">
+      <span class="lm-ext">${esc(lmsLibAsMedia(m).ext || (m.type || "").toUpperCase().slice(0, 4))}</span><span class="grow"><b>${esc(m.title)}</b><span class="tiny">${esc([m.folder, fmtSize(m.size)].filter(Boolean).join(" · "))}</span></span>${icon("plus", 15)}</button>`).join("")
+      : `<div class="tiny">Kutubxonada mos fayl yo'q — yangisini yuklang</div>`}</div>
+    <label class="btn plain sm">${icon("upload", 15)} Yangi fayl yuklash<input type="file" hidden ${accept ? `accept="${accept}"` : ""} data-change="lms-mupload" data-t="${btype}"></label><div class="tiny" id="lm-mup"></div>`;
+  S.sel.lmsLib = Object.fromEntries(r.items.map((m) => [m.id, lmsLibAsMedia(m)]));
+}
+
+// Kutubxonaga yuklash (bo'laklab) — keyin material sifatida saqlanadi
+async function lmsLibUpload(file, { title = "", folder = "", isPublic = false, onProgress } = {}) {
+  const uid = await uploadChunked(file, onProgress || (() => {}), "lms/library/chunk");
+  const r = await api("lms/library", { method: "POST", body: { upload: { uid, name: file.name, mime: file.type || "" }, title: title || file.name.replace(/\.[^.]+$/, ""), folder, public: isPublic } });
+  return r.item;
+}
+
+// ---- Amaliyot: sozlamalar + topshiriqlar (variantlar, import, savollar bazasi)
+function lmsPracticeEditor(d) {
+  const p = d.lesson.practice, ed = d.can_edit;
+  const variants = [...new Set([...(d.variants || [1]), ...(S.sel.lmsVarExtra || [])])].sort((a, b) => a - b);
+  const vcur = variants.includes(S.filter.lmsV) ? S.filter.lmsV : variants[0];
+  const tasks = d.tasks.filter((x) => x.variant === vcur);
+  const modeHint = { learning: "Har bir javob darhol tekshiriladi, to'g'ri javob va izoh ko'rinadi. Mashq qilish uchun.",
+    test: "Natija oxirida chiqadi: qaysi javob to'g'ri/noto'g'ri — ko'rinadi, to'g'ri javob ko'rsatilmaydi.", exam: "Faqat umumiy ball ko'rinadi. Odatda vaqt va urinish cheklanadi." };
+  const settings = `<form class="card lm-form" id="lm-pset" onsubmit="return false"><div class="card-h"><b>${icon("cog", 16)} Amaliyot sozlamalari</b>
+      <label class="check"><input type="checkbox" name="enabled" ${p.enabled ? "checked" : ""} ${ed ? "" : "disabled"}><span>Yoqilgan</span></label></div>
+    <div class="seg">${Object.entries(d.meta.modes).map(([k, n]) => `<button type="button" data-act="lms-pmode" data-v="${k}" aria-pressed="${p.mode === k}" ${ed ? "" : "disabled"}>${esc(n)}</button>`).join("")}</div>
+    <div class="tiny" id="lm-pmode-h">${esc(modeHint[p.mode] || "")}</div><input type="hidden" name="mode" value="${esc(p.mode)}">
+    <div class="field"><label>Ko'rsatma (o'quvchi boshlashdan oldin o'qiydi)</label><textarea class="input" name="description" rows="2">${esc(p.description)}</textarea></div>
+    <div class="grid2"><div class="field"><label>O'tish bali, %</label><input class="input" type="number" min="1" max="100" name="pass" value="${p.pass || ""}" placeholder="yo'q"></div>
+      <div class="field"><label>Urinishlar soni</label><input class="input" type="number" min="1" max="100" name="attempts" value="${p.attempts || ""}" placeholder="cheksiz"></div>
+      <div class="field"><label>Vaqt, daqiqa</label><input class="input" type="number" min="1" max="600" name="time_min" value="${p.time_min || ""}" placeholder="cheksiz"></div>
+      <div class="field"><label>Muddat, kun (dars ochilgandan)</label><input class="input" type="number" min="1" max="365" name="deadline_days" value="${p.deadline_days || ""}" placeholder="yo'q"></div></div>
+    <div class="field"><label>Ko'rinishi</label><select class="input" name="display"><option value="list"${p.display === "list" ? " selected" : ""}>Hamma topshiriq bitta sahifada</option><option value="sequential"${p.display === "sequential" ? " selected" : ""}>Bittadan (keyingi/oldingi)</option></select></div>
+    <label class="check"><input type="checkbox" name="shuffle_tasks" ${p.shuffle_tasks ? "checked" : ""}><span>Topshiriqlar tartibini aralashtirish</span></label>
+    <label class="check"><input type="checkbox" name="shuffle_options" ${p.shuffle_options ? "checked" : ""}><span>Javob variantlarini aralashtirish</span></label>
+    <div class="tiny">O'tish bali qo'yilsa — dars shu natijaga yetganda yakunlanadi. Qo'yilmasa — amaliyot topshirilishi bilan.</div>
+    ${ed ? `<button class="btn primary sm" data-act="lms-pset">${icon("check", 16)} Sozlamalarni saqlash</button>` : ""}</form>`;
+  const vbar = `<div class="filters"><div class="chips">${variants.map((v) => `<button class="chip" data-act="lms-var" data-v="${v}" aria-pressed="${v === vcur}">${v}-variant<span class="n">${d.tasks.filter((x) => x.variant === v).length}</span></button>`).join("")}
+      ${ed ? `<button class="chip" data-act="lms-var-add" title="Yangi variant — har bir o'quvchiga tasodifiy variant tushadi">${icon("plus", 13)} variant</button>` : ""}</div></div>
+    ${variants.length > 1 ? `<div class="tiny">Har bir urinishda o'quvchiga variantlardan biri tasodifiy tushadi — ko'chirishning oldini oladi.</div>` : ""}`;
+  const list = tasks.length ? tasks.map((x, i) => `<section class="card lm-task" data-tid="${x.id}"><div class="lm-ebh"><span class="lt-n">${i + 1}</span><span class="lm-bt">${esc(x.label)}</span>
+      <span class="tiny num">${x.points} ball</span><span class="grow"></span>
+      ${ed ? `<button class="icon-btn sm" data-act="lms-tmove" data-id="${x.id}" data-d="-1" ${i ? "" : "disabled"} title="Yuqoriga">${icon("up", 15)}</button>
+      <button class="icon-btn sm" data-act="lms-tmove" data-id="${x.id}" data-d="1" ${i < tasks.length - 1 ? "" : "disabled"} title="Pastga">${icon("down", 15)}</button>
+      <button class="icon-btn sm" data-act="lms-tcopy" data-id="${x.id}" title="Nusxa">${icon("copy", 15)}</button>
+      <button class="icon-btn sm" data-act="lms-tbank" data-id="${x.id}" title="Savollar bazasiga saqlash">${icon("book", 15)}</button>
+      <button class="icon-btn sm" data-act="lms-tdel" data-id="${x.id}" title="O'chirish">${icon("trash", 15)}</button>` : ""}</div>
+      <button class="lm-tsum" data-act="${ed ? "lms-tedit" : "noop"}" data-id="${x.id}"><b>${esc(x.title || "—")}</b>${lmsTaskSummary(x)}${x.media ? `<span class="tiny">${icon("image", 12)} ${esc(x.media.title)}</span>` : ""}</button></section>`).join("")
+    : `<div class="card">${empty("pen", "Topshiriq yo'q", ed ? "Pastdagi tugmalar bilan qo'shing yoki matndan import qiling" : "")}</div>`;
+  const add = ed ? `<div class="btns"><button class="btn primary sm" data-act="lms-tadd" data-v="${vcur}">${icon("plus", 16)} Topshiriq</button>
+      <button class="btn soft sm" data-act="lms-timport" data-v="${vcur}">${icon("upload", 16)} Matndan import</button>
+      <button class="btn soft sm" data-act="lms-tfrombank" data-v="${vcur}">${icon("book", 16)} Bazadan</button></div>` : "";
+  return `${settings}<h2 class="sec">Topshiriqlar<small>${d.tasks.length} ta · ${d.tasks.filter((x) => x.variant === vcur).reduce((s, x) => s + x.points, 0)} ball</small></h2>${vbar}<div class="lm-tlist">${list}</div>${add}`;
+}
+
+function lmsTaskSummary(x) {
+  const d = x.data || {};
+  switch (x.type) {
+    case "single": case "multiple": {
+      const right = [].concat(d.correct || []);
+      return (d.options || []).map((o) => `<span class="tiny opt${right.includes(o.id) ? " right" : ""}">${right.includes(o.id) ? icon("check", 13) : "<i></i>"}${esc(o.text || "—")}</span>`).join("");
+    }
+    case "true_false": return `<span class="tiny opt right">${icon("check", 13)}${d.correct ? "To'g'ri" : "Noto'g'ri"}</span>`;
+    case "short": return `<span class="tiny">✓ ${esc((d.accepted || []).join(" / ") || "javob kiritilmagan")}</span>`;
+    case "fill_gaps": return `<span class="tiny">${esc(d.text || "")}</span>`;
+    case "matching": return `<span class="tiny">${(d.pairs || []).map((p) => `${esc(p.left)} → ${esc(p.right)}`).join(" · ")}</span>`;
+    case "word_order": return `<span class="tiny">✓ ${esc((d.accepted || [])[0] || "")}</span>`;
+    case "essay": return `<span class="tiny">Yozma javob${d.min_words ? ` · kamida ${d.min_words} so'z` : ""}${d.allow_file ? " · fayl mumkin" : ""} · o'qituvchi tekshiradi</span>`;
+    case "speaking": return `<span class="tiny">Ovozli javob · ${d.max_seconds || 120} s gacha · o'qituvchi tekshiradi</span>`;
+    default: return "";
+  }
+}
+
+// ---- Topshiriq muharriri (9 tur). S.sel.lmsTask — tahrirlanayotgan nusxa
+function lmsTaskForm(tk, quiz = false) {
+  const d = tk.data || {};
+  const row = (inner) => `<div class="lm-orow">${inner}</div>`;
+  let f = `<div class="field"><label>${quiz ? "Savol" : "Topshiriq matni"}</label><textarea class="input" data-tf="title" rows="2">${esc(tk.title || "")}</textarea></div>`;
+  switch (tk.type) {
+    case "single": case "multiple": {
+      const right = [].concat(d.correct || []);
+      f += `<div class="field"><label>Variantlar — to'g'risini belgilang</label><div id="lm-opts">${(d.options || []).map((o, i) => row(`
+        <input type="${tk.type === "single" ? "radio" : "checkbox"}" name="lm-ok" data-tf="correct" value="${esc(o.id)}" ${right.includes(o.id) ? "checked" : ""}>
+        <input class="input sm" data-tf="opt" data-i="${i}" data-oid="${esc(o.id)}" value="${esc(o.text)}" placeholder="${i + 1}-variant">
+        <button type="button" class="icon-btn sm" data-act="lms-optdel" data-i="${i}">${icon("x", 14)}</button>`)).join("")}</div>
+        <button type="button" class="btn ghost sm" data-act="lms-optadd">${icon("plus", 14)} Variant</button></div>
+        ${tk.type === "multiple" ? `<label class="check"><input type="checkbox" data-tf="partial" ${d.partial ? "checked" : ""}><span>Qisman ball (to'g'ri belgilanganlar ulushi)</span></label>` : ""}`;
+      break;
+    }
+    case "true_false": f += `<div class="field"><label>To'g'ri javob</label><select class="input" data-tf="tf"><option value="1"${d.correct ? " selected" : ""}>To'g'ri</option><option value="0"${d.correct ? "" : " selected"}>Noto'g'ri</option></select></div>`; break;
+    case "short": f += `<div class="field"><label>Qabul qilinadigan javoblar (har qatorda bittadan)</label><textarea class="input" data-tf="accepted" rows="3">${esc((d.accepted || []).join("\n"))}</textarea>
+        <div class="tiny">Katta-kichik harf, apostrof turlari va oxirgi nuqta hisobga olinmaydi</div></div>
+      ${quiz ? "" : `<label class="check"><input type="checkbox" data-tf="case_sensitive" ${d.case_sensitive ? "checked" : ""}><span>Katta-kichik harf muhim</span></label>
+      <label class="check"><input type="checkbox" data-tf="manual_if_wrong" ${d.manual_if_wrong ? "checked" : ""}><span>Mos kelmasa — o'qituvchi tekshirsin</span></label>`}`; break;
+    case "fill_gaps": f += `<div class="field"><label>Matn — bo'sh joylarni [kvadrat qavsda] yozing</label><textarea class="input" data-tf="text" rows="4">${esc(d.text || "")}</textarea>
+        <div class="tiny">Masalan: I [am] from Uzbekistan. She [is|'s] a teacher. — «|» bilan muqobil javoblar</div></div>
+      <div class="field"><label>Javob usuli</label><select class="input" data-tf="mode"><option value="input"${d.mode === "bank" ? "" : " selected"}>O'quvchi yozadi</option><option value="bank"${d.mode === "bank" ? " selected" : ""}>So'zlar ro'yxatidan tanlaydi</option></select></div>
+      <div class="field"><label>Qo'shimcha (chalg'ituvchi) so'zlar, vergul bilan</label><input class="input" data-tf="extra_words" value="${esc((d.extra_words || []).join(", "))}"></div>`; break;
+    case "matching": f += `<div class="field"><label>Juftliklar (chap → o'ng)</label><div id="lm-pairs">${(d.pairs || []).map((p, i) => row(`
+        <input class="input sm" data-tf="pl" data-i="${i}" value="${esc(p.left)}" placeholder="chap"><span>→</span><input class="input sm" data-tf="pr" data-i="${i}" value="${esc(p.right)}" placeholder="o'ng">
+        <button type="button" class="icon-btn sm" data-act="lms-pairdel" data-i="${i}">${icon("x", 14)}</button>`)).join("")}</div>
+        <button type="button" class="btn ghost sm" data-act="lms-pairadd">${icon("plus", 14)} Juftlik</button></div>
+      <div class="field"><label>Ortiqcha o'ng variantlar (har qatorda)</label><textarea class="input" data-tf="distractors" rows="2">${esc((d.distractors || []).join("\n"))}</textarea></div>`; break;
+    case "word_order": f += `<div class="field"><label>To'g'ri gap (har qatorda bitta muqobil; birinchisi asosiy)</label><textarea class="input" data-tf="accepted" rows="2">${esc((d.accepted || []).join("\n"))}</textarea></div>
+      <div class="field"><label>Ortiqcha so'zlar (bo'sh joy bilan)</label><input class="input" data-tf="distractors" value="${esc((d.distractors || []).join(" "))}"></div>`; break;
+    case "essay": f += `<div class="grid2"><div class="field"><label>Kamida so'z</label><input class="input" type="number" min="0" data-tf="min_words" value="${d.min_words || 0}"></div>
+      <div class="field"><label>Matn maydonidagi yozuv</label><input class="input" data-tf="placeholder" value="${esc(d.placeholder || "")}"></div></div>
+      <label class="check"><input type="checkbox" data-tf="allow_file" ${d.allow_file ? "checked" : ""}><span>Fayl biriktirish mumkin (rasm, PDF, Word)</span></label>`; break;
+    case "speaking": f += `<div class="field"><label>Eng uzun yozuv, soniya</label><input class="input" type="number" min="10" max="600" data-tf="max_seconds" value="${d.max_seconds || 120}"></div>
+      <div class="field"><label>Namuna matn (o'qib berish uchun, ixtiyoriy)</label><textarea class="input" data-tf="sample_text" rows="3">${esc(d.sample_text || "")}</textarea></div>`; break;
+  }
+  if (!quiz) f += `<div class="grid2"><div class="field"><label>Ball</label><input class="input" type="number" min="0.5" step="0.5" data-tf="points" value="${tk.points ?? 1}"></div>
+    <div class="field"><label>Teglar</label><input class="input" data-tf="tags" value="${esc(tk.tags || "")}" placeholder="grammar, to be"></div></div>
+    <div class="field"><label>Rasm yoki audio (ixtiyoriy)</label><div id="lm-media"></div></div>`;
+  f += `<div class="field"><label>Izoh (javobdan keyin ko'rinadi)</label><textarea class="input" data-tf="explanation" rows="2">${esc(tk.explanation || "")}</textarea></div>`;
+  return f;
+}
+// Formadagi qiymatlarni S.sel.lmsTask ga yig'ish
+function lmsTaskCollect() {
+  const tk = S.sel.lmsTask, box = $("#lm-tform") || $("#lm-bform");
+  if (!tk || !box) return tk;
+  const q = (k) => box.querySelector(`[data-tf="${k}"]`);
+  const lines = (k) => (q(k)?.value || "").split("\n").map((x) => x.trim()).filter(Boolean);
+  const d = tk.data = tk.data || {};
+  if (q("title")) tk.title = q("title").value;
+  if (q("explanation")) tk.explanation = q("explanation").value;
+  if (q("points")) tk.points = +q("points").value || 1;
+  if (q("tags")) tk.tags = q("tags").value;
+  switch (tk.type) {
+    case "single": case "multiple": {
+      d.options = [...box.querySelectorAll('[data-tf="opt"]')].map((el) => ({ id: el.dataset.oid, text: el.value }));
+      const checked = [...box.querySelectorAll('[data-tf="correct"]:checked')].map((el) => el.value);
+      d.correct = tk.type === "single" ? checked[0] || d.options[0]?.id : checked;
+      if (q("partial")) d.partial = q("partial").checked;
+      break;
+    }
+    case "true_false": d.correct = q("tf").value === "1"; break;
+    case "short": d.accepted = lines("accepted"); if (q("case_sensitive")) { d.case_sensitive = q("case_sensitive").checked; d.manual_if_wrong = q("manual_if_wrong").checked; } break;
+    case "fill_gaps": d.text = q("text").value; d.mode = q("mode").value; d.extra_words = q("extra_words").value.split(",").map((x) => x.trim()).filter(Boolean); break;
+    case "matching": {
+      const ls = [...box.querySelectorAll('[data-tf="pl"]')], rs = [...box.querySelectorAll('[data-tf="pr"]')];
+      d.pairs = ls.map((el, i) => ({ left: el.value, right: rs[i]?.value || "" }));
+      d.distractors = lines("distractors");
+      break;
+    }
+    case "word_order": d.accepted = lines("accepted"); d.distractors = q("distractors").value.split(/\s+/).filter(Boolean); break;
+    case "essay": d.min_words = +q("min_words").value || 0; d.placeholder = q("placeholder").value; d.allow_file = q("allow_file").checked; break;
+    case "speaking": d.max_seconds = +q("max_seconds").value || 120; d.sample_text = q("sample_text").value; break;
+  }
+  return tk;
+}
+function lmsTaskRedraw() {
+  const box = $("#lm-tform");
+  if (box) box.innerHTML = lmsTaskForm(S.sel.lmsTask, !!S.sel.lmsTaskQuiz);
+  if (!S.sel.lmsTaskQuiz) lmsMediaDraw("task");
+}
+
+function lmsTaskEditor(id) {
+  const d = S.data.lms_edit, x = d.tasks.find((t2) => t2.id === id);
+  if (!x) return;
+  S.sel.lmsTask = JSON.parse(JSON.stringify({ id: x.id, type: x.type, title: x.title, data: x.data, points: x.points, explanation: x.explanation, tags: x.tags }));
+  S.sel.lmsTaskQuiz = false;
+  S.sel.lmsMedia = x.media ? [x.media] : [];
+  openSheet(`<h3>${icon("pen", 20)} ${esc(x.label)}</h3><div id="lm-tform" class="lm-form">${lmsTaskForm(S.sel.lmsTask)}</div>
+    <button class="btn primary block" data-act="sheet-submit">${icon("check", 18)} Saqlash</button>`, () => lmsMediaDraw("task"));
+  S.sheetSubmit = async () => {
+    const tk = lmsTaskCollect();
+    const body = { title: tk.title, data: tk.data, points: tk.points, explanation: tk.explanation, tags: tk.tags, media_id: S.sel.lmsMedia?.[0]?.id || null };
+    const r = await run(() => api(`lms/tasks/${x.id}`, { method: "POST", body }), "✅ Saqlandi");
+    if (!r) return;
+    Object.assign(x, r.task);
+    closeSheet();
+    render();
+  };
+}
+
+function lmsImportSheet(variant) {
+  const d = S.data.lms_edit;
+  openSheet(`<h3>${icon("upload", 20)} Topshiriqlarni matndan import</h3>
+    <div class="tiny">Word yoki Google Docs'dan nusxa olib joylang. Har bir topshiriq bo'sh qator bilan ajratiladi. Namuna:</div>
+    <pre class="lb-code lm-help">${esc(d.meta.import_help)}</pre>
+    <textarea class="input" id="lm-imp" rows="10" placeholder="Shu yerga joylang…"></textarea><div id="lm-imp-res"></div>
+    <div class="btns"><button class="btn soft" data-act="lms-timp-check" data-v="${variant}">${icon("eye", 16)} Tekshirish</button>
+      <button class="btn primary" data-act="lms-timp-run" data-v="${variant}">${icon("check", 16)} ${variant}-variantga qo'shish</button></div>`);
+}
+
+async function lmsBankSheet(variant) {
+  const q = $("#lm-bq")?.value || "";
+  const r = await run(() => api(`lms/bank?q=${encodeURIComponent(q)}`));
+  if (!r) return;
+  S.sel.lmsBank = new Set();
+  const html = `<h3>${icon("book", 20)} Savollar bazasi</h3><div class="tiny">Topshiriq kartasidagi ${icon("book", 12)} tugmasi bilan saqlangan topshiriqlar — istalgan darsga nusxa qilib qo'shiladi.</div>
+    <input class="input" type="search" id="lm-bq" placeholder="Qidirish…" value="${esc(q)}" data-lms-bank="${variant}">
+    <div class="list lm-pick">${r.tasks.length ? r.tasks.map((x) => `<label class="check lm-pk"><input type="checkbox" data-change="lms-bk" value="${x.id}"><span class="grow"><b>${esc(x.title || "—")}</b>
+      <span class="tiny" style="display:block">${esc(x.label)} · ${x.points} ball${x.tags ? " · " + esc(x.tags) : ""}</span></span>
+      <button type="button" class="icon-btn sm" data-act="lms-bkdel" data-id="${x.id}" title="Bazadan o'chirish">${icon("trash", 14)}</button></label>`).join("") : empty("book", "Baza bo'sh")}</div>
+    <button class="btn primary block" data-act="lms-bk-add" data-v="${variant}">${icon("plus", 18)} Tanlanganlarni qo'shish</button>`;
+  if ($("#lm-bq") && S.sheet) { $("#sheet-root .inner").innerHTML = html; const el = $("#lm-bq"); el.focus(); el.setSelectionRange(q.length, q.length); }
+  else openSheet(html);
+}
+
+// ------------------------------------------------------------------ Amaliyot tekshiruvi: eng uzoq kutayotgan — birinchi, 24 soatdan oshsa — qizil
+const lmsReviewQs = () => {
+  const f = S.filter;
+  return `status=${f.lrSt || "waiting"}&course=${f.lrC || ""}&mine=${f.lrMine ? 1 : ""}&q=${encodeURIComponent(f.lrQ || "")}`;
+};
+SCREENS.lms_review = {
+  load: () => api("lms/review?" + lmsReviewQs()),
+  view(d) {
+    const f = S.filter, st = f.lrSt || "waiting";
+    const late = d.items.filter((x) => x.status === "review" && (Date.now() - new Date(x.submitted_at).getTime()) > 864e5).length;
+    const tools = `<div class="filters"><div class="seg inline">${[["waiting", "Kutayotgan"], ["done", "Tekshirilgan"], ["all", "Hammasi"]].map(([k, n]) => `<button data-act="lms-rf" data-k="lrSt" data-v="${k}" aria-pressed="${st === k}">${n}</button>`).join("")}</div>
+      <select class="input sm" data-change="lms-rc"><option value="">Barcha kurslar</option>${d.courses.map((c) => `<option value="${c.id}"${String(c.id) === String(f.lrC || "") ? " selected" : ""}>${esc(c.title)}</option>`).join("")}</select>
+      ${d.teacher ? "" : `<button class="chip" data-act="lms-rf" data-k="lrMine" data-v="${f.lrMine ? "" : "1"}" aria-pressed="${!!f.lrMine}">Mening o'quvchilarim</button>`}
+      <input class="input sm grow" type="search" placeholder="O'quvchi ismi…" value="${esc(f.lrQ || "")}" data-lms-rq="1" id="lm-rq"></div>`;
+    const info = d.teacher ? `<div class="tiny">Faqat sizning o'quvchilaringiz (guruh kuratori yoki biriktirilgan o'qituvchi) ishlari ko'rinadi.</div>` : "";
+    const head = st === "waiting" && d.items.length ? `<div class="banner ${late ? "bad" : "brand"}"><span>${icon(late ? "alert" : "inbox", 18)}</span><div class="grow"><b>${d.items.length} ta ish tekshiruvni kutmoqda</b>
+      <div class="tiny">${late ? `${late} tasi 24 soatdan ortiq kutmoqda` : "Hammasi 24 soat ichida"} · eng uzoq kutayotgani birinchi</div></div></div>` : "";
+    if (!d.items.length) return `${tools}${info}<div class="card">${empty("check", st === "waiting" ? "Tekshirish kerak bo'lgan ish yo'q" : "Ish topilmadi", st === "waiting" ? "Yozma va ovozli javoblar topshirilganda shu yerda chiqadi" : "")}</div>`;
+    return `${tools}${info}${head}<div class="card"><div class="list">${d.items.map((x) => {
+      const h = (Date.now() - new Date(x.submitted_at).getTime()) / 36e5;
+      const wait = x.status === "review" ? pill(h > 24 ? "bad" : h > 12 ? "gold" : "grey", lmsAgo(x.submitted_at)) : pill("ok", `${x.percent}%`);
+      return `<div class="item click lm-rv${x.status === "review" && h > 24 ? " late" : ""}" data-act="lms-review" data-id="${x.id}"><div class="avatar xs">${esc(initials(x.student))}</div>
+        <div class="grow"><div class="t">${esc(x.student)}</div><div class="s"><span class="lm-dotc" style="background:${esc(x.color || "var(--brand)")}"></span>${esc(x.course)} · ${esc(x.lesson)}</div>
+        <div class="s">${esc(lmsModeLabel(x.mode))} · ${esc(fmtDate(x.submitted_at, false))} ${fmtTime(x.submitted_at)}${x.pending ? ` · ${x.pending} ta javob tekshiruvda` : ""}</div></div>${wait}</div>`;
+    }).join("")}</div></div>`;
+  },
+};
+
+async function lmsReviewSheet(id) {
+  const d = await run(() => api(`lms/attempts/${id}/review`));
+  if (!d) return;
+  const a = d.attempt;
+  const item = (x, i) => {
+    const tk = x.task, open = !x.auto || x.pending;
+    const res = x.auto && !x.pending ? (x.correct ? pill("ok", "to'g'ri") : x.score > 0 ? pill("gold", "qisman") : pill("bad", "noto'g'ri")) : x.pending ? pill("gold", "tekshirish kerak") : pill("ok", "tekshirilgan");
+    const answer = tk.type === "speaking" || x.has_file ? `<div class="lm-ra" data-ans="${x.answer_id}" data-mime="${esc(x.file_mime || "")}">${x.has_file ? `<span class="tiny">${esc(t("lms_uploading"))}</span>` : "—"}</div>` : "";
+    const form = d.can_grade && x.answer_id ? `<details class="lm-grade"${open ? " open" : ""}><summary>${open ? "Baholash" : "Bahoni o'zgartirish / izoh"}</summary>
+      <div class="row"><input class="input sm lm-score" type="number" min="0" max="${tk.points}" step="0.5" id="lg-s-${x.answer_id}" value="${x.pending ? "" : x.score}" placeholder="0–${tk.points}">
+        <span class="tiny">/ ${tk.points} ball</span><button type="button" class="btn ghost xs" data-act="lms-gmax" data-id="${x.answer_id}" data-v="${tk.points}">max</button></div>
+      <textarea class="input" id="lg-c-${x.answer_id}" rows="2" placeholder="Izoh o'quvchiga (ixtiyoriy)">${esc(x.comment || "")}</textarea>
+      <button class="btn primary sm" data-act="lms-grade" data-id="${x.answer_id}" data-att="${a.id}">${icon("check", 15)} Saqlash</button></details>` : "";
+    return `<section class="card lm-ri${x.pending ? " pend" : ""}"><div class="lt-h"><span class="lt-n">${i + 1}</span><span class="tiny">${esc(tk.label)} · ${tk.points} ball</span><span class="grow"></span>${res}</div>
+      <div class="lt-q">${esc(tk.title)}</div>${tk.media ? lmsTaskMedia(tk.media) : ""}
+      <div class="lm-rans"><span class="tiny">O'quvchi javobi</span><div class="lm-rtext">${esc(x.answer_text)}</div>${answer}</div>
+      ${x.solution_text ? `<div class="tiny">To'g'ri javob: <b>${esc(x.solution_text)}</b></div>` : ""}
+      ${!x.pending && x.comment ? `<div class="tiny">Izoh: ${esc(x.comment)}</div>` : ""}${form}</section>`;
+  };
+  openSheet(`<h3>${esc(d.student.name)}</h3><div class="tiny">${esc(d.course.title)} · ${esc(d.lesson.title)} · ${esc(lmsModeLabel(a.mode))}${a.variant > 1 ? ` · ${a.variant}-variant` : ""}</div>
+    <div class="lm-rsum">${a.status === "review" ? pill("gold", "tekshiruvda") : pill("ok", "tekshirilgan")}<b class="num">${a.percent}%</b><span class="tiny">${a.score} / ${a.max_score} ball · ${esc(fmtDate(a.submitted_at, false))} ${fmtTime(a.submitted_at)}</span></div>
+    <div class="cards">${d.items.map(item).join("")}</div>`, (root) => {
+    root.querySelectorAll("[data-ans]").forEach(async (el) => {
+      if (!el.dataset.ans || el.dataset.ans === "null" || !el.querySelector(".tiny")) return;
+      try {
+        const url = await authBlobUrl(`lms/answers/${el.dataset.ans}/file`);
+        const m = el.dataset.mime || "";
+        el.innerHTML = m.startsWith("audio/") || m.includes("webm") || m.includes("ogg") ? `<audio controls src="${url}"></audio>`
+          : m.startsWith("image/") ? `<img class="mv-img" src="${url}" alt="">` : `<a class="btn soft sm" href="${url}" download>${icon("download", 15)} Faylni ochish</a>`;
+      } catch (e) { el.innerHTML = `<span class="tiny c-bad">${esc(e.message)}</span>`; }
+    });
+  });
+}
+
+// ------------------------------------------------------------------ Kutubxona: kurs fayllari bitta joyda (papkalar, ochiq/yopiq)
+SCREENS.lms_library = {
+  load: () => api("lms/library"),
+  fab: (d) => (d.can_upload && !S.wide ? `<button class="fab" data-act="lms-lib-new" aria-label="Yuklash">${icon("upload", 26)}</button>` : ""),
+  view(d) {
+    const fo = S.filter.llF ?? "", q = (S.filter.llQ || "").toLowerCase();
+    const list = d.items.filter((m) => (fo === "" || (m.folder || "") === fo) && (!q || (m.title || "").toLowerCase().includes(q)));
+    const chips = `<div class="filters"><div class="chips">${[["", "Hammasi", d.folders.reduce((n, f) => n + f.count, 0)], ...d.folders.filter((f) => f.name).map((f) => [f.name, f.name, f.count])].map(([v, n, c]) => `<button class="chip" data-act="filter" data-k="llF" data-v="${esc(v)}" aria-pressed="${fo === v}">${v ? icon("folder", 13) : ""} ${esc(n)}<span class="n">${c}</span></button>`).join("")}</div>
+      <input class="input sm grow" type="search" placeholder="Qidirish…" value="${esc(S.filter.llQ || "")}" data-lms-lq="1" id="lm-lq">
+      ${d.can_upload && S.wide ? `<button class="btn primary sm" data-act="lms-lib-new">${icon("upload", 15)} Yuklash</button>` : ""}</div>`;
+    const intro = d.can_upload ? `<div class="banner brand"><span>${icon("book", 18)}</span><div class="grow tiny">Kurslar uchun fayllar: video, audio, PDF, taqdimot, ish varaqlari. Darsdagi blokda «Kutubxonadan tanlash» orqali ishlatiladi.
+      «Ochiq» belgilanganlarini o'quvchilar ham Ta'lim → Kutubxona'da ko'radi. ${d.max_mb} MB gacha.</div></div>` : "";
+    if (!list.length) return `${intro}${chips}<div class="card">${empty("book", "Fayl yo'q", d.can_upload ? "«Yuklash» bilan qo'shing" : "")}</div>`;
+    return `${intro}${chips}<div class="lm-lib">${list.map((m) => {
+      const T2 = matT(m);
+      return `<button class="lm-li" data-act="lms-lib-open" data-id="${m.id}" style="--mc:${T2.c}"><span class="lm-li-ic">${icon(T2.ic, 20)}</span><span class="grow"><b>${esc(m.title)}</b>
+        <span class="tiny">${esc([m.folder, t("mt_" + (m.type || "file")), fmtSize(m.size)].filter(Boolean).join(" · "))}</span></span>${m.public ? pill("ok", "ochiq") : ""}</button>`;
+    }).join("")}</div>`;
+  },
+};
+
+function lmsLibSheet(id) {
+  const d = S.data.lms_library, m = d.items.find((x) => x.id === id);
+  if (!m) return;
+  openSheet(`<h3>${esc(m.title)}</h3>${matViewer(m)}<div class="btns">${matActions({ ...m, can_delete: false })}</div>
+    ${d.can_upload ? `<form id="lm-lform" class="lm-form" onsubmit="return false"><div class="field"><label>Nomi</label><input class="input" name="title" value="${esc(m.title)}"></div>
+      <div class="field"><label>Papka</label><input class="input" name="folder" value="${esc(m.folder)}" list="lm-folders" placeholder="Masalan: Speaking 1"><datalist id="lm-folders">${d.folders.filter((f) => f.name).map((f) => `<option value="${esc(f.name)}">`).join("")}</datalist></div>
+      <label class="check"><input type="checkbox" name="public" ${m.public ? "checked" : ""}><span>Ochiq — o'quvchilar ham kutubxonada ko'radi</span></label></form>
+      <div class="btns"><button class="btn primary" data-act="sheet-submit">${icon("check", 16)} Saqlash</button><button class="btn bad" data-act="lms-lib-del" data-id="${m.id}">${icon("trash", 16)} O'chirish</button></div>` : ""}`);
+  S.sheetSubmit = async () => {
+    const f = lmsFormData($("#lm-lform"));
+    if (await run(() => api(`lms/library/${m.id}`, { method: "POST", body: f }), "✅ Saqlandi")) { closeSheet(); load("lms_library", true); }
+  };
+}
+
+function lmsLibNewSheet() {
+  const d = S.data.lms_library || { folders: [] };
+  openSheet(`<h3>${icon("upload", 20)} Kutubxonaga qo'shish</h3>
+    <div class="seg" id="lm-ln-mode">${[["file", "Fayl"], ["url", "Havola"], ["text", "Matn"]].map(([k, n], i) => `<button data-act="lms-ln-mode" data-v="${k}" aria-pressed="${i === 0}">${n}</button>`).join("")}</div>
+    <form id="lm-lnform" class="lm-form" onsubmit="return false">
+      <div data-ln="file"><input class="input" type="file" id="lm-ln-file" multiple></div>
+      <div data-ln="url" hidden><input class="input" name="url" placeholder="https://… (YouTube, Google Drive, sayt)"></div>
+      <div data-ln="text" hidden><textarea class="input" name="text" rows="5" placeholder="Matn"></textarea></div>
+      <div class="field"><label>Nomi (bo'sh qolsa — fayl nomi)</label><input class="input" name="title"></div>
+      <div class="field"><label>Papka</label><input class="input" name="folder" list="lm-folders2" value="${esc(S.filter.llF || "")}" placeholder="Masalan: Grammar"><datalist id="lm-folders2">${d.folders.filter((f) => f.name).map((f) => `<option value="${esc(f.name)}">`).join("")}</datalist></div>
+      <label class="check"><input type="checkbox" name="public"><span>Ochiq — o'quvchilar ham ko'radi</span></label></form>
+    <div id="lm-ln-prog" class="tiny"></div><button class="btn primary block" data-act="lms-ln-save">${icon("upload", 18)} Qo'shish</button>`);
+}
+
+// ------------------------------------------------------------------ amallar
+async function lmsCreateCourse() {
+  textSheet({ title: "Yangi kurs", input: `<input class="input" id="sheet-text" placeholder="Masalan: Boshlang'ich Speaking" maxlength="200">`, button: "Yaratish",
+    sub: "Kurs qoralama holatida yaratiladi: modullar, darslar va amaliyotni qo'shib, keyin «E'lon qilingan» qilasiz.",
+    onSubmit: async () => {
+      const title = $("#sheet-text").value.trim();
+      if (!title) return toast("Nomini yozing", "bad");
+      const r = await run(() => api("lms/courses", { method: "POST", body: { title } }));
+      if (r) { closeSheet(); S.filter.lmsC = "structure"; lmsGo("lms_course", { course: r.id }); }
+    } });
+}
+async function lmsAsk(title, value, onOk, ph = "") {
+  textSheet({ title, input: `<input class="input" id="sheet-text" value="${esc(value || "")}" placeholder="${esc(ph)}" maxlength="200">`, button: "Saqlash",
+    onSubmit: async () => { const v = $("#sheet-text").value.trim(); if (!v) return toast("Bo'sh bo'lmasin", "bad"); await onOk(v); } });
+}
+const lmsReloadCourse = () => load("lms_course", true);
+const lmsReloadEdit = () => load("lms_edit", true);
+function lmsFindModule(id) { return S.data.lms_course?.tree.find((m) => m.id === id); }
+function lmsFindLesson(id) { for (const m of S.data.lms_course?.tree || []) { const l = m.lessons.find((x) => x.id === id); if (l) return l; } return null; }
+async function lmsSaveBlockOrder() {
+  const d = S.data.lms_edit;
+  render();
+  if (!(await run(() => api(`lms/lessons/${d.lesson.id}/blocks/order`, { method: "POST", body: { ids: d.blocks.map((b) => b.id) } })))) lmsReloadEdit();
+}
+async function lmsDownloadExport(c) {
+  try {
+    const url = await authBlobUrl(`lms/courses/${c.id}/export`);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = (c.title || "kurs").replace(/[^\wЀ-ӿ-]+/g, "-").slice(0, 40) + ".json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } catch (e) { toast(e.message, "bad"); }
+}
+
+Object.assign(A, {
+  "lms-back": () => lmsBack(),
+  "lms-course": (el) => { S.filter.lmsC = "structure"; lmsGo("lms_course", { course: +el.dataset.id }); },
+  "lms-lesson": (el) => {
+    if (el.dataset.state === "locked") { haptic("error"); return toast(t("lms_locked")); }
+    lmsGo("lms_lesson", { lesson: +el.dataset.id }, !!el.dataset.replace && S.tab === "lms_lesson");
+  },
+  "lms-edit": (el) => { S.filter.lmsE = "content"; lmsGo("lms_edit", { edit: +el.dataset.id }); },
+  "lms-attempt": (el) => { S.lms.p.step = 0; lmsGo("lms_attempt", { attempt: +el.dataset.id }); },
+  "lms-toc": () => { const d = S.data.lms_lesson; if (d && !(d instanceof Error)) lmsTocSheet(d); },
+  "lms-rating": (el) => lmsRatingSheet(el.dataset.p || "week", el.dataset.c || ""),
+  "lms-certs": () => lmsCertsSheet(),
+  "lms-lib-student": () => lmsLibStudent(),
+  noop: () => {},
+  // ---- o'quvchi: dars
+  "lms-read": async (el) => {
+    const r = await run(() => api(`lms/lessons/${el.dataset.id}/read`, { method: "POST", body: {} }));
+    if (!r) return;
+    toast(r.completed ? t("lms_done") : r.needs_practice ? t("lms_need_practice") : t("saved"), r.completed ? "ok" : undefined);
+    load("lms_lesson", true);
+  },
+  "lms-fb": async (el) => {
+    if (await run(() => api(`lms/lessons/${el.dataset.id}/feedback`, { method: "POST", body: { value: +el.dataset.v } }), t("lms_thanks"))) load("lms_lesson", true);
+  },
+  "lms-start": async (el) => {
+    const r = await run(() => api(`lms/lessons/${el.dataset.id}/start`, { method: "POST", body: {} }));
+    if (r) { S.lms.p.step = 0; lmsGo("lms_attempt", { attempt: r.id }); }
+  },
+  "lms-chk": async (el) => {
+    if (!(await run(() => api(`lms/blocks/${el.dataset.id}/checklist`, { method: "POST", body: { index: +el.dataset.i, checked: el.checked } })))) el.checked = !el.checked;
+    else haptic("select");
+  },
+  "lms-poll": async (el) => {
+    const r = await run(() => api(`lms/blocks/${el.dataset.id}/poll`, { method: "POST", body: { option: +el.dataset.i } }));
+    if (!r) return;
+    const b = S.data.lms_lesson?.blocks?.find((x) => x.id === +el.dataset.id);
+    if (b) { b.results = r; const sec = $("#lb-" + b.id); if (sec) sec.innerHTML = lmsBlockHtml(b); }
+  },
+  "lms-quiz": async (el) => {
+    const key = "q" + el.dataset.id, s = LT[key];
+    const r = await run(() => api(`lms/blocks/${el.dataset.id}/quiz`, { method: "POST", body: { answer: s.ans || {} } }));
+    if (!r) return;
+    s.locked = true;
+    s.result = r;
+    haptic(r.correct ? "success" : "error");
+    const box = $("#ltw-" + key);
+    if (box) box.innerHTML = lmsQuizInner(+el.dataset.id);
+  },
+  "lms-quiz-again": (el) => {
+    const key = "q" + el.dataset.id, s = LT[key];
+    Object.assign(s, { locked: false, result: null, ans: {} });
+    const box = $("#ltw-" + key);
+    if (box) box.innerHTML = lmsQuizInner(+el.dataset.id);
+  },
+  // ---- topshiriq kiritish
+  "lt-opt": (el) => {
+    const key = el.dataset.k, s = LT[key];
+    if (!s || s.locked) return;
+    const a = (s.ans = s.ans || {});
+    if (s.task.type === "multiple") {
+      const set = new Set(a.choices || []);
+      set.has(el.dataset.v) ? set.delete(el.dataset.v) : set.add(el.dataset.v);
+      a.choices = [...set];
+    } else a.choice = el.dataset.v;
+    haptic("select");
+    ltRedraw(key);
+    ltChanged(key);
+  },
+  "lt-tf": (el) => {
+    const key = el.dataset.k, s = LT[key];
+    if (!s || s.locked) return;
+    s.ans = { value: el.dataset.v === "1" };
+    haptic("select");
+    ltRedraw(key);
+    ltChanged(key);
+  },
+  "lt-tok": (el) => {
+    const key = el.dataset.k, s = LT[key];
+    if (!s || s.locked) return;
+    s.ans = { tokens: [...(s.ans?.tokens || []), el.dataset.v] };
+    haptic("select");
+    ltRedraw(key);
+    ltChanged(key);
+  },
+  "lt-untok": (el) => {
+    const key = el.dataset.k, s = LT[key];
+    if (!s || s.locked) return;
+    const tk = [...(s.ans?.tokens || [])];
+    tk.splice(+el.dataset.i, 1);
+    s.ans = { tokens: tk };
+    ltRedraw(key);
+    ltChanged(key);
+  },
+  "lt-rec": (el) => ltRecStart(el.dataset.k),
+  "lt-rec-stop": (el) => { const r = LT[el.dataset.k]?.rec?.rec; if (r && r.state === "recording") r.stop(); },
+  "lt-play": async (el) => {
+    const s = LT[el.dataset.k];
+    if (!s?.answer_id) return;
+    try {
+      const url = await authBlobUrl(`lms/answers/${s.answer_id}/file`);
+      if (s.task.type === "speaking") { s.rec = { state: "done", url }; const box = $("#ltr-" + el.dataset.k); if (box) box.innerHTML = ltRecUi(el.dataset.k); }
+      else openLink(url);
+    } catch (e) { toast(e.message, "bad"); }
+  },
+  "lt-file": async (el) => {
+    const f = el.files?.[0];
+    if (!f) return;
+    if (f.size > 50 * 1048576) return toast("50 MB dan katta", "bad");
+    await lmsUploadAnswer(el.dataset.k, f, f.name);
+  },
+  "lt-check": async (el) => {
+    const key = el.dataset.k, s = LT[key];
+    clearTimeout(s.timer);
+    const r = await run(() => api(`lms/attempts/${s.aid}/check/${s.task.id}`, { method: "POST", body: { answer: s.ans || {} } }));
+    if (!r) return;
+    s.locked = true;
+    s.result = r;
+    haptic(r.correct ? "success" : "error");
+    const card = $("#ltw-" + key);
+    const d = S.data.lms_attempt;
+    if (card && d) { const i = d.tasks.findIndex((x) => x.id === s.task.id); const x = d.tasks[i]; x.locked = true; x.result = r; x.answer = s.ans; card.outerHTML = lmsTaskCard(x, i, d.tasks.length, true, true); }
+  },
+  "lt-step": (el) => {
+    const d = S.data.lms_attempt;
+    const i = Math.max(0, Math.min(+el.dataset.i, (d?.tasks.length || 1) - 1));
+    S.lms.p.step = i;
+    render();
+    window.scrollTo({ top: 0 });
+  },
+  "lt-submit": async (el) => {
+    const d = S.data.lms_attempt;
+    Object.values(LT).forEach((s) => clearTimeout(s.timer));
+    // so'nggi o'zgarishlar serverga yetib borsin
+    await Promise.all(d.tasks.map((x) => { const s = LT["a" + x.id]; return s && !s.locked && lmsAnswered(s) ? api(`lms/attempts/${s.aid}/answer/${x.id}`, { method: "POST", body: { answer: s.ans || {} } }).catch(() => {}) : null; }));
+    const left = d.tasks.filter((x) => !lmsAnswered(LT["a" + x.id])).length;
+    if (left && !(await confirmDialog(t("lms_submit_q", { n: left })))) return;
+    const r = await run(() => api(`lms/attempts/${el.dataset.id}/submit`, { method: "POST", body: {} }), t("lms_submit_ok"));
+    if (r) { S.lms.p.step = 0; load("lms_attempt", true); window.scrollTo({ top: 0 }); }
+  },
+  // ---- xodimlar: kurslar
+  "lms-new": () => lmsCreateCourse(),
+  "lms-ctab": (el) => { S.filter.lmsC = el.dataset.v; S.lmsSub = null; render(); },  // o'quvchilar/statistika — lmsRenderHook yuklaydi
+  "lms-course-menu": () => {
+    const c = S.data.lms_course.course;
+    openSheet(`<h3>${esc(c.title)}</h3><div class="list">
+      <button class="method" data-act="lms-cstatus" data-v="${c.status === "published" ? "draft" : "published"}">${icon(c.status === "published" ? "eyeoff" : "send", 18)}<div class="grow"><b>${c.status === "published" ? "Qoralamaga qaytarish" : "E'lon qilish"}</b><div class="tiny">${c.status === "published" ? "O'quvchilar ko'rmay qoladi" : "Kirish huquqi bor o'quvchilar ko'radi"}</div></div></button>
+      <button class="method" data-act="lms-cexport">${icon("download", 18)}<div class="grow"><b>JSON eksport</b><div class="tiny">Zaxira yoki boshqa joyga ko'chirish uchun (o'quvchi natijalarisiz)</div></div></button>
+      ${c.status !== "archived" ? `<button class="method" data-act="lms-cstatus" data-v="archived">${icon("folder", 18)}<div class="grow"><b>Arxivga</b><div class="tiny">O'quvchilarga yopiladi, natijalar saqlanadi</div></div></button>`
+        : `<button class="method danger" data-act="lms-cdel">${icon("trash", 18)}<div class="grow"><b>Butunlay o'chirish</b><div class="tiny">Darslar, topshiriqlar va natijalar o'chadi</div></div></button>`}</div>`);
+  },
+  "lms-cstatus": async (el) => {
+    const c = S.data.lms_course.course;
+    if (await run(() => api(`lms/courses/${c.id}`, { method: "POST", body: { status: el.dataset.v } }), "✅ Saqlandi")) { closeSheet(); lmsReloadCourse(); }
+  },
+  "lms-cexport": () => { closeSheet(); lmsDownloadExport(S.data.lms_course.course); },
+  "lms-cdel": async () => {
+    const c = S.data.lms_course.course;
+    if (!(await confirmDialog(`«${c.title}» butunlay o'chirilsinmi? Qaytarib bo'lmaydi.`))) return;
+    if (await run(() => api(`lms/courses/${c.id}/delete`, { method: "POST", body: {} }), "🗑 O'chirildi")) { closeSheet(); S.lms.stack = [{ tab: "lms" }]; S.data.lms = undefined; go("lms"); }
+  },
+  "lms-import": async (el) => {
+    const f = el.files?.[0];
+    el.value = "";
+    if (!f) return;
+    let payload;
+    try { payload = JSON.parse(await f.text()); } catch (_) { return toast("Fayl JSON emas", "bad"); }
+    const r = await run(() => api("lms/courses", { method: "POST", body: { import: payload } }), "✅ Kurs import qilindi (qoralama)");
+    if (r) { S.filter.lmsC = "structure"; lmsGo("lms_course", { course: r.id }); }
+  },
+  "lms-cset": async () => {
+    const c = S.data.lms_course.course, f = lmsFormData($("#lm-cset"));
+    f.description = $("#lm-cdesc")?.innerHTML || "";
+    f.platform_course_id = f.platform_course_id ? +f.platform_course_id : null;
+    if (await run(() => api(`lms/courses/${c.id}`, { method: "POST", body: f }), "✅ Saqlandi")) lmsReloadCourse();
+  },
+  "lms-mnew": () => lmsAsk("Yangi modul", "", async (title) => {
+    if (await run(() => api(`lms/courses/${S.data.lms_course.course.id}/modules`, { method: "POST", body: { title } }))) { closeSheet(); lmsReloadCourse(); }
+  }, "Masalan: 2-modul. Present Simple"),
+  "lms-mmenu": (el) => {
+    const m = lmsFindModule(+el.dataset.id);
+    openSheet(`<h3>${esc(m.title)}</h3><div class="list">
+      <button class="method" data-act="lms-mrename" data-id="${m.id}">${icon("pen", 18)}<div class="grow"><b>Nomini o'zgartirish</b></div></button>
+      <button class="method" data-act="lms-mstatus" data-id="${m.id}" data-v="${m.status === "published" ? "draft" : "published"}">${icon(m.status === "published" ? "eyeoff" : "eye", 18)}<div class="grow"><b>${m.status === "published" ? "O'quvchilardan yashirish" : "O'quvchilarga ko'rsatish"}</b></div></button>
+      <button class="method danger" data-act="lms-mdel" data-id="${m.id}">${icon("trash", 18)}<div class="grow"><b>Modulni o'chirish</b><div class="tiny">Ichidagi ${m.lessons.length} dars ham o'chadi</div></div></button></div>`);
+  },
+  "lms-mrename": (el) => { const m = lmsFindModule(+el.dataset.id); lmsAsk("Modul nomi", m.title, async (title) => { if (await run(() => api(`lms/modules/${m.id}`, { method: "POST", body: { title } }))) { closeSheet(); lmsReloadCourse(); } }); },
+  "lms-mstatus": async (el) => { if (await run(() => api(`lms/modules/${el.dataset.id}`, { method: "POST", body: { status: el.dataset.v } }), "✅ Saqlandi")) { closeSheet(); lmsReloadCourse(); } },
+  "lms-mdel": async (el) => {
+    const m = lmsFindModule(+el.dataset.id);
+    if (!(await confirmDialog(`«${m.title}» moduli va ichidagi ${m.lessons.length} dars o'chirilsinmi?`))) return;
+    if (await run(() => api(`lms/modules/${m.id}/delete`, { method: "POST", body: {} }), "🗑 O'chirildi")) { closeSheet(); lmsReloadCourse(); }
+  },
+  "lms-mmove": (el) => {
+    const tree = S.data.lms_course.tree, i = tree.findIndex((m) => m.id === +el.dataset.id), j = i + +el.dataset.d;
+    if (i < 0 || j < 0 || j >= tree.length) return;
+    [tree[i], tree[j]] = [tree[j], tree[i]];
+    lmsSaveLayout(tree);
+  },
+  "lms-lnew": (el) => lmsAsk("Yangi dars", "", async (title) => {
+    const r = await run(() => api(`lms/modules/${el.dataset.id}/lessons`, { method: "POST", body: { title } }));
+    if (r) { closeSheet(); S.filter.lmsE = "content"; lmsGo("lms_edit", { edit: r.id }); }
+  }, "Masalan: 1.1 Tanishuv"),
+  "lms-lmove": (el) => lmsMoveLesson(+el.dataset.id, +el.dataset.d),
+  "lms-lmenu": (el) => {
+    const l = lmsFindLesson(+el.dataset.id);
+    openSheet(`<h3>${esc(l.title)}</h3><div class="list">
+      <button class="method" data-act="lms-edit" data-id="${l.id}">${icon("pen", 18)}<div class="grow"><b>Tahrirlash</b><div class="tiny">Bloklar va amaliyot</div></div></button>
+      <button class="method" data-act="lms-lpub" data-id="${l.id}" data-v="${l.status === "published" ? "draft" : "published"}">${icon(l.status === "published" ? "eyeoff" : "send", 18)}<div class="grow"><b>${l.status === "published" ? "Qoralamaga qaytarish" : "E'lon qilish"}</b></div></button>
+      <button class="method" data-act="lms-lrename" data-id="${l.id}">${icon("type", 18)}<div class="grow"><b>Nomini o'zgartirish</b></div></button>
+      <button class="method" data-act="lms-lcopy" data-id="${l.id}">${icon("copy", 18)}<div class="grow"><b>Nusxa olish</b><div class="tiny">Bloklar va topshiriqlar bilan, qoralama bo'lib</div></div></button>
+      <button class="method" data-act="lms-lstats" data-id="${l.id}">${icon("chart", 18)}<div class="grow"><b>Statistika</b><div class="tiny">Natijalar va ko'p uchraydigan xatolar</div></div></button>
+      <button class="method danger" data-act="lms-ldel" data-id="${l.id}">${icon("trash", 18)}<div class="grow"><b>O'chirish</b></div></button></div>`);
+  },
+  "lms-lpub": async (el) => {
+    if (!(await run(() => api(`lms/lessons/${el.dataset.id}`, { method: "POST", body: { status: el.dataset.v } }), el.dataset.v === "published" ? "✅ E'lon qilindi" : "Qoralamaga qaytarildi"))) return;
+    closeSheet(true);
+    if (S.tab === "lms_edit") lmsReloadEdit(); else lmsReloadCourse();
+  },
+  "lms-lrename": (el) => {
+    const cur = S.tab === "lms_edit" ? S.data.lms_edit.lesson.title : lmsFindLesson(+el.dataset.id)?.title;
+    lmsAsk("Dars nomi", cur, async (title) => {
+      if (!(await run(() => api(`lms/lessons/${el.dataset.id}`, { method: "POST", body: { title } })))) return;
+      closeSheet();
+      if (S.tab === "lms_edit") lmsReloadEdit(); else lmsReloadCourse();
+    });
+  },
+  "lms-lcopy": async (el) => { if (await run(() => api(`lms/lessons/${el.dataset.id}/copy`, { method: "POST", body: {} }), "✅ Nusxa yaratildi (qoralama)")) { closeSheet(); lmsReloadCourse(); } },
+  "lms-ldel": async (el) => {
+    const l = lmsFindLesson(+el.dataset.id);
+    if (!(await confirmDialog(`«${l?.title || "Dars"}» o'chirilsinmi? Bloklar, topshiriqlar va o'quvchi natijalari ham o'chadi.`))) return;
+    if (await run(() => api(`lms/lessons/${el.dataset.id}/delete`, { method: "POST", body: {} }), "🗑 O'chirildi")) { closeSheet(); lmsReloadCourse(); }
+  },
+  "lms-lstats": (el) => lmsLessonStats(+el.dataset.id),
+  "lms-group": (el) => lmsGroupSheet(el.dataset.id ? +el.dataset.id : null),
+  "lms-gdel": async (el) => {
+    if (!(await confirmDialog("Guruh o'chirilsinmi? O'quvchilar kursda qoladi, faqat guruhsiz bo'ladi."))) return;
+    if (await run(() => api(`lms/groups/${el.dataset.id}/delete`, { method: "POST", body: {} }), "🗑 O'chirildi")) lmsReloadCourse();
+  },
+  "lms-sg": (el) => { S.filter.lmsG = el.dataset.v; lmsSubLoad(); },
+  "lms-enroll": () => lmsEnrollSheet(),
+  "lms-en-mode": (el) => {
+    document.querySelectorAll("#lm-en-mode button").forEach((b) => b.setAttribute("aria-pressed", String(b === el)));
+    $("#lm-en-list").hidden = el.dataset.v !== "list";
+    $("#lm-en-text").hidden = el.dataset.v !== "text";
+  },
+  "lms-pk": (el) => { const id = +el.value; el.checked ? S.sel.lmsPick.add(id) : S.sel.lmsPick.delete(id); },
+  "lms-en-save": async () => {
+    const d = S.data.lms_course, text = $("#lm-en-text").hidden ? "" : $("#lm-en-txt").value.trim();
+    const body = { student_ids: $("#lm-en-text").hidden ? [...S.sel.lmsPick] : [], text, group_id: $("#lm-en-g").value ? +$("#lm-en-g").value : null, access_days: $("#lm-en-days").value || null };
+    const r = await run(() => api(`lms/courses/${d.course.id}/enroll`, { method: "POST", body }));
+    if (!r) return;
+    toast(`✅ ${r.added} ta qo'shildi${r.updated ? `, ${r.updated} ta yangilandi` : ""}`, "ok");
+    if (r.missing.length) $("#lm-en-out").innerHTML = `<div class="banner bad"><span>${icon("alert", 18)}</span><div class="grow"><b>Topilmadi: ${r.missing.length}</b><div class="tiny">${esc(r.missing.slice(0, 30).join("; "))}</div></div></div>`;
+    else closeSheet();
+    S.filter.lmsC = "students";
+    render();
+    lmsSubLoad();
+  },
+  "lms-unenroll": async (el) => {
+    if (!(await confirmDialog("O'quvchi kursdan chiqarilsinmi? Natijalari saqlanadi."))) return;
+    if (await run(() => api(`lms/courses/${S.data.lms_course.course.id}/unenroll`, { method: "POST", body: { user_id: +el.dataset.id } }), "Chiqarildi")) lmsSubLoad();
+  },
+  // ---- dars muharriri
+  "lms-etab": (el) => { S.filter.lmsE = el.dataset.v; render(); },
+  "lms-badd": (el) => lmsBlockTypeSheet(el.dataset.after ? +el.dataset.after : null),
+  "lms-bnew": async (el) => {
+    const d = S.data.lms_edit;
+    const r = await run(() => api(`lms/lessons/${d.lesson.id}/blocks`, { method: "POST", body: { type: el.dataset.v, after_id: el.dataset.after ? +el.dataset.after : null } }));
+    if (!r) return;
+    const at = el.dataset.after ? d.blocks.findIndex((b) => b.id === +el.dataset.after) + 1 : d.blocks.length;
+    d.blocks.splice(at, 0, r.block);
+    closeSheet(true);
+    render();
+    if (r.block.type !== "divider") lmsBlockEditor(r.block.id);
+  },
+  "lms-bedit": (el) => { if (!e_isInteractive()) lmsBlockEditor(+el.dataset.id); },
+  "lms-bmove": (el) => {
+    const d = S.data.lms_edit, i = d.blocks.findIndex((b) => b.id === +el.dataset.id), j = i + +el.dataset.d;
+    if (i < 0 || j < 0 || j >= d.blocks.length) return;
+    [d.blocks[i], d.blocks[j]] = [d.blocks[j], d.blocks[i]];
+    lmsSaveBlockOrder();
+  },
+  "lms-bvis": async (el) => {
+    const b = S.data.lms_edit.blocks.find((x) => x.id === +el.dataset.id);
+    const r = await run(() => api(`lms/blocks/${b.id}`, { method: "POST", body: { visible: !b.visible } }), b.visible ? "Blok o'quvchilardan yashirildi" : "✅ Blok o'quvchilarga ko'rinadi");
+    if (r) { Object.assign(b, r.block); render(); }
+  },
+  "lms-bcopy": async (el) => {
+    const d = S.data.lms_edit;
+    const r = await run(() => api(`lms/blocks/${el.dataset.id}/copy`, { method: "POST", body: {} }), "✅ Nusxa");
+    if (r) { d.blocks.splice(d.blocks.findIndex((b) => b.id === +el.dataset.id) + 1, 0, r.block); render(); }
+  },
+  "lms-bdel": async (el) => {
+    if (!(await confirmDialog("Blok o'chirilsinmi?"))) return;
+    if (await run(() => api(`lms/blocks/${el.dataset.id}/delete`, { method: "POST", body: {} }), "🗑 O'chirildi")) {
+      const d = S.data.lms_edit;
+      d.blocks = d.blocks.filter((b) => b.id !== +el.dataset.id);
+      render();
+    }
+  },
+  rte: (el) => {
+    const area = $("#" + el.dataset.rte);
+    if (!area) return;
+    area.focus();
+    if (el.dataset.cmd === "createLink") {
+      const url = prompt("Havola (https://…)");
+      if (url && /^(https?:|mailto:|tel:|tg:)/i.test(url.trim())) document.execCommand("createLink", false, url.trim());
+      return;
+    }
+    document.execCommand(el.dataset.cmd, false, el.dataset.val ? `<${el.dataset.val}>` : null);
+  },
+  "lms-mpick": (el) => lmsMediaPicker(el.dataset.t),
+  "lms-mchoose": (el) => {
+    const m = S.sel.lmsLib?.[+el.dataset.id];
+    if (!m) return;
+    const multi = el.dataset.t === "files" || el.dataset.t === "pin";
+    S.sel.lmsMedia = multi ? [...(S.sel.lmsMedia || []).filter((x) => x.id !== m.id), m] : [m];
+    lmsMediaDraw(el.dataset.t);
+    if (el.dataset.t === "pin") lmsPinSave();
+  },
+  "lms-munpick": (el) => { S.sel.lmsMedia.splice(+el.dataset.i, 1); lmsMediaDraw(el.dataset.t); if (el.dataset.t === "pin") lmsPinSave(); },
+  "lms-mupload": async (el) => {
+    const f = el.files?.[0];
+    if (!f) return;
+    const prog = $("#lm-mup");
+    try {
+      const item = await lmsLibUpload(f, { onProgress: (p) => { if (prog) prog.textContent = `Yuklanmoqda… ${Math.round(p * 100)}%`; } });
+      const m = lmsLibAsMedia(item);
+      const multi = el.dataset.t === "files" || el.dataset.t === "pin";
+      S.sel.lmsMedia = multi ? [...(S.sel.lmsMedia || []), m] : [m];
+      lmsMediaDraw(el.dataset.t);
+      if (el.dataset.t === "pin") lmsPinSave();
+      toast("✅ Kutubxonaga yuklandi", "ok");
+    } catch (e) { toast(e.message, "bad"); if (prog) prog.textContent = ""; }
+  },
+  "lms-pin": () => {
+    const d = S.data.lms_edit;
+    S.sel.lmsMedia = d.pinned.slice();
+    openSheet(`<h3>${icon("file", 20)} Darsga biriktirilgan fayllar</h3><div class="tiny">O'quvchi dars oxirida «Dars materiallari» bo'limida ko'radi va yuklab oladi.</div><div id="lm-media"></div>
+      <button class="btn primary block" data-act="close-sheet">Tayyor</button>`, () => { lmsMediaDraw("pin"); lmsMediaPicker("pin"); });
+  },
+  "lms-unpin": async (el) => {
+    const d = S.data.lms_edit;
+    S.sel.lmsMedia = d.pinned.filter((m) => m.id !== +el.dataset.id);
+    await lmsPinSave();
+  },
+  // ---- amaliyot sozlamalari va topshiriqlar
+  "lms-pmode": (el) => {
+    document.querySelectorAll('[data-act="lms-pmode"]').forEach((b) => b.setAttribute("aria-pressed", String(b === el)));
+    $('#lm-pset input[name="mode"]').value = el.dataset.v;
+    const hints = { learning: "Har bir javob darhol tekshiriladi, to'g'ri javob va izoh ko'rinadi. Mashq qilish uchun.", test: "Natija oxirida chiqadi: qaysi javob to'g'ri/noto'g'ri — ko'rinadi, to'g'ri javob ko'rsatilmaydi.", exam: "Faqat umumiy ball ko'rinadi. Odatda vaqt va urinish cheklanadi." };
+    $("#lm-pmode-h").textContent = hints[el.dataset.v] || "";
+  },
+  "lms-pset": async () => {
+    const d = S.data.lms_edit, f = lmsFormData($("#lm-pset"));
+    const r = await run(() => api(`lms/lessons/${d.lesson.id}`, { method: "POST", body: { practice: f } }), "✅ Saqlandi");
+    if (r) { d.lesson = r.lesson; render(); }
+  },
+  "lms-var": (el) => { S.filter.lmsV = +el.dataset.v; render(); },
+  "lms-var-add": () => {
+    const d = S.data.lms_edit, all = [...new Set([...(d.variants || [1]), ...(S.sel.lmsVarExtra || [])])];
+    const v = Math.max(...all) + 1;
+    if (v > 20) return toast("20 tagacha variant", "bad");
+    S.sel.lmsVarExtra = [...(S.sel.lmsVarExtra || []), v];
+    S.filter.lmsV = v;
+    render();
+  },
+  "lms-tadd": (el) => {
+    const d = S.data.lms_edit;
+    openSheet(`<h3>Topshiriq turi</h3><div class="lm-types">${d.meta.task_types.map((x) => `<button class="lm-type" data-act="lms-tnew" data-v="${x.id}" data-var="${el.dataset.v}">
+      <span class="lm-ic ${x.auto ? "brand" : "gold"}">${icon(x.id === "speaking" ? "mic" : x.id === "essay" ? "pen" : "check", 18)}</span><span><b>${esc(x.label)}</b><span class="tiny">${x.auto ? "avtomatik tekshiriladi" : "o'qituvchi tekshiradi"}</span></span></button>`).join("")}</div>`);
+  },
+  "lms-tnew": async (el) => {
+    const d = S.data.lms_edit;
+    const r = await run(() => api(`lms/lessons/${d.lesson.id}/tasks`, { method: "POST", body: { type: el.dataset.v, variant: +el.dataset.var || 1 } }));
+    if (!r) return;
+    d.tasks.push(r.task);
+    d.variants = [...new Set([...(d.variants || []), r.task.variant])];
+    closeSheet(true);
+    render();
+    lmsTaskEditor(r.task.id);
+  },
+  "lms-tedit": (el) => lmsTaskEditor(+el.dataset.id),
+  "lms-tmove": async (el) => {
+    const d = S.data.lms_edit, x = d.tasks.find((t2) => t2.id === +el.dataset.id);
+    const same = d.tasks.filter((t2) => t2.variant === x.variant);
+    const i = same.indexOf(x), j = i + +el.dataset.d;
+    if (j < 0 || j >= same.length) return;
+    [same[i], same[j]] = [same[j], same[i]];
+    d.tasks = [...d.tasks.filter((t2) => t2.variant !== x.variant), ...same];
+    render();
+    if (!(await run(() => api(`lms/lessons/${d.lesson.id}/tasks/order`, { method: "POST", body: { ids: same.map((t2) => t2.id) } })))) lmsReloadEdit();
+  },
+  "lms-tcopy": async (el) => { if (await run(() => api(`lms/tasks/${el.dataset.id}/copy`, { method: "POST", body: {} }), "✅ Nusxa")) lmsReloadEdit(); },
+  "lms-tbank": async (el) => { await run(() => api(`lms/tasks/${el.dataset.id}/bank`, { method: "POST", body: {} }), "✅ Savollar bazasiga saqlandi"); },
+  "lms-tdel": async (el) => {
+    if (!(await confirmDialog("Topshiriq o'chirilsinmi? O'quvchilarning shu topshiriqqa javoblari natijada hisobga olinmay qoladi."))) return;
+    if (await run(() => api(`lms/tasks/${el.dataset.id}/delete`, { method: "POST", body: {} }), "🗑 O'chirildi")) {
+      const d = S.data.lms_edit;
+      d.tasks = d.tasks.filter((x) => x.id !== +el.dataset.id);
+      render();
+    }
+  },
+  "lms-optadd": () => {
+    const tk = lmsTaskCollect();
+    const ids = new Set((tk.data.options || []).map((o) => o.id));
+    let n = (tk.data.options || []).length + 1;
+    while (ids.has("o" + n)) n += 1;
+    tk.data.options = [...(tk.data.options || []), { id: "o" + n, text: "" }];
+    lmsTaskRedraw();
+  },
+  "lms-optdel": (el) => {
+    const tk = lmsTaskCollect();
+    if ((tk.data.options || []).length <= 2) return toast("Kamida 2 ta variant", "bad");
+    tk.data.options.splice(+el.dataset.i, 1);
+    lmsTaskRedraw();
+  },
+  "lms-pairadd": () => { const tk = lmsTaskCollect(); tk.data.pairs = [...(tk.data.pairs || []), { left: "", right: "" }]; lmsTaskRedraw(); },
+  "lms-pairdel": (el) => { const tk = lmsTaskCollect(); tk.data.pairs.splice(+el.dataset.i, 1); lmsTaskRedraw(); },
+  "lms-qtype": (el) => {
+    const tk = lmsTaskCollect();
+    tk.type = el.value;
+    tk.data = { single: { options: [{ id: "o1", text: "" }, { id: "o2", text: "" }], correct: "o1" }, multiple: { options: [{ id: "o1", text: "" }, { id: "o2", text: "" }], correct: [] },
+      true_false: { correct: true }, short: { accepted: [] }, fill_gaps: { text: "", mode: "input", extra_words: [] } }[el.value];
+    lmsTaskRedraw();
+  },
+  "lms-timport": (el) => lmsImportSheet(+el.dataset.v || 1),
+  "lms-timp-check": async (el) => {
+    const d = S.data.lms_edit;
+    const r = await run(() => api(`lms/lessons/${d.lesson.id}/tasks/import`, { method: "POST", body: { text: $("#lm-imp").value, variant: +el.dataset.v, preview: true } }));
+    if (!r) return;
+    $("#lm-imp-res").innerHTML = `${r.errors.length ? `<div class="banner bad"><span>${icon("alert", 18)}</span><div class="grow"><b>Xatolar: ${r.errors.length}</b>${r.errors.map((x) => `<div class="tiny">${esc(x)}</div>`).join("")}</div></div>` : ""}
+      ${r.tasks.length ? `<div class="banner ok"><span>${icon("check", 18)}</span><div class="grow"><b>${r.tasks.length} ta topshiriq tayyor</b>${r.tasks.map((x, i) => `<div class="tiny">${i + 1}. ${esc(x.label)} — ${esc(x.title)}</div>`).join("")}</div></div>` : ""}`;
+  },
+  "lms-timp-run": async (el) => {
+    const d = S.data.lms_edit;
+    const r = await run(() => api(`lms/lessons/${d.lesson.id}/tasks/import`, { method: "POST", body: { text: $("#lm-imp").value, variant: +el.dataset.v } }));
+    if (!r) return;
+    if (r.errors.length) { A["lms-timp-check"](el); return toast("Xatolarni tuzating — hech narsa qo'shilmadi", "bad"); }
+    toast(`✅ ${r.created} ta topshiriq qo'shildi`, "ok");
+    closeSheet();
+    lmsReloadEdit();
+  },
+  "lms-tfrombank": (el) => lmsBankSheet(+el.dataset.v || 1),
+  "lms-bk": (el) => { const id = +el.value; el.checked ? S.sel.lmsBank.add(id) : S.sel.lmsBank.delete(id); },
+  "lms-bk-add": async () => {
+    const d = S.data.lms_edit;
+    if (!S.sel.lmsBank?.size) return toast("Topshiriq tanlang", "bad");
+    const r = await run(() => api(`lms/lessons/${d.lesson.id}/tasks/from-bank`, { method: "POST", body: { ids: [...S.sel.lmsBank] } }));
+    if (r) { toast(`✅ ${r.added} ta qo'shildi`, "ok"); closeSheet(); lmsReloadEdit(); }
+  },
+  "lms-bkdel": async (el) => {
+    if (!(await confirmDialog("Bazadan o'chirilsinmi? Darslardagi nusxalar qoladi."))) return;
+    if (await run(() => api(`lms/bank/${el.dataset.id}/delete`, { method: "POST", body: {} }), "🗑 O'chirildi")) lmsBankSheet(1);
+  },
+  // ---- tekshiruv
+  "lms-rf": (el) => { S.filter[el.dataset.k] = el.dataset.v; load("lms_review"); },
+  "lms-rc": (el) => { S.filter.lrC = el.value; load("lms_review"); },
+  "lms-review": (el) => lmsReviewSheet(+el.dataset.id),
+  "lms-gmax": (el) => { const i = $("#lg-s-" + el.dataset.id); if (i) i.value = el.dataset.v; },
+  "lms-grade": async (el) => {
+    const id = el.dataset.id, score = $("#lg-s-" + id).value;
+    if (score === "") return toast("Ball kiriting", "bad");
+    const r = await run(() => api(`lms/answers/${id}/grade`, { method: "POST", body: { score: +score, comment: $("#lg-c-" + id).value } }), "✅ Baholandi");
+    if (!r) return;
+    load("lms_review", true);
+    lmsReviewSheet(+el.dataset.att);
+  },
+  // ---- kutubxona
+  "lms-lib-open": (el) => lmsLibSheet(+el.dataset.id),
+  "lms-lib-new": () => lmsLibNewSheet(),
+  "lms-lib-del": async (el) => {
+    if (!(await confirmDialog("Fayl o'chirilsinmi? Darslardagi bloklarda ham ko'rinmay qoladi."))) return;
+    if (await run(() => api(`lms/library/${el.dataset.id}/delete`, { method: "POST", body: {} }), "🗑 O'chirildi")) { closeSheet(); load("lms_library", true); }
+  },
+  "lms-ln-mode": (el) => {
+    document.querySelectorAll("#lm-ln-mode button").forEach((b) => b.setAttribute("aria-pressed", String(b === el)));
+    document.querySelectorAll("[data-ln]").forEach((x) => { x.hidden = x.dataset.ln !== el.dataset.v; });
+    S.sel.lmsLn = el.dataset.v;
+  },
+  "lms-ln-save": async (el) => {
+    const mode = S.sel.lmsLn || "file", f = lmsFormData($("#lm-lnform")), prog = $("#lm-ln-prog");
+    el.disabled = true;
+    try {
+      if (mode === "file") {
+        const files = [...($("#lm-ln-file").files || [])];
+        if (!files.length) throw new Error("Fayl tanlang");
+        for (const [i, file] of files.entries()) {
+          await lmsLibUpload(file, { title: files.length === 1 ? f.title : "", folder: f.folder, isPublic: f.public,
+            onProgress: (p) => { prog.textContent = `${files.length > 1 ? `${i + 1}/${files.length} · ` : ""}${file.name}: ${Math.round(p * 100)}%`; } });
+        }
+      } else {
+        await api("lms/library", { method: "POST", body: { [mode]: f[mode], title: f.title, folder: f.folder, public: f.public } });
+      }
+      toast("✅ Qo'shildi", "ok");
+      S.sel.lmsLn = "file";
+      closeSheet();
+      load("lms_library", true);
+    } catch (e) { toast(e.message, "bad"); el.disabled = false; }
+  },
+});
+
+// Blok ichidagi tugma/savol bosilganda muharrir ochilmasin
+let lmsLastClick = null;
+document.addEventListener("click", (e) => { lmsLastClick = e.target; }, true);
+function e_isInteractive() { return !!lmsLastClick?.closest?.("a, audio, video, iframe, input, select, textarea, details summary"); }
+
+async function lmsPinSave() {
+  const d = S.data.lms_edit;
+  const ids = (S.sel.lmsMedia || []).map((m) => m.id);
+  const r = await run(() => api(`lms/lessons/${d.lesson.id}`, { method: "POST", body: { pinned: ids } }));
+  if (r) { d.pinned = (S.sel.lmsMedia || []).slice(); d.lesson = r.lesson; if (!S.sheet) render(); }
+}
+
+// Qidiruv maydonlari (yozish to'xtagach yuklanadi)
+let lmsSearchTimer = null;
+document.addEventListener("input", (e) => {
+  const el = e.target;
+  if (!el.dataset) return;
+  const later = (fn, ms = 350) => { clearTimeout(lmsSearchTimer); lmsSearchTimer = setTimeout(fn, ms); };
+  if (el.dataset.lmsSearch) later(() => { S.filter.lmsQ = el.value; lmsSubLoad().then(() => { const q = $("#lm-sq"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }); });
+  else if (el.dataset.lmsPick) later(lmsPickLoad);
+  else if (el.dataset.lmsBank) later(() => lmsBankSheet(+el.dataset.lmsBank));
+  else if (el.dataset.lmsRq) later(async () => { S.filter.lrQ = el.value; await load("lms_review", true); const q = $("#lm-rq"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } });
+  else if (el.dataset.lmsLq) later(() => { S.filter.llQ = el.value; render(); const q = $("#lm-lq"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 200);
+});
+// Kurs sahifasi chizilgach — tanlangan bo'lim (o'quvchilar/statistika) ma'lumoti
+const lmsRenderHook = () => { if (S.tab === "lms_course" && ["students", "stats"].includes(S.filter.lmsC) && $("#lm-sub") && !$("#lm-sub").dataset.loaded) { $("#lm-sub").dataset.loaded = "1"; lmsSubLoad(); } };
+// Matnni nusxalashdan himoya (kurs sozlamasi)
+document.addEventListener("contextmenu", (e) => { if (e.target.closest?.(".noselect")) e.preventDefault(); });
+document.addEventListener("copy", (e) => { if (e.target.closest?.(".noselect") || window.getSelection()?.anchorNode?.parentElement?.closest?.(".noselect")) e.preventDefault(); });
+
 // ------------------------------------------------------------------ hodisalar
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]");
@@ -4415,7 +6468,7 @@ async function boot() {
   try { tg?.ready(); tg?.expand(); if (tg?.isVersionAtLeast?.("7.7")) tg.disableVerticalSwipes(); } catch (_) { /* */ }
   applyTheme();
   tg?.onEvent?.("themeChanged", () => { applyTheme(); });
-  tg?.BackButton?.onClick(() => { if (!closeViewer()) closeSheet(); });
+  tg?.BackButton?.onClick(() => { if (closeViewer()) return; if (S.sheet) return closeSheet(); if (LMS_SUB.has(S.tab)) lmsBack(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !closeViewer() && S.sheet) closeSheet(); });
   document.documentElement.classList.toggle("panel", PANEL);
   try {
@@ -4437,9 +6490,11 @@ async function boot() {
   S.wide = wideMq.matches;
   const start = new URLSearchParams(location.search).get("tab") || hashParams.get("tab");
   const tabs = [...new Set([...navFor(S.me.user.role), ...tabsFor(S.me.user.role)].map((x) => x.id))];
-  const alias = { materials: "study", exercises: "study", today: S.me.user.role === "student" ? "home" : "today", payments: S.me.user.role === "student" ? "pay" : "payments" };
+  const alias = { learn: "study", materials: "study", exercises: "study", today: S.me.user.role === "student" ? "home" : "today", payments: S.me.user.role === "student" ? "pay" : "payments" };
   const want = alias[start] && !tabs.includes(start) ? alias[start] : start;
   if (start === "materials") S.filter.study = "mat";
+  if (start === "exercises") S.filter.study = "ex";
+  if (start === "learn") S.filter.study = "lms";
   const home = S.me.user.role === "sales" ? "crm" : navNow()[0].id;  // menejer — voronkadan
   go(want && tabs.includes(want) ? want : home);
   if (S.me.user.role === "student" && S.me.full && !S.me.consent && !S.me.acting) setTimeout(consentSheet, 400);

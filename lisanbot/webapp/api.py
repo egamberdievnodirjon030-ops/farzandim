@@ -1414,6 +1414,11 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     from .crm_api import register as register_crm
 
     register_crm(add)  # CRM bo'limi: voronka, lid kartasi va chat, kontaktlar, vazifalar, hisobot, sozlamalar
+    from .lms_api import register as register_lms
+    from .lms_api import setup_public as lms_public
+
+    register_lms(add)  # Ta'lim: kurslar (darslik), amaliyot, tekshiruv markazi, statistika, kutubxona
+    lms_public(app, ctx)  # /lms/cert/{raqam} — sertifikatni tekshirish sahifasi
     own = (Role.OWNER, Role.FINANCE)  # Umida — faqat administrator o'rnida (people.ACT_ALLOWED)
     add("GET", "as/roles", act_roles, real_roles=own)
     add("GET", "as/people", act_people, real_roles=own)

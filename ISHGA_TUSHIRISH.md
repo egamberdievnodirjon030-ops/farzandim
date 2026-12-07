@@ -741,6 +741,136 @@ platformadagi o'quvchini, yoki **«Platformaga qo'shish»** (sinov darsi, o'qitu
 platformaning o'zida yuritiladi). Kalitlar (`META_APP_SECRET`, `META_PAGE_TOKEN` va boshqalar) — parol kabi:
 chatga, Telegramga yoki git'ga yozmang, faqat serverdagi `.env` ga.
 
+## 5n. Ta'lim — kurslar, darsliklar, materiallar va amaliyot (Exode o'rniga)
+
+Kurslar platformaning o'zida, **Ta'lim** bo'limida — alohida sayt, alohida login va to'lov yo'q (to'lov
+platformadagidek qoladi). O'quvchi kurslarni ilovada **Ta'lim → Kurslar**da ko'radi.
+
+| Kim | Qayerda | Nima qila oladi |
+|---|---|---|
+| Rahbar, moliya, admin, dasturchi | Panel → Ta'lim → **Kurslar**, **Amaliyot tekshiruvi**, **Kutubxona** | kurs yaratish va tahrirlash, o'quvchi qo'shish, guruh, statistika, tekshirish |
+| O'qituvchi | Ilova → **Tekshirish** (pastki menyu), Ta'lim → Kurslar | faqat o'z o'quvchilari / o'z guruhi ishlarini tekshiradi, kurslarni ko'radi (tahrirlamaydi) |
+| O'quvchi | Ilova → **Ta'lim** → Kurslar · Mashqlar · Materiallar | darslarni o'qiydi, amaliyot bajaradi, yulduz, reyting, sertifikat |
+
+### Tuzilma: kurs → modul → dars
+
+- **Kurslar → «Yangi kurs»**. Kurs ichida bo'limlar: *Tuzilma*, *Sozlamalar*, *Guruhlar*, *O'quvchilar*, *Statistika*.
+- *Tuzilma*: modul va darslar. Kompyuterda darsni sichqoncha bilan sudrab boshqa joyga yoki boshqa modulga
+  olib o'tiladi; telefonda ↑ ↓ tugmalari. Darsni nusxalash, nomini o'zgartirish, «E'lon» / «Qoralama».
+  O'quvchiga faqat **e'lon qilingan** dars ko'rinadi.
+- *Sozlamalar*: nom, tavsif, rang, daraja; **Erkin harakat** (o'chiq bo'lsa darslar ketma-ket ochiladi),
+  **Nusxalashdan himoya**, Telegram guruh havolasi, yulduzlar, sertifikat (o'rtacha natija chegarasi).
+  **Faol o'quvchilarga avtomatik ochilsin** — platformadagi faol o'quvchilar qo'shimcha qo'shmasdan ko'radi;
+  o'chirilsa — faqat qo'lda qo'shilganlar.
+- *Guruhlar*: kurator (o'qituvchi), Telegram chat havolasi, kirish muddati (kun).
+- *O'quvchilar → «O'quvchi qo'shish»*: ro'yxatdan belgilash yoki **bir nechta ism/telefonni ustun qilib
+  tashlash** (bittada ko'p o'quvchi). Har o'quvchida progress, hozirgi dars, o'rtacha ball, yulduz, oxirgi faollik.
+
+### Dars = bloklar (12 tur)
+
+Darsni bosing → muharrir. Bloklar orasidagi «+» yoki «Blok qo'shish»:
+
+| Blok | Nima uchun |
+|---|---|
+| Matn | sarlavha, qalin/kursiv, ro'yxat, havola, iqtibos |
+| Video | YouTube, Vimeo, Kinescope, Rutube havolasi yoki yuklangan fayl (kutubxonadan) |
+| Audio | dialog, talaffuz, tinglab tushunish |
+| Fayllar | PDF, taqdimot, ish varag'i (kutubxonadan) |
+| O'qituvchi xabari | chat ko'rinishidagi maslahat yoki ogohlantirish |
+| Tezkor savol | dars ichida o'zini tekshirish (baholanmaydi) |
+| Chek-list | o'quvchi belgilab boradi |
+| So'rovnoma | ovoz berish va natija |
+| Tugma | tashqi havola (masalan Telegram guruh) |
+| Bo'lim ajratgich | darsni qismlarga bo'lish |
+| Embed | Notion, Google Forms, Quizlet sahifasi |
+| Kod / oddiy matn | formatlanmagan matn |
+
+Har blokda: yuqoriga/pastga, **yashirish** (o'chirmasdan o'quvchidan berkitish), nusxa, o'chirish.
+Pastda — **Darsga biriktirilgan fayllar** (dars oxirida doim ko'rinadi).
+
+### Amaliyot (topshiriq, uyga vazifa)
+
+Muharrirda **Amaliyot** bo'limi. Rejimlar:
+
+| Rejim | O'quvchi nimani ko'radi |
+|---|---|
+| O'rganish | har javob darhol tekshiriladi, to'g'ri javob va izoh ko'rinadi |
+| Test | natija va xatolar oxirida |
+| Imtihon | to'g'ri javoblar ko'rsatilmaydi — faqat ball |
+
+Sozlamalar: o'tish bali (%), urinishlar soni, vaqt (daqiqa — tugasa o'zi topshiriladi), muddat (dars
+ochilgandan necha kun), hammasi bitta sahifada yoki bittadan, topshiriq va variantlar tartibini aralashtirish,
+**variantlar** (1-variant, 2-variant… — o'quvchiga tasodifiy biri tushadi). Savollar bazasi — topshiriqni
+saqlab, boshqa darsda «Bazadan» qo'shish.
+
+| Topshiriq turi | Tekshiruv |
+|---|---|
+| Bitta javob, bir nechta javob, to'g'ri/noto'g'ri | avtomatik |
+| Qisqa javob (bir nechta to'g'ri variant) | avtomatik (xohlasa noto'g'risi o'qituvchiga) |
+| Bo'sh joyni to'ldirish, moslashtirish | avtomatik (qisman ball) |
+| So'zlarni tartiblash | avtomatik |
+| Yozma javob (matn yoki fayl) | o'qituvchi |
+| Ovozli javob (ilovada yozib yuboriladi) | o'qituvchi tinglaydi |
+
+**Matndan import** — ko'p savolni birdaniga yozish (Word'dan nusxa olib qo'yish mumkin):
+
+```
+? Men ... o'qituvchiman.
++ am
+- is
+- are
+* "I" bilan doim "am" ishlatiladi.
+
+? O'zbekiston poytaxti qaysi shahar?
+= Toshkent | Tashkent
+
+? Bo'sh joylarni to'ldiring
+~ I [am] from Uzbekistan. You [are|'re] from Brazil.
+
+? So'zlarni tartiblang
+> I am from Uzbekistan
+
+? Juftliklarni toping
+I = am
+You = are
+
+? O'zingiz haqingizda gapirib bering
+! ovozli
+```
+
+`+` to'g'ri, `-` noto'g'ri variant, `=` qisqa javob (yoki «to'g'ri/noto'g'ri»), `~` bo'sh joyli matn, `>` to'g'ri
+tartib, `A = B` juftlik, `*` izoh, `# 2` ball, `! ovozli` / `! yozma`. Xato bo'lsa hech narsa qo'shilmaydi —
+qaysi qatorda ekanini ko'rsatadi.
+
+### Tekshirish markazi
+
+**Amaliyot tekshiruvi** — eng uzoq kutayotgani birinchi; 24 soatdan oshgani qizil. O'qituvchi (kurator) faqat
+o'z o'quvchilari ishlarini ko'radi. Har javobga ball va izoh → o'quvchiga botda «tekshirildi» xabari,
+ilovada izoh ko'rinadi. Yangi ish kelganda kuratorga bildirishnoma boradi.
+
+### Statistika va rag'bat
+
+- Kurs → *Statistika*: darslar bo'yicha voronka (ochgan / tugatgan / o'rtacha ball / kutmoqda / baho),
+  **eng ko'p to'xtash joyi**, **eng qiyin topshiriqlar**, haftalik reyting. Dars → *Statistika*: har
+  topshiriqdagi ko'p uchraydigan xato javoblar.
+- O'quvchida: yulduzlar (dars va ball uchun), ketma-ket kunlar (streak), reyting, sertifikat —
+  tekshirish havolasi bilan (`https://DOMAIN/lms/cert/KOD`).
+- Darsga «Foydali bo'ldimi?» bahosi va izoh.
+
+### Kutubxona
+
+Kurslar uchun umumiy fayllar (video, audio, PDF, taqdimot) — 500 MB gacha, papkalar bilan. Darsdagi
+Video/Audio/Fayllar bloklari shu yerdan tanlaydi. «Ochiq» belgilangan fayllarni o'quvchilar ham
+Ta'lim → Kutubxona'da ko'radi.
+
+### Eski «Mashqlar» va «Materiallar»
+
+O'qituvchining shaxsiy uyga vazifalari va dars materiallari (5d, 5g) avvalgidek ishlaydi — o'quvchida
+Ta'lim → Mashqlar / Materiallar. Kurslar — umumiy dasturiy darsliklar uchun.
+
+**JSON import/eksport**: Kurslar → «JSON import» va kurs menyusidan «Eksport» — kursni boshqa serverga yoki
+nusxaga ko'chirish uchun.
+
 ## 6. Ilova va panel
 
 - **Telefonda:** bot chatining pastida **«Ilova»** tugmasi (yoki `/app`). Har kim o'z roliga mos ekranni ko'radi.

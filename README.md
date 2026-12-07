@@ -29,6 +29,7 @@ v1.1 hujjatdagi qarorlar asosida qurilgan. Hujjatdagi kamchiliklar va ularning y
 | Sinov AI | Zoom transkripti → gapirish ulushi + Claude tahlili (kontakt, 8 bosqich, narx/chegirma) → administratorga |
 | Moliya | Cho'ntaklar (marketing 20%, tizim 5%, o'qituvchi, Stripe komissiyasi), taxminiy foyda — faqat Axmadali va Umida |
 | CRM | O'zimizning voronka (amoCRM'siz): kanban, lid kartasi (maydonlar, chat, vazifa, izoh, qo'ng'iroqlar), Chatlar, kontaktlar, CRM vazifalari, sotuv hisoboti, CRM sozlamalari (bosqich, maydon, manbalar). Lidlar o'zi keladi: bot va reklama havolalari, Google jadval, platforma, Telegram biznes akkaunt, Instagram/Messenger va Meta lid formalari, sayt formasi (Tilda/Make), Quo qo'ng'iroqlari. Menyu: Ta'lim → Jamoa → CRM → Moliya → Tizim |
+| Ta'lim (kurslar) | Exode o'rniga, platformaning o'zida: kurs → modul → dars (sudrab tashlash, nusxa), 12 xil blok (matn, video, audio, fayl, o'qituvchi xabari, tezkor savol, chek-list, so'rovnoma, tugma, embed…), amaliyot — 9 xil topshiriq (ovozli ham), O'rganish / Test / Imtihon rejimlari, o'tish bali, urinish, vaqt, muddat, variantlar, matndan import, savollar bazasi. Tekshirish markazi (24 soatdan oshgani qizil, kurator faqat o'z o'quvchilarini ko'radi), statistika (qayerda to'xtashadi, eng qiyin savollar), yulduz, streak, reyting, sertifikat, kutubxona, guruh va Telegram chat |
 | Ishonchlilik | Bazaga asoslangan xabar navbati (restartda yo'qolmaydi, takrorlanmaydi), kunlik backup Nodirga, `/health` + tashqi heartbeat, audit log |
 
 ## Telegram Mini App (bot ichidagi ilova)
@@ -37,8 +38,8 @@ Bot ichida to'liq ilova: chat pastidagi «Ilova» tugmasi yoki `/app`. Har kim o
 
 | Rol | Ekranlar |
 |---|---|
-| O'quvchi | Keyingi dars (sanoq, «Darsga kirish»), qolgan darslar, keyingi to'lov, Before/After progress · Jadval · To'lov (paket tanlash, chegirma sanog'i, Stripe/Zelle/so'm) · Profil (til, qoidalar) · ko'chirish, freeze, yordam, o'qituvchiga yozish, darsni baholash |
-| O'qituvchi | Bugungi darslar (Boshlandi / Tugadi / Kelmadi, jonli taymer) · O'quvchilar · Kassa (coin, oylik maqsad) · Vazifalar |
+| O'quvchi | Keyingi dars (sanoq, «Darsga kirish»), qolgan darslar, keyingi to'lov, Before/After progress · Jadval · Ta'lim (kurslar, mashqlar, materiallar) · To'lov (paket tanlash, chegirma sanog'i, Stripe/Zelle/so'm) · Profil (til, qoidalar) · ko'chirish, freeze, yordam, o'qituvchiga yozish, darsni baholash |
+| O'qituvchi | Bugungi darslar (Boshlandi / Tugadi / Kelmadi, jonli taymer) · O'quvchilar · Amaliyot tekshiruvi (kurs topshiriqlari) · Kassa (coin, oylik maqsad) · Vazifalar |
 | Administrator | Nazorat paneli · Vazifalar (SLA taymeri, jadval tuzish, yangi vaqt belgilash) · Yozuvsiz darslarni tekshirish · O'quvchilar (xavf, qarz, qidiruv) |
 | Sotuv | Lidlar (yangi lid, sinov belgilash, to'lovga o'tkazish, havola ulashish, chegirma sanog'i) · To'lovlarni tasdiqlash · Kassa |
 | Umida / Axmadali | Moliya (tushum, cho'ntaklar, retention, xavf) · Oyliklar (hisoblash, tasdiqlash, to'landi) · To'lovlar va Axmadali tekshiruvi |
@@ -138,11 +139,12 @@ PostgreSQL'da: `TEST_DATABASE_URL=postgresql+asyncpg://user@host/db pytest -q`.
 lisanbot/
   domain/      sof biznes qoidalari (narx, chegirma, no-show, freeze, xavf, KPI, vaqt zonalari)
   services/    bazaga yozadigan logika (darslar, to'lovlar, coinlar, vazifalar, hisobotlar, integratsiyalar;
-               crm.py — voronka, crm_inbox.py — CRM lid manbalari)
+               crm.py — voronka, crm_inbox.py — CRM lid manbalari;
+               lms.py, lms_grading.py, lms_stats.py — Ta'lim: kurslar, amaliyot, tekshiruv, statistika)
   bot/         Telegram handlerlar (rollar bo'yicha), klaviaturalar, middleware
   scheduler.py fon ishlari (eslatmalar, nazorat, kunlik reja/hisobot, backup)
   web.py       Stripe/Zoom/Quo/Meta/sayt formasi webhooklari, /health
-  webapp/      Mini App va kompyuter paneli: api.py (REST), auth.py (initData), panel_auth.py (QR / sessiya),
+  webapp/      Mini App va kompyuter paneli: api.py (REST), lms_api.py (Ta'lim), auth.py (initData), panel_auth.py (QR / sessiya),
                static/ (index.html, app.css, app.js)
   doctor.py    ishga tushirishdan keyingi tekshiruv: python -m lisanbot.doctor
 deploy/        install.sh, update.sh, restore.sh, Caddyfile
@@ -151,5 +153,5 @@ scripts/webapp_preview.py  Mini App'ni demo ma'lumot bilan brauzerda ko'rish
 
 ## Keyingi bosqich
 
-Levelix CRM / EXODE integratsiyasi, Google Sheets'ga to'g'ridan sinxron (hozircha `/export` XLSX),
+Levelix CRM integratsiyasi, Exode'dagi kurslarni bir martalik ko'chirish, Google Sheets'ga to'g'ridan sinxron (hozircha `/export` XLSX),
 o'zbek tilini taniydigan STT (REVIEW.md, 7-band), har dars uchun alohida Zoom uchrashuvi (Zoom API).
