@@ -41,6 +41,52 @@ async def marketing(session, ctx, user, request, body):
                        (request.query.get("source") or "").strip() or None)
 
 
+# ================================================================ reklama → Telegram bot
+async def adlinks_list(session, ctx, user, request, body):
+    from datetime import timedelta
+
+    from ..domain.timeutil import utcnow
+    from ..services import adbot
+
+    now = utcnow()
+    days = 30
+    return {"links": await adbot.links_json(session, ctx, now - timedelta(days=days), now + timedelta(seconds=1)),
+            "days": days, "form": await adbot.get_form(session), "fields": adbot.FIELDS,
+            "courses": await adbot.course_options(session), "bot": ctx.bot_username,
+            "https": (ctx.config.public_base_url or "").startswith("https://"), "url_params": adbot.URL_PARAMS,
+            "sources": (await _policy(session)).lead_sources}
+
+
+async def _link(session, request):
+    from ..models import AdLink
+    from .api import _int
+
+    lk = await session.get(AdLink, _int(request.match_info["id"], "id"))
+    if lk is None:
+        raise _err(404, "Havola topilmadi")
+    return lk
+
+
+async def adlink_create(session, ctx, user, request, body):
+    from ..services import adbot
+
+    lk = await _call(adbot.link_save, session, user, body)
+    return {"ok": True, "id": lk.id, "go_url": adbot.go_url(ctx, lk), "tg_url": adbot.tg_url(ctx, lk)}
+
+
+async def adlink_update(session, ctx, user, request, body):
+    from ..services import adbot
+
+    lk = await _call(adbot.link_save, session, user, body, await _link(session, request))
+    return {"ok": True, "id": lk.id}
+
+
+async def botform_save(session, ctx, user, request, body):
+    from ..services import adbot
+
+    return {"ok": True, "form": await _call(adbot.save_form, session, user, body.get("questions"))}
+
+
 # ================================================================ lidlar jadvallari
 async def feeds_list(session, ctx, user, request, body):
     from sqlalchemy import select
@@ -125,6 +171,10 @@ def register(add) -> None:
     add("POST", "leadfeeds/{id}", feed_update, MKT)
     add("POST", "leadfeeds/{id}/sync", feed_sync, MKT)
     add("POST", "leadfeeds/{id}/delete", feed_delete, MKT)
+    add("GET", "adlinks", adlinks_list, MKT_VIEW)
+    add("POST", "adlinks", adlink_create, MKT)
+    add("POST", "adlinks/{id}", adlink_update, MKT)
+    add("POST", "botform", botform_save, MKT)
     add("GET", "quo/status", quo_status, TECH)
     add("POST", "quo/check", quo_check, TECH)
     add("POST", "quo/users", quo_map, TOP)

@@ -85,6 +85,27 @@ def build_app(ctx: Ctx) -> web.Application:
         log.info("quo %s -> %s", event.get("type"), res)
         return web.json_response({"ok": True, "result": res})
 
+    async def go(request: web.Request) -> web.Response:
+        # Reklama tugmasi → shu sahifa: bosish yoziladi (Meta kampaniya/reklama nomlari bilan) va Telegram bot ochiladi
+        from .services import adbot
+
+        code = request.match_info["code"][:24]
+        bot = ctx.bot_username or ""
+        async with ctx.sessionmaker() as s:
+            if adbot.is_crawler(request.headers.get("User-Agent")):
+                from sqlalchemy import select
+
+                from .models import AdLink
+
+                ok, token = bool(await s.scalar(select(AdLink.id).where(AdLink.code == code))), None
+            else:
+                v = await adbot.click(s, code, dict(request.query))
+                await s.commit()
+                ok, token = v is not None, (v.token if v else None)
+        url = f"https://t.me/{bot}" + (f"?start=g_{token}" if token else "")
+        return web.Response(text=_go_page(url, ok), content_type="text/html", status=200 if ok else 404,
+                            headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
+
     from .webapp.api import setup as setup_webapp
 
     setup_webapp(app, ctx)
@@ -95,4 +116,32 @@ def build_app(ctx: Ctx) -> web.Application:
     app.router.add_post("/webhooks/stripe", stripe_hook)
     app.router.add_post("/webhooks/zoom", zoom_hook)
     app.router.add_post("/webhooks/quo", quo_hook)
+    app.router.add_get("/go/{code}", go)
     return app
+
+
+def _go_page(url: str, ok: bool) -> str:
+    """Reklamadan keyingi oraliq sahifa: darhol Telegram'ni ochadi; ochilmasa — katta tugma."""
+    from html import escape
+
+    u = escape(url, quote=True)
+    head = (f'<meta http-equiv="refresh" content="0;url={u}">' if ok else "")
+    title = "Telegram ochilmoqda…" if ok else "Havola eskirgan"
+    sub = ("Agar Telegram o'zi ochilmasa — pastdagi tugmani bosing." if ok else
+           "Bu reklama havolasi endi ishlamaydi. Botimizga to'g'ridan-to'g'ri kiring:")
+    return f"""<!doctype html><html lang="uz"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Lisan Academy</title>{head}
+<style>:root{{color-scheme:light dark;--bg:#f5f6f8;--card:#fff;--ink:#14161a;--muted:#5d6470;--acc:#2a6df4}}
+@media (prefers-color-scheme:dark){{:root{{--bg:#0f1115;--card:#171a20;--ink:#eef0f3;--muted:#9aa2ae;--acc:#5b8dff}}}}
+body{{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);
+font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:16px;box-sizing:border-box}}
+.c{{background:var(--card);border-radius:16px;padding:28px 24px;max-width:380px;width:100%;text-align:center;
+box-shadow:0 1px 2px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.06)}}
+.l{{width:44px;height:44px;border-radius:12px;background:var(--ink);color:var(--bg);display:grid;place-items:center;
+font-weight:700;margin:0 auto 14px}}h1{{font-size:20px;margin:0 0 6px}}p{{color:var(--muted);margin:0 0 20px;font-size:15px}}
+a.b{{display:block;background:var(--acc);color:#fff;text-decoration:none;font-weight:600;padding:14px;border-radius:12px}}
+small{{display:block;margin-top:14px;color:var(--muted);font-size:13px}}</style></head>
+<body><main class="c"><div class="l">L</div><h1>{title}</h1><p>{sub}</p>
+<a class="b" href="{u}">Telegram'da ochish</a><small>Lisan Academy · bepul sinov darsi</small></main>
+{"<script>setTimeout(function(){location.replace(" + repr(url) + ")},50)</script>" if ok else ""}</body></html>"""

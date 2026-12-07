@@ -13,11 +13,12 @@ from ...services.people import unregistered_text
 
 
 def build_router() -> Router:
-    from . import common, management, materials, roles, staff, student, teacher
+    from . import adbot, common, management, materials, roles, staff, student, teacher
 
     root = Router(name="root")
     # roles birinchi: «Rahbar rejimiga qaytish» har qanday rol menyusida va holatda ishlashi kerak
-    for r in (roles.router, common.router, materials.router, management.router, staff.router, teacher.router,
+    # adbot common'dan oldin: reklamadan kelgan odamning kontakti anketa bosqichida ushlanadi
+    for r in (roles.router, adbot.router, common.router, materials.router, management.router, staff.router, teacher.router,
               student.router):
         if r.parent_router is not None:  # testlarda qayta yig'ish uchun
             r._parent_router = None

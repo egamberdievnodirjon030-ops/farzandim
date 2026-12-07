@@ -41,7 +41,7 @@ Bot ichida to'liq ilova: chat pastidagi «Ilova» tugmasi yoki `/app`. Har kim o
 | Administrator | Nazorat paneli · Vazifalar (SLA taymeri, jadval tuzish, yangi vaqt belgilash) · Yozuvsiz darslarni tekshirish · O'quvchilar (xavf, qarz, qidiruv) |
 | Sotuv | Lidlar (yangi lid, sinov belgilash, to'lovga o'tkazish, havola ulashish, chegirma sanog'i) · To'lovlarni tasdiqlash · Kassa |
 | Umida / Axmadali | Moliya (tushum, cho'ntaklar, retention, xavf) · Oyliklar (hisoblash, tasdiqlash, to'landi) · To'lovlar va Axmadali tekshiruvi |
-| Targetolog | Marketing statistikasi (lidlar dinamikasi, manba/kampaniya kesimi, voronka, menejerlar) · Reklama xarajati (CPL, CAC, ROAS) · Lid jadvallari (Google Sheets ulash va sozlash). O'quvchi kontaktlari va moliyasiz |
+| Targetolog | Marketing statistikasi (lidlar dinamikasi, manba/kampaniya kesimi, voronka, menejerlar) · Reklama xarajati (CPL, CAC, ROAS) · Lid manbalari (reklama → bot havolalari, botdagi anketa, Google Sheets jadvallari). O'quvchi kontaktlari va moliyasiz |
 
 - Har so'rov Telegram `initData` imzosi bilan tekshiriladi (bot tokeni bilan HMAC, 24 soat). Huquqlar bot bilan bir xil.
 - Yorug'/qorong'i rejim Telegram mavzusidan olinadi; haptic, BackButton, tasdiqlash oynalari — Telegram'ning o'zidan.
@@ -100,7 +100,13 @@ hodisalar: `call.completed`, `call.recording.completed`, `call.summary.completed
 Qo'ng'iroq raqam bo'yicha lidga bog'lanadi, birinchi chiquvchi qo'ng'iroq «birinchi aloqa» hisoblanadi, javobsiz
 kiruvchiga menejerga vazifa chiqadi. Imzo ikkala formatda tekshiriladi (`openphone-signature` va standard-webhooks).
 
-**Lidlar jadvali (Instagram anketalari).** Panel → Marketing → «Jadval ulash»: Google Sheets havolasi (ochiq,
+**Instagram reklamasi → Telegram bot.** Panel → Lid manbalari → «Reklama havolasi»: `/go/<kod>` havolasi Meta
+reklamasining Website URL'iga, `utm_source={{site_source_name}}&utm_campaign={{campaign.name}}&utm_term={{adset.name}}&utm_content={{ad.name}}`
+— URL parameters'ga qo'yiladi. Bosish (`bot_visits`) → `t.me/<bot>?start=g_<token>` → «Raqamni yuborish» → botdagi
+anketa (savollar panelda tahrirlanadi) → lid: manba Instagram/Facebook, kampaniya, to'plam, reklama, forma «Telegram bot».
+Marketing'da «Reklama → Telegram bot» voronkasi. Batafsil: ISHGA_TUSHIRISH.md, 5l.
+
+**Lidlar jadvali (Instagram anketalari).** Panel → Lid manbalari → «Jadval ulash»: Google Sheets havolasi (ochiq,
 «ko'ruvchi»). Har 5 daqiqada o'qiladi (`lead_feeds`, `lead_rows`), ustunlar avtomatik taniladi, takrorlar raqam
 bo'yicha chiqariladi. Marketing bo'limi: lidlar dinamikasi, manba/kampaniya kesimi, voronka, menejerlar tezligi.
 

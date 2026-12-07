@@ -36,6 +36,42 @@ T: dict[str, dict[str, str]] = {
         "en": "Hello! 👋 Welcome to Lisan Academy.\nTo continue, please share your phone number with the button below.",
     },
     "contact_btn": {"uz": "📱 Kontaktni yuborish", "ru": "📱 Отправить контакт", "en": "📱 Share contact"},
+    # reklama → bot (Instagram/Facebook reklamasidan to'g'ridan-to'g'ri botga)
+    "adbot_hello": {
+        "uz": "Assalomu alaykum, {name}! 👋\nLisan Academy'ga xush kelibsiz. Ro'yxatdan o'tish 1 daqiqa.\n\n"
+              "1-qadam: pastdagi <b>«📱 Raqamni yuborish»</b> tugmasini bosing — menejerimiz shu raqamga bog'lanadi.",
+        "ru": "Здравствуйте, {name}! 👋\nДобро пожаловать в Lisan Academy. Регистрация займёт 1 минуту.\n\n"
+              "Шаг 1: нажмите кнопку <b>«📱 Отправить номер»</b> ниже — менеджер свяжется с вами по этому номеру.",
+        "en": "Hello, {name}! 👋\nWelcome to Lisan Academy. Sign-up takes 1 minute.\n\n"
+              "Step 1: tap <b>«📱 Send my number»</b> below — our manager will call you on this number.",
+    },
+    "adbot_phone_btn": {"uz": "📱 Raqamni yuborish", "ru": "📱 Отправить номер", "en": "📱 Send my number"},
+    "adbot_phone_bad": {
+        "uz": "Raqamni pastdagi tugma bilan yuboring yoki to'liq yozing (masalan +1 917 555 0101).",
+        "ru": "Отправьте номер кнопкой ниже или напишите полностью (например +1 917 555 0101).",
+        "en": "Send your number with the button below or type it in full (e.g. +1 917 555 0101).",
+    },
+    "adbot_got_phone": {
+        "uz": "✅ Raqam qabul qilindi. Endi {n} ta qisqa savol — javobni tugmadan tanlang yoki yozing.",
+        "ru": "✅ Номер получен. Ещё {n} коротких вопроса — выберите ответ кнопкой или напишите.",
+        "en": "✅ Number received. Now {n} short questions — tap an answer or type it.",
+    },
+    "adbot_done": {
+        "uz": "✅ Anketa qabul qilindi! Menejerimiz tez orada siz bilan bog'lanadi va bepul sinov darsiga yozadi.",
+        "ru": "✅ Анкета принята! Менеджер скоро свяжется с вами и запишет на бесплатный пробный урок.",
+        "en": "✅ Thank you! Our manager will contact you shortly and book your free trial lesson.",
+    },
+    "adbot_known": {
+        "uz": "Siz bizda ro'yxatdan o'tgansiz ✅ Menejerimizga xabar berdik — tez orada bog'lanadi.",
+        "ru": "Вы уже зарегистрированы у нас ✅ Мы сообщили менеджеру — он скоро свяжется с вами.",
+        "en": "You are already registered with us ✅ We've let your manager know — they'll be in touch soon.",
+    },
+    "adbot_remind": {
+        "uz": "Ro'yxatdan o'tish tugamadi 🙂 Bepul sinov darsiga yozilish uchun raqamingizni yuboring — 1 daqiqa.",
+        "ru": "Регистрация не завершена 🙂 Чтобы записаться на бесплатный пробный урок, отправьте номер — 1 минута.",
+        "en": "Your sign-up isn't finished 🙂 Send your number to book a free trial lesson — it takes a minute.",
+    },
+    "adbot_continue": {"uz": "▶️ Davom etish", "ru": "▶️ Продолжить", "en": "▶️ Continue"},
     "contact_not_own": {
         "uz": "Iltimos, o'zingizning raqamingizni pastdagi tugma orqali yuboring.",
         "ru": "Пожалуйста, отправьте свой номер кнопкой ниже.",

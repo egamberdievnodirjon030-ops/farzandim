@@ -373,7 +373,7 @@ function tabsFor(role) {
     case "sales": return [tb("leads", "bolt", "Lidlar"), tb("payments", "inbox", "To'lovlar"), tb("students", "users", "O'quvchilar"), tb("tasks", "tasks", "Vazifalar"), more];
     case "finance": return [tb("dash", "chart", "Moliya"), tb("payroll", "coin", "Oyliklar"), tb("payments", "inbox", "To'lovlar"), tb("tasks", "tasks", "Vazifalar"), more];
     case "owner": return [tb("dash", "chart", "Moliya"), tb("payments", "inbox", "To'lovlar"), tb("students", "users", "O'quvchilar"), tb("leads", "bolt", "Lidlar"), more];
-    case "marketing": return [tb("marketing", "trend", "Marketing"), tb("ads", "coin", "Xarajat"), tb("feeds", "table", "Jadvallar")];
+    case "marketing": return [tb("marketing", "trend", "Marketing"), tb("feeds", "send", "Manbalar"), tb("ads", "coin", "Xarajat")];
     default: return [tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), tb("people", "user", "Xodimlar"), more];
   }
 }
@@ -387,12 +387,12 @@ function navFor(role) {
   const list = (...xs) => xs.filter(Boolean);
   switch (role) {
     case "owner": return list(grp("Umumiy"), tb("dash", "chart", "Moliya"), tb("overview", "home", "Nazorat"), tb("tasks", "tasks", "Vazifalar"),
-      grp("Sotuv"), tb("leads", "bolt", "Lidlar"), tb("marketing", "trend", "Marketing"), tb("payments", "inbox", "To'lovlar"), tb("analytics", "chart", "LTV va reklama"),
+      grp("Sotuv"), tb("leads", "bolt", "Lidlar"), tb("marketing", "trend", "Marketing"), tb("feeds", "send", "Lid manbalari"), tb("payments", "inbox", "To'lovlar"), tb("analytics", "chart", "LTV va reklama"),
       grp("Ta'lim"), tb("students", "users", "O'quvchilar"), tb("today", "calendar", "Darslar"), tb("verify", "shield", "Tekshiruv"), tb("study", "pen", "Mashq va materiallar"),
       grp("Jamoa"), tb("payroll", "coin", "Oyliklar"), tb("ops", "grid", "Ish jarayonlari"), tb("complaints", "alert", "Shikoyatlar"), tb("convos", "msg", "Yozishmalar"),
       grp("Tizim"), tb("texts", "file", "Xabar matnlari"), tb("people", "user", "Xodimlar"), tb("report", "file", "Hisobot"), tb("settings", "cog", "Sozlamalar"));
     case "finance": return list(grp("Umumiy"), tb("dash", "chart", "Moliya"), tb("overview", "home", "Nazorat"), tb("tasks", "tasks", "Vazifalar"),
-      grp("Sotuv"), tb("leads", "bolt", "Lidlar"), tb("marketing", "trend", "Marketing"), tb("payments", "inbox", "To'lovlar"), tb("analytics", "chart", "LTV va reklama"),
+      grp("Sotuv"), tb("leads", "bolt", "Lidlar"), tb("marketing", "trend", "Marketing"), tb("feeds", "send", "Lid manbalari"), tb("payments", "inbox", "To'lovlar"), tb("analytics", "chart", "LTV va reklama"),
       grp("Ta'lim"), tb("students", "users", "O'quvchilar"),
       grp("Jamoa"), tb("payroll", "coin", "Oyliklar"), tb("ops", "grid", "Ish jarayonlari"), tb("complaints", "alert", "Shikoyatlar"), tb("convos", "msg", "Yozishmalar"),
       grp("Tizim"), tb("texts", "file", "Xabar matnlari"), tb("people", "user", "Xodimlar"), tb("report", "file", "Hisobot"), tb("settings", "cog", "Sozlamalar"));
@@ -403,7 +403,7 @@ function navFor(role) {
     case "sales": return list(tb("leads", "bolt", "Lidlar"), tb("payments", "inbox", "To'lovlar"), tb("students", "users", "O'quvchilar"), tb("tasks", "tasks", "Vazifalar"), tb("wallet", "wallet", "Kassa"));
     case "developer": return list(grp("Umumiy"), tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), tb("students", "users", "O'quvchilar"),
       grp("Tizim"), tb("marketing", "trend", "Marketing"), tb("people", "user", "Xodimlar"), tb("report", "file", "Hisobot"), tb("settings", "cog", "Sozlamalar"));
-    case "marketing": return list(grp("Marketing"), tb("marketing", "trend", "Statistika"), tb("ads", "coin", "Reklama xarajati"), tb("feeds", "table", "Lid jadvallari"));
+    case "marketing": return list(grp("Marketing"), tb("marketing", "trend", "Statistika"), tb("feeds", "send", "Lid manbalari"), tb("ads", "coin", "Reklama xarajati"));
     default: return tabsFor(role);
   }
 }
@@ -1236,6 +1236,52 @@ function feedsHtml(feeds) {
     ${feeds.length ? `<div>${list}</div>` : `<div class="tiny">Targetolog bergan Google Sheets havolasini ulang — yangi anketalar har 5 daqiqada lid bo'lib tushadi, sotuv menejeriga vazifa chiqadi.</div>`}</section>`;
 }
 
+// ---- Reklama → Telegram bot: havolalar, anketa savollari, voronka
+const adUrl = (l) => l.go_url || l.tg_url;
+const copyRow = (v) => `<div class="copy"><code>${esc(v)}</code><button class="btn soft sm" data-act="copy" data-v="${esc(v)}" aria-label="Nusxa">${icon("copy", 15)}</button></div>`;
+const BOT_STEPS = [["clicks", "Bosdi"], ["started", "Botga kirdi"], ["contact", "Raqam berdi"], ["done", "Anketa to'ldirdi"]];
+function adLinksHtml(A) {
+  const can = canFeeds();
+  const list = A.links.map((l) => `<div class="feed"><div class="ic" style="width:34px;height:34px;border-radius:8px;display:grid;place-items:center;flex:none;background:var(--brand-soft);color:var(--brand)">${icon("send", 17)}</div>
+      <div class="grow"><div class="row" style="gap:8px"><b>${esc(l.title)}</b>${pill(l.active ? "ok" : "grey", l.active ? "Faol" : "O'chirilgan")}<span class="tiny">${esc(l.source)}</span></div>
+        ${l.campaign || l.ad ? `<div class="tiny">${esc([l.campaign, l.adset, l.ad].filter(Boolean).join(" · "))}</div>` : ""}
+        <div style="margin-top:6px">${copyRow(adUrl(l))}</div>
+        <div class="tiny" style="margin-top:5px">${A.days} kun: ${BOT_STEPS.map(([k, n]) => `${n.toLowerCase()} <b>${num(l[k])}</b>`).join(" → ")}${l.dup ? ` · ${l.dup} takror` : ""}</div></div>
+      ${can ? `<div class="btns tight"><button class="btn plain sm" data-act="adl-edit" data-id="${l.id}" title="Sozlash">${icon("cog", 15)}</button></div>` : ""}</div>`).join("");
+  return `<section class="card"><div class="card-h"><b>Reklama → Telegram bot</b>${can ? `<button class="btn soft sm" data-act="adl-new">${icon("plus", 15)} Reklama havolasi</button>` : ""}</div>
+    ${A.links.length ? `<div>${list}</div>` : `<div class="tiny">Instagram reklamasidagi tugma shu havolaga ulanadi: odam bosadi → darhol botga o'tadi → «Raqamni yuborish» → anketani botning o'zida to'ldiradi → lid bo'ladi, sotuv menejeriga vazifa chiqadi. Marketing sahifasida qaysi reklamadan kelgani ko'rinadi.</div>`}</section>`;
+}
+const BF_TYPES = { choice: "Tugmalar (variantlar)", text: "Matn bilan javob", course: "Kurs (ro'yxatdan)" };
+function botFormHtml(A) {
+  const can = canFeeds();
+  const q = A.form;
+  const opts = (x) => (x.type === "course" ? A.courses : x.options || []);
+  return `<section class="card"><div class="card-h"><b>Botdagi anketa</b>${can ? `<button class="btn soft sm" data-act="bf-edit">${icon("pen", 15)} Savollarni o'zgartirish</button>` : ""}</div>
+    <ol class="bf-list">
+      <li><b>Telefon raqami</b><div class="tiny">«📱 Raqamni yuborish» tugmasi — bir bosish. Ism, username va til Telegram'dan o'zi olinadi.</div></li>
+      ${q.map((x) => `<li><b>${esc(x.text)}</b><div class="tiny">${esc(BF_TYPES[x.type] || x.type)}${x.field ? ` · lid kartasida: ${esc(A.fields[x.field] || x.field)}` : ""}</div>
+        ${x.type !== "text" && opts(x).length ? `<div class="bf-opts">${opts(x).map((o) => `<span>${esc(o)}</span>`).join("")}</div>` : ""}</li>`).join("")}
+    </ol>
+    ${q.length ? "" : `<div class="tiny">Savol yo'q — raqam berishi bilan lid bo'ladi.</div>`}</section>`;
+}
+function botFunnelHtml(B) {
+  const T = B.total, base = T.clicks || T.started || 0;
+  const steps = `<div class="funnel">${BOT_STEPS.map(([k, n]) => `<div class="fstep"><span class="lbl">${n}</span><span class="trk"><i style="width:${base ? (100 * T[k]) / base : 0}%"></i></span>
+      <span class="val num">${num(T[k])}<small>${base && k !== "clicks" ? share(T[k], base) + "%" : ""}</small></span></div>`).join("")}</div>`;
+  const links = B.links.filter((r) => r.clicks || r.started || r.contact);
+  const tbl = links.length > 1 || (links.length === 1 && links[0].id === null) ? (S.wide
+    ? `<table class="tbl" style="margin-top:14px"><thead><tr><th>Havola</th><th>Manba</th>${BOT_STEPS.map(([, n]) => `<th class="r">${n}</th>`).join("")}<th class="r">Yangi lid</th><th class="r">Takror</th></tr></thead><tbody>
+      ${links.map((r) => `<tr><td><b>${esc(r.title)}</b></td><td>${esc(r.source || "—")}</td>${BOT_STEPS.map(([k]) => `<td class="r num">${num(r[k])}</td>`).join("")}<td class="r num"><b>${num(r.leads)}</b></td><td class="r num">${r.dup || "—"}</td></tr>`).join("")}</tbody></table>`
+    : `<div class="list" style="margin-top:10px">${links.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.title)}</div><div class="s">${esc(r.source || "")} · bosdi ${r.clicks} · botga kirdi ${r.started} · anketa ${r.done}${r.dup ? ` · takror ${r.dup}` : ""}</div></div>
+      <div style="text-align:right"><div class="amt num">${r.leads}</div><div class="tiny">yangi lid</div></div></div>`).join("")}</div>`) : "";
+  const hint = base ? `<dl class="kv" style="margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line)">
+      <dt>Yangi lid</dt><dd class="num"><b>${num(T.leads)}</b>${T.dup ? ` <span class="tiny">· ${T.dup} takror (bazada bor edi)</span>` : ""}</dd>
+      <dt>Bosgandan raqam berganga</dt><dd class="num">${pct(share(T.contact, T.clicks))}</dd>
+      <dt>Raqam berib, anketani tugatgan</dt><dd class="num">${pct(share(T.done, T.contact))}</dd></dl>`
+    : `<div class="tiny" style="margin-top:10px">Bu davrda reklama havolasi bosilmagan.${canFeeds() ? ` Havola yaratish: <a href="#" data-act="tab" data-tab="feeds">Lid manbalari</a>.` : ""}</div>`;
+  return `<section class="card"><div class="card-h"><b>Reklama → Telegram bot</b><span class="tiny">anketani botda to'ldirganlar · forma «Telegram bot»</span></div>${steps}${hint}${tbl}</section>`;
+}
+
 SCREENS.marketing = {
   load: () => api(`marketing?period=${encodeURIComponent(mkPeriod())}&source=${encodeURIComponent(S.filter.mksrc || "")}`),
   view(d) {
@@ -1307,9 +1353,10 @@ SCREENS.marketing = {
       <section class="card"><div class="card-h"><b>Kunlik lidlar</b><span class="tiny">${T.dup ? `${T.dup} takror` : ""}${T.dup && T.bad ? " · " : ""}${T.bad ? `${T.bad} raqamsiz` : ""}</span></div>${chart}</section>
       <div class="cols"><div class="col"><section class="card"><div class="card-h"><b>Voronka</b><span class="tiny">${num(u)} ta noyob lid</span></div>${funnel}</section></div>
         <div class="col">${calls}</div></div>
+      ${d.bot && (d.bot.total.clicks || d.bot.total.contact || canFeeds()) ? botFunnelHtml(d.bot) : ""}
       <section class="card"><div class="tabs" role="tablist">${MK_DIMS.map(([k, n]) => `<button data-act="filter" data-k="mkdim" data-v="${k}" aria-pressed="${dim === k}">${n}</button>`).join("")}</div>${brk}</section>
       <section class="card"><div class="card-h"><b>Sotuv menejerlari</b><span class="tiny">javob tezligi va natija</span></div>${mgr}</section>
-      ${feedsHtml(d.feeds)}`;
+      ${canFeeds() ? "" : feedsHtml(d.feeds)}`;
   },
 };
 
@@ -1321,9 +1368,20 @@ SCREENS.ads = {
   },
 };
 SCREENS.feeds = {
-  load: () => api("leadfeeds"),
+  load: async () => { const [f, ad] = await Promise.all([api("leadfeeds"), api("adlinks")]); return { ...f, ad }; },
   view(d) {
-    return `${feedsHtml(d.feeds)}
+    const A = d.ad, demo = A.links.find((l) => l.active) || A.links[0];
+    const how = `<section class="card"><div class="card-h"><b>Instagram reklamasini botga ulash</b></div>
+        <ol class="tiny" style="margin:0;padding-left:18px;line-height:1.75">
+          <li>Yuqorida <b>«Reklama havolasi»</b> ni bosing — nom bering (masalan «Instagram — dekabr»). Havola tayyor bo'ladi.</li>
+          <li>Meta Ads Manager: maqsad <b>Traffic</b> (yoki Engagement), joy — <b>Website</b>. <b>Website URL</b> ga shu havolani qo'ying, tugma: <b>Sign up</b> yoki <b>Learn more</b>.</li>
+          ${A.https ? `<li><b>URL parameters</b> maydoniga quyidagini qo'ying — shunda Instagram yoki Facebook'dan, qaysi kampaniya va reklamadan kelgani o'zi yoziladi:<div style="margin:6px 0">${copyRow(A.url_params)}</div></li>`
+            : `<li>Server hali https emas — to'g'ridan-to'g'ri t.me havolasi beriladi. Bunda kampaniya nomini havolaning o'zida yozing (har reklamaga alohida havola).</li>`}
+          <li>Odam tugmani bosadi → Telegram ochiladi → <b>START</b> → «📱 Raqamni yuborish» (bitta bosish) → anketa savollari tugmalar bilan → lid. Sotuv menejeriga darhol vazifa chiqadi.</li>
+          <li>Telegram qoidasiga ko'ra raqamni odam o'zi bitta tugma bilan beradi — buni chetlab bo'lmaydi. Ism, username, til va qaysi reklamadan kelgani esa o'zi olinadi.</li>
+          <li>Raqam bergan, lekin anketani tugatmaganlar ham 10 daqiqadan keyin lid bo'ladi; ularga bir marta «Davom etish» eslatmasi boradi.</li>
+        </ol>${demo ? `<div class="tiny" style="margin-top:8px">Tekshirish: havolani o'zingiz oching — bot «✅ Reklama havolasi ishlayapti» deb javob beradi (xodimlar uchun anketa chiqmaydi).</div>` : ""}</section>`;
+    return `${adLinksHtml(A)}${botFormHtml(A)}${how}${feedsHtml(d.feeds)}
       <section class="card"><div class="card-h"><b>Jadval qanday bo'lishi kerak</b></div>
         <ol class="tiny" style="margin:0;padding-left:18px;line-height:1.75">
           <li>Meta «Lead Ads» anketalari Google Sheets'ga tushadi (Meta integratsiyasi, Zapier yoki Make orqali).</li>
@@ -1436,6 +1494,86 @@ function feedSheet(f) {
     load(S.tab, true);
   };
 }
+// ---- reklama havolasi: yaratish va sozlash
+function adlSheet(l) {
+  const A = S.data.feeds?.ad || {};
+  const opts = [...new Set([l?.source || "Instagram", "Instagram", "Facebook", ...(A.sources || [])])];
+  openSheet(`<h3>${l ? "Reklama havolasi" : "Yangi reklama havolasi"}</h3>
+    <div class="muted">${l ? "" : "Instagram/Facebook reklamasidagi tugma shu havolaga ulanadi — odam bosishi bilan botga o'tadi."}</div>
+    ${l ? `<div class="field"><label>Reklamaga qo'yiladigan havola</label>${copyRow(adUrl(l))}</div>` : ""}
+    <div class="grid2"><div class="field"><label for="al-title">Nomi</label><input class="input" id="al-title" placeholder="Instagram — dekabr" value="${esc(l?.title || "")}"></div>
+      <div class="field"><label for="al-src">Manba</label><input class="input" id="al-src" list="al-src-l" value="${esc(l?.source || "Instagram")}"><datalist id="al-src-l">${opts.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
+        <div class="tiny">Instagram yoki Facebook bo'lsa — qaysi biridan bosilgani Meta parametridan o'zi aniqlanadi</div></div></div>
+    <details class="more" ${l?.campaign || l?.ad ? "open" : ""}><summary>Kampaniya (ixtiyoriy)</summary>
+      <div class="tiny" style="margin:6px 0">URL parametrlari qo'yilgan bo'lsa, bular Meta'dan o'zi keladi. Faqat parametrsiz (t.me) havola uchun yozing.</div>
+      <div class="field"><label for="al-camp">Kampaniya</label><input class="input" id="al-camp" value="${esc(l?.campaign || "")}"></div>
+      <div class="grid2"><div class="field"><label for="al-set">Reklama to'plami</label><input class="input" id="al-set" value="${esc(l?.adset || "")}"></div>
+        <div class="field"><label for="al-ad">Reklama</label><input class="input" id="al-ad" value="${esc(l?.ad || "")}"></div></div></details>
+    ${l ? `<label class="check"><input type="checkbox" id="al-on" ${l.active ? "checked" : ""}><span>Faol<div class="tiny">O'chirilsa — havola «Havola topilmadi» deydi, statistika qoladi</div></span></label>
+      ${l.go_url ? `<div class="field"><label>To'g'ridan-to'g'ri Telegram havolasi (bio, stories, DM uchun)</label>${copyRow(l.tg_url)}</div>` : ""}` : ""}
+    <button class="btn primary block" data-act="sheet-submit">${icon("check", 18)} ${l ? "Saqlash" : "Havola yaratish"}</button>`);
+  S.sheetSubmit = async () => {
+    const body = { title: $("#al-title").value.trim(), source: $("#al-src").value.trim(), campaign: $("#al-camp").value.trim(), adset: $("#al-set").value.trim(), ad: $("#al-ad").value.trim() };
+    if (l) body.active = $("#al-on").checked;
+    const r = await run(() => api(l ? `adlinks/${l.id}` : "adlinks", { method: "POST", body }));
+    if (!r) return;
+    if (l) { closeSheet(); toast("Saqlandi"); load(S.tab, true); return; }
+    load(S.tab, true);
+    openSheet(`<h3>✅ Havola tayyor</h3>
+      <div class="field"><label>${r.go_url ? "Meta Ads → Website URL" : "Reklama tugmasiga qo'yiladigan havola"}</label>${copyRow(r.go_url || r.tg_url)}</div>
+      ${r.go_url ? `<div class="field"><label>Meta Ads → URL parameters</label>${copyRow(A.url_params || "")}<div class="tiny">Shu bilan Instagram/Facebook, kampaniya, to'plam va reklama nomi o'zi yoziladi</div></div>
+        <div class="field"><label>Telegram havolasi (bio, stories, DM uchun)</label>${copyRow(r.tg_url)}</div>` : ""}
+      <div class="tiny">Tekshirish: havolani o'zingiz oching — bot «✅ Reklama havolasi ishlayapti» deydi.</div>
+      <button class="btn primary block" data-act="close-sheet">Tayyor</button>`);
+  };
+}
+
+// ---- botdagi anketa savollari muharriri
+function bfRead() {
+  return [...document.querySelectorAll("#bf-qs .bf-q")].map((el) => ({
+    text: el.querySelector("[data-k=text]").value.trim(), type: el.querySelector("[data-k=type]").value,
+    field: el.querySelector("[data-k=field]").value,
+    options: el.querySelector("[data-k=opts]").value.split("\n").map((x) => x.trim()).filter(Boolean),
+  }));
+}
+function bfDraw() {
+  const A = S.data.feeds?.ad || {}, qs = S.sel.bf;
+  const fld = Object.entries(A.fields || {});
+  $("#bf-qs").innerHTML = qs.map((q, i) => `<div class="bf-q card flat">
+    <div class="between"><b>${i + 1}-savol</b><div class="btns tight">
+      <button class="btn plain sm" data-act="bf-move" data-i="${i}" data-d="-1" ${i ? "" : "disabled"} aria-label="Yuqoriga">↑</button>
+      <button class="btn plain sm" data-act="bf-move" data-i="${i}" data-d="1" ${i < qs.length - 1 ? "" : "disabled"} aria-label="Pastga">↓</button>
+      <button class="btn plain sm" data-act="bf-del" data-i="${i}" aria-label="O'chirish" style="color:var(--bad)">${icon("trash", 15)}</button></div></div>
+    <div class="field"><input class="input" data-k="text" maxlength="300" placeholder="Savol matni" value="${esc(q.text || "")}"></div>
+    <div class="grid2"><div class="field"><label>Javob turi</label><select class="input" data-k="type" data-change="bf-type">${Object.entries(BF_TYPES).map(([k, n]) => `<option value="${k}" ${q.type === k ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+      <div class="field" ${q.type === "course" ? "hidden" : ""}><label>Lid kartasida qaysi maydonga</label><select class="input" data-k="field">${fld.filter(([k]) => k !== "course").map(([k, n]) => `<option value="${k}" ${q.field === k ? "selected" : ""}>${k ? esc(n) : "— faqat anketada —"}</option>`).join("")}</select></div></div>
+    <div class="field" ${q.type === "choice" ? "" : "hidden"}><label>Variantlar — har biri yangi qatorda (2–8 ta, har biri 40 belgigacha)</label>
+      <textarea class="input" data-k="opts" rows="4" style="min-height:0">${esc((q.options || []).join("\n"))}</textarea></div>
+    ${q.type === "course" ? `<div class="tiny">Variantlar — faol kurslar: ${esc((A.courses || []).join(", ") || "kurs yo'q")}</div>` : ""}
+    ${q.type === "text" ? `<div class="tiny">Odam javobni yozib yuboradi.${q.field === "state" ? " Shtat nomi yoki qisqartmasi (NY, Texas) tushunib olinadi, vaqt zonasi ham qo'yiladi." : ""}</div>` : ""}
+  </div>`).join("") || `<div class="tiny">Savol yo'q — odam raqam berishi bilan lid bo'ladi.</div>`;
+  $("#bf-add").disabled = qs.length >= 8;
+}
+function bfSheet() {
+  const A = S.data.feeds?.ad || {};
+  S.sel.bf = (A.form || []).map((q) => ({ ...q, options: [...(q.options || [])] }));
+  openSheet(`<h3>Botdagi anketa</h3>
+    <div class="muted">Raqam olingandan keyin bot shu savollarni ketma-ket beradi. Tugmali savollar tezroq to'ldiriladi — iloji boricha variant bering. 8 tagacha savol.</div>
+    <div id="bf-qs" style="display:flex;flex-direction:column;gap:10px;margin:10px 0"></div>
+    <button class="btn soft block" id="bf-add" data-act="bf-add">${icon("plus", 16)} Savol qo'shish</button>
+    <button class="btn primary block" data-act="sheet-submit">${icon("check", 18)} Saqlash</button>`,
+  (root) => root.querySelector(".sheet").classList.add("wide"));
+  bfDraw();
+  S.sheetSubmit = async () => {
+    const qs = bfRead();
+    const bad = qs.findIndex((q) => !q.text);
+    if (bad >= 0) return toast(`${bad + 1}-savol matnini yozing`);
+    const r = await run(() => api("botform", { method: "POST", body: { questions: qs } }));
+    if (!r) return;
+    closeSheet(); toast("Anketa saqlandi"); load(S.tab, true);
+  };
+}
+
 const FEED_LABELS = { name: "Ism", phone: "Telefon", date: "Sana", campaign: "Kampaniya", adset: "Reklama to'plami", ad: "Reklama", form: "Forma", platform: "Platforma", state: "Shtat", email: "Email", id: "Lid ID" };
 
 SCREENS.complaints = {
@@ -3116,6 +3254,17 @@ const A = {
   // ---- marketing
   "mk-period": (el) => { S.filter.mkp = el.dataset.v; haptic("select"); load("marketing"); },
   "mk-source": (el) => { S.filter.mksrc = el.value; load("marketing"); },
+  "adl-new": () => adlSheet(null),
+  "adl-edit": (el) => adlSheet((S.data.feeds?.ad?.links || []).find((l) => l.id === +el.dataset.id)),
+  "bf-edit": () => bfSheet(),
+  "bf-add": () => { S.sel.bf = bfRead(); if (S.sel.bf.length >= 8) return; S.sel.bf.push({ text: "", type: "choice", field: "", options: [] }); bfDraw(); $("#bf-qs .bf-q:last-child [data-k=text]")?.focus(); },
+  "bf-del": (el) => { S.sel.bf = bfRead(); S.sel.bf.splice(+el.dataset.i, 1); bfDraw(); },
+  "bf-move": (el) => {
+    const qs = bfRead(), i = +el.dataset.i, j = i + +el.dataset.d;
+    if (j < 0 || j >= qs.length) return;
+    [qs[i], qs[j]] = [qs[j], qs[i]]; S.sel.bf = qs; bfDraw();
+  },
+  "bf-type": () => { S.sel.bf = bfRead(); bfDraw(); },
   "feed-new": () => feedSheet(null),
   "feed-edit": (el) => feedSheet([...(S.data.feeds?.feeds || []), ...(S.data.marketing?.feeds || [])].find((f) => f.id === +el.dataset.id)),
   "feed-sync": async (el) => {

@@ -221,6 +221,57 @@ async def demo_marketing(ctx: Ctx) -> None:
         await s.commit()
 
 
+async def demo_adbot(ctx: Ctx) -> None:
+    """Reklama → Telegram bot: ikkita havola va 30 kunlik bosish → start → raqam → anketa voronkasi."""
+    import random
+
+    from lisanbot.models import User
+    from lisanbot.services import adbot
+
+    rnd = random.Random(11)
+    now = utcnow()
+    first = ["Jasur", "Nilufar", "Sherzod", "Gulnoza", "Akmal", "Dildora", "Bobur", "Malika", "Farrux", "Sitora"]
+    last = ["Aliyev", "Karimova", "Usmonov", "Hasanova", "Tursunov", "Mirzayeva"]
+    async with ctx.sessionmaker() as s:
+        owner = await s.scalar(select(User).where(User.role == Role.OWNER))
+        ig = await adbot.link_save(s, owner, {"title": "Instagram — CDL dekabr", "source": "Instagram"})
+        st = await adbot.link_save(s, owner, {"title": "Stories — bepul sinov", "source": "Instagram", "campaign": "Stories dekabr"})
+        form = await adbot.get_form(s)
+        tg = 880000
+        ads = [("Truck CDL — dekabr", "Erkaklar 25-45", "Video: 3 oyda CDL"), ("Nursing NCLEX", "Ayollar 22-40", "Reels: hamshira")]
+        sales = await s.scalar(select(User).where(User.role == Role.SALES))
+        for day in range(28, -1, -1):
+            for lk, k in ((ig, 7), (st, 2)):
+                for _ in range(max(0, int(rnd.gauss(k, 1.5)))):
+                    at = now - timedelta(days=day, hours=rnd.randint(0, 20), minutes=rnd.randint(0, 59))
+                    c, a_s, ad = rnd.choice(ads)
+                    q = {"utm_source": rnd.choice(["ig", "ig", "ig", "fb"]), "utm_campaign": c, "utm_term": a_s, "utm_content": ad} if lk is ig else {}
+                    v = await adbot.click(s, lk.code, q, at)
+                    if rnd.random() > 0.72:
+                        continue
+                    tg += 1
+                    v = await adbot.start(s, f"g_{v.token}", tg, at + timedelta(seconds=20))
+                    if rnd.random() > 0.7:
+                        continue
+                    t = at + timedelta(minutes=1)
+                    u, kind = await adbot.contact(s, ctx, v, phone=f"+1{rnd.randint(2012000000, 9899999999)}",
+                                                  name=f"{rnd.choice(first)} {rnd.choice(last)}", username=None, lang="uz", now=t)
+                    if kind == "new" and day and rnd.random() < 0.85:
+                        u.sales_id, u.claimed_at = sales.id, t + timedelta(minutes=rnd.randint(1, 6))
+                        u.contacted_at = t + timedelta(minutes=rnd.choice([2, 4, 7, 11, 16, 30]))
+                        if rnd.random() < 0.6:
+                            u.reached_at = u.contacted_at + timedelta(minutes=rnd.randint(0, 120))
+                    if kind != "new" or rnd.random() > 0.85:
+                        if kind == "new":
+                            v.notified_at = t + timedelta(minutes=10)
+                        continue
+                    for qq in form:
+                        opts = await adbot.question_options(s, qq)
+                        await adbot.answer(s, v, qq, rnd.choice(opts) if opts else rnd.choice(["Brooklyn, NY", "Chicago IL", "Texas", "Philadelphia"]))
+                    await adbot.finish(s, ctx, v, t + timedelta(minutes=2))
+        await s.commit()
+
+
 async def panel_links(ctx: Ctx, base: str) -> dict[str, str]:
     """Kompyuter paneli uchun bir martalik kirish havolalari (botdagi /panel bilan bir xil)."""
     from lisanbot.models import User
@@ -258,7 +309,7 @@ async def main() -> None:
                     help="bot kompyuterda tunnel bilan ishlayotgandek: panelda «Shu kompyuterda ochish» tugmasi")
     args = ap.parse_args()
     db = args.db or str(Path(tempfile.mkdtemp()) / "preview.db")
-    cfg = Config(bot_token=TOKEN, database_url=f"sqlite+aiosqlite:///{db}")
+    cfg = Config(bot_token=TOKEN, database_url=f"sqlite+aiosqlite:///{db}", public_base_url="https://lisan.example.com")
     engine = make_engine(cfg.database_url)
     await create_all(engine)
     ctx = Ctx(config=cfg, sessionmaker=make_sessionmaker(engine), bot_username="lisan_preview_bot")
@@ -267,6 +318,7 @@ async def main() -> None:
     await seed(ctx)
     await demo_data(ctx)
     await demo_marketing(ctx)
+    await demo_adbot(ctx)
     runner = web.AppRunner(build_app(ctx))
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", args.port).start()

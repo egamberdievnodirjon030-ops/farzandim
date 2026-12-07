@@ -712,3 +712,44 @@ class LeadRow(Base):
     answers: Mapped[dict | None] = mapped_column(JSON)  # anketadagi boshqa savollar va javoblar
     student_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class AdLink(Base):
+    """Reklama havolasi: Instagram/Facebook reklamasidagi tugma → /go/<code> → Telegram bot (anketa botda)."""
+    __tablename__ = "ad_links"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(24), unique=True)
+    title: Mapped[str] = mapped_column(String(120))
+    source: Mapped[str] = mapped_column(String(40), default="Instagram")  # lid manbasi (User.source)
+    campaign: Mapped[str | None] = mapped_column(String(200))
+    adset: Mapped[str | None] = mapped_column(String(200))
+    ad: Mapped[str | None] = mapped_column(String(200))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class BotVisit(Base):
+    """Reklamadan botga kelgan bitta odam: bosdi → botga kirdi → raqam berdi → anketani to'ldirdi."""
+    __tablename__ = "bot_visits"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    link_id: Mapped[int | None] = mapped_column(ForeignKey("ad_links.id"), index=True)
+    token: Mapped[str | None] = mapped_column(String(16), unique=True)  # /go orqali bosilganda: start=g_<token>
+    # click — havola bosildi | start — botga kirdi | contact — raqam berdi (lid) | done — anketa to'ldirildi
+    # dup — raqami bazada bor edi (takror) | staff — xodim raqami
+    state: Mapped[str] = mapped_column(String(10), default="click", index=True)
+    source: Mapped[str | None] = mapped_column(String(40))
+    campaign: Mapped[str | None] = mapped_column(String(200))
+    adset: Mapped[str | None] = mapped_column(String(200))
+    ad: Mapped[str | None] = mapped_column(String(200))
+    platform: Mapped[str | None] = mapped_column(String(20))  # ig | fb | msg | an (Meta {{site_source_name}})
+    tg_id: Mapped[int | None] = mapped_column(BigInteger, index=True)
+    student_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    answers: Mapped[dict | None] = mapped_column(JSON)
+    clicked_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    contact_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime)
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime)  # sotuvga vazifa ketdi
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime)  # raqam bermaganga bitta eslatma
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

@@ -122,6 +122,9 @@ class Scheduler:
         from .services import sales as sales_svc
 
         await self._run("sales_sla", sales_svc.sla_check, now)
+        from .services import adbot
+
+        await self._run("adbot", adbot.flush, now)  # reklama → bot: anketani tugatmaganlar, eslatma
         if self._last_slow is None or now - self._last_slow >= timedelta(minutes=10):
             self._last_slow = now
             await self._run("generate", lessons.generate_all, now)

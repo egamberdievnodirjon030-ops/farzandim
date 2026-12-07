@@ -526,7 +526,7 @@ Zapier yoki Make orqali). Jadval havolasini panelga bir marta ulaysiz — keyin 
 
 1. Google Sheets'da: **«Ulashish» → «Umumiy kirish» → «Havolaga ega har kim» → «Ko'ruvchi»**. Havolani nusxalang.
    (Google Docs — matn hujjati bo'lmasin, aynan **Sheets** jadvali kerak. Excel/CSV havolasi ham bo'ladi.)
-2. Panel → **Marketing** → pastda **«Jadval ulash»** → havolani qo'ying → **«Ochish»**. Bot ustunlarni o'zi
+2. Panel → **Lid manbalari** → **«Jadval ulash»** → havolani qo'ying → **«Ochish»**. Bot ustunlarni o'zi
    taniydi (ism, telefon, sana, kampaniya, reklama...). Noto'g'ri tanisa — «Ustunlar moslashuvi» da tanlang.
 3. «Jadvaldagi hozirgi qatorlarni ham lid qilish» — belgilasangiz eski anketalar ham lid bo'ladi; belgilamasangiz
    faqat bundan keyingi anketalar lid bo'ladi, eskilari faqat statistikaga yoziladi. **«Ulash»**.
@@ -556,7 +556,7 @@ Havolani targetologga yuboring — u botda «Start» bosadi va kiradi. (Botda ha
 |---|---|
 | **Statistika** | Lidlar dinamikasi (7/30/90 kun, oy), manbalar grafigi, voronka, manba / kampaniya / reklama to'plami / reklama / forma kesimida jadval, sotuv menejerlarining javob tezligi va konversiyasi, qo'ng'iroqlar |
 | **Reklama xarajati** | Oy bo'yicha xarajatni manba bilan kiritadi (yangi manba nomini o'zi yozadi — masalan «YouTube»), o'chiradi. Lid narxi (CPL), o'quvchi narxi (CAC), ROAS o'zi hisoblanadi |
-| **Lid jadvallari** | Google Sheets jadvalini ulaydi, ustunlarni moslaydi, «Yangilash» bilan darhol tekshiradi, uzadi. Qanday jadval kerakligi shu sahifada yozilgan |
+| **Lid manbalari** | Reklama → Telegram bot havolalari (yaratadi, nusxalaydi, o'chirib qo'yadi, 30 kunlik voronka), botdagi anketa savollarini o'zgartiradi (5l bo'lim). Google Sheets jadvalini ulaydi, ustunlarni moslaydi, «Yangilash» bilan darhol tekshiradi, uzadi |
 
 **Bot:** har kuni soat **9:00** da targetologga qisqa hisobot keladi — kechagi lidlar (manbalar bo'yicha),
 oxirgi 7 kun (lid, bog'lanildi %, sinov, to'lov, o'tgan haftaga nisbatan o'zgarish), eng yaxshi 3 kampaniya,
@@ -564,6 +564,71 @@ takror va raqamsiz anketalar, jadval xatolari. Istalgan payt: **«📈 Marketing
 
 Targetolog ko'rmaydi: lidlarning ism-telefon ro'yxati va lid kartasi, o'quvchilar, to'lovlar, moliya, LTV va foyda,
 oyliklar, xodimlar, Quo sozlamalari. Axmadali «Rollar bo'yicha kirish» → «Targetolog» orqali uning ekranini ko'ra oladi.
+
+## 5l. Instagram reklamasi → to'g'ridan-to'g'ri Telegram bot (anketa botda)
+
+Bu usulda Google Sheets kerak emas. Odam Instagram'da reklamani ko'radi → tugmani bosadi → **darhol botga o'tadi** →
+«START» → **«📱 Raqamni yuborish»** (bitta bosish) → anketa savollariga tugmalar bilan javob beradi → **lid tayyor**,
+sotuv menejeriga darhol vazifa va xabar chiqadi.
+
+> **Nega raqam uchun bitta bosish kerak?** Telegram qoidasi: bot odamning raqamini u o'zi «Raqamni yuborish»
+> tugmasini bosmaguncha ko'ra olmaydi. Buni hech qaysi bot chetlab o'ta olmaydi. Qolganini bot o'zi oladi:
+> ism, Telegram username, til va **qaysi reklamadan kelgani** (Instagram yoki Facebook, kampaniya, reklama to'plami, reklama).
+
+### 1) Havola yaratish (panel)
+
+Panel → **Lid manbalari** → **«+ Reklama havolasi»** → nom (masalan «Instagram — dekabr»), manba «Instagram» →
+**«Havola yaratish»**. Uchta narsa chiqadi:
+
+| Nima | Qayerga qo'yiladi |
+|---|---|
+| `https://<sizning-domen>/go/abc123` | Meta Ads Manager → reklama → **Website URL** |
+| `utm_source={{site_source_name}}&utm_campaign={{campaign.name}}&utm_term={{adset.name}}&utm_content={{ad.name}}` | Meta Ads Manager → reklama → **URL parameters** |
+| `https://t.me/<bot>?start=a_abc123` | Instagram bio, stories havolasi, DM — reklama bo'lmagan joylar uchun |
+
+Server https bo'lmasa (`PUBLIC_BASE_URL` yo'q) — faqat t.me havolasi beriladi; unda kampaniya nomini havolaning
+o'zida yozing (har reklamaga alohida havola).
+
+### 2) Meta Ads Manager'da
+
+1. Kampaniya maqsadi: **Traffic** (yoki Engagement). Konversiya joyi: **Website**.
+2. Reklama (Ad) darajasida: **Website URL** — `/go/...` havolasi. **Call to action** — «Sign up» yoki «Learn more».
+3. Shu yerda **URL parameters** maydoniga yuqoridagi `utm_source=...` qatorini qo'ying (panelda nusxa tugmasi bor).
+   Meta `{{site_source_name}}` o'rniga `ig` (Instagram) yoki `fb` (Facebook) qo'yadi — bot qaysi biridan
+   bosilganini shundan biladi; kampaniya, to'plam va reklama nomlari ham o'zi yoziladi.
+4. Bitta havolani hamma reklamalarga qo'yish mumkin — qaysi reklamadan kelgani parametrlardan ajratiladi.
+
+`/go/...` sahifasi bosilishni hisoblaydi va Telegram'ni darhol ochadi (ochilmasa — «Telegram'da ochish» tugmasi).
+Meta'ning tekshiruv robotlari bosish hisoblanmaydi.
+
+### 3) Tekshirish
+
+Havolani o'zingiz oching — bot **«✅ Reklama havolasi ishlayapti»** deb javob beradi (xodimlarga anketa chiqmaydi).
+Haqiqiy ko'rinishini ko'rish uchun xodim bo'lmagan boshqa Telegram akkauntdan oching.
+
+### 4) Botdagi anketa savollari
+
+Panel → **Lid manbalari** → **«Botdagi anketa»** → **«Savollarni o'zgartirish»**. 8 tagacha savol, har biri:
+- **Tugmalar (variantlar)** — odam bitta bosish bilan javob beradi (eng tez, tavsiya qilinadi), 2–8 variant;
+- **Matn bilan javob** — odam yozib yuboradi (masalan shtat: «Brooklyn, NY» → NY, vaqt zonasi ham qo'yiladi);
+- **Kurs (ro'yxatdan)** — faol kurslar tugma bo'lib chiqadi.
+
+«Lid kartasida qaysi maydonga» — javob lid kartasidagi Kurs / Shtat / Daraja / Maqsad maydoniga ham yoziladi.
+Hamma javoblar lid kartasidagi **«Anketa»** blokida savol-javob ko'rinishida turadi.
+
+Raqam bergan, lekin anketani oxirigacha to'ldirmagan odam ham **10 daqiqadan keyin lid bo'ladi** (vazifada
+«anketani oxirigacha to'ldirmadi» deb yoziladi), unga 20 daqiqadan keyin bir marta «Davom etish» eslatmasi boradi.
+Raqami bazada bor odam kelsa — takror lid yaratilmaydi; yo'qotilgan lid qaytsa — menejerga «qaytdi» vazifasi.
+
+### 5) Marketing'da qayerda ko'rinadi
+
+- **Marketing → «Reklama → Telegram bot»** kartasi: Bosdi → Botga kirdi → Raqam berdi → Anketa to'ldirdi
+  (foizlari bilan), yangi lid va takrorlar, har bir havola bo'yicha jadval.
+- Manba kesimida bu lidlar **Instagram** yoki **Facebook** bo'lib turadi; Kampaniya / Reklama to'plami / Reklama
+  kesimida — Meta'dagi nomlar bilan; **Forma** kesimida — **«Telegram bot»**.
+- Lid kartasida (sotuv menejeri): «Anketa — Instagram · sana», kampaniya, reklama, forma «Telegram bot»,
+  platforma va hamma javoblar.
+- Har kungi 9:00 hisobotida: «Reklama → bot: N bosish → M botga kirdi → K raqam berdi → L anketa to'ldirdi».
 
 ## 5k. IP telefoniya — Quo
 

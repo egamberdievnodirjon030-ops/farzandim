@@ -430,11 +430,15 @@ async def feed_delete(session: AsyncSession, actor: User, feed: LeadFeed) -> Non
 
 async def lead_origin(session: AsyncSession, student_id: int) -> list[dict]:
     """Lid kartasi uchun: qaysi anketadan, qaysi reklamadan kelgan va anketadagi javoblar."""
+    from . import adbot
+
     rows = await session.execute(select(LeadRow, LeadFeed.source).join(LeadFeed, LeadFeed.id == LeadRow.feed_id)
                                  .where(LeadRow.student_id == student_id).order_by(LeadRow.id.desc()).limit(10))
-    return [{"source": src, "campaign": r.campaign, "adset": r.adset, "ad": r.ad, "form": r.form, "platform": r.platform,
-             "at": _iso(r.submitted_at or r.created_at), "state": r.state, "answers": r.answers or {}}
-            for r, src in rows]
+    out = [{"source": src, "campaign": r.campaign, "adset": r.adset, "ad": r.ad, "form": r.form, "platform": r.platform,
+            "at": _iso(r.submitted_at or r.created_at), "state": r.state, "answers": r.answers or {}}
+           for r, src in rows]
+    out += await adbot.origin(session, student_id)  # reklama → Telegram bot anketasi
+    return sorted(out, key=lambda x: x["at"] or "", reverse=True)
 
 
 # ================================================================ statistika
@@ -485,7 +489,14 @@ async def stats(session: AsyncSession, ctx: Ctx, period: str = "30d", source: st
                                                                            LeadRow.student_id.is_not(None))))
     users = list(await session.scalars(select(User).where(
         User.role == Role.STUDENT, User.created_at >= p_start, User.created_at < end)))
-    events = []
+    # reklama → Telegram bot: raqam bergan har bir odam (manbasi va kampaniyasi bilan)
+    from ..models import BotVisit
+    from . import adbot
+
+    visits = await adbot.visits_between(session, p_start, end)
+    from_rows |= set(await session.scalars(select(BotVisit.student_id).where(
+        BotVisit.state.in_(("contact", "done")), BotVisit.student_id.is_not(None))))
+    events = adbot.lead_events(visits, p_start, end)
     for r in rows:
         events.append({"at": r.submitted_at or r.created_at, "source": feeds[r.feed_id].source if r.feed_id in feeds else "—",
                        "campaign": r.campaign, "adset": r.adset, "ad": r.ad, "form": r.form, "sid": r.student_id,
@@ -615,6 +626,7 @@ async def stats(session: AsyncSession, ctx: Ctx, period: str = "30d", source: st
             "cpl": spend // total["leads"] if spend and total["leads"] else None,
             "cac": spend // total["paid"] if spend and total["paid"] else None,
             "calls": calls, "quo": {"enabled": ctx.config.quo_enabled}, "feeds": feed_list,
+            "bot": await adbot.funnel(session, start, end, source, [v for v in visits if not source or v.source == source]),
             "sla_min": p.sla_lead_take_min + p.sla_contact_min, "source_order": list(p.lead_sources or [])}
 
 
@@ -667,12 +679,16 @@ async def digest(session: AsyncSession, ctx: Ctx, now: datetime | None = None) -
     if camps:
         lines.append("Kampaniyalar: " + "; ".join(
             f"{esc(r['key'])} — {r['leads']} lid, sinov {r['trial']}, to'lov {r['paid']}" for r in camps))
+    b = s["bot"]["total"]
+    if b["clicks"] or b["started"]:
+        lines.append(f"Reklama → bot: {b['clicks']} bosish → {b['started']} botga kirdi → {b['contact']} raqam berdi "
+                     f"→ {b['done']} anketa to'ldirdi")
     if t["dup"] or t["bad"]:
         lines.append(f"Takror: {t['dup']} · raqamsiz: {t['bad']}")
     for f in s["feeds"]:
         if f["enabled"] and f["error"]:
             lines.append(f"⚠️ Jadval o'qilmayapti: {esc(f['title'])} — {esc(f['error'])}")
-    if not s["feeds"]:
-        lines.append("Lidlar jadvali hali ulanmagan: ilova → Lid jadvallari → «Jadval ulash»")
+    if not s["feeds"] and not s["bot"]["links"]:
+        lines.append("Lid manbasi hali ulanmagan: ilova → Lid manbalari → «Reklama havolasi» yoki «Jadval ulash»")
     lines.append("To'liq statistika: ilova → Marketing")
     return "\n".join(lines)

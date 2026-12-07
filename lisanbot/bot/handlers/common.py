@@ -127,6 +127,11 @@ async def start(message: Message, command: CommandObject, session: AsyncSession,
     lang = user.lang if user else guess_lang(tg)
     if arg.startswith("login_"):
         return await panel_login_request(message, arg[6:], session, ctx, real_user or user)
+    if arg[:2] in ("g_", "a_"):  # Instagram/Facebook reklamasidan: raqam → anketa → lid
+        from .adbot import ad_start
+
+        if await ad_start(message, arg, session, ctx, user, state):
+            return None
     if arg.startswith("i_"):
         res = await people.redeem(session, arg[2:], tg.id, tg.username)
         if res.user is None:
@@ -168,7 +173,8 @@ async def start(message: Message, command: CommandObject, session: AsyncSession,
 
 
 @router.message(F.contact)
-async def got_contact(message: Message, session: AsyncSession, ctx: Ctx, user: User | None) -> None:
+async def got_contact(message: Message, session: AsyncSession, ctx: Ctx, user: User | None,
+                      state: FSMContext) -> None:
     """Botdagi ikkinchi (va oxirgi) amal: kontakt. Lid raqami bo'yicha topiladi yoki yangi lid ochiladi."""
     from aiogram.types import ReplyKeyboardRemove
 
@@ -181,6 +187,10 @@ async def got_contact(message: Message, session: AsyncSession, ctx: Ctx, user: U
         if not user.phone:
             user.phone = phone[:40]
         return await show_menu(message, user, session)
+    from .adbot import resume_by_contact
+
+    if await resume_by_contact(message, session, ctx, state, phone):  # reklamadan kelgan, bot qayta yongan bo'lsa
+        return None
     joined, how = await people.join_by_contact(session, ctx, tg.id, phone, tg.full_name, tg.username, lang)
     if joined is None:
         return await message.answer(t("staff_use_link", lang), reply_markup=ReplyKeyboardRemove())

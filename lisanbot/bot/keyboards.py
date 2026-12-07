@@ -113,7 +113,7 @@ def contact_kb(lang: str = "uz") -> ReplyKeyboardMarkup:
 # Bildirishnomadagi bot tugmalari (callback) o'rniga — ilovaning tegishli bo'limi (bot faqat start va kontakt)
 CALLBACK_TAB = {"ls": "today", "tk": "tasks", "py": "payments", "trl": "leads", "fb": "home", "mat": "materials",
                 "ad": "tasks", "asg": "students", "ex": "exercises"}
-KEEP_CALLBACKS = ("plg",)  # kompyuter paneliga kirishni tasdiqlash botda qoladi
+KEEP_CALLBACKS = ("plg", "adr")  # «adr» — reklamadan kelib raqam bermaganga eslatma (botda davom etadi)  # kompyuter paneliga kirishni tasdiqlash botda qoladi
 
 
 def to_app_markup(markup: InlineKeyboardMarkup | None, lang: str = "uz") -> InlineKeyboardMarkup | None:
