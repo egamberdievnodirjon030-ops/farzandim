@@ -871,6 +871,61 @@ Ta'lim → Mashqlar / Materiallar. Kurslar — umumiy dasturiy darsliklar uchun.
 **JSON import/eksport**: Kurslar → «JSON import» va kurs menyusidan «Eksport» — kursni boshqa serverga yoki
 nusxaga ko'chirish uchun.
 
+## 5o. Reklama kabineti — Meta Ads Manager'dan balans va xarajat (qo'lda kiritilmaydi)
+
+Targetolog reklamani yoqadigan **Meta Ads Manager** (reklama hisobi) platformaga ulanadi. Shundan keyin
+**Marketing → «Reklama kabineti»** sahifasida hammasi o'zi chiqadi va **har soatda yangilanadi**:
+
+| Blok | Nima ko'rsatadi |
+|---|---|
+| Balans | **Hisobdagi qoldiq** (oldindan to'langan hisob), yoki karta bilan to'lanadigan hisobda — **to'lanadigan summa**; kuniga o'rtacha xarajat (7 kun), qoldiq **taxminan necha kunga yetadi**, faol kampaniyalar kunlik byudjeti, umumiy sarflangan. Qoldiq 3 kundan kamga yetsa — qizil ogohlantirish |
+| Ko'rsatkichlar | Sarflandi, Meta lidlari, lid narxi (Meta), **bizga kelgan lidlar** (CRM va botga haqiqatan tushgan), **haqiqiy lid narxi**, to'lov qilganlar va bitta o'quvchi narxi (CAC). O'tgan davr bilan solishtirish |
+| Kunlik xarajat | Grafik: Instagram / Facebook / boshqa joylar; ustun ustida — aniq summa va shu kungi lidlar |
+| Pul nimaga ketdi | **Kampaniya → reklama to'plami → reklama** (bosib ochiladi): xarajat va ulushi, ko'rish, havola bosish, CTR, CPC, Meta lidi, CPL, bizga kelgan lid, haqiqiy CPL, to'lov qilgan, CAC; har bir reklama — Instagram/Facebook bo'yicha summasi. Kampaniya holati (faol / to'xtatilgan / tekshiruvda / rad etildi), maqsadi va kunlik byudjeti. Faol, lekin xarajati yo'q kampaniyalar alohida |
+| Qayerda ko'rsatildi | Instagram, Facebook, Messenger... — summa, ulush, lid va lid narxi |
+| Reklama ko'rsatkichlari | Ko'rishlar, CPM, CTR, CPC, yozishmalar, boshqa natijalar (video ko'rish, sahifa ochilishi va h.k.) — soni va narxi |
+| Balans tarixi | Hisob qachon va qanchaga **to'ldirildi** (yoki kartadan qancha yechildi) |
+
+Davr: 7 / 30 / 90 kun yoki oy. «Bizga kelgan» lidlar kampaniya, to'plam va reklama **nomi** bo'yicha moslanadi
+(lid formasi va «Reklama → Telegram bot» havolalaridagi `utm_campaign={{campaign.name}}` — 5l-bo'lim).
+
+Oylik xarajat **«Xarajat va ROAS»** hisobotiga (CPL, CAC, ROAS) o'zi yoziladi — Instagram va Facebook alohida,
+«Meta · avtomatik» belgisi bilan (o'chirib bo'lmaydi). U yerga endi faqat boshqa manbalar (Google, YouTube,
+Telegram...) xarajatini qo'lda yozing — Instagram/Facebook'ni qo'lda yozsangiz ikki marta sanaladi (sahifa ogohlantiradi).
+**Statistika** sahifasidagi lid narxi ham endi istalgan davr (7/30/90 kun) uchun Meta xarajatidan hisoblanadi.
+
+### Ulash (bir marta, 10 daqiqa)
+
+1. **business.facebook.com** → ⚙️ **Business Settings** → Users → **System users** → «Add» (nom: `Lisan platforma`,
+   rol: Employee).
+2. Shu foydalanuvchini tanlang → **Assign assets** → **Ad accounts** → reklama hisobingiz →
+   «View performance» ni yoqing. **Balans (qoldiq)** ham ko'rinishi uchun «Manage ad account» ni ham yoqing —
+   platforma hech narsani o'zgartirmaydi, faqat o'qiydi.
+3. **Generate new token** → ilovani tanlang (bo'lmasa developers.facebook.com → My Apps → Create app → «Business»)
+   → ruxsatlar: **`ads_read`** → «Generate» → tokenni nusxa oling. Muddati: «Never» (System user tokeni).
+4. Reklama hisobi raqami — Ads Manager havolasidagi `act=` dan keyingi raqam.
+5. Serverdagi `.env` ga yozing va qayta ishga tushiring (`docker compose up -d`):
+
+   ```
+   META_ADS_TOKEN=EAAG...
+   META_AD_ACCOUNT_IDS=act_1234567890
+   ```
+
+   Bir nechta hisob bo'lsa — vergul bilan. Ads Manager havolasini to'liq qo'ysangiz ham `act=` raqami o'zi olinadi.
+6. Panel → Marketing → **Reklama kabineti** → **«Yangilash»**. Birinchi marta oxirgi 90 kun olinadi, keyin har
+   soatda oxirgi 7 kun qayta olinadi (Meta lidlarni bir necha kun kechikib hisoblaydi).
+
+**Token faqat serverdagi `.env` da turadi** — uni chatga, Telegram'ga yoki boshqa odamga yubormang. Token eskirsa
+yoki ruxsat olib tashlansa, sahifada qizil xabar chiqadi va targetolog bilan dasturchiga bir marta Telegram xabari boradi.
+
+| Muammo | Yechim |
+|---|---|
+| «Meta tokeni eskirgan» | 3-qadamdan yangi token oling, `.env` dagi `META_ADS_TOKEN` ni almashtiring |
+| «ruxsat berilmagan» | 2-qadam: System user'ga reklama hisobi biriktirilganini va tokenda `ads_read` borligini tekshiring |
+| «Reklama hisobi topilmadi» | `META_AD_ACCOUNT_IDS` dagi raqamni Ads Manager havolasidagi `act=` bilan solishtiring |
+| Balans ko'rinmaydi, «to'lanadigan summa» chiqadi | Hisob karta bilan to'lanadi (oldindan pul turmaydi) yoki System user'da «Manage» ruxsati yo'q |
+| Summalar Ads Manager'dan farq qiladi | Ads Manager'da ham shu davr va vaqt zonasini tanlang; oxirgi 7 kun har soatda yangilanadi |
+
 ## 6. Ilova va panel
 
 - **Telefonda:** bot chatining pastida **«Ilova»** tugmasi (yoki `/app`). Har kim o'z roliga mos ekranni ko'radi.
@@ -927,6 +982,7 @@ Boshqa qulayliklar (kompyuter paneli):
   hodisalar `meeting.participant_joined`, `recording.completed`, `recording.transcript_completed`.
 - **Claude (sinov darsi tahlili):** `ANTHROPIC_API_KEY`.
 - **Quo (IP telefoniya):** `QUO_API_KEY`, `QUO_WEBHOOK_SECRET` — 5k-bo'lim.
+- **Meta reklama kabineti (balans va xarajat):** `META_ADS_TOKEN`, `META_AD_ACCOUNT_IDS` — 5o-bo'lim.
 - **Monitoring:** healthchecks.io'da check yarating → `HEALTHCHECK_URL`. Bot to'xtasa Nodirga SMS/email keladi.
 
 ## 9. Muammolar

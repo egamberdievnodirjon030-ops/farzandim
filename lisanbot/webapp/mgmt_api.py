@@ -100,6 +100,8 @@ async def ads_delete(session, ctx, user, request, body):
     a = await session.get(AdSpend, _int(request.match_info["id"], "id"))
     if a is None:
         raise _err(404, "Topilmadi")
+    if a.auto_key:
+        raise _err(400, "Bu xarajat Meta reklama kabinetidan avtomatik olingan — o'chirib bo'lmaydi (har soatda yangilanadi)")
     await audit(session, user, "adspend.delete", "adspend", a.id, {"period": a.period, "amount": a.amount_cents})
     await session.delete(a)
     return {"ok": True}

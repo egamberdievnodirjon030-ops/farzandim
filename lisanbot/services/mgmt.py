@@ -231,7 +231,7 @@ async def ad_report(session: AsyncSession, ctx: Ctx, period: str) -> dict:
     items = []
     for a in await session.scalars(select(AdSpend).where(AdSpend.period == period).order_by(AdSpend.id)):
         spend[a.source] += a.amount_cents
-        items.append({"id": a.id, "source": a.source, "amount": a.amount_cents, "note": a.note})
+        items.append({"id": a.id, "source": a.source, "amount": a.amount_cents, "note": a.note, "auto": bool(a.auto_key)})
     leads: dict[str, int] = defaultdict(int)
     for u in await session.scalars(select(User).where(User.role == Role.STUDENT, User.is_active.is_(True), User.created_at >= start,
                                                       User.created_at < end)):

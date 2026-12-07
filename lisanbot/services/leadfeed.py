@@ -607,13 +607,19 @@ async def stats(session: AsyncSession, ctx: Ctx, period: str = "30d", source: st
                         "conv": round(100 * v["paid"] / v["leads"]) if v["leads"] else None}
                        for k, v in per.items()), key=lambda r: -r["leads"])
 
-    # ---- reklama xarajati (faqat oy tanlansa — xarajat oy bo'yicha kiritiladi)
-    spend = None
+    # ---- reklama xarajati: Meta kabineti ulangan bo'lsa — kunlar bo'yicha aniq (istalgan davr uchun);
+    # qo'lda kiritilgani (boshqa manbalar) — faqat oy tanlansa, chunki u oy bo'yicha kiritiladi
+    from . import meta_ads
+
+    spend = await meta_ads.spend_usd(session, ctx, day_list[0], day_list[-1], source)
+    spend_auto = spend is not None
     if re.fullmatch(r"\d{4}-\d{2}", period):
         q = select(func.coalesce(func.sum(AdSpend.amount_cents), 0)).where(AdSpend.period == period)
+        if spend is not None:
+            q = q.where(AdSpend.auto_key.is_(None))  # Meta qatorlari yuqorida kunlar bo'yicha hisoblandi
         if source:
             q = q.where(AdSpend.source == source)
-        spend = int(await session.scalar(q) or 0)
+        spend = (spend or 0) + int(await session.scalar(q) or 0)
 
     calls = await quo.call_stats(session, start, end, tz) if (ctx.config.quo_enabled or await _has_calls(session)) else None
     feed_list = [await feed_json(session, f) for f in feeds.values() if not f.title.startswith("[o'chirilgan] ")]
@@ -622,7 +628,7 @@ async def stats(session: AsyncSession, ctx: Ctx, period: str = "30d", source: st
             "median_response_min": _median(resp), "series": series, "series_keys": keys,
             "by": {"source": group("source"), "campaign": group("campaign"), "adset": group("adset"), "ad": group("ad"),
                    "form": group("form")},
-            "managers": managers, "spend": spend,
+            "managers": managers, "spend": spend, "spend_auto": spend_auto,
             "cpl": spend // total["leads"] if spend and total["leads"] else None,
             "cac": spend // total["paid"] if spend and total["paid"] else None,
             "calls": calls, "quo": {"enabled": ctx.config.quo_enabled}, "feeds": feed_list,

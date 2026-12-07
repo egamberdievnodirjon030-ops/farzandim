@@ -1297,3 +1297,35 @@ i.live{display:inline-block;vertical-align:1px;margin-right:2px}
 .mini-stats .k{display:block;font-size:.75rem;color:var(--ink-3);line-height:1.35;margin-top:2px}
 .fstep .trk i.s1{background:var(--series-1)}.fstep .trk i.s2{background:var(--series-2)}.fstep .trk i.s3{background:var(--series-3)}.fstep .trk i.sx{background:var(--series-x)}
 .dcard .funnel{margin-top:2px;padding-top:12px;border-top:1px solid var(--line)}
+
+/* ---------- Reklama kabineti (Meta Ads) */
+.adc-top{display:grid;gap:12px}
+.adc-hero .when{font-size:2rem}
+.adc-hero.low{border-color:color-mix(in srgb,var(--bad) 60%,var(--hero-line))}
+.adc-warn{display:flex;gap:8px;align-items:center;font-size:.86rem;font-weight:500;color:#fff;background:color-mix(in srgb,var(--bad) 55%,transparent);border-radius:var(--r-md);padding:8px 12px}
+.adc-tbl td{vertical-align:top}
+.adc-tbl td:first-child{min-width:240px;max-width:360px}
+.adc-tog{display:inline-flex;align-items:flex-start;gap:6px;background:none;border:0;padding:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.adc-tog svg{flex:none;margin-top:3px;transition:transform .15s;color:var(--ink-3)}
+.adc-tog[aria-expanded="true"] svg{transform:rotate(90deg)}
+.adc-tog:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:4px}
+.adc-name{overflow-wrap:anywhere}
+.adc-tbl .tiny{margin-top:2px}
+.adc-l2 td:first-child{padding-left:34px}
+.adc-l3 td:first-child{padding-left:60px}
+.adc-l2 td,.adc-l3 td{background:color-mix(in srgb,var(--surface-2) 45%,var(--surface))}
+.adc-l3 .adc-name{color:var(--ink-2)}
+.adc-share{height:4px;border-radius:99px;background:var(--surface-2);margin-top:6px;overflow:hidden;min-width:64px}
+.adc-share i{display:block;height:100%;background:var(--series-1);border-radius:99px}
+.dot-s{width:10px;height:10px;border-radius:3px;flex:none}
+.adc-mob{display:flex;flex-direction:column;gap:8px}
+.adc-d{border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface)}
+.adc-d summary{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;cursor:pointer;list-style:none}
+.adc-d summary::-webkit-details-marker{display:none}
+.adc-d .t{font-weight:600;overflow-wrap:anywhere}
+.adc-d .s{font-size:.8rem;color:var(--ink-3);margin-top:2px}
+.adc-sub{border-top:1px solid var(--line);padding:8px 12px 8px 22px}
+.adc-ad{display:flex;gap:8px;font-size:.8rem;color:var(--ink-2);padding:3px 0 0 10px}
+.adc-ad .grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.adc-ad .num{white-space:nowrap;text-align:right}
+.adc-note{margin:4px 2px 0;line-height:1.6}

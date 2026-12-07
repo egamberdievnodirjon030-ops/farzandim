@@ -652,6 +652,97 @@ async def demo_history(ctx: Ctx) -> None:
         await s.commit()
 
 
+async def demo_meta_ads(ctx: Ctx) -> None:
+    """«Reklama kabineti»: Meta reklama hisobining 75 kunlik namunaviy ma'lumoti (tarmoqqa chiqmaydi)."""
+    import random
+
+    from sqlalchemy import delete
+
+    from lisanbot.domain.timeutil import local
+    from lisanbot.models import AdSpend, MetaAdAccount, MetaAdDay, MetaBalanceLog
+    from lisanbot.services import meta_ads
+
+    rnd = random.Random(5)
+    now = utcnow()
+    acc_id = ctx.config.meta_ad_account_ids[0]
+    # kampaniya → to'plam → reklamalar (nomlar lid formasi va bot havolalaridagi bilan bir xil — «bizga kelgan» moslanadi)
+    plan = [("c1", "Truck CDL — dekabr", "OUTCOME_LEADS", "ACTIVE", 2500, [("s1", "Erkaklar 25-45", [
+                ("a1", "Video: yo'l belgilari", 9.0), ("a2", "Karusel: 3 oyda CDL", 6.0), ("a3", "Video: 3 oyda CDL", 7.0)])]),
+            ("c2", "Nursing NCLEX", "OUTCOME_LEADS", "ACTIVE", 1200, [("s2", "Ayollar 22-40", [
+                ("a4", "Video: hamshira bo'lish", 6.5), ("a5", "Reels: hamshira", 3.5)])]),
+            ("c3", "Stories dekabr", "OUTCOME_ENGAGEMENT", "ACTIVE", None, [("s3", "Stories — bepul sinov", [
+                ("a6", "Stories: bepul sinov", 4.0)])]),
+            ("c4", "Umumiy ingliz tili", "OUTCOME_TRAFFIC", "PAUSED", None, [("s4", "Barcha AQSh", [("a7", "Rasm: bepul sinov", 5.0)])])]
+    today = local(now, ctx.tz).date()
+    async with ctx.sessionmaker() as s:
+        spent_by_day: dict[str, int] = {}
+        for back in range(74, -1, -1):
+            day = (today - timedelta(days=back)).isoformat()
+            total = 0
+            for cid, cname, _obj, status, _b, sets in plan:
+                if cid == "c4" and back < 20:  # 20 kun oldin to'xtatilgan
+                    continue
+                if cid == "c3" and back > 40:
+                    continue
+                for sid, sname, ads in sets:
+                    for aid, aname, base in ads:
+                        usd = max(0.0, rnd.gauss(base * (0.55 if back == 0 else 1), base * 0.18))
+                        for plat, share in (("instagram", 0.68), ("facebook", 0.27), ("messenger", 0.05)):
+                            cents = round(usd * share * 100)
+                            if cents <= 0:
+                                continue
+                            imp = int(cents / 100 / rnd.uniform(6.5, 11) * 1000)
+                            clicks = int(imp * rnd.uniform(0.009, 0.017))
+                            links = int(clicks * rnd.uniform(0.6, 0.8))
+                            cpl = 7.5 if cid != "c4" else 22.0
+                            leads = sum(rnd.random() < (cents / 100) / cpl for _ in range(1)) + int((cents / 100) // (cpl * 1.6))
+                            msgs = int(rnd.random() < 0.35) if cid == "c3" else 0
+                            acts = {"link_click": links, "landing_page_view": int(links * 0.7), "post_engagement": int(clicks * 1.6),
+                                    "video_view": int(imp * 0.22) if "Video" in aname or "Reels" in aname else 0}
+                            if cid == "c3":
+                                leads = 0  # yozishma kampaniyasi: lid emas, yozishma
+                            if leads:
+                                acts["lead"] = leads
+                            if msgs:
+                                acts[meta_ads.MSG_TYPE] = msgs
+                            s.add(MetaAdDay(account_id=acc_id, day=day, platform=plat, campaign_id=cid, campaign=cname,
+                                            adset_id=sid, adset=sname, ad_id=aid, ad=aname, spend=cents, impressions=imp,
+                                            clicks=clicks, link_clicks=links, leads=leads, messages=msgs,
+                                            actions={k: v for k, v in acts.items() if v}))
+                            total += cents
+            spent_by_day[day] = total
+        # balans: oldindan to'langan hisob, qoldiq kamayganda 500$ / 1000$ to'ldiriladi
+        avail, lifetime = 62000, 318000
+        for back in range(74, -1, -1):
+            day = (today - timedelta(days=back)).isoformat()
+            at = now - timedelta(days=back, hours=2)
+            if avail < 16000:
+                avail += 100000 if back % 2 else 50000
+                s.add(MetaBalanceLog(account_id=acc_id, at=at - timedelta(hours=6), available=avail, amount_spent=lifetime, balance_due=0))
+            avail -= spent_by_day[day]
+            lifetime += spent_by_day[day]
+            s.add(MetaBalanceLog(account_id=acc_id, at=at, available=avail, amount_spent=lifetime, balance_due=0))
+        camps = [{"id": cid, "name": cname, **meta_ads._status(status), "objective": obj,
+                  "objective_label": meta_ads.OBJECTIVES.get(obj), "daily": b, "lifetime": None, "remaining": None,
+                  "start": None, "stop": None,
+                  "adsets": [{"id": sid, "name": sname, **meta_ads._status(status), "daily": None if b else 900, "lifetime": None,
+                              "remaining": None} for sid, sname, _ads in sets]}
+                 for cid, cname, obj, status, b, sets in plan]
+        camps.append({"id": "c5", "name": "Yanvar — yangi guruh", **meta_ads._status("PENDING_REVIEW"), "objective": "OUTCOME_LEADS",
+                      "objective_label": "Lidlar", "daily": 1500, "lifetime": None, "remaining": None, "start": None, "stop": None,
+                      "adsets": []})
+        acc = MetaAdAccount(account_id=acc_id, name="Lisan Academy — reklama", currency="USD", timezone="America/New_York",
+                            status=1, is_prepay=True, amount_spent=lifetime, balance_due=0, spend_cap=0, available=avail,
+                            funding_text=f"Available balance (${avail / 100:,.2f} USD)", campaigns=camps,
+                            synced_at=now - timedelta(minutes=12), insights_from=(today - timedelta(days=74)).isoformat())
+        s.add(acc)
+        await s.flush()
+        # qo'lda kiritilgan Instagram/Facebook xarajati endi Meta'dan avtomatik keladi
+        await s.execute(delete(AdSpend).where(AdSpend.source.in_(("Instagram", "Facebook")), AdSpend.auto_key.is_(None)))
+        await meta_ads.feed_adspend(s, ctx, acc, {d[:7] for d in spent_by_day})
+        await s.commit()
+
+
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8090)
@@ -659,11 +750,14 @@ async def main() -> None:
     ap.add_argument("--links-json", default=None, help="havolalarni faylga yozish")
     ap.add_argument("--no-crm", action="store_true", help="CRM'ni bo'sh holatda ko'rish (demo lidlarsiz)")
     ap.add_argument("--no-lms", action="store_true", help="Ta'lim kurslarini bo'sh holatda ko'rish")
+    ap.add_argument("--no-meta", action="store_true", help="Reklama kabinetini ulanmagan holatda ko'rish")
     ap.add_argument("--local-panel", action="store_true",
                     help="bot kompyuterda tunnel bilan ishlayotgandek: panelda «Shu kompyuterda ochish» tugmasi")
     args = ap.parse_args()
     db = args.db or str(Path(tempfile.mkdtemp()) / "preview.db")
-    cfg = Config(bot_token=TOKEN, database_url=f"sqlite+aiosqlite:///{db}", public_base_url="https://lisan.example.com")
+    cfg = Config(bot_token=TOKEN, database_url=f"sqlite+aiosqlite:///{db}", public_base_url="https://lisan.example.com",
+                 # namunaviy reklama hisobi (haqiqiy emas; preview tarmoqqa chiqmaydi)
+                 meta_ads_token=None if args.no_meta else "demo", meta_ad_account_ids=[] if args.no_meta else ["act_1000000001"])
     engine = make_engine(cfg.database_url)
     await create_all(engine)
     ctx = Ctx(config=cfg, sessionmaker=make_sessionmaker(engine), bot=PreviewBot(), bot_username="lisan_preview_bot")
@@ -674,6 +768,8 @@ async def main() -> None:
     await demo_history(ctx)
     await demo_marketing(ctx)
     await demo_adbot(ctx)
+    if not args.no_meta:
+        await demo_meta_ads(ctx)
     if not args.no_crm:
         await demo_crm(ctx)
     if not args.no_lms:

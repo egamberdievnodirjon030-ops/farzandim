@@ -597,8 +597,69 @@ class AdSpend(Base):
     source: Mapped[str] = mapped_column(String(40))
     amount_cents: Mapped[int] = mapped_column(Integer)
     note: Mapped[str | None] = mapped_column(String(200))
+    # Meta reklama kabinetidan avtomatik yozilgan qator: "meta:act_123:Instagram" (qo'lda o'chirilmaydi, har soatda yangilanadi)
+    auto_key: Mapped[str | None] = mapped_column(String(80), index=True)
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class MetaAdAccount(Base):
+    """Meta reklama hisobi (Ads Manager): balans, umumiy xarajat, kampaniyalar byudjeti — har soatda yangilanadi."""
+    __tablename__ = "meta_ad_accounts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[str] = mapped_column(String(32), unique=True)  # act_123...
+    name: Mapped[str | None] = mapped_column(String(200))
+    currency: Mapped[str | None] = mapped_column(String(8))
+    timezone: Mapped[str | None] = mapped_column(String(64))
+    status: Mapped[int | None] = mapped_column(Integer)  # 1 faol, 2 o'chirilgan, 3 qarzdor ...
+    disable_reason: Mapped[int | None] = mapped_column(Integer)
+    is_prepay: Mapped[bool | None] = mapped_column(Boolean)
+    # pul — hisob valyutasida, sent (×100) ko'rinishida
+    amount_spent: Mapped[int | None] = mapped_column(BigInteger)  # umumiy sarflangan (limitga nisbatan)
+    balance_due: Mapped[int | None] = mapped_column(BigInteger)  # to'lanishi kerak bo'lgan summa (Meta «balance»)
+    spend_cap: Mapped[int | None] = mapped_column(BigInteger)  # hisob limiti (0 — yo'q)
+    available: Mapped[int | None] = mapped_column(BigInteger)  # oldindan to'langan qoldiq (prepaid balans)
+    funding_text: Mapped[str | None] = mapped_column(String(200))  # «Available balance ($120.00 USD)» yoki karta
+    campaigns: Mapped[list | None] = mapped_column(JSON)  # [{id, name, status, objective, daily, lifetime, ...}]
+    synced_at: Mapped[datetime | None] = mapped_column(DateTime)
+    insights_from: Mapped[str | None] = mapped_column(String(10))  # qaysi kundan beri statistika bor
+    error: Mapped[str | None] = mapped_column(String(400))
+    error_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class MetaAdDay(Base):
+    """Bitta reklamaning bitta kundagi natijasi (platforma kesimida): xarajat, ko'rish, bosish, lid, yozishma."""
+    __tablename__ = "meta_ad_days"
+    __table_args__ = (UniqueConstraint("account_id", "day", "ad_id", "platform", name="uq_meta_ad_day"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[str] = mapped_column(String(32), index=True)
+    day: Mapped[str] = mapped_column(String(10), index=True)  # YYYY-MM-DD (hisob vaqt zonasida)
+    platform: Mapped[str] = mapped_column(String(20), default="")  # instagram | facebook | messenger | ...
+    campaign_id: Mapped[str | None] = mapped_column(String(32), index=True)
+    campaign: Mapped[str | None] = mapped_column(String(200))
+    adset_id: Mapped[str | None] = mapped_column(String(32))
+    adset: Mapped[str | None] = mapped_column(String(200))
+    ad_id: Mapped[str] = mapped_column(String(32), default="")
+    ad: Mapped[str | None] = mapped_column(String(200))
+    spend: Mapped[int] = mapped_column(BigInteger, default=0)  # sent (hisob valyutasida)
+    impressions: Mapped[int] = mapped_column(Integer, default=0)
+    clicks: Mapped[int] = mapped_column(Integer, default=0)
+    link_clicks: Mapped[int] = mapped_column(Integer, default=0)
+    leads: Mapped[int] = mapped_column(Integer, default=0)  # Meta hisoblagan lidlar (forma + sayt)
+    messages: Mapped[int] = mapped_column(Integer, default=0)  # boshlangan yozishmalar
+    actions: Mapped[dict | None] = mapped_column(JSON)  # boshqa harakatlar: {action_type: soni}
+
+
+class MetaBalanceLog(Base):
+    """Balans tarixi: o'zgargan har safar bitta qator — to'ldirishlarni ko'rsatish uchun."""
+    __tablename__ = "meta_balance_log"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[str] = mapped_column(String(32), index=True)
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    available: Mapped[int | None] = mapped_column(BigInteger)
+    amount_spent: Mapped[int | None] = mapped_column(BigInteger)
+    balance_due: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class TextOverride(Base):

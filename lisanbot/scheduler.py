@@ -50,6 +50,7 @@ class Scheduler:
         self.outbox_seconds = outbox_seconds
         self.storage_seconds = 600
         self.feeds_seconds = 300  # lidlar jadvali (Google Sheets) har 5 daqiqada o'qiladi
+        self.meta_ads_seconds = 600  # Meta reklama kabineti: tekshiruv har 10 daqiqada, so'rov — soatiga bir marta
         self._last_slow: datetime | None = None
         self._stop = asyncio.Event()
 
@@ -226,8 +227,21 @@ class Scheduler:
                 except asyncio.TimeoutError:
                     pass
 
+        async def meta_ads_loop():
+            # Meta reklama kabineti: balans, xarajat, kampaniyalar — har soatda (o'zi 55 daqiqadan tez so'ramaydi)
+            from .services import meta_ads
+
+            while not self._stop.is_set():
+                if self.ctx.config.meta_ads_enabled:
+                    await self._run("meta_ads", meta_ads.sync_all, utcnow())
+                try:
+                    await asyncio.wait_for(self._stop.wait(), timeout=self.meta_ads_seconds)
+                except TimeoutError:
+                    pass
+
         tasks = [asyncio.create_task(outbox_loop()), asyncio.create_task(storage_loop()),
-                 asyncio.create_task(feeds_loop()), asyncio.create_task(crm_loop())]
+                 asyncio.create_task(feeds_loop()), asyncio.create_task(crm_loop()),
+                 asyncio.create_task(meta_ads_loop())]
         try:
             while not self._stop.is_set():
                 await self.tick()

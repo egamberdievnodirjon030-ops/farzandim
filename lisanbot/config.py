@@ -89,6 +89,16 @@ def _int(raw: str | None) -> int | None:
     return int(m.group(0)) if m else None
 
 
+def _ad_accounts(raw: str | None) -> list[str]:
+    """«act_123, 456» yoki Ads Manager havolasidagi «act=123» → ["act_123", "act_456"]."""
+    out: list[str] = []
+    for m in re.finditer(r"(?:act[_=])?(\d{5,20})", raw or ""):
+        a = "act_" + m.group(1)
+        if a not in out:
+            out.append(a)
+    return out
+
+
 @dataclass(frozen=True)
 class Config:
     bot_token: str
@@ -125,7 +135,10 @@ class Config:
     # CRM: Instagram/Messenger (Meta) — lidlar va chatlar (ixtiyoriy). Kalitlar faqat serverdagi .env da
     meta_app_secret: str | None = None  # Meta ilova → Settings → Basic → App secret (webhook imzosi)
     meta_page_token: str | None = None  # Facebook sahifa tokeni (lid formalari va Instagram javoblari)
-    meta_graph_version: str = "v21.0"
+    meta_graph_version: str = "v26.0"
+    # Meta reklama kabineti (Ads Manager): balans, xarajat, kampaniyalar — faqat o'qish (ads_read)
+    meta_ads_token: str | None = None  # Business Settings → System users → token (ads_read + reklama hisobi)
+    meta_ad_account_ids: list[str] = field(default_factory=list)  # act_123..., vergul bilan bir nechta
     anthropic_model: str = "claude-opus-5-5"
     healthcheck_url: str | None = None  # healthchecks.io "dead man's switch"
     # Kompyuterda https: auto — PUBLIC_BASE_URL https bo'lmasa cloudflared tunnel o'zi ochiladi; off — o'chiq
@@ -176,6 +189,10 @@ class Config:
         return bool(self.quo_webhook_secret or self.quo_api_key)
 
     @property
+    def meta_ads_enabled(self) -> bool:
+        return bool(self.meta_ads_token and self.meta_ad_account_ids)
+
+    @property
     def ai_enabled(self) -> bool:
         return bool(self.anthropic_api_key)
 
@@ -219,7 +236,9 @@ class Config:
             quo_api_url=(g("QUO_API_URL", default="https://api.openphone.com") or "").rstrip("/"),
             meta_app_secret=g("META_APP_SECRET"),
             meta_page_token=g("META_PAGE_TOKEN"),
-            meta_graph_version=g("META_GRAPH_VERSION", default="v21.0") or "v21.0",
+            meta_graph_version=g("META_GRAPH_VERSION", default="v26.0") or "v26.0",
+            meta_ads_token=g("META_ADS_TOKEN"),
+            meta_ad_account_ids=_ad_accounts(g("META_AD_ACCOUNT_IDS", "META_AD_ACCOUNT_ID")),
             anthropic_model=g("ANTHROPIC_MODEL", default="claude-opus-5-5"),
             healthcheck_url=g("HEALTHCHECK_URL"),
             tunnel=(g("TUNNEL", default="auto") or "auto").lower(),

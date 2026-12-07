@@ -41,6 +41,23 @@ async def marketing(session, ctx, user, request, body):
                        (request.query.get("source") or "").strip() or None)
 
 
+# ================================================================ Meta reklama kabineti (balans, xarajat, kampaniyalar)
+async def ads_cabinet(session, ctx, user, request, body):
+    from ..services import meta_ads
+
+    return await _call(meta_ads.cabinet, session, ctx, request.query.get("period") or "30d")
+
+
+async def ads_cabinet_sync(session, ctx, user, request, body):
+    from ..services import meta_ads
+
+    if not ctx.config.meta_ads_enabled:
+        raise _err(400, "Meta reklama kabineti ulanmagan: serverdagi .env ga META_ADS_TOKEN va META_AD_ACCOUNT_IDS yozing")
+    accs = await meta_ads.sync_all(session, ctx, force=True)
+    errors = [f"{a.name or a.account_id}: {a.error}" for a in accs if a and a.error]
+    return {"ok": not errors, "errors": errors}
+
+
 # ================================================================ reklama → Telegram bot
 async def adlinks_list(session, ctx, user, request, body):
     from datetime import timedelta
@@ -165,6 +182,8 @@ async def student_contact(session, ctx, user, request, body):
 
 def register(add) -> None:
     add("GET", "marketing", marketing, MKT_VIEW)
+    add("GET", "marketing/ads-cabinet", ads_cabinet, MKT_VIEW)
+    add("POST", "marketing/ads-cabinet/sync", ads_cabinet_sync, MKT_VIEW)
     add("GET", "leadfeeds", feeds_list, MKT_VIEW)
     add("POST", "leadfeeds/preview", feed_preview, MKT)
     add("POST", "leadfeeds", feed_create, MKT)

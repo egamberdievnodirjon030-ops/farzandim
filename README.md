@@ -46,7 +46,7 @@ Pul ko'rsatkichlari — faqat rahbar va moliyaga, sotuvchi — faqat o'z lidlari
 | Administrator | Bosh sahifa (bugungi darslar, davomat, tekshiruv) · Vazifalar (SLA taymeri, jadval tuzish, yangi vaqt belgilash) · Yozuvsiz darslarni tekshirish · O'quvchilar (xavf, qarz, qidiruv) |
 | Sotuv | Lidlar (yangi lid, sinov belgilash, to'lovga o'tkazish, havola ulashish, chegirma sanog'i) · To'lovlarni tasdiqlash · Kassa |
 | Umida / Axmadali | Moliya (tushum, cho'ntaklar, retention, xavf) · Oyliklar (hisoblash, tasdiqlash, to'landi) · To'lovlar va Axmadali tekshiruvi |
-| Targetolog | Marketing statistikasi (lidlar dinamikasi, manba/kampaniya kesimi, voronka, menejerlar) · Reklama xarajati (CPL, CAC, ROAS) · Lid manbalari (reklama → bot havolalari, botdagi anketa, Google Sheets jadvallari). O'quvchi kontaktlari va moliyasiz |
+| Targetolog | Marketing statistikasi (lidlar dinamikasi, manba/kampaniya kesimi, voronka, menejerlar) · Reklama kabineti (Meta Ads Manager'dan balans, kunlik xarajat, kampaniya → to'plam → reklama, Meta lidlari va bizga kelgan lidlar, CPL, CAC) · Xarajat va ROAS · Lid manbalari (reklama → bot havolalari, botdagi anketa, Google Sheets jadvallari). O'quvchi kontaktlari va moliyasiz |
 
 - Har so'rov Telegram `initData` imzosi bilan tekshiriladi (bot tokeni bilan HMAC, 24 soat). Huquqlar bot bilan bir xil.
 - Yorug'/qorong'i rejim Telegram mavzusidan olinadi; haptic, BackButton, tasdiqlash oynalari — Telegram'ning o'zidan.
@@ -120,6 +120,14 @@ Marketing'da «Reklama → Telegram bot» voronkasi. Batafsil: ISHGA_TUSHIRISH.m
 **Lidlar jadvali (Instagram anketalari).** Panel → Lid manbalari → «Jadval ulash»: Google Sheets havolasi (ochiq,
 «ko'ruvchi»). Har 5 daqiqada o'qiladi (`lead_feeds`, `lead_rows`), ustunlar avtomatik taniladi, takrorlar raqam
 bo'yicha chiqariladi. Marketing bo'limi: lidlar dinamikasi, manba/kampaniya kesimi, voronka, menejerlar tezligi.
+
+**Reklama kabineti (Meta Ads).** `META_ADS_TOKEN` (System user tokeni, `ads_read`) va `META_AD_ACCOUNT_IDS`
+(`act_...`, vergul bilan). Har soatda Marketing API'dan: hisob (`amount_spent`, `balance`, `spend_cap`,
+`funding_source_details` — oldindan to'langan qoldiq), kampaniya/to'plam byudjetlari va `insights`
+(`level=ad`, `time_increment=1`, `breakdowns=publisher_platform`; birinchi marta 90 kun, keyin oxirgi 7 kun) →
+`meta_ad_accounts`, `meta_ad_days`, `meta_balance_log`. Lid = `lead` harakati (forma + sayt, ikki marta sanalmaydi),
+yozishma = `onsite_conversion.messaging_conversation_started_7d`. Oylik xarajat `ad_spend` ga avtomatik
+(`auto_key`, Instagram / Facebook) — ROAS hisoboti va Statistika'dagi CPL shundan. Batafsil: ISHGA_TUSHIRISH.md, 5o.
 
 **Monitoring.** healthchecks.io da check yarating → `HEALTHCHECK_URL`. Bot har 10 daqiqada ping yuboradi;
 ping kelmay qolsa (bot to'xtagan) servis Nodirga SMS/email yuboradi. `GET /health` — Docker healthcheck.
