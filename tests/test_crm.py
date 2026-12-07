@@ -331,8 +331,8 @@ async def test_amocrm_webhook_route_and_student_link(ctx, team, amo):
             await asyncio.sleep(0.05)
         assert amo.db.lead(lid)["name"] == "amoCRM'da o'zgardi"
         st, card = await call(client, OWNER_TG, f"crm/leads/{u.amo_lead_id}")
-        assert card["platform"]["name"] == "Eski O'quvchi"
+        assert st == 200 and card["platform"]["name"] == "Eski O'quvchi"
         st, sd = await call(client, OWNER_TG, f"students/{u.id}")
-        assert sd["amo_lead_id"] == u.amo_lead_id
+        assert st == 200 and sd["amo_lead_id"] == u.amo_lead_id
     finally:
         await client.close()
