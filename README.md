@@ -28,6 +28,7 @@ v1.1 hujjatdagi qarorlar asosida qurilgan. Hujjatdagi kamchiliklar va ularning y
 | Yordam | Murojaat bot ichida, administrator Reply qiladi, SLA soati birinchi javobda to'xtaydi |
 | Sinov AI | Zoom transkripti → gapirish ulushi + Claude tahlili (kontakt, 8 bosqich, narx/chegirma) → administratorga |
 | Moliya | Cho'ntaklar (marketing 20%, tizim 5%, o'qituvchi, Stripe komissiyasi), taxminiy foyda — faqat Axmadali va Umida |
+| CRM (amoCRM) | Voronka (kanban, sudrab o'tkazish), lid kartasi (maydonlar, kontakt, vazifa, izoh), kontaktlar, CRM vazifalari, sotuv hisoboti — amoCRM bilan ikki tomonlama sinxron (Whatcrm va Exode ishlayveradi). Bitta voronka: bot/jadval lidlari amoCRM'da ham yaratiladi. Menyu: Ta'lim → Jamoa → CRM → Moliya → Tizim |
 | Ishonchlilik | Bazaga asoslangan xabar navbati (restartda yo'qolmaydi, takrorlanmaydi), kunlik backup Nodirga, `/health` + tashqi heartbeat, audit log |
 
 ## Telegram Mini App (bot ichidagi ilova)
@@ -83,6 +84,9 @@ Sessiya 7 kun, cookie HttpOnly; chiqishda serverda bekor qilinadi; Telegram akka
 
 ## Integratsiyalar
 
+**amoCRM.** `AMO_SUBDOMAIN`, `AMO_TOKEN` (uzoq muddatli token), ixtiyoriy `CRM_WEBHOOK_SECRET` → amoCRM web-hook:
+`https://<PUBLIC_BASE_URL>/webhooks/amocrm/<CRM_WEBHOOK_SECRET>`. Qadamlar: ISHGA_TUSHIRISH.md → 5m.
+
 **Stripe.** `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. Webhook: `https://<PUBLIC_BASE_URL>/webhooks/stripe`,
 hodisalar: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
 `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.dispute.created`.
@@ -134,7 +138,8 @@ lisanbot/
   services/    bazaga yozadigan logika (darslar, to'lovlar, coinlar, vazifalar, hisobotlar, integratsiyalar)
   bot/         Telegram handlerlar (rollar bo'yicha), klaviaturalar, middleware
   scheduler.py fon ishlari (eslatmalar, nazorat, kunlik reja/hisobot, backup)
-  web.py       Stripe/Zoom webhooklari, /health
+  web.py       Stripe/Zoom/Quo/amoCRM webhooklari, /health
+  crm/         amoCRM yadrosi: API mijozi, SQLite nusxa, o'zgarishlar navbati, ziddiyat, majburiy maydonlar (lisan_layout.py — ID'lar)
   webapp/      Mini App va kompyuter paneli: api.py (REST), auth.py (initData), panel_auth.py (QR / sessiya),
                static/ (index.html, app.css, app.js)
   doctor.py    ishga tushirishdan keyingi tekshiruv: python -m lisanbot.doctor

@@ -647,6 +647,56 @@ hisoblanadi (javob tezligi shundan o'lchanadi), javobsiz kiruvchi qo'ng'iroqqa e
 
 Kalitlarni chatga yoki boshqa joyga yozmang — faqat serverdagi `.env` ga.
 
+## 5m. CRM bo'limi — amoCRM bilan ikki tomonlama sinxron
+
+Panelda **CRM** guruhi: **Voronka** (kanban), **CRM vazifalari**, **Kontaktlar**, **Platforma lidlari**,
+**Sotuv hisoboti**, Marketing, Lid manbalari va **amoCRM sinxron**. amoCRM o'chmaydi — Whatcrm chatlari va
+Exode avvalgidek ishlaydi; panel va amoCRM bir-birini ko'rib turadi:
+
+- panelda lidni sudrab boshqa bosqichga o'tkazsangiz, maydon, izoh yoki vazifa o'zgartirsangiz — darhol amoCRM'ga yoziladi;
+- amoCRM'dagi o'zgarishlar (Whatcrm'dan kelgan lid, Exode, menejerlar) har daqiqada (webhook bo'lsa — soniyalarda) panelga keladi;
+- **bitta voronka:** bot, reklama havolasi, Google jadval yoki qo'lda qo'shilgan yangi lid amoCRM'da ham yaratiladi —
+  manba, kurs, Telegram, menejer va anketa javoblari bilan (bosqich: Instagram / Telegram / Yangi lead; rus tilidagilar — RUSS voronkasiga).
+  Shu raqam amoCRM'da allaqachon bo'lsa, yangisi yaratilmaydi — bog'lanadi;
+- amoCRM qoidalari saqlanadi: «Rad etildi»ga — sabab, «Guruh linki yuborildi»ga — havola so'raladi; «Неразобранное»ga qo'lda o'tkazilmaydi;
+- ikki kishi bir maydonni bir vaqtda o'zgartirsa — **ziddiyat** «amoCRM sinxron» sahifasida chiqadi: «Bizniki to'g'ri» yoki «Bekor».
+
+### Ulash (bir marta, rahbar)
+
+1. amoCRM → **Настройки → Интеграции** → «Создать интеграцию» → **«Внешняя интеграция»** → huquqlarning hammasini belgilang → saqlang.
+2. Integratsiya oynasi → **«Ключи и доступы»** → **«Сгенерировать долгосрочный токен»** (muddat — 5 yil).
+3. Serverdagi `.env` ga (`sudo nano /opt/lisan/.env`):
+   ```
+   AMO_SUBDOMAIN=sizning-subdomen     # https://SUBDOMEN.amocrm.ru dagi so'z
+   AMO_TOKEN=...                       # 2-qadamdagi token
+   CRM_WEBHOOK_SECRET=...              # ixtiyoriy: istalgan uzun tasodifiy so'z (darhol yangilanish uchun)
+   ```
+4. `sudo bash deploy/update.sh` — 1–2 daqiqada hamma lidlar panelda paydo bo'ladi.
+5. (Ixtiyoriy, tavsiya) Panel → **amoCRM sinxron** → «Webhook» kartasidagi manzilni nusxalang →
+   amoCRM → **Настройки → Интеграции → Web-хуки** → «Добавить хук» → manzilni qo'ying va hodisalarni belgilang:
+   lid qo'shildi / o'zgardi / bosqich o'zgardi / o'chirildi, kontakt qo'shildi / o'zgardi, izoh qo'shildi.
+   Bu uchun `.env` da `PUBLIC_BASE_URL` ham bo'lishi kerak.
+
+Token — parol kabi: uni chatga, Telegramga yoki git'ga yozmang, faqat serverdagi `.env` ga. Token ishlamay
+qolsa (muddati tugasa yoki o'chirilsa), rahbar va dasturchiga botda xabar keladi — 2-qadamdan yangi token oling.
+
+### Kim nimani ko'radi
+
+| Rol | CRM'da |
+|---|---|
+| Sotuv menejeri | Voronka (birinchi ochiladi), CRM vazifalari («Meniki»), Kontaktlar, Platforma lidlari, Sotuv hisoboti |
+| Rahbar, moliya | hammasi + amoCRM sinxron sahifasi |
+| Admin | Voronka, CRM vazifalari, Platforma lidlari |
+| Dasturchi | Voronka, Marketing, amoCRM sinxron |
+| Targetolog | Marketing, Lid manbalari, Reklama xarajati, Sotuv hisoboti |
+
+Menejer platformadagi ismi amoCRM'dagi ism bilan bir xil bo'lsa (masalan, Durdona ↔ Durdona), «Meniki» filtri va
+yangi lidlarning mas'uli o'zi to'g'ri qo'yiladi. O'quvchi kartasida (O'quvchilar) **«CRM kartasi»** tugmasi —
+uning amoCRM'dagi lidini ochadi; lid kartasida esa **«Platformada»** — platformadagi o'quvchini.
+
+Server amoCRM ma'lumotining nusxasini `crm/lisan_crm.sqlite3` faylida saqlaydi (backup kerak emas — amoCRM'dan qayta yuklanadi:
+«amoCRM sinxron» → «To'liq qayta yuklash»).
+
 ## 6. Ilova va panel
 
 - **Telefonda:** bot chatining pastida **«Ilova»** tugmasi (yoki `/app`). Har kim o'z roliga mos ekranni ko'radi.
