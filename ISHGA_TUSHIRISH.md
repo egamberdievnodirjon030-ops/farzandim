@@ -647,55 +647,99 @@ hisoblanadi (javob tezligi shundan o'lchanadi), javobsiz kiruvchi qo'ng'iroqqa e
 
 Kalitlarni chatga yoki boshqa joyga yozmang — faqat serverdagi `.env` ga.
 
-## 5m. CRM bo'limi — amoCRM bilan ikki tomonlama sinxron
+## 5m. CRM bo'limi — o'zimizning voronka (amoCRM'siz)
 
-Panelda **CRM** guruhi: **Voronka** (kanban), **CRM vazifalari**, **Kontaktlar**, **Platforma lidlari**,
-**Sotuv hisoboti**, Marketing, Lid manbalari va **amoCRM sinxron**. amoCRM o'chmaydi — Whatcrm chatlari va
-Exode avvalgidek ishlaydi; panel va amoCRM bir-birini ko'rib turadi:
+CRM — platformaning alohida bo'limi, amoCRM'ga ulanmaydi va unga bog'liq emas. Hamma lid, kontakt, yozishma,
+vazifa va izoh shu serverdagi bazada (kunlik backup'ga kiradi). Tuzilishi amoCRM'dagidek: **Call-Center (UZB)** va
+**Call-Center (RUSS)** voronkalari, o'sha bosqichlar (Saralanmagan → Instagram → Telegram → Yangi lead → … →
+To'lov qildi / Rad etildi) va o'sha maydonlar (kurs, manba, sinov darsi, o'qituvchi, to'lov, rad etish sababi…).
 
-- panelda lidni sudrab boshqa bosqichga o'tkazsangiz, maydon, izoh yoki vazifa o'zgartirsangiz — darhol amoCRM'ga yoziladi;
-- amoCRM'dagi o'zgarishlar (Whatcrm'dan kelgan lid, Exode, menejerlar) har daqiqada (webhook bo'lsa — soniyalarda) panelga keladi;
-- **bitta voronka:** bot, reklama havolasi, Google jadval yoki qo'lda qo'shilgan yangi lid amoCRM'da ham yaratiladi —
-  manba, kurs, Telegram, menejer va anketa javoblari bilan (bosqich: Instagram / Telegram / Yangi lead; rus tilidagilar — RUSS voronkasiga).
-  Shu raqam amoCRM'da allaqachon bo'lsa, yangisi yaratilmaydi — bog'lanadi;
-- amoCRM qoidalari saqlanadi: «Rad etildi»ga — sabab, «Guruh linki yuborildi»ga — havola so'raladi; «Неразобранное»ga qo'lda o'tkazilmaydi;
-- ikki kishi bir maydonni bir vaqtda o'zgartirsa — **ziddiyat** «amoCRM sinxron» sahifasida chiqadi: «Bizniki to'g'ri» yoki «Bekor».
+Panelda **CRM** guruhi:
 
-### Ulash (bir marta, rahbar)
+| Bo'lim | Nima qiladi |
+|---|---|
+| **Voronka** | kanban: lidni sudrab bosqichga o'tkazish, filtr (menejer, kurs, manba, «Meniki»), qidiruv; «Saralanmagan» ustunida yangi murojaatlar — **Qabul qilish** / rad etish |
+| **Lid kartasi** | bosqichlar, maydonlar (o'zgarish tarixga yoziladi), kontakt, **chat** (mijozga javob shu yerdan), vazifalar, izohlar va qo'ng'iroqlar tarixi, «Platformaga qo'shish» |
+| **Chatlar** | Telegram biznes akkaunt, Instagram va Messenger yozishmalari; «O'qilmagan» filtri |
+| **CRM vazifalari** | muddati o'tgan / bugun / keyingi; «Bajarildi» + natija |
+| **Kontaktlar** | telefon, Telegram, email; bir odamning hamma lidlari |
+| **Sotuv hisoboti** | voronka, konversiya, menejerlar, manbalar, kurslar, rad sabablari, qarzdorlar, qotib qolgan lidlar |
+| **CRM sozlamalari** | bosqichlar (nomi, rangi, tartibi), yangi voronka, karta maydonlari (variantlar, majburiylik), **Lid manbalari** |
 
-1. amoCRM → **Настройки → Интеграции** → «Создать интеграцию» → **«Внешняя интеграция»** → huquqlarning hammasini belgilang → saqlang.
-2. Integratsiya oynasi → **«Ключи и доступы»** → **«Сгенерировать долгосрочный токен»** (muddat — 5 yil).
-3. Serverdagi `.env` ga (`sudo nano /opt/lisan/.env`):
+Qoidalar amoCRM'dagidek: «Rad etildi»ga — sabab, «Guruh linki yuborildi»ga — havola so'raladi (CRM sozlamalari →
+Karta maydonlari → «Majburiy»da o'zgartiriladi); «Saralanmagan»ga qo'lda o'tkazilmaydi; lid yopilsa ochiq vazifalari ham
+yopiladi. Bir telefon / Telegram / Instagram'dan qayta murojaat kelsa — yangi lid ochilmaydi, ochiq lidga
+«Takroriy murojaat» izohi yoziladi.
+
+### Lidlar qayerdan keladi
+
+| Manba | Qanday ulanadi | Voronkada |
+|---|---|---|
+| Telegram bot va reklama havolalari (/go) | o'zi ishlaydi (5l) | anketa javoblari, kampaniya, reklama bilan; manbaga qarab Instagram / Telegram bosqichi |
+| Google jadval (Instagram/Facebook lid formalari) | Lid manbalari → jadval (5j) | Instagram bosqichi |
+| Platformada qo'lda qo'shilgan lid | o'zi | platformada sinov belgilansa / o'tsa / to'lasa — lid ham o'sha bosqichga suriladi (faqat oldinga) |
+| **Telegram biznes akkaunt** (Whatcrm o'rniga) | quyida 1-qadam | Saralanmagan; yozishma lid kartasida, javob paneldan |
+| **Instagram Direct, Messenger, Meta lid formalari** | quyida 2-qadam | xabar — Saralanmagan, forma — Instagram bosqichi |
+| **Sayt formasi, Tilda, Make / Zapier** | quyida 3-qadam | manbaga qarab (utm_source=instagram → Instagram) |
+| **Qo'ng'iroqlar (Quo)** | 5k | har qo'ng'iroq lid tarixida; notanish raqamdan kiruvchi — yangi murojaat |
+| Qo'lda | Voronka → «Yangi lid» | tanlangan bosqich |
+
+Rus tilidagi murojaatlar (bot tili, Telegram tili yoki formadagi `lang=ru`) — **RUSS** voronkasiga tushadi.
+Yangi murojaat kelganda mas'ul menejerga (yo'q bo'lsa — hamma sotuvchilarga) botda xabar boradi.
+
+### 1. Telegram biznes akkaunt (akademiyaning Telegram akkaunti chatlari)
+
+1. Botda biznes rejimi yoqilsin (bir marta): **@BotFather** → `/mybots` → botimiz → **Bot Settings → Business Mode → Turn on**.
+   Bot bilan ishlaydigan server yangilangan bo'lsin (`sudo bash deploy/update.sh`) — u biznes xabarlarini qabul qiladi.
+2. Akademiya akkauntida **Telegram Premium** bo'lsin (Telegram Business shuni talab qiladi).
+3. Telegram → **Sozlamalar → Telegram Business → Chat-botlar** → botimiz manzilini yozing (CRM sozlamalari →
+   Lid manbalari kartasida ko'rsatilgan) → «Hamma shaxsiy chatlar» va **«Xabarlarga javob berish»** ruxsatini yoqing.
+4. Tamom: kartada «ulangan» chiqadi. Keyingi xabardan boshlab har bir yozgan odam «Saralanmagan»ga tushadi,
+   telefondan berilgan javoblar ham yozishmaga qo'shiladi, menejer paneldan javob yozadi (mijozga akkaunt nomidan boradi).
+
+Whatcrm'ni shundan keyin o'chirsa bo'ladi.
+
+### 2. Instagram Direct, Messenger va Meta lid formalari
+
+1. developers.facebook.com → **Create App** (Business) → **Instagram** va **Messenger** mahsulotlarini qo'shing,
+   akademiya Facebook sahifasi va Instagram akkauntini ulang.
+2. Ilova → **Settings → Basic → App secret** va sahifa tokeni (ruxsatlar: `pages_messaging`,
+   `instagram_manage_messages`, `leads_retrieval`, `pages_manage_metadata`) — serverdagi `.env` ga:
    ```
-   AMO_SUBDOMAIN=sizning-subdomen     # https://SUBDOMEN.amocrm.ru dagi so'z
-   AMO_TOKEN=...                       # 2-qadamdagi token
-   CRM_WEBHOOK_SECRET=...              # ixtiyoriy: istalgan uzun tasodifiy so'z (darhol yangilanish uchun)
+   META_APP_SECRET=...
+   META_PAGE_TOKEN=...
    ```
-4. `sudo bash deploy/update.sh` — 1–2 daqiqada hamma lidlar panelda paydo bo'ladi.
-5. (Ixtiyoriy, tavsiya) Panel → **amoCRM sinxron** → «Webhook» kartasidagi manzilni nusxalang →
-   amoCRM → **Настройки → Интеграции → Web-хуки** → «Добавить хук» → manzilni qo'ying va hodisalarni belgilang:
-   lid qo'shildi / o'zgardi / bosqich o'zgardi / o'chirildi, kontakt qo'shildi / o'zgardi, izoh qo'shildi.
-   Bu uchun `.env` da `PUBLIC_BASE_URL` ham bo'lishi kerak.
+   so'ng `sudo bash deploy/update.sh`.
+3. Ilova → **Webhooks**: Callback URL va Verify token — CRM sozlamalari → Lid manbalari kartasidan nusxalang.
+   Obuna: **instagram** → `messages`; **page** → `messages`, `leadgen`.
+4. Boshqa odamlarning xabarlari kelishi uchun Meta ilovani tekshiruvdan o'tkazish (**App Review**, Advanced access)
+   kerak — bu Meta tomonida bir necha kun oladi.
 
-Token — parol kabi: uni chatga, Telegramga yoki git'ga yozmang, faqat serverdagi `.env` ga. Token ishlamay
-qolsa (muddati tugasa yoki o'chirilsa), rahbar va dasturchiga botda xabar keladi — 2-qadamdan yangi token oling.
+### 3. Sayt formasi, Tilda, Make / Zapier
+
+CRM sozlamalari → Lid manbalari → «Sayt formasi» kartasidagi manzilni nusxalang (faqat rahbariyat ko'radi):
+- **Tilda:** Sayt sozlamalari → Formalar → **Webhook** → manzilni qo'ying.
+- **Make / Zapier / boshqa sayt:** shu manzilga POST (JSON yoki oddiy forma): `name`, `phone`, `email`, `telegram`,
+  `course`, `comment`, `utm_*` o'zi taniladi; boshqa maydonlar lid izohiga yoziladi.
+- Manzil tarqab ketsa — «Manzilni yangilash» (eskisi ishlamay qoladi, yangisini formaga qo'ying).
 
 ### Kim nimani ko'radi
 
 | Rol | CRM'da |
 |---|---|
-| Sotuv menejeri | Voronka (birinchi ochiladi), CRM vazifalari («Meniki»), Kontaktlar, Platforma lidlari, Sotuv hisoboti |
-| Rahbar, moliya | hammasi + amoCRM sinxron sahifasi |
-| Admin | Voronka, CRM vazifalari, Platforma lidlari |
-| Dasturchi | Voronka, Marketing, amoCRM sinxron |
+| Sotuv menejeri | Voronka (birinchi ochiladi), Chatlar, CRM vazifalari, Kontaktlar, Platforma lidlari, Sotuv hisoboti — faqat o'z lidlari va hali biriktirilmagan murojaatlar |
+| Rahbar, moliya | hammasi + CRM sozlamalari (bosqich, maydon, manbalar) va lidni o'chirish |
+| Admin | Voronka, Chatlar, CRM vazifalari, Platforma lidlari |
+| Dasturchi | Voronka va CRM bo'limlari, Marketing, CRM sozlamalari |
 | Targetolog | Marketing, Lid manbalari, Reklama xarajati, Sotuv hisoboti |
 
-Menejer platformadagi ismi amoCRM'dagi ism bilan bir xil bo'lsa (masalan, Durdona ↔ Durdona), «Meniki» filtri va
-yangi lidlarning mas'uli o'zi to'g'ri qo'yiladi. O'quvchi kartasida (O'quvchilar) **«CRM kartasi»** tugmasi —
-uning amoCRM'dagi lidini ochadi; lid kartasida esa **«Platformada»** — platformadagi o'quvchini.
+«Sotuvchi faqat o'z lidlarini ko'radi» — CRM sozlamalari → Voronka va bosqichlar → «Kim nimani ko'radi»da o'chiriladi.
+O'quvchi kartasida (O'quvchilar) **«CRM kartasi»** tugmasi uning lidini ochadi; lid kartasida **«Platformada»** —
+platformadagi o'quvchini, yoki **«Platformaga qo'shish»** (sinov darsi, o'qituvchi va to'lov uchun).
 
-Server amoCRM ma'lumotining nusxasini `crm/lisan_crm.sqlite3` faylida saqlaydi (backup kerak emas — amoCRM'dan qayta yuklanadi:
-«amoCRM sinxron» → «To'liq qayta yuklash»).
+**Exode** amoCRM orqali ishlaydi — amoCRM'siz unga to'g'ridan-to'g'ri ulanish yo'q (to'lov va o'quvchilar
+platformaning o'zida yuritiladi). Kalitlar (`META_APP_SECRET`, `META_PAGE_TOKEN` va boshqalar) — parol kabi:
+chatga, Telegramga yoki git'ga yozmang, faqat serverdagi `.env` ga.
 
 ## 6. Ilova va panel
 

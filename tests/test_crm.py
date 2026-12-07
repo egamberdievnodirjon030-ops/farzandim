@@ -1,28 +1,37 @@
-"""CRM bo'limi: amoCRM yadrosi (sinxron, ziddiyat, majburiy maydonlar), bitta voronka va panel API.
+"""CRM bo'limi: o'zimizning voronka (amoCRM'siz) va unga ulangan lid manbalari.
 
-Haqiqiy amoCRM'ga ulanmaydi — soxta mijoz (lisanbot/crm/demo.py) Lisan'ning haqiqiy sxemasi bilan ishlaydi.
+Tekshiriladi: standart tuzilma, lid yaratish / bosqich / majburiy maydonlar, saralanmagan murojaatlar,
+takroriy murojaat, platforma lidlari va holati, Quo qo'ng'iroqlari, sayt formasi, Telegram biznes chatlari,
+Instagram/Messenger (Meta) va panel API (ruxsatlar bilan).
 """
 from __future__ import annotations
 
-import asyncio
-from datetime import timedelta
+import dataclasses
+import hashlib
+import hmac
+import json
 from types import SimpleNamespace
 
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from lisanbot.crm import lisan_layout as L
-from lisanbot.crm.amo_client import AmoError
-from lisanbot.crm.db import Database
-from lisanbot.crm.demo import FakeAmoClient
-from lisanbot.crm.schema import Schema
-from lisanbot.crm.services import CrmService, ValidationError
-from lisanbot.crm.sync import SyncEngine, parse_webhook
-from lisanbot.crm.utils import jload
-from lisanbot.domain.timeutil import utcnow
-from lisanbot.models import Role, StudentStatus, User
-from lisanbot.services import crm, people
+from lisanbot.models import (
+    CrmContact,
+    CrmLead,
+    CrmMessage,
+    CrmNote,
+    CrmPipeline,
+    CrmStage,
+    PhoneCall,
+    Role,
+    StudentStatus,
+    User,
+)
+from lisanbot.services import crm as C
+from lisanbot.services import crm_inbox as I
+from lisanbot.services import people
+from lisanbot.services.core import get_setting, put_setting
 from lisanbot.web import build_app
 
 from .conftest import OWNER_TG
@@ -31,308 +40,459 @@ from .test_webapp import call
 SALES_TG, TEACHER_TG = 2002, 2004
 
 
-# ================================================================ yadro (sinxron SQLite + soxta amoCRM)
-@pytest.fixture()
-def ext(tmp_path):
-    db = Database(str(tmp_path / "crm.sqlite3"))
-    schema = Schema(db)
-    client = FakeAmoClient(seed=3, n_leads=80)
-    engine = SyncEngine(db, client, schema)
-    engine.full_sync()
-    return SimpleNamespace(db=db, schema=schema, client=client, engine=engine,
-                           service=CrmService(db, schema, engine, client, None))
+@pytest.fixture
+async def client(ctx):
+    c = TestClient(TestServer(build_app(ctx)))
+    await c.start_server()
+    yield c
+    await c.close()
 
 
-def _open_lead(ext, pipeline=L.PIPELINE_UZB):
-    row = ext.db.one("""SELECT id FROM leads WHERE pipeline_id=? AND status_id NOT IN (142,143)
-                        AND status_id NOT IN (SELECT id FROM statuses WHERE type=1) ORDER BY id LIMIT 1""", (pipeline,))
-    return row["id"]
+async def _sc(s, ctx):
+    return await C.load_schema(s, ctx.tz)
 
 
-def _cf(remote: dict) -> dict:
-    return {f["field_id"]: f["values"] for f in remote["custom_fields_values"]}
+def _st(sc, code, pipeline=None):
+    return sc.stage_by_code((pipeline or sc.main()).id, code)
 
 
-def test_full_sync_loads_everything(ext):
-    assert ext.db.scalar("SELECT COUNT(*) FROM leads") == len(ext.client.leads)
-    assert ext.db.scalar("SELECT COUNT(*) FROM contacts") == len(ext.client.contacts)
-    assert len(ext.schema.pipelines()) == 2
-    assert [s["title"] for s in ext.schema.lead_sections()][:3] == ["To'lov", "Call-Center", "Sotuv bo'limi"]
-    assert {f["name"] for f in ext.schema.required_fields_for(L.PIPELINE_UZB, 143)} == {"Otkaz sababi:"}
+async def _notes(s, lead_id):
+    return list(await s.scalars(select(CrmNote.text).where(CrmNote.lead_id == lead_id).order_by(CrmNote.id)))
 
 
-def test_update_lead_pushes_to_amo(ext):
-    lid = _open_lead(ext)
-    teacher = ext.schema.field(L.F.TEACHER)["enums"][2]["id"]
-    res = ext.service.update_lead(lid, price="150", cf_raw={str(L.F.TEACHER): str(teacher), str(L.F.AGE): "27"},
-                                  actor="Test")
-    assert res["push"] == "done"
-    remote = ext.client.leads[lid]
-    assert remote["price"] == 150
-    assert _cf(remote)[L.F.TEACHER][0]["enum_id"] == teacher
-    assert _cf(remote)[L.F.AGE][0]["value"] == "27"
-    assert ext.db.lead(lid)["pending"] == 0
-
-
-def test_conflict_same_field_and_force(ext):
-    lid = _open_lead(ext)
-    ext.client.fail_next = AmoError("offline")
-    ext.service.update_lead(lid, cf_raw={str(L.F.ADDRESS): "Chicago, IL"})
-    ext.client.remote_edit(lid, L.F.ADDRESS, [{"value": "New York"}])  # bu orada amoCRM'da ham o'zgardi
-    assert ext.engine.push_pending()["conflict"] == 1
-    item = dict(ext.db.one("SELECT * FROM outbox WHERE status='conflict'"))
-    assert "New York" in item["error"]
-    assert ext.db.lead(lid)["cf"][str(L.F.ADDRESS)][0]["value"] == "New York"
-    item["payload"] = jload(item["payload"])
-    assert ext.engine.push_item(item, force=True) == "done"
-    assert _cf(ext.client.leads[lid])[L.F.ADDRESS][0]["value"] == "Chicago, IL"
-
-
-def test_offline_change_survives_pull(ext):
-    lid = _open_lead(ext)
-    ext.client.fail_next = AmoError("offline")
-    assert ext.service.update_lead(lid, name="Yangi nom")["push"] == "pending"
-    ext.client.remote_edit(lid, L.F.ADDRESS, [{"value": "Dallas"}])
-    ext.engine.incremental_sync()
-    local = ext.db.lead(lid)
-    assert local["name"] == "Yangi nom" and local["pending"] == 1
-    assert local["cf"][str(L.F.ADDRESS)][0]["value"] == "Dallas"
-    ext.engine.cycle()
-    assert ext.client.leads[lid]["name"] == "Yangi nom" and ext.db.lead(lid)["pending"] == 0
-
-
-def test_required_fields_and_unsorted(ext):
-    lid = _open_lead(ext)
-    with pytest.raises(ValidationError) as e:
-        ext.service.move_lead(lid, L.PIPELINE_UZB, 143)
-    assert [f["id"] for f in e.value.missing] == [L.F.LOSS_REASON]
-    reason = ext.schema.field(L.F.LOSS_REASON)["enums"][0]["id"]
-    assert ext.service.move_lead(lid, L.PIPELINE_UZB, 143, cf_raw={str(L.F.LOSS_REASON): str(reason)})["push"] == "done"
-    assert ext.client.leads[lid]["status_id"] == 143
-    lid2 = _open_lead(ext)
-    with pytest.raises(ValidationError):
-        ext.service.move_lead(lid2, L.PIPELINE_UZB, 89368326)  # «Guruh linki yuborildi» — havola majburiy
-    ext.service.move_lead(lid2, L.PIPELINE_UZB, 89368326, cf_raw={str(L.F.GROUP_LINK): "@lisan_group"})
-    assert _cf(ext.client.leads[lid2])[L.F.GROUP_LINK][0]["value"] == "https://t.me/lisan_group"
-    with pytest.raises(ValidationError):
-        ext.service.move_lead(lid2, L.PIPELINE_UZB, 89097566)  # «Неразобранное»ga qo'lda o'tkazib bo'lmaydi
-
-
-def test_notes_tasks_contacts_deleted(ext):
-    lid = _open_lead(ext)
-    assert ext.service.add_note(lid, "Qo'ng'iroq qilindi", actor="Durdona")["push"] == "done"
-    assert any("Qo'ng'iroq qilindi" in n["display"] for n in ext.service.lead_notes(lid))
-    assert ext.service.create_task(lid, "Sinov darsini eslatish", ext.client.now + 3600, 1, 14314894)["push"] == "done"
-    task = ext.db.one("SELECT * FROM tasks WHERE entity_id=? AND text=?", (lid, "Sinov darsini eslatish"))
-    assert task and task["id"] > 0
-    assert ext.service.complete_task(task["id"], "Eslatildi")["push"] == "done"
-    assert ext.client.tasks[task["id"]]["is_completed"] is True
-    cid = next(iter(ext.client.contacts))
-    assert ext.service.update_contact(cid, name="Ism Familiya", phones="+998901112233\n+13125550000")["push"] == "done"
-    assert ext.client.contacts[cid]["name"] == "Ism Familiya"
-    ext.client.delete_lead(lid)
-    ext.engine.incremental_sync()
-    assert ext.db.lead(lid)["is_deleted"] == 1
-
-
-def test_webhook_parse(ext):
-    form = {"leads[status][0][id]": "123", "leads[update][0][id]": "456", "contacts[update][0][id]": "789",
-            "leads[delete][0][id]": "999", "account[subdomain]": "demo"}
-    assert parse_webhook(form) == ({123, 456}, {789}, {999})
-    lid = _open_lead(ext)
-    ext.client.remote_edit(lid, name="Webhookdan")
-    ext.engine.handle_webhook({"leads[update][0][id]": str(lid)})
-    assert ext.db.lead(lid)["name"] == "Webhookdan"
-
-
-def test_amo_client_requests(monkeypatch):
-    from lisanbot.crm import amo_client as ac
-
-    class Resp:
-        def __init__(self, status, data=None):
-            self.status_code, self._d = status, data
-            self.text = "" if data is None else str(data)
-            self.headers = {}
-
-        def json(self):
-            return self._d
-
-    class Sess:
-        def __init__(self, script):
-            self.script, self.calls, self.headers = list(script), [], {}
-
-        def request(self, method, url, params=None, json=None, timeout=None):
-            self.calls.append((method, url, dict(params or {}), json))
-            return self.script.pop(0)
-
-    monkeypatch.setattr(ac.time, "sleep", lambda s: None)
-    page1 = {"_embedded": {"leads": [{"id": i} for i in range(250)]}, "_links": {"next": {"href": "x"}}}
-    sess = Sess([Resp(429, {}), Resp(200, page1), Resp(200, {"_embedded": {"leads": [{"id": 999}]}, "_links": {}})])
-    client = ac.AmoClient("lisandemo", "TOKEN", session=sess, min_interval=0)
-    assert sess.headers["Authorization"] == "Bearer TOKEN"
-    assert len(list(client.iter_leads(updated_from=1700000000))) == 251
-    assert sess.calls[1][1] == "https://lisandemo.amocrm.ru/api/v4/leads"
-    with pytest.raises(ac.AmoAuthError):
-        ac.AmoClient("x", "T", session=Sess([Resp(401, {"title": "Unauthorized"})]), min_interval=0).get_account()
-
-
-# ================================================================ platforma bilan bog'lanish
-@pytest.fixture()
-def amo(ctx, tmp_path):
-    return crm.setup(ctx, FakeAmoClient(seed=3, n_leads=60), demo=True, db_path=str(tmp_path / "crm.sqlite3"))
-
-
-async def _cycle(ctx, c, now=None):
+# ================================================================ tuzilma va lid amallari
+async def test_default_layout_seeded(ctx):
     async with ctx.sessionmaker() as s:
-        res = await crm.cycle(s, ctx, c, now or utcnow())
+        sc = await _sc(s, ctx)
+        assert [p.name for p in sc.pipelines] == ["Call-Center (UZB)", "Call-Center (RUSS)"]
+        main = sc.main()
+        kinds = [x.kind for x in sc.stages_of(main.id)]
+        assert kinds[0] == C.UNSORTED and kinds[-2:] == [C.WON, C.LOST]
+        assert sc.f("course") and sc.f("loss_reason") and sc.f("teacher").type == "staff"
+        lost = sc.kind_stage(main.id, C.LOST)
+        assert [f.code for f in sc.required_for(lost.id)] == ["loss_reason"]
+        assert not await C.ensure_layout(s)  # ikkinchi marta qayta yaratilmaydi
+
+
+async def test_lead_create_move_required_and_history(ctx, team):
+    async with ctx.sessionmaker() as s:
+        sc = await _sc(s, ctx)
+        sales = await s.get(User, team["sales"])
+        c = await C.upsert_contact(s, name="Ali Valiyev", phone="+1 (917) 555-0101", telegram="ali_v")
+        course = sc.f("course")
+        lead = await C.create_lead(s, sc, sales, name="Ali", contact=c, responsible_id=sales.id,
+                                   raw={str(course.id): str(course.options[0]["id"])})
+        assert lead.stage_id == sc.first_open(sc.main().id).id
+        assert C.text_of(sc, lead, "course") == "General English"
+        # oddiy bosqich
+        assert await C.move(s, sc, sales, lead, lead.pipeline_id, _st(sc, "trial_set").id)
+        # Rad etildi — sababsiz o'tmaydi, maydon so'raladi
+        lost = sc.kind_stage(lead.pipeline_id, C.LOST)
+        with pytest.raises(C.CrmError) as e:
+            await C.move(s, sc, sales, lead, lead.pipeline_id, lost.id)
+        assert [m["code"] for m in e.value.missing] == ["loss_reason"]
+        task = await C.add_task(s, sc, sales, lead, text="Qayta qo'ng'iroq", due="2030-01-05T10:00")
+        assert task.due_at.hour == 5  # Toshkent 10:00 → UTC 05:00
+        reason = sc.f("loss_reason")
+        assert await C.move(s, sc, sales, lead, lead.pipeline_id, lost.id, {str(reason.id): "Ko'tarmadi"})
+        assert lead.closed_at is not None
+        assert C.text_of(sc, lead, "loss_reason") == "Ko'tarmadi"
+        await s.flush()
+        assert task.done and task.result == "Lid yopildi"  # yopilgan lidning vazifasi ham yopiladi
+        # saralanmaganga qo'lda qaytarib bo'lmaydi
+        with pytest.raises(C.CrmError):
+            await C.move(s, sc, sales, lead, lead.pipeline_id, sc.kind_stage(lead.pipeline_id, C.UNSORTED).id)
+        # maydon o'zgarishi tarixga yoziladi
+        assert await C.update(s, sc, sales, lead, price="250", raw={str(sc.f("age").id): "31"})
+        notes = "\n".join(await _notes(s, lead.id))
+        assert "Bosqich:" in notes and "Rad etish sababi" in notes and "Byudjet: $0 → $250" in notes and "Yoshi" in notes
         await s.commit()
-        return res
 
 
-async def test_single_funnel_pushes_new_platform_leads(ctx, team, amo):
-    t0 = utcnow()
-    await _cycle(ctx, amo, t0)  # birinchi sinxron: shu paytdan keyingi lidlar amoCRM'ga yoziladi
-    existing_phone = next(p for c in amo.client.contacts.values() for f in c["custom_fields_values"]
-                          if f.get("field_code") == "PHONE" or f.get("field_id") == 1423267 for p in [f["values"][0]["value"]])
+async def test_intake_duplicate_and_unsorted_accept_decline(ctx, team):
+    async with ctx.sessionmaker() as s:
+        sc = await _sc(s, ctx)
+        sales = await s.get(User, team["sales"])
+        a, made = await I.intake(s, ctx, name="Bekzod", phone="+19175550102", source="Instagram", channel="form", sc=sc)
+        assert made and sc.stages[a.stage_id].code == "instagram"
+        b, made2 = await I.intake(s, ctx, name="Bekzod T.", phone="917-555-0102", course="Sprint Speaking",
+                                  channel="form", answers={"Savol": "narxi?"}, sc=sc)
+        assert not made2 and b.id == a.id  # o'sha raqam — yangi lid ochilmaydi
+        assert C.text_of(sc, a, "course") == "Sprint Speaking"
+        assert any("Takroriy murojaat" in n and "narxi?" in n for n in await _notes(s, a.id))
+        # saralanmagan → qabul qilish / rad etish
+        u, _ = await I.intake(s, ctx, name="Yangi", telegram="@new_one", source="Telegram", channel="tg",
+                              unsorted=True, sc=sc)
+        assert sc.stages[u.stage_id].kind == C.UNSORTED and u.responsible_id is None
+        await C.accept(s, sc, sales, u)
+        assert sc.stages[u.stage_id].code == "telegram" and u.responsible_id == sales.id
+        with pytest.raises(C.CrmError):
+            await C.accept(s, sc, sales, u)
+        v, _ = await I.intake(s, ctx, name="Spam", phone="+15550000000", channel="call", unsorted=True, sc=sc)
+        await C.decline(s, sc, sales, v)  # rad etishda sabab so'ralmaydi
+        assert sc.stages[v.stage_id].kind == C.LOST
+        # rus tilidagi murojaat — RUSS voronkasiga
+        r, _ = await I.intake(s, ctx, name="Иван", phone="+13475550000", lang="ru", channel="form", sc=sc)
+        assert sc.pipeline(r.pipeline_id).lang == "ru"
+        await s.commit()
+
+
+# ================================================================ manbalar: platforma, qo'ng'iroqlar
+async def test_platform_leads_and_status_mirror(ctx, team):
     async with ctx.sessionmaker() as s:
         sales = await s.get(User, team["sales"])
-        old, _ = await people.create_person(s, Role.STUDENT, "Eski Lid", sales, phone="+19175550111", sales_id=sales.id)
-        old.created_at = t0 - timedelta(days=3)  # CRM ulanishidan oldingi lid — amoCRM'ga yozilmaydi
-        new, _ = await people.create_person(s, Role.STUDENT, "Botdan Keldi", sales, phone="+19175550222",
-                                            sales_id=sales.id, source="Instagram")
-        new.tg_username, new.created_at = "botdan_keldi", t0 + timedelta(seconds=5)
-        dup, _ = await people.create_person(s, Role.STUDENT, "Chatdan", sales, phone=existing_phone, source="Telegram")
-        dup.created_at = t0 + timedelta(seconds=6)
+        st, _ = await people.create_person(s, Role.STUDENT, "Malika Karimova", sales, invite=False,
+                                           phone="+19175550111", source="Instagram", sales_id=sales.id)
+        ru, _ = await people.create_person(s, Role.STUDENT, "Ольга", sales, invite=False, phone="+19175550112",
+                                           source="Telegram", lang="ru")
         await s.commit()
-        ids = (old.id, new.id, dup.id)
-    n_before = len(amo.client.leads)
-    res = await _cycle(ctx, amo, t0 + timedelta(minutes=1))
-    assert res["created"] == 1 and len(amo.client.leads) == n_before + 1
     async with ctx.sessionmaker() as s:
-        old, new, dup = [await s.get(User, i) for i in ids]
-        assert old.amo_lead_id is None
-        assert dup.amo_lead_id in amo.client.leads  # raqam amoCRM'da bor edi — yangisi yaratilmadi, bog'landi
-        remote = amo.client.leads[new.amo_lead_id]
-    assert remote["status_id"] == 89285310 and remote["pipeline_id"] == L.PIPELINE_UZB  # «Instagram» bosqichi
-    assert remote["responsible_user_id"] == 14314894  # Durdona ↔ Durdona
-    vals = _cf(remote)
-    assert vals[L.F.SOURCE][0]["value"] == "Instagram"
-    assert vals[L.F.SALES_MANAGER][0]["value"] == "Durdona"
-    assert vals[L.F.TELEGRAM][0]["value"] == "@botdan_keldi"
-    notes = [n["params"].get("text", "") for n in amo.client.notes.get(new.amo_lead_id, [])]
-    assert any("Platformadan keldi" in t for t in notes)
-    assert (await _cycle(ctx, amo, t0 + timedelta(minutes=2)))["created"] == 0  # ikkinchi marta yaratilmaydi
-
-
-async def test_russian_lead_goes_to_russ_pipeline(ctx, team, amo):
-    t0 = utcnow()
-    await _cycle(ctx, amo, t0)
-    async with ctx.sessionmaker() as s:
-        u, _ = await people.create_person(s, Role.STUDENT, "Ivan", None, phone="+79161234567", source="Telegram")
-        u.lang, u.created_at = "ru", t0 + timedelta(seconds=5)
+        res = await I.job(s, ctx)
         await s.commit()
-        uid = u.id
-    await _cycle(ctx, amo, t0 + timedelta(minutes=1))
+    assert res["created"] == 2
     async with ctx.sessionmaker() as s:
-        remote = amo.client.leads[(await s.get(User, uid)).amo_lead_id]
-    assert remote["pipeline_id"] == L.PIPELINE_RUS and remote["status_id"] == 89249130  # «Телеграм»
-
-
-# ================================================================ panel API va webhook
-async def test_crm_api_flow(ctx, team, amo):
-    await _cycle(ctx, amo)
-    client = TestClient(TestServer(build_app(ctx)))
-    await client.start_server()
-    try:
-        st, me = await call(client, SALES_TG, "me")
-        assert me["crm"]["connected"] is True and me["crm"]["demo"] is True
-        st, b = await call(client, SALES_TG, "crm/board")
-        assert st == 200 and b["pipeline_id"] == L.PIPELINE_UZB and b["columns"]
-        assert b["me_amo"] == "14314894" and b["fids"]["course"] == L.F.COURSE
-        st, mine = await call(client, SALES_TG, "crm/board?mine=1")
-        assert all(x["responsible"] == "Durdona" for c in mine["columns"] for x in c["leads"])
-        lid = next(x["id"] for c in b["columns"] if not c["closed"] and c["type"] != 1 for x in c["leads"])
-        st, card = await call(client, SALES_TG, f"crm/leads/{lid}")
-        assert st == 200 and card["sections"] and card["amo_url"].endswith(f"/leads/detail/{lid}")
-        # majburiy maydon: «Rad etildi» → sabab so'raladi
-        st, r = await call(client, SALES_TG, f"crm/leads/{lid}/move", {"pipeline_id": L.PIPELINE_UZB, "status_id": 143})
-        assert st == 200 and r["ok"] is False and [f["id"] for f in r["missing"]] == [L.F.LOSS_REASON]
-        reason = r["missing"][0]["enums"][0]["id"]
-        st, r = await call(client, SALES_TG, f"crm/leads/{lid}/move",
-                           {"pipeline_id": L.PIPELINE_UZB, "status_id": 143, "cf": {str(L.F.LOSS_REASON): str(reason)}})
-        assert r["ok"] is True and amo.client.leads[lid]["status_id"] == 143
-        st, r = await call(client, SALES_TG, f"crm/leads/{lid}", {"price": "250", "cf": {str(L.F.AGE): "31"}})
-        assert r["ok"] and amo.client.leads[lid]["price"] == 250
-        st, r = await call(client, SALES_TG, f"crm/leads/{lid}/note", {"text": "Narxni so'radi"})
-        assert st == 200 and r["push"] == "done"
-        st, r = await call(client, SALES_TG, f"crm/leads/{lid}/task", {"text": "Qayta qo'ng'iroq", "due": "2030-01-05T10:00", "type": 1})
-        assert st == 200 and r["push"] == "done"
-        st, tasks = await call(client, SALES_TG, "crm/tasks?mine=1")
-        t = next(x for x in tasks["items"] if x["text"] == "Qayta qo'ng'iroq")
-        assert t["lead_id"] == lid and t["responsible"] == "Durdona"
-        st, r = await call(client, SALES_TG, f"crm/tasks/{t['id']}/done", {"result": "Gaplashildi"})
-        assert st == 200 and amo.client.tasks[t["id"]]["is_completed"] is True
-        st, cs = await call(client, SALES_TG, "crm/contacts?q=" + card["contacts"][0]["name"].split()[0])
-        assert st == 200 and cs["items"]
-        st, rep = await call(client, SALES_TG, "crm/report")
-        assert st == 200 and rep["kpi"]["leads"] > 0 and rep["managers"]
-        st, r = await call(client, SALES_TG, "crm/leads", {"name": "Yangi Mijoz", "phone": "+13125550199",
-                                                           "status_id": 89285314, "cf": {str(L.F.SOURCE): ""}})
-        assert st == 200 and amo.client.leads[r["id"]]["responsible_user_id"] == 14314894
-        # huquqlar: o'qituvchi CRM'ni ko'rmaydi, sotuv — sinxron sozlamasini
-        assert (await call(client, TEACHER_TG, "crm/board"))[0] == 403
-        assert (await call(client, SALES_TG, "crm/sync"))[0] == 403
-        st, sy = await call(client, OWNER_TG, "crm/sync")
-        assert st == 200 and sy["connected"] and sy["leads"] > 0 and sy["demo"]
-        st, r = await call(client, OWNER_TG, "crm/sync/run", {"full": True})
-        assert st == 200 and r["ok"]
-    finally:
-        await client.close()
-
-
-async def test_crm_not_connected(ctx, team):
-    client = TestClient(TestServer(build_app(ctx)))
-    await client.start_server()
-    try:
-        st, me = await call(client, OWNER_TG, "me")
-        assert me["crm"]["connected"] is False
-        st, r = await call(client, OWNER_TG, "crm/board")
-        assert st == 409 and r["code"] == "crm_off"
-        st, r = await call(client, OWNER_TG, "crm/sync")
-        assert st == 200 and r["connected"] is False
-    finally:
-        await client.close()
-
-
-async def test_amocrm_webhook_route_and_student_link(ctx, team, amo):
-    ctx.config = ctx.config.__class__(**{**ctx.config.__dict__, "crm_webhook_secret": "wh-secret-123"})
-    await _cycle(ctx, amo)
-    lid = next(iter(amo.client.leads))
-    phone = amo.db.lead_contacts(lid)[0]["phones"][0]
-    async with ctx.sessionmaker() as s:  # amoCRM'dagi lid platformada ham bor (eski o'quvchi) — raqam bo'yicha bog'lanadi
-        u, _ = await people.create_person(s, Role.STUDENT, "Eski O'quvchi", None, phone=phone)
+        sc = await _sc(s, ctx)
+        lead = await s.scalar(select(CrmLead).where(CrmLead.user_id == st.id))
+        assert lead.responsible_id == team["sales"] and sc.stages[lead.stage_id].code == "instagram"
+        ru_lead = await s.scalar(select(CrmLead).where(CrmLead.user_id == ru.id))
+        assert sc.pipeline(ru_lead.pipeline_id).lang == "ru"
+        u = await s.get(User, st.id)
+        u.status = StudentStatus.TRIAL
+        await s.commit()
+    async with ctx.sessionmaker() as s:
+        res = await I.job(s, ctx)
+        await s.commit()
+    assert res["created"] == 0 and res["moved"] == 1
+    async with ctx.sessionmaker() as s:
+        sc = await _sc(s, ctx)
+        lead = await s.scalar(select(CrmLead).where(CrmLead.user_id == st.id))
+        assert sc.stages[lead.stage_id].code == "trial_set"
+        assert any("Platformada: sinov darsi belgilandi" in n for n in await _notes(s, lead.id))
+        u = await s.get(User, st.id)
         u.status = StudentStatus.ACTIVE
         await s.commit()
-    await _cycle(ctx, amo)
     async with ctx.sessionmaker() as s:
-        u = await s.scalar(select(User).where(User.full_name == "Eski O'quvchi"))
-        assert u.amo_lead_id is not None
-    client = TestClient(TestServer(build_app(ctx)))
-    await client.start_server()
-    try:
-        r = await client.post("/webhooks/amocrm/wrong", data={"leads[update][0][id]": str(lid)})
-        assert r.status == 404
-        amo.client.remote_edit(lid, name="amoCRM'da o'zgardi")
-        r = await client.post("/webhooks/amocrm/wh-secret-123", data={"leads[update][0][id]": str(lid)})
-        assert r.status == 200
-        for _ in range(50):
-            if amo.db.lead(lid)["name"] == "amoCRM'da o'zgardi":
-                break
-            await asyncio.sleep(0.05)
-        assert amo.db.lead(lid)["name"] == "amoCRM'da o'zgardi"
-        st, card = await call(client, OWNER_TG, f"crm/leads/{u.amo_lead_id}")
-        assert st == 200 and card["platform"]["name"] == "Eski O'quvchi"
-        st, sd = await call(client, OWNER_TG, f"students/{u.id}")
-        assert st == 200 and sd["amo_lead_id"] == u.amo_lead_id
-    finally:
-        await client.close()
+        await I.job(s, ctx)
+        await s.commit()
+        sc = await _sc(s, ctx)
+        lead = await s.scalar(select(CrmLead).where(CrmLead.user_id == st.id))
+        assert sc.stages[lead.stage_id].kind == C.WON and lead.closed_at is not None
+
+
+async def test_quo_calls_become_notes(ctx, team):
+    async with ctx.sessionmaker() as s:
+        s.add(PhoneCall(quo_id="AC0", direction="incoming", client_number="+19175550000"))  # eski — yozilmaydi
+        await s.commit()
+    async with ctx.sessionmaker() as s:
+        await I.job(s, ctx)  # birinchi marta faqat oxirgi id eslab qolinadi
+        sc = await _sc(s, ctx)
+        known, _ = await I.intake(s, ctx, name="Ali", phone="+19175550121", channel="form", sc=sc)
+        s.add_all([PhoneCall(quo_id="AC1", direction="outgoing", client_number="+1 917 555 0121", duration_s=95,
+                             staff_id=team["sales"], summary="Sinovga rozi"),
+                   PhoneCall(quo_id="AC2", direction="incoming", client_number="+19175550999", status="missed")])
+        await s.commit()
+    async with ctx.sessionmaker() as s:
+        res = await I.job(s, ctx)
+        await s.commit()
+        assert res["calls"] == 2
+        txt = await s.scalar(select(CrmNote.text).where(CrmNote.lead_id == known.id, CrmNote.kind == "call_out"))
+        assert "1:35" in txt and "Durdona" in txt and "Sinovga rozi" in txt
+        new = await s.scalar(select(CrmLead).where(CrmLead.channel == "call"))
+        sc = await _sc(s, ctx)
+        assert sc.stages[new.stage_id].kind == C.UNSORTED  # notanish raqam — yangi murojaat
+        assert await s.scalar(select(func.count()).select_from(CrmLead).where(CrmLead.name == "+19175550000")) == 0
+
+
+# ================================================================ sayt formasi (webhook)
+async def test_form_webhook(ctx, team, client):
+    async with ctx.sessionmaker() as s:
+        key = await I.secret(s, I.FORM_KEY)
+        await s.commit()
+    r = await client.post("/webhooks/crm/form/wrong", json={"phone": "+1"})
+    assert r.status == 404
+    r = await client.post(f"/webhooks/crm/form/{key}", data={"test": "test"})  # Tilda tekshiruvi
+    assert r.status == 200
+    r = await client.post(f"/webhooks/crm/form/{key}", json={"Name": "Dilnoza", "Phone": "+1 646 555 0101",
+                                                             "kurs": "English for Nursing", "utm_source": "instagram",
+                                                             "utm_campaign": "dekabr", "Shtat": "NJ"})
+    body = await r.json()
+    assert r.status == 200 and body["new"]
+    r = await client.post(f"/webhooks/crm/form/{key}", json={"name": "Hech kim"})
+    assert r.status == 422  # aloqa ma'lumotisiz qabul qilinmaydi
+    async with ctx.sessionmaker() as s:
+        sc = await _sc(s, ctx)
+        lead = await s.get(CrmLead, body["lead_id"])
+        assert lead.channel == "form" and lead.utm["utm_campaign"] == "dekabr"
+        assert C.text_of(sc, lead, "course") == "English for Nursing" and C.text_of(sc, lead, "source") == "Instagram"
+        assert any("shtat: NJ" in n for n in await _notes(s, lead.id))
+        new = await I.secret(s, I.FORM_KEY, rotate=True)  # kalitni yangilash — eski manzil ishlamay qoladi
+        await s.commit()
+    assert new != key
+    assert (await client.post(f"/webhooks/crm/form/{key}", json={"phone": "+16465550101"})).status == 404
+
+
+# ================================================================ Telegram biznes akkaunt
+class FakeBot:
+    def __init__(self):
+        self.sent = []
+
+    async def send_message(self, chat_id, text, **kw):
+        self.sent.append((chat_id, text, kw))
+        return SimpleNamespace(message_id=900 + len(self.sent))
+
+
+def _tg_msg(mid, text, *, chat_id=55501, from_id=None, contact=None):
+    chat = SimpleNamespace(id=chat_id, type="private", full_name="Sardor Aliyev", username="sardor_a")
+    frm = SimpleNamespace(id=from_id or chat_id, full_name="Sardor Aliyev", language_code="uz")
+    return SimpleNamespace(chat=chat, from_user=frm, text=text, caption=None, message_id=mid,
+                           business_connection_id="BC1", contact=contact)
+
+
+async def test_telegram_business_chat_and_reply(ctx, team, client):
+    ctx.bot = FakeBot()
+    async with ctx.sessionmaker() as s:
+        conn = SimpleNamespace(id="BC1", is_enabled=True, rights=SimpleNamespace(can_reply=True),
+                               user=SimpleNamespace(id=777, full_name="Lisan Academy", username="lisan_academy"))
+        await I.tg_connection(s, conn)
+        m1 = await I.tg_business_message(s, ctx, _tg_msg(1, "Assalomu alaykum, kurs narxi qancha?"))
+        again = await I.tg_business_message(s, ctx, _tg_msg(1, "Assalomu alaykum, kurs narxi qancha?"))
+        assert again is None  # Telegram qayta yuborsa — ikki marta yozilmaydi
+        await I.tg_business_message(s, ctx, _tg_msg(2, "", contact=SimpleNamespace(phone_number="+19175550133")))
+        await I.tg_business_message(s, ctx, _tg_msg(3, "Telefondan javob", from_id=777))  # akkaunt egasi yozdi
+        await s.commit()
+        lead = await s.get(CrmLead, m1.lead_id)
+        sc = await _sc(s, ctx)
+        assert sc.stages[lead.stage_id].kind == C.UNSORTED and lead.channel == "tg"
+        assert lead.unread == 0  # telefondan javob berilgach — o'qilgan
+        dirs = list(await s.scalars(select(CrmMessage.direction).where(CrmMessage.lead_id == lead.id)
+                                    .order_by(CrmMessage.id)))
+        assert dirs == ["in", "in", "out"]
+        c = await s.get(CrmContact, lead.contact_id)
+        assert c.phones == ["+19175550133"] and c.telegram == "@sardor_a"
+        lead_id = lead.id
+        await I.tg_business_message(s, ctx, _tg_msg(4, "Javob kutyapman"))  # mijoz yana yozdi
+        await s.commit()
+    # chatlar ro'yxati va javob paneldan
+    status, d = await call(client, SALES_TG, "crm/chats?unread=1")
+    assert status == 200 and [x["lead_id"] for x in d["items"]] == [lead_id]
+    status, card = await call(client, SALES_TG, f"crm/leads/{lead_id}")
+    assert card["reply"]["can"] and card["status"]["kind"] == C.UNSORTED
+    assert [m["dir"] for m in card["messages"]] == ["in", "in", "out", "in"]
+    status, r = await call(client, SALES_TG, f"crm/leads/{lead_id}/send", {"text": "Narxi $120, sinov darsi bepul"})
+    assert status == 200 and r["ok"]
+    chat_id, text, kw = ctx.bot.sent[-1]
+    assert chat_id == 55501 and kw["business_connection_id"] == "BC1" and "sinov" in text
+    status, d = await call(client, SALES_TG, "crm/chats?unread=1")
+    assert d["items"] == []
+    # qabul qilish — javob bergan menejerga biriktiriladi
+    status, r = await call(client, SALES_TG, f"crm/leads/{lead_id}/accept", {})
+    assert r["ok"]
+    async with ctx.sessionmaker() as s:
+        lead = await s.get(CrmLead, lead_id)
+        sc = await _sc(s, ctx)
+        assert lead.responsible_id == team["sales"] and sc.stages[lead.stage_id].code == "telegram"
+        await put_setting(s, I.TG_BIZ_KEY, {})  # akkaunt uzildi
+        await s.commit()
+    ctx.bot = None
+    status, card = await call(client, SALES_TG, f"crm/leads/{lead_id}")
+    assert not card["reply"]["can"] and card["reply"]["why"]
+
+
+# ================================================================ Instagram / Messenger / Meta lid formalari
+def _sign(secret: str, body: bytes) -> str:
+    return "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+
+
+async def test_meta_webhook_messages_and_leadgen(ctx, team, client, monkeypatch):
+    ctx.config = dataclasses.replace(ctx.config, meta_app_secret="appsecret", meta_page_token="PAGETOKEN")
+    calls = []
+
+    async def fake_graph(_ctx, method, path, *, params=None, json=None):
+        calls.append((method, path, json))
+        if path == "me/messages":
+            return {"message_id": "m_out_1"}
+        if path == "LG1":
+            return {"field_data": [{"name": "full_name", "values": ["Shahnoza R."]},
+                                   {"name": "phone_number", "values": ["+17185550101"]},
+                                   {"name": "qaysi_kurs?", "values": ["Truck"]}],
+                    "campaign_name": "Dekabr", "ad_name": "Video 1", "platform": "ig", "form_id": "F1"}
+        return {"name": "Kamola Insta"}
+
+    monkeypatch.setattr(I, "_graph", fake_graph)
+    async with ctx.sessionmaker() as s:
+        verify = await I.secret(s, I.META_VERIFY_KEY)
+        await s.commit()
+    r = await client.get("/webhooks/meta", params={"hub.mode": "subscribe", "hub.verify_token": verify,
+                                                   "hub.challenge": "42"})
+    assert r.status == 200 and await r.text() == "42"
+    r = await client.get("/webhooks/meta", params={"hub.mode": "subscribe", "hub.verify_token": "x", "hub.challenge": "42"})
+    assert r.status == 403
+    payload = {"object": "instagram", "entry": [{"id": "PAGE1", "messaging": [
+        {"sender": {"id": "IGU1"}, "recipient": {"id": "PAGE1"}, "timestamp": 1765000000000,
+         "message": {"mid": "mid1", "text": "Salom, kurslar haqida"}}]}]}
+    raw = json.dumps(payload).encode()
+    r = await client.post("/webhooks/meta", data=raw, headers={"Content-Type": "application/json"})
+    assert r.status == 403  # imzosiz — rad etiladi
+    r = await client.post("/webhooks/meta", data=raw, headers={"Content-Type": "application/json",
+                                                              "X-Hub-Signature-256": _sign("appsecret", raw)})
+    assert r.status == 200
+    lg = {"object": "page", "entry": [{"id": "PAGE1", "changes": [{"field": "leadgen", "value": {"leadgen_id": "LG1"}}]}]}
+    raw2 = json.dumps(lg).encode()
+    r = await client.post("/webhooks/meta", data=raw2, headers={"X-Hub-Signature-256": _sign("appsecret", raw2)})
+    assert r.status == 200
+    async with ctx.sessionmaker() as s:
+        sc = await _sc(s, ctx)
+        ig = await s.scalar(select(CrmLead).where(CrmLead.channel == "ig", CrmLead.name == "Kamola Insta"))
+        assert ig is not None and sc.stages[ig.stage_id].kind == C.UNSORTED and ig.unread == 1
+        form = await s.scalar(select(CrmLead).where(CrmLead.name == "Shahnoza R."))
+        assert sc.stages[form.stage_id].code == "instagram" and form.utm["campaign"] == "Dekabr"
+        assert any("qaysi_kurs?: Truck" in n for n in await _notes(s, form.id))
+        ig_id = ig.id
+    # paneldan Instagram'ga javob
+    status, r = await call(client, OWNER_TG, f"crm/leads/{ig_id}/send", {"text": "Salom! Qaysi kurs qiziq?"})
+    assert status == 200 and r["ok"]
+    assert calls[-1][1] == "me/messages" and calls[-1][2]["recipient"] == {"id": "IGU1"}
+    # egasi Instagram ilovasidan yozgan javob (echo) ham yozishmaga qo'shiladi
+    echo = {"object": "instagram", "entry": [{"id": "PAGE1", "messaging": [
+        {"sender": {"id": "PAGE1"}, "recipient": {"id": "IGU1"},
+         "message": {"mid": "mid2", "text": "Ilovadan", "is_echo": True}}]}]}
+    raw3 = json.dumps(echo).encode()
+    r = await client.post("/webhooks/meta", data=raw3, headers={"X-Hub-Signature-256": _sign("appsecret", raw3)})
+    assert r.status == 200
+    async with ctx.sessionmaker() as s:
+        texts = list(await s.scalars(select(CrmMessage.text).where(CrmMessage.lead_id == ig_id).order_by(CrmMessage.id)))
+        assert texts == ["Salom, kurslar haqida", "Salom! Qaysi kurs qiziq?", "Ilovadan"]
+
+
+# ================================================================ panel API
+async def test_crm_api_flow_and_permissions(ctx, team, client):
+    status, b = await call(client, OWNER_TG, "crm/board")
+    assert status == 200 and len(b["pipelines"]) == 2
+    pid = b["pipeline_id"]
+    new_st = next(c["id"] for c in b["columns"] if c["code"] == "new")
+    status, r = await call(client, SALES_TG, "crm/leads", {"name": "Jasur", "phone": "+19175550144", "pipeline_id": pid,
+                                                          "status_id": new_st,
+                                                          "cf": {str(b["fids"]["course"]): b["courses"][1]["id"]}})
+    assert status == 200 and r["ok"]
+    lid = r["id"]
+    # takroriy raqam — ogohlantirish, force bilan baribir yaratiladi
+    status, dup = await call(client, SALES_TG, "crm/leads", {"name": "Jasur 2", "phone": "9175550144", "pipeline_id": pid})
+    assert dup["ok"] is False and dup["duplicate"]["id"] == lid
+    status, r2 = await call(client, SALES_TG, "crm/leads", {"name": "Jasur 2", "phone": "9175550144", "force": True})
+    assert r2["ok"]
+    status, card = await call(client, SALES_TG, f"crm/leads/{lid}")
+    assert card["responsible_user_id"] == team["sales"] and card["can_delete"] is False
+    assert [s["title"] for s in card["sections"]] == ["Call-Center", "Sotuv bo'limi", "To'lov"]
+    lost = next(s for s in card["pipelines"][0]["statuses"] if s["kind"] == C.LOST)
+    status, mv = await call(client, SALES_TG, f"crm/leads/{lid}/move", {"pipeline_id": pid, "status_id": lost["id"]})
+    assert status == 200 and mv["ok"] is False and mv["missing"][0]["code"] == "loss_reason"
+    miss = mv["missing"][0]
+    status, mv = await call(client, SALES_TG, f"crm/leads/{lid}/move",
+                            {"pipeline_id": pid, "status_id": lost["id"], "cf": {str(miss["id"]): miss["enums"][0]["id"]}})
+    assert mv["ok"]
+    status, r = await call(client, SALES_TG, f"crm/leads/{r2['id']}/task",
+                           {"text": "Qo'ng'iroq", "due": "2030-02-01T15:00", "type": "call"})
+    assert r["ok"]
+    status, t = await call(client, SALES_TG, "crm/tasks?mine=1")
+    assert [x["type_code"] for x in t["items"]] == ["call"]
+    status, r = await call(client, SALES_TG, f"crm/tasks/{t['items'][0]['id']}/done", {"result": "Gaplashdik"})
+    assert r["ok"]
+    status, r = await call(client, SALES_TG, f"crm/leads/{r2['id']}/note", {"text": "Ertaga sinov"})
+    assert r["ok"]
+    status, cs = await call(client, SALES_TG, "crm/contacts?q=555014")
+    assert cs["items"][0]["leads"] == 2
+    status, rep = await call(client, OWNER_TG, "crm/report")
+    assert status == 200 and rep["kpi"]["leads"] >= 2 and rep["kpi"]["lost"] == 1
+    # platformaga o'quvchi qilib qo'shish va o'quvchi kartasidagi «CRM kartasi»
+    status, r = await call(client, SALES_TG, f"crm/leads/{r2['id']}/platform", {})
+    assert status == 200 and r["user_id"]
+    status, sd = await call(client, OWNER_TG, f"students/{r['user_id']}")
+    assert sd["crm_lead_id"] == r2["id"]
+    # ruxsatlar: o'qituvchi CRM'ga kirmaydi, sotuvchi o'chira olmaydi va sozlamani o'zgartira olmaydi
+    status, _ = await call(client, TEACHER_TG, "crm/board")
+    assert status == 403
+    status, _ = await call(client, SALES_TG, f"crm/leads/{lid}/delete", {})
+    assert status == 403
+    status, _ = await call(client, SALES_TG, "crm/settings/option", {"key": "own_only", "on": False})
+    assert status == 403
+    status, r = await call(client, OWNER_TG, f"crm/leads/{lid}/delete", {})
+    assert r["ok"]
+    status, _ = await call(client, OWNER_TG, f"crm/leads/{lid}")
+    assert status == 404
+
+
+async def test_sales_sees_own_and_unassigned_only(ctx, team, client):
+    async with ctx.sessionmaker() as s:
+        sc = await _sc(s, ctx)
+        owner = await s.get(User, team["owner"])
+        other = await C.create_lead(s, sc, owner, name="Rahbarniki", responsible_id=owner.id)
+        free = await C.create_lead(s, sc, owner, name="Egasiz")
+        await I.intake(s, ctx, name="Yangi murojaat", phone="+19175550155", channel="form", unsorted=True,
+                       responsible_id=owner.id, sc=sc)
+        await s.commit()
+    status, b = await call(client, SALES_TG, "crm/board")
+    names = {x["name"] for c in b["columns"] for x in c["leads"]}
+    assert "Rahbarniki" not in names and {"Egasiz", "Yangi murojaat"} <= names
+    status, _ = await call(client, SALES_TG, f"crm/leads/{other.id}")
+    assert status == 403
+    status, _ = await call(client, SALES_TG, f"crm/leads/{free.id}")
+    assert status == 200
+    # rahbar sozlamani o'chirsa — sotuvchi hammasini ko'radi
+    status, r = await call(client, OWNER_TG, "crm/settings/option", {"key": "own_only", "on": False})
+    assert r["ok"]
+    status, b = await call(client, SALES_TG, "crm/board")
+    assert "Rahbarniki" in {x["name"] for c in b["columns"] for x in c["leads"]}
+
+
+async def test_settings_pipelines_stages_fields(ctx, team, client):
+    status, d = await call(client, OWNER_TG, "crm/settings")
+    assert status == 200 and d["can_edit"] and d["integrations"]["form_key"] and d["own_only"] is True
+    main = d["pipelines"][0]
+    # bosqich qo'shish, nomi va rangi, tartibi
+    status, r = await call(client, OWNER_TG, "crm/settings/stage",
+                           {"pipeline_id": main["id"], "name": "Qayta aloqa", "color": "#87f2c0"})
+    sid = r["id"]
+    opens = [s["id"] for s in main["statuses"] if s["kind"] == C.OPEN]
+    status, r = await call(client, OWNER_TG, "crm/settings/stages/order", {"ids": [sid, *opens]})
+    assert r["ok"]
+    status, b = await call(client, OWNER_TG, f"crm/board?pipeline={main['id']}")
+    open_cols = [c for c in b["columns"] if c["kind"] == C.OPEN]
+    assert open_cols[0]["name"] == "Qayta aloqa" and open_cols[0]["color"] == "#87f2c0"
+    # lidi bor bosqich va yopiq bosqich o'chirilmaydi
+    status, r = await call(client, OWNER_TG, "crm/leads", {"name": "X", "phone": "+19175550166",
+                                                          "pipeline_id": main["id"], "status_id": sid})
+    assert r["ok"]
+    status, _ = await call(client, OWNER_TG, "crm/settings/stage", {"id": sid, "delete": True})
+    assert status == 400
+    won = next(s for s in main["statuses"] if s["kind"] == C.WON)
+    status, _ = await call(client, OWNER_TG, "crm/settings/stage", {"id": won["id"], "delete": True})
+    assert status == 400
+    # yangi maydon: variantlar va majburiylik
+    status, r = await call(client, OWNER_TG, "crm/settings/field",
+                           {"name": "Shtat", "type": "select", "section": "Call-Center",
+                            "options": [{"value": "NY"}, {"value": "NJ"}], "required": [won["id"]]})
+    fid = r["id"]
+    status, d = await call(client, OWNER_TG, "crm/settings")
+    f = next(x for x in d["fields"] if x["id"] == fid)
+    assert [o["value"] for o in f["options"]] == ["NY", "NJ"] and f["required"] == [won["id"]]
+    ny = f["options"][0]["id"]  # variant nomini o'zgartirish id ni saqlaydi
+    status, r = await call(client, OWNER_TG, "crm/settings/field",
+                           {"id": fid, "options": [{"id": ny, "value": "New York"}, {"value": "PA"}]})
+    status, d = await call(client, OWNER_TG, "crm/settings")
+    f = next(x for x in d["fields"] if x["id"] == fid)
+    assert f["options"][0] == {"id": ny, "value": "New York"} and len(f["options"]) == 2
+    # yangi voronka — standart bosqichlar bilan; asosiy voronka o'chirilmaydi
+    status, r = await call(client, OWNER_TG, "crm/settings/pipeline", {"name": "Korporativ"})
+    status, d = await call(client, OWNER_TG, "crm/settings")
+    corp = next(p for p in d["pipelines"] if p["id"] == r["id"])
+    assert [s["kind"] for s in corp["statuses"]] == [C.UNSORTED, C.OPEN, C.WON, C.LOST]
+    status, _ = await call(client, OWNER_TG, "crm/settings/pipeline", {"id": main["id"], "archive": True})
+    assert status == 400
+    # sotuvchi sozlamani ko'radi, lekin o'zgartira olmaydi
+    status, d = await call(client, SALES_TG, "crm/settings")
+    assert status == 200 and d["can_edit"] is False
+    assert d["integrations"]["form_key"] is None and d["integrations"]["meta_verify"] is None  # kalitlar yashirin
+    async with ctx.sessionmaker() as s:
+        assert await s.scalar(select(func.count()).select_from(CrmPipeline)) == 3
+        assert (await s.get(CrmStage, sid)).color == "#87f2c0"
+        assert await get_setting(s, C.OWN_ONLY_KEY, True) is True

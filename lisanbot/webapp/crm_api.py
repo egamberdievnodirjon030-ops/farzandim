@@ -1,21 +1,31 @@
-"""CRM bo'limi API: amoCRM voronkasi (kanban), lid kartasi, kontaktlar, vazifalar, hisobot va sinxron holati.
+"""CRM bo'limi API: voronka (kanban), lid kartasi va chat, kontaktlar, vazifalar, chatlar, hisobot, sozlamalar.
 
-Hammasi ``services/crm.py`` orqali: o'qish — mahalliy nusxadan (tez), yozish — darhol amoCRM'ga
-(internet bo'lmasa navbatda qoladi va keyingi sinxronda yuboriladi).
+Hammasi o'zimizning bazada (``services/crm.py``); lid manbalari — ``services/crm_inbox.py``.
 """
 from __future__ import annotations
 
-from typing import Any
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from ..crm import utils as U
-from ..models import Role, User
+from ..models import (
+    CrmContact,
+    CrmField,
+    CrmLead,
+    CrmPipeline,
+    CrmStage,
+    CrmTask,
+    Role,
+    User,
+)
 from ..services import crm as C
+from ..services import crm_inbox as I
+from ..services.core import audit, put_setting
 
 WORK = (Role.OWNER, Role.FINANCE, Role.SALES, Role.ADMIN, Role.DEVELOPER)  # voronkada ishlaydiganlar
 VIEW = WORK + (Role.MARKETING,)  # hisobotni targetolog ham ko'radi
-TECH = (Role.OWNER, Role.FINANCE, Role.DEVELOPER)  # sinxron sozlamalari va xatolar
+ADMIN = (Role.OWNER, Role.FINANCE, Role.DEVELOPER)  # voronka, maydon va ulanish sozlamalari
 
 
 def _err(status: int, msg: str, code: str = "error"):
@@ -24,274 +34,453 @@ def _err(status: int, msg: str, code: str = "error"):
     return ApiError(status, msg, code)
 
 
-def _crm(ctx) -> C.Crm:
-    c = C.get(ctx)
-    if c is None:
-        raise _err(409, "amoCRM hali ulanmagan: serverdagi .env faylga AMO_SUBDOMAIN va AMO_TOKEN yozing", "crm_off")
-    return c
-
-
 def _id(request, key: str = "id") -> int:
     from .api import _int
 
     return _int(request.match_info[key], key)
 
 
-def _actor(user) -> str:
-    return user.full_name or "Lisan"
+def _qint(v: str | None) -> int | None:
+    return int(v) if (v or "").isdigit() else None
 
 
-def _invalid(e: C.ValidationError) -> dict:
-    """Majburiy maydonlar yetishmasa — 200 bilan qaytadi: panel shu maydonlarni so'rab oladi."""
-    return {"ok": False, "error": str(e),
-            "missing": [C._field_json(f, None, False) for f in (getattr(e, "missing", None) or [])]}
-
-
-async def _run(fn, *a, **kw) -> Any:
-    try:
-        return await C.call(fn, *a, **kw)
-    except C.ValidationError:
-        raise
-    except C.AmoAuthError as e:
-        raise _err(502, f"amoCRM tokeni ishlamayapti: {e}", "crm_auth") from None
-    except C.AmoError as e:
-        raise _err(502, f"amoCRM javob bermadi: {e}") from None
-    except ValueError as e:
-        raise _err(400, str(e)) from None
-
-
-def _cf(body: dict) -> dict[str, Any]:
+def _cf(body: dict) -> dict:
     cf = body.get("cf") or {}
     if not isinstance(cf, dict):
         raise _err(400, "cf noto'g'ri")
     return {str(k): v for k, v in cf.items()}
 
 
-# ================================================================ holat
-def status_json(ctx) -> dict:
-    """«me» va bo'sh ekranlar uchun: ulanganmi, demo'mi, nima qilish kerak."""
-    c = C.get(ctx)
-    cfg = ctx.config
-    if c is None:
-        return {"connected": False, "subdomain": cfg.amo_subdomain, "has_token": bool(cfg.amo_token)}
-    return {"connected": True, "demo": c.demo, "account": c.db.get_meta("account_name", "") or "",
-            "synced": bool(c.db.get_meta("last_sync_at", "")), "amo_url": c.base_url}
+def _invalid(e: C.CrmError) -> dict:
+    """Majburiy maydonlar yetishmasa — 200 bilan qaytadi: panel shu maydonlarni so'rab oladi."""
+    return {"ok": False, "error": str(e), "missing": e.missing}
 
 
-async def crm_status(session, ctx, user, request, body):
-    return status_json(ctx)
+async def _sc(session, ctx) -> C.Schema:
+    return await C.load_schema(session, ctx.tz)
 
 
-def _mine(c: C.Crm, user) -> str:
-    """Sotuv menejeri — faqat o'zining lidlari (amoCRM'dagi mas'ul xodim ismi bo'yicha)."""
-    uid = C.amo_user_for(c, user.full_name)
-    return str(uid) if uid else ""
+async def _lead(session, sc: C.Schema, user, lead_id: int) -> CrmLead:
+    lead = await session.get(CrmLead, lead_id)
+    if lead is None or lead.deleted:
+        raise _err(404, "Lid topilmadi")
+    if not C._visible(lead, sc, user, await C.own_only(session)):
+        raise _err(403, "Bu lid boshqa menejerga biriktirilgan")
+    return lead
 
 
 # ================================================================ voronka
 async def board(session, ctx, user, request, body):
-    c = _crm(ctx)
+    sc = await _sc(session, ctx)
     q = request.query
-    pid = int(q["pipeline"]) if (q.get("pipeline") or "").isdigit() else None
-    responsible = q.get("responsible") or ""
-    if q.get("mine") == "1":
-        responsible = _mine(c, user) or "-1"
-    if responsible and not responsible.lstrip("-").isdigit():
-        responsible = ""
-    closed = int(q["closed"]) if (q.get("closed") or "").isdigit() else 30
-    d = await C.call(C.board, c, pid, q=(q.get("q") or "")[:80], manager=q.get("manager") or "",
-                     course=q.get("course") or "", responsible=responsible, closed_days=closed)
-    d["me_amo"] = _mine(c, user)
-    d["status"] = status_json(ctx)
-    d["tz"] = ctx.config.crm_timezone  # amoCRM sanalari shu zonada kiritiladi
+    resp = user.id if q.get("mine") == "1" else _qint(q.get("responsible") or q.get("manager"))
+    d = await C.board(session, sc, user, pipeline_id=_qint(q.get("pipeline")), q=(q.get("q") or "")[:80],
+                      responsible=resp, course=q.get("course") or "", source=q.get("source") or "")
+    d["me"] = user.id
+    d["tz"] = ctx.tz
     return d
 
 
-# ================================================================ lid
-async def _platform_user(session, lead_id: int) -> dict | None:
-    u = await session.scalar(select(User).where(User.amo_lead_id == lead_id).limit(1))
-    return C.platform_view(u)
+async def lead_create(session, ctx, user, request, body):
+    sc = await _sc(session, ctx)
+    name = (body.get("name") or "").strip()
+    phone = (body.get("phone") or "").strip()
+    tg = (body.get("telegram") or "").strip()
+    if not (name or phone or tg):
+        raise _err(400, "Ism yoki telefon kiriting")
+    contact = await C.upsert_contact(session, name=body.get("contact_name") or name, phone=phone, telegram=tg,
+                                     email=(body.get("email") or "").strip() or None)
+    old = await C.open_lead_of(session, contact.id)
+    if old is not None and not body.get("force"):
+        return {"ok": False, "duplicate": {"id": old.id, "name": old.name,
+                                           "status": sc.stages[old.stage_id].name if old.stage_id in sc.stages else ""},
+                "error": "Bu odamning ochiq lidi bor"}
+    resp = body.get("responsible_user_id") or (user.id if user.id in sc.people else None)
+    try:
+        lead = await C.create_lead(session, sc, user, name=name or phone or tg, contact=contact,
+                                   pipeline_id=body.get("pipeline_id") or None, stage_id=body.get("status_id") or None,
+                                   price=body.get("price"), responsible_id=resp, raw=_cf(body), channel="manual")
+    except C.CrmError as e:
+        raise _err(400, str(e)) from None
+    return {"ok": True, "id": lead.id}
 
 
 async def lead_get(session, ctx, user, request, body):
-    c = _crm(ctx)
-    lid = _id(request)
-    card = await _run(C.lead_card, c, lid)
-    if card is None:
-        raise _err(404, "Lid topilmadi yoki amoCRM'da o'chirilgan")
-    card["platform"] = await _platform_user(session, lid)
-    card["users"] = [{"id": i, "name": u["name"]} for i, u in c.schema.users().items() if u.get("is_active", 1)]
-    card["pipelines"] = C.pipelines_json(c)
-    card["tz"] = ctx.config.crm_timezone
-    card["me_amo"] = _mine(c, user)
+    sc = await _sc(session, ctx)
+    lead = await _lead(session, sc, user, _id(request))
+    if lead.unread and (lead.responsible_id in (None, user.id) or user.role != Role.SALES):
+        lead.unread = 0
+    card = await C.lead_card(session, sc, lead)
+    card["platform"] = C.platform_view(await session.get(User, lead.user_id) if lead.user_id else None)
+    card["reply"] = await I.reply_info(session, ctx, lead)
+    card["users"] = sc.staff_options()
+    card["pipelines"] = C.pipelines_json(sc)
+    card["tz"] = ctx.tz
+    card["me"] = user.id
+    card["can_delete"] = user.role in ADMIN
     return card
 
 
 async def lead_save(session, ctx, user, request, body):
-    c = _crm(ctx)
-    lid = _id(request)
-    status = None
-    if body.get("status_id"):
-        status = (int(body.get("pipeline_id") or 0), int(body["status_id"]))
+    sc = await _sc(session, ctx)
+    lead = await _lead(session, sc, user, _id(request))
     try:
-        res = await _run(c.service.update_lead, lid, name=body.get("name"), price=body.get("price"),
-                         responsible_user_id=body.get("responsible_user_id"), status=status, cf_raw=_cf(body),
-                         actor=_actor(user))
-    except C.ValidationError as e:
+        changed = await C.update(session, sc, user, lead, name=body.get("name"), price=body.get("price"),
+                                 responsible_id=body.get("responsible_user_id"), raw=_cf(body))
+    except C.CrmError as e:
         return _invalid(e)
-    return {"ok": True, **res}
+    return {"ok": True, "changed": changed}
 
 
 async def lead_move(session, ctx, user, request, body):
-    c = _crm(ctx)
-    lid = _id(request)
+    sc = await _sc(session, ctx)
+    lead = await _lead(session, sc, user, _id(request))
     try:
-        res = await _run(c.service.move_lead, lid, int(body.get("pipeline_id") or 0), int(body.get("status_id") or 0),
-                         cf_raw=_cf(body), actor=_actor(user))
-    except C.ValidationError as e:
+        changed = await C.move(session, sc, user, lead, int(body.get("pipeline_id") or 0), int(body.get("status_id") or 0),
+                               _cf(body))
+    except C.CrmError as e:
         return _invalid(e)
-    return {"ok": True, **res}
+    return {"ok": True, "changed": changed}
+
+
+async def lead_accept(session, ctx, user, request, body):
+    sc = await _sc(session, ctx)
+    lead = await _lead(session, sc, user, _id(request))
+    try:
+        await C.accept(session, sc, user, lead, body.get("status_id") or None)
+    except C.CrmError as e:
+        raise _err(400, str(e)) from None
+    return {"ok": True}
+
+
+async def lead_decline(session, ctx, user, request, body):
+    sc = await _sc(session, ctx)
+    lead = await _lead(session, sc, user, _id(request))
+    try:
+        await C.decline(session, sc, user, lead)
+    except C.CrmError as e:
+        raise _err(400, str(e)) from None
+    return {"ok": True}
+
+
+async def lead_delete(session, ctx, user, request, body):
+    sc = await _sc(session, ctx)
+    lead = await _lead(session, sc, user, _id(request))
+    lead.deleted = True
+    await audit(session, user, "crm.lead.delete", "crm_lead", lead.id, {"name": lead.name})
+    return {"ok": True}
 
 
 async def lead_note(session, ctx, user, request, body):
-    c = _crm(ctx)
+    sc = await _sc(session, ctx)
+    lead = await _lead(session, sc, user, _id(request))
     try:
-        res = await _run(c.service.add_note, _id(request), (body.get("text") or "")[:4000], actor=_actor(user))
-    except C.ValidationError as e:
+        await C.add_note(session, user, lead, (body.get("text") or "")[:4000])
+    except C.CrmError as e:
         raise _err(400, str(e)) from None
-    return {"ok": True, **res}
+    return {"ok": True}
 
 
 async def lead_task(session, ctx, user, request, body):
-    c = _crm(ctx)
-    due = U.parse_local_dt(str(body.get("due") or ""))
-    resp = body.get("responsible_user_id") or C.amo_user_for(c, user.full_name)
+    sc = await _sc(session, ctx)
+    lead = await _lead(session, sc, user, _id(request))
     try:
-        res = await _run(c.service.create_task, _id(request), (body.get("text") or "")[:1000], due or 0,
-                         int(body.get("type") or 1), int(resp) if resp else None, actor=_actor(user))
-    except C.ValidationError as e:
+        t = await C.add_task(session, sc, user, lead, text=(body.get("text") or "")[:1000], due=body.get("due"),
+                             type_=str(body.get("type") or "follow"), responsible_id=body.get("responsible_user_id"))
+    except C.CrmError as e:
         raise _err(400, str(e)) from None
-    return {"ok": True, **res}
+    return {"ok": True, "id": t.id}
+
+
+async def lead_send(session, ctx, user, request, body):
+    sc = await _sc(session, ctx)
+    lead = await _lead(session, sc, user, _id(request))
+    try:
+        m = await I.send_reply(session, ctx, user, lead, (body.get("text") or "")[:4000])
+    except C.CrmError as e:
+        raise _err(400, str(e)) from None
+    if m.status != "ok":
+        return {"ok": False, "error": f"Yuborilmadi: {m.error}"}
+    return {"ok": True, "id": m.id}
+
+
+async def lead_platform(session, ctx, user, request, body):
+    """Lidni platformaga o'quvchi (lid) qilib qo'shish — sinov darsi, o'qituvchi, to'lov shu yerda."""
+    from ..services import people, phones
+
+    sc = await _sc(session, ctx)
+    lead = await _lead(session, sc, user, _id(request))
+    if lead.user_id:
+        return {"ok": True, "user_id": lead.user_id}
+    c = await session.get(CrmContact, lead.contact_id) if lead.contact_id else None
+    phone = (c.phones or [None])[0] if c else None
+    st = await phones.find_student(session, phone) if phone else None
+    if st is None:
+        if not phone:
+            raise _err(400, "Avval kontaktga telefon raqamini yozing")
+        resp = sc.people.get(lead.responsible_id or 0)
+        p = sc.pipeline(lead.pipeline_id)
+        st, _ = await people.create_person(session, Role.STUDENT, (c.name if c else "") or lead.name, user, invite=False,
+                                           phone=phone, tg_username=(c.telegram or "").lstrip("@") or None if c else None,
+                                           source=C.text_of(sc, lead, "source") or C.CHANNELS.get(lead.channel or "", None),
+                                           lang="ru" if p and p.lang == "ru" else "uz",
+                                           sales_id=resp.id if resp and resp.role == Role.SALES else None)
+    lead.user_id, lead.platform_status = st.id, st.status
+    if c and not c.user_id:
+        c.user_id = st.id
+    await C.add_note(session, user, lead, f"Platformaga qo'shildi: {st.full_name} (#{st.id})")
+    return {"ok": True, "user_id": st.id}
 
 
 async def task_done(session, ctx, user, request, body):
-    c = _crm(ctx)
-    try:
-        res = await _run(c.service.complete_task, _id(request), (body.get("result") or "")[:1000], actor=_actor(user))
-    except C.ValidationError as e:
-        raise _err(400, str(e)) from None
-    return {"ok": True, **res}
-
-
-async def lead_create(session, ctx, user, request, body):
-    c = _crm(ctx)
-    resp = body.get("responsible_user_id") or C.amo_user_for(c, user.full_name)
-    try:
-        new_id = await _run(c.service.create_lead, name=(body.get("name") or "").strip(),
-                            contact_name=(body.get("contact_name") or body.get("name") or "").strip(),
-                            phone=(body.get("phone") or "").strip(), telegram=(body.get("telegram") or "").strip(),
-                            pipeline_id=body.get("pipeline_id") or None, status_id=body.get("status_id") or None,
-                            price=body.get("price"), responsible_user_id=resp, cf_raw=_cf(body), actor=_actor(user))
-    except C.ValidationError as e:
-        raise _err(400, str(e)) from None
-    return {"ok": True, "id": new_id}
-
-
-# ================================================================ kontaktlar, vazifalar
-async def contacts(session, ctx, user, request, body):
-    c = _crm(ctx)
-    return {"items": await C.call(C.contacts_list, c, (request.query.get("q") or "")[:80])}
-
-
-async def contact_get(session, ctx, user, request, body):
-    c = _crm(ctx)
-    card = await C.call(C.contact_card, c, _id(request))
-    if card is None:
-        raise _err(404, "Kontakt topilmadi")
-    return card
-
-
-async def contact_save(session, ctx, user, request, body):
-    c = _crm(ctx)
-    try:
-        res = await _run(c.service.update_contact, _id(request), name=body.get("name"), phones=body.get("phones"),
-                         telegram=body.get("telegram"), actor=_actor(user))
-    except C.ValidationError as e:
-        raise _err(400, str(e)) from None
-    return {"ok": True, **res}
+    t = await session.get(CrmTask, _id(request))
+    if t is None:
+        raise _err(404, "Vazifa topilmadi")
+    await C.complete_task(session, user, t, (body.get("result") or "")[:1000])
+    return {"ok": True}
 
 
 async def tasks(session, ctx, user, request, body):
-    c = _crm(ctx)
+    sc = await _sc(session, ctx)
     q = request.query
-    responsible = q.get("responsible") or ""
-    if q.get("mine") == "1":
-        responsible = _mine(c, user) or "-1"
-    if responsible and not responsible.lstrip("-").isdigit():
-        responsible = ""
-    items = await C.call(C.tasks_list, c, done=q.get("done") == "1", responsible=responsible)
-    users = [{"id": i, "name": u["name"]} for i, u in c.schema.users().items() if u.get("is_active", 1)]
-    return {"items": items, "users": users, "me_amo": _mine(c, user)}
+    resp = user.id if q.get("mine") == "1" else _qint(q.get("responsible"))
+    items = await C.tasks_list(session, sc, done=q.get("done") == "1", responsible=resp)
+    return {"items": items, "users": sc.staff_options(), "me": user.id}
 
 
-# ================================================================ hisobot va sinxron
+# ================================================================ kontaktlar, chatlar
+async def contacts(session, ctx, user, request, body):
+    return {"items": await C.contacts_list(session, (request.query.get("q") or "")[:80])}
+
+
+async def contact_get(session, ctx, user, request, body):
+    c = await session.get(CrmContact, _id(request))
+    if c is None or c.deleted:
+        raise _err(404, "Kontakt topilmadi")
+    return await C.contact_card(session, await _sc(session, ctx), c)
+
+
+async def contact_save(session, ctx, user, request, body):
+    c = await session.get(CrmContact, _id(request))
+    if c is None or c.deleted:
+        raise _err(404, "Kontakt topilmadi")
+    changed = await C.update_contact(session, user, c, name=body.get("name"), phones_text=body.get("phones"),
+                                     telegram=body.get("telegram"), email=body.get("email"))
+    return {"ok": True, "changed": changed}
+
+
+async def chats(session, ctx, user, request, body):
+    sc = await _sc(session, ctx)
+    return {"items": await C.chats(session, sc, user, unread_only=request.query.get("unread") == "1")}
+
+
+# ================================================================ hisobot
+def _day(s: str | None, tz: str, end: bool = False) -> datetime | None:
+    try:
+        d = date.fromisoformat((s or "")[:10])
+    except ValueError:
+        return None
+    if end:
+        d += timedelta(days=1)
+    return datetime.combine(d, datetime.min.time(), ZoneInfo(tz)).astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
+
+
 async def report(session, ctx, user, request, body):
-    c = _crm(ctx)
+    sc = await _sc(session, ctx)
     q = request.query
-    pid = int(q["pipeline"]) if (q.get("pipeline") or "").isdigit() else None
-    return await C.call(C.report, c, pid, U.day_bounds(q.get("from")), U.day_bounds(q.get("to"), end=True))
+    return await C.report(session, sc, pipeline_id=_qint(q.get("pipeline")), start=_day(q.get("from"), ctx.tz),
+                          end=_day(q.get("to"), ctx.tz, end=True))
 
 
-async def sync_view(session, ctx, user, request, body):
-    c = C.get(ctx)
-    if c is None:
-        return {**status_json(ctx), "webhook_secret": bool(ctx.config.crm_webhook_secret),
-                "public_url": bool(ctx.config.public_base_url)}
-    d = await C.call(C.sync_info, c, ctx)
-    linked = await session.scalar(select(User.id).where(User.amo_lead_id.is_not(None)).limit(1))
-    return {**status_json(ctx), **d, "linked_any": bool(linked)}
+# ================================================================ sozlamalar
+async def settings(session, ctx, user, request, body):
+    sc = await _sc(session, ctx)
+    counts = dict((await session.execute(select(CrmLead.stage_id, func.count()).where(CrmLead.deleted.is_(False))
+                                         .group_by(CrmLead.stage_id))).all())
+    pipes = [{**p, "statuses": [{**s, "leads": counts.get(s["id"], 0)} for s in p["statuses"]]}
+             for p in C.pipelines_json(sc)]
+    fields = [{"id": f.id, "code": f.code, "name": f.name, "type": f.type, "section": f.section, "role": f.role,
+               "options": list(f.options or []), "required": list(f.required or [])} for f in sc.fields]
+    from ..services.core import get_setting
+
+    integ = await I.integrations(session, ctx)
+    if user.role not in ADMIN:  # webhook kalitlari — faqat rahbariyatga
+        integ.update(form_url=None, form_key=None, meta_verify=None)
+    return {"pipelines": pipes, "fields": fields, "integrations": integ,
+            "own_only": bool(await get_setting(session, C.OWN_ONLY_KEY, True)), "types": list(C.FIELD_TYPES),
+            "palette": list(C.PALETTE), "can_edit": user.role in ADMIN}
 
 
-async def sync_run(session, ctx, user, request, body):
-    from ..domain.timeutil import utcnow
-
-    c = _crm(ctx)
-    if body.get("full"):
-        try:
-            await C.call(c.engine.full_sync)
-        except C.AmoAuthError as e:
-            raise _err(502, f"amoCRM tokeni ishlamayapti: {e}", "crm_auth") from None
-        except Exception as e:  # noqa: BLE001 — xato matni sinxron sahifasida ko'rinadi
-            raise _err(502, f"Sinxron bo'lmadi: {e}") from None
-    c.last_cycle = 0
-    res = await C.cycle(session, ctx, c, utcnow())
-    if res.get("error"):
-        raise _err(502, f"Sinxron bo'lmadi: {res['error']}")
-    return {"ok": True, **{k: v for k, v in res.items() if k in ("pushed", "pulled", "linked", "created")}}
+def _need_admin(user) -> None:
+    if user.role not in ADMIN:
+        raise _err(403, "Faqat rahbar, Umida yoki dasturchi o'zgartiradi")
 
 
-async def outbox_act(session, ctx, user, request, body):
-    c = _crm(ctx)
-    action = request.match_info["action"]
-    res = await _run(C.outbox_action, c, _id(request), action)
-    return {"ok": True, "result": res}
+async def set_pipeline(session, ctx, user, request, body):
+    _need_admin(user)
+    name = (body.get("name") or "").strip()[:120]
+    pid = body.get("id")
+    if pid:
+        p = await session.get(CrmPipeline, int(pid))
+        if p is None:
+            raise _err(404, "Voronka topilmadi")
+        if body.get("archive"):
+            if p.is_main:
+                raise _err(400, "Asosiy voronkani o'chirib bo'lmaydi")
+            p.archived = True
+            return {"ok": True}
+    else:
+        if not name:
+            raise _err(400, "Nomini yozing")
+        n = await session.scalar(select(func.count()).select_from(CrmPipeline)) or 0
+        p = CrmPipeline(name=name, sort=n)
+        session.add(p)
+        await session.flush()
+        for i, (sn, color, kind, code) in enumerate((("Saralanmagan", "#c1c1c1", C.UNSORTED, None),
+                                                     ("Yangi lead", "#99ccff", C.OPEN, "new"),
+                                                     ("To'lov qildi", "#ccff66", C.WON, "won"),
+                                                     ("Rad etildi", "#d5d8db", C.LOST, "lost"))):
+            session.add(CrmStage(pipeline_id=p.id, name=sn, color=color, kind=kind, code=code, sort=i * 10 + (900 if kind in C.CLOSED else 0)))
+    if name:
+        p.name = name
+    if "lang" in body:
+        p.lang = (body.get("lang") or None) if body.get("lang") in ("ru", "uz", "en", None, "") else p.lang
+    if body.get("main"):
+        for other in await session.scalars(select(CrmPipeline)):
+            other.is_main = other.id == p.id
+    await session.flush()
+    return {"ok": True, "id": p.id}
+
+
+async def set_stage(session, ctx, user, request, body):
+    _need_admin(user)
+    sid = body.get("id")
+    color = str(body.get("color") or "")
+    if sid:
+        st = await session.get(CrmStage, int(sid))
+        if st is None or st.archived:
+            raise _err(404, "Bosqich topilmadi")
+        if body.get("delete"):
+            if st.kind != C.OPEN:
+                raise _err(400, "Saralanmagan, To'lov qildi va Rad etildi bosqichlari o'chirilmaydi")
+            n = await session.scalar(select(func.count()).select_from(CrmLead).where(CrmLead.stage_id == st.id,
+                                                                                    CrmLead.deleted.is_(False)))
+            if n:
+                raise _err(400, f"Bu bosqichda {n} ta lid bor — avval ularni boshqa bosqichga o'tkazing")
+            st.archived = True
+            return {"ok": True}
+    else:
+        pid = int(body.get("pipeline_id") or 0)
+        if not await session.get(CrmPipeline, pid):
+            raise _err(404, "Voronka topilmadi")
+        last = await session.scalar(select(func.max(CrmStage.sort)).where(CrmStage.pipeline_id == pid,
+                                                                          CrmStage.kind == C.OPEN)) or 0
+        st = CrmStage(pipeline_id=pid, name="Yangi bosqich", kind=C.OPEN, sort=last + 5, color=C.PALETTE[0])
+        session.add(st)
+    name = (body.get("name") or "").strip()[:120]
+    if name:
+        st.name = name
+    if color.startswith("#") and 4 <= len(color) <= 9:
+        st.color = color
+    await session.flush()
+    return {"ok": True, "id": st.id}
+
+
+async def order_stages(session, ctx, user, request, body):
+    _need_admin(user)
+    ids = [int(x) for x in body.get("ids") or []]
+    stages = {s.id: s for s in await session.scalars(select(CrmStage).where(CrmStage.id.in_(ids)))}
+    pos = 10
+    for i in ids:
+        s = stages.get(i)
+        if s and s.kind == C.OPEN:
+            s.sort = pos
+            pos += 10
+    return {"ok": True}
+
+
+async def set_field(session, ctx, user, request, body):
+    _need_admin(user)
+    fid = body.get("id")
+    if fid:
+        f = await session.get(CrmField, int(fid))
+        if f is None or f.archived:
+            raise _err(404, "Maydon topilmadi")
+        if body.get("delete"):
+            f.archived = True
+            return {"ok": True}
+    else:
+        ftype = body.get("type") or "text"
+        if ftype not in C.FIELD_TYPES:
+            raise _err(400, "Maydon turi noto'g'ri")
+        last = await session.scalar(select(func.max(CrmField.sort))) or 0
+        f = CrmField(name="Yangi maydon", type=ftype, sort=last + 10)
+        session.add(f)
+    name = (body.get("name") or "").strip()[:120]
+    if name:
+        f.name = name
+    if body.get("section") is not None:
+        f.section = (body.get("section") or "").strip()[:60] or "Asosiy"
+    if f.type == "staff" and body.get("role") in (Role.TEACHER, Role.SALES, Role.ADMIN, None, ""):
+        f.role = body.get("role") or None
+    if f.type in ("select", "multiselect") and body.get("options") is not None:
+        old = {int(o["id"]): o for o in f.options or []}
+        nxt = max(old, default=0) + 1
+        out = []
+        for o in body.get("options") or []:
+            v = str((o.get("value") if isinstance(o, dict) else o) or "").strip()[:120]
+            if not v:
+                continue
+            oid = int(o["id"]) if isinstance(o, dict) and str(o.get("id") or "").isdigit() and int(o["id"]) in old else None
+            if oid is None:
+                oid, nxt = nxt, nxt + 1
+            out.append({**old.get(oid, {}), "id": oid, "value": v})
+        if not out:
+            raise _err(400, "Kamida bitta variant yozing")
+        f.options = out
+    if body.get("required") is not None:
+        f.required = [int(x) for x in body.get("required") or []] or None
+    await session.flush()
+    return {"ok": True, "id": f.id}
+
+
+async def set_option(session, ctx, user, request, body):
+    _need_admin(user)
+    key = body.get("key")
+    if key == "own_only":
+        await put_setting(session, C.OWN_ONLY_KEY, bool(body.get("on")), user)
+    elif key == "rotate_form":
+        await I.secret(session, I.FORM_KEY, rotate=True)
+    elif key == "rotate_meta":
+        await I.secret(session, I.META_VERIFY_KEY, rotate=True)
+    else:
+        raise _err(400, "Noma'lum sozlama")
+    return {"ok": True}
 
 
 def register(add) -> None:
-    add("GET", "crm/status", crm_status, VIEW)
     add("GET", "crm/board", board, WORK)
     add("POST", "crm/leads", lead_create, WORK)
     add("GET", "crm/leads/{id}", lead_get, WORK)
     add("POST", "crm/leads/{id}", lead_save, WORK)
     add("POST", "crm/leads/{id}/move", lead_move, WORK)
+    add("POST", "crm/leads/{id}/accept", lead_accept, WORK)
+    add("POST", "crm/leads/{id}/decline", lead_decline, WORK)
+    add("POST", "crm/leads/{id}/delete", lead_delete, ADMIN)
     add("POST", "crm/leads/{id}/note", lead_note, WORK)
     add("POST", "crm/leads/{id}/task", lead_task, WORK)
+    add("POST", "crm/leads/{id}/send", lead_send, WORK)
+    add("POST", "crm/leads/{id}/platform", lead_platform, WORK)
     add("POST", "crm/tasks/{id}/done", task_done, WORK)
     add("GET", "crm/tasks", tasks, WORK)
     add("GET", "crm/contacts", contacts, WORK)
     add("GET", "crm/contacts/{id}", contact_get, WORK)
     add("POST", "crm/contacts/{id}", contact_save, WORK)
+    add("GET", "crm/chats", chats, WORK)
     add("GET", "crm/report", report, VIEW)
-    add("GET", "crm/sync", sync_view, TECH)
-    add("POST", "crm/sync/run", sync_run, TECH)
-    add("POST", "crm/outbox/{id}/{action}", outbox_act, TECH)
+    add("GET", "crm/settings", settings, WORK)
+    add("POST", "crm/settings/pipeline", set_pipeline, ADMIN)
+    add("POST", "crm/settings/stage", set_stage, ADMIN)
+    add("POST", "crm/settings/stages/order", order_stages, ADMIN)
+    add("POST", "crm/settings/field", set_field, ADMIN)
+    add("POST", "crm/settings/option", set_option, ADMIN)

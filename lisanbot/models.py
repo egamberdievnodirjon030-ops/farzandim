@@ -5,7 +5,17 @@ from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
-    JSON, BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text,
+    JSON,
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -80,7 +90,6 @@ class User(Base):
     churn_flag_at: Mapped[datetime | None] = mapped_column(DateTime)
     lost_reason: Mapped[str | None] = mapped_column(String(200))
     source: Mapped[str | None] = mapped_column(String(40))  # lid manbasi (reklama/kanal) — LTV va reklama hisoboti
-    amo_lead_id: Mapped[int | None] = mapped_column(BigInteger, index=True)  # CRM: amoCRM'dagi lid (bitta voronka)
     referred_by_id: Mapped[int | None] = mapped_column(Integer)  # tavsiya qilgan o'quvchi (referral)
     claimed_at: Mapped[datetime | None] = mapped_column(DateTime)  # sotuvchi lidni «oldi» (15 daqiqa)
     contacted_at: Mapped[datetime | None] = mapped_column(DateTime)  # birinchi aloqa urinishi (30 daqiqa)
@@ -97,7 +106,7 @@ class User(Base):
     zoom_meeting_id: Mapped[str | None] = mapped_column(String(32), index=True)
     hired_at: Mapped[datetime | None] = mapped_column(DateTime)
 
-    course: Mapped["Course | None"] = relationship(foreign_keys=[course_id], lazy="joined")
+    course: Mapped[Course | None] = relationship(foreign_keys=[course_id], lazy="joined")
 
     @property
     def is_staff(self) -> bool:
@@ -754,3 +763,129 @@ class BotVisit(Base):
     notified_at: Mapped[datetime | None] = mapped_column(DateTime)  # sotuvga vazifa ketdi
     reminded_at: Mapped[datetime | None] = mapped_column(DateTime)  # raqam bermaganga bitta eslatma
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+# ================================================================== CRM (o'zimizning voronka — amoCRM o'rniga)
+class CrmPipeline(Base):
+    """Voronka: «Call-Center (UZB)», «Call-Center (RUSS)»."""
+    __tablename__ = "crm_pipelines"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    sort: Mapped[int] = mapped_column(Integer, default=0)
+    is_main: Mapped[bool] = mapped_column(Boolean, default=False)
+    lang: Mapped[str | None] = mapped_column(String(2))  # ru — rus tilidagi lidlar shu voronkaga tushadi
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class CrmStage(Base):
+    """Voronka bosqichi. kind: unsorted (saralanmagan murojaatlar) | open | won | lost."""
+    __tablename__ = "crm_stages"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    pipeline_id: Mapped[int] = mapped_column(ForeignKey("crm_pipelines.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    color: Mapped[str] = mapped_column(String(16), default="#99ccff")
+    sort: Mapped[int] = mapped_column(Integer, default=0)
+    kind: Mapped[str] = mapped_column(String(10), default="open")
+    code: Mapped[str | None] = mapped_column(String(24))  # instagram | telegram | new | trial_set | ... (avtomatika uchun)
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class CrmField(Base):
+    """Lid kartasidagi maydon. type: text | textarea | number | select | multiselect | date | datetime | url |
+    checkbox | staff (xodim: role bo'yicha). options: [{"id": 1, "value": "Instagram"}]. required: [stage_id, ...]."""
+    __tablename__ = "crm_fields"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str | None] = mapped_column(String(32), unique=True)  # hisobot/avtomatika ishlatadigan maydonlar
+    name: Mapped[str] = mapped_column(String(120))
+    type: Mapped[str] = mapped_column(String(16), default="text")
+    section: Mapped[str] = mapped_column(String(60), default="Asosiy")
+    sort: Mapped[int] = mapped_column(Integer, default=0)
+    options: Mapped[list | None] = mapped_column(JSON)
+    role: Mapped[str | None] = mapped_column(String(16))  # staff turi uchun: teacher | sales ...
+    required: Mapped[list | None] = mapped_column(JSON)
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class CrmContact(Base):
+    __tablename__ = "crm_contacts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), default="")
+    phones: Mapped[list | None] = mapped_column(JSON)
+    phone_tail: Mapped[str | None] = mapped_column(String(12), index=True)  # birinchi raqamning oxirgi 9 raqami
+    email: Mapped[str | None] = mapped_column(String(200))
+    telegram: Mapped[str | None] = mapped_column(String(64))  # @username
+    tg_id: Mapped[int | None] = mapped_column(BigInteger, index=True)  # Telegram chat (biznes akkaunt / bot)
+    ig_id: Mapped[str | None] = mapped_column(String(64), index=True)  # Instagram / Messenger foydalanuvchisi
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)  # platformadagi o'quvchi
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class CrmLead(Base):
+    __tablename__ = "crm_leads"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), default="")
+    pipeline_id: Mapped[int] = mapped_column(ForeignKey("crm_pipelines.id"), index=True)
+    stage_id: Mapped[int] = mapped_column(ForeignKey("crm_stages.id"), index=True)
+    price: Mapped[int] = mapped_column(Integer, default=0)  # byudjet, $
+    responsible_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    contact_id: Mapped[int | None] = mapped_column(ForeignKey("crm_contacts.id"), index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)  # platformadagi o'quvchi/lid
+    fields: Mapped[dict | None] = mapped_column(JSON)  # {"<field_id>": qiymat}
+    channel: Mapped[str | None] = mapped_column(String(16))  # bot | sheet | form | tg | ig | fb | call | manual
+    utm: Mapped[dict | None] = mapped_column(JSON)  # reklama: utm_*, kampaniya, forma
+    platform_status: Mapped[str | None] = mapped_column(String(20))  # platformadagi holat (oxirgi ko'rilgan)
+    unread: Mapped[int] = mapped_column(Integer, default=0)
+    last_msg_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)
+    stage_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class CrmNote(Base):
+    """Izoh va tarix. kind: note | system | stage | call_in | call_out."""
+    __tablename__ = "crm_notes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lead_id: Mapped[int] = mapped_column(ForeignKey("crm_leads.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(12), default="note")
+    text: Mapped[str] = mapped_column(Text, default="")
+    meta: Mapped[dict | None] = mapped_column(JSON)
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class CrmTask(Base):
+    __tablename__ = "crm_tasks"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lead_id: Mapped[int] = mapped_column(ForeignKey("crm_leads.id"), index=True)
+    type: Mapped[str] = mapped_column(String(12), default="follow")  # follow | call | meeting | trial | other
+    text: Mapped[str] = mapped_column(Text, default="")
+    due_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    responsible_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    done: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime)
+    result: Mapped[str | None] = mapped_column(Text)
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class CrmMessage(Base):
+    """Chat xabari (Telegram biznes akkaunt, Instagram, Messenger): mijoz yozdi (in) yoki biz javob berdik (out)."""
+    __tablename__ = "crm_messages"
+    __table_args__ = (Index("ix_crm_msg_ext", "channel", "ext_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lead_id: Mapped[int] = mapped_column(ForeignKey("crm_leads.id"), index=True)
+    channel: Mapped[str] = mapped_column(String(8))  # tg | ig | fb
+    direction: Mapped[str] = mapped_column(String(3), default="in")  # in | out
+    text: Mapped[str] = mapped_column(Text, default="")
+    chat_id: Mapped[str | None] = mapped_column(String(64))  # Telegram chat / Instagram foydalanuvchi ID si
+    conn_id: Mapped[str | None] = mapped_column(String(80))  # Telegram business_connection_id
+    ext_id: Mapped[str | None] = mapped_column(String(120))  # xabar ID si (takror kelmasin)
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    status: Mapped[str] = mapped_column(String(8), default="ok")  # ok | failed
+    error: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)

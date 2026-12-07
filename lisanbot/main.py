@@ -42,6 +42,10 @@ async def seed(ctx: Ctx) -> None:
         from .services.mgmt import load_overrides
 
         await load_overrides(s)  # Umida/Axmadali tahrirlagan xabar matnlari
+        from .services.crm import ensure_layout
+
+        if await ensure_layout(s):  # CRM: standart voronkalar va karta maydonlari (birinchi ishga tushishda)
+            await s.commit()
 
 
 def build_dispatcher(ctx: Ctx, storage=None) -> Dispatcher:
@@ -49,6 +53,9 @@ def build_dispatcher(ctx: Ctx, storage=None) -> Dispatcher:
     mw = DbMiddleware(ctx)
     dp.message.outer_middleware(mw)
     dp.callback_query.outer_middleware(mw)
+    from .bot.handlers.business import build_business_router
+
+    dp.include_router(build_business_router(ctx))  # Telegram biznes akkaunt chatlari → CRM
     dp.include_router(build_router())
     return dp
 
@@ -88,7 +95,7 @@ async def _serve(ctx: Ctx, bot: Bot, config: Config) -> None:
         secret = hashlib.sha256(config.bot_token.encode()).hexdigest()[:48]
         SimpleRequestHandler(dispatcher=dp, bot=bot, secret_token=secret).register(app, path="/webhooks/telegram")
         await bot.set_webhook(f"{config.public_base_url}/webhooks/telegram", secret_token=secret,
-                              drop_pending_updates=False)
+                              drop_pending_updates=False, allowed_updates=dp.resolve_used_update_types())
     runner = web.AppRunner(app)
     await runner.setup()
     try:

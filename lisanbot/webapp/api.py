@@ -181,24 +181,14 @@ async def me(session, ctx, user, request, body):
         # bot shu kompyuterda tunnel bilan ishlasa — panelni internetsiz (localhost) ochish uchun
         "local_panel": ctx.extra.get("local_panel") if real.role != Role.STUDENT else None,
         "features": {"stripe": ctx.config.stripe_enabled},
-        # CRM bo'limi (amoCRM): ulangan bo'lsa menyuda «Voronka» birinchi turadi
-        "crm": _crm_flag(ctx) if real.role != Role.STUDENT else None,
+        # CRM bo'limi (o'zimizning voronka): sotuvchida menyuda «Voronka» birinchi turadi
+        "crm": {"on": True} if real.role != Role.STUDENT else None,
         "policy": {"resched_hours": policy.student_reschedule_min_hours,
                    "resched_per_package": policy.student_reschedules_per_package,
                    "freeze_max_days": policy.freeze_max_days, "no_show_wait": policy.no_show_wait_min,
                    "teacher_absent_after": policy.teacher_no_show_after_min,
                    "video": policy.video_platform, "join_before": policy.video_join_before_min},
     }
-
-
-def _crm_flag(ctx) -> dict:
-    from .crm_api import status_json
-
-    try:
-        return status_json(ctx)
-    except Exception:  # noqa: BLE001 — CRM sozlamasidagi xato panelni to'xtatmasin
-        log.exception("crm status")
-        return {"connected": False}
 
 
 async def panel_local(session, ctx, user, request, body):
@@ -1060,6 +1050,13 @@ async def _student(session, user, sid: int) -> User:
     return st
 
 
+async def _crm_lead_id(session, student_id: int) -> int | None:
+    from ..models import CrmLead
+
+    return await session.scalar(select(CrmLead.id).where(CrmLead.user_id == student_id, CrmLead.deleted.is_(False))
+                                .order_by(CrmLead.id.desc()).limit(1))
+
+
 async def student_detail(session, ctx, user, request, body):
     st = await _student(session, user, _int(request.match_info["id"], "id"))
     enr = await payments.current_enrollment(session, st.id)
@@ -1067,7 +1064,7 @@ async def student_detail(session, ctx, user, request, body):
     real = REAL_ACTOR.get() or user
     out = {"id": st.id, "name": st.full_name, "status": st.status, "course": st.course.name if st.course else None,
            "has_course": bool(st.course_id), "level": st.level, "tz": st.tz, "in_bot": bool(st.tg_id),
-           "enrollment": None, "amo_lead_id": st.amo_lead_id,
+           "enrollment": None, "crm_lead_id": await _crm_lead_id(session, st.id),
            "teachers": [{"id": x.id, "name": x.full_name, "shift": x.shift, "load": loads.get(x.id, 0)}
                         for x in await people.teachers(session)],
            "teachers_off": (await teacher_choices(session))["teachers_off"],
@@ -1416,7 +1413,7 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     register_growth(add)
     from .crm_api import register as register_crm
 
-    register_crm(add)  # CRM bo'limi: amoCRM voronkasi, kontaktlar, vazifalar, hisobot
+    register_crm(add)  # CRM bo'limi: voronka, lid kartasi va chat, kontaktlar, vazifalar, hisobot, sozlamalar
     own = (Role.OWNER, Role.FINANCE)  # Umida — faqat administrator o'rnida (people.ACT_ALLOWED)
     add("GET", "as/roles", act_roles, real_roles=own)
     add("GET", "as/people", act_people, real_roles=own)

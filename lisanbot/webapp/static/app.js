@@ -367,16 +367,15 @@ const ROLE_NAMES = { owner: "Rahbar", finance: "Moliya", sales: "Sotuv", admin: 
 function tabsFor(role) {
   const tb = (id, ic, label) => ({ id, ic, label });
   const more = tb("more", "grid", "Yana");
-  const crm = typeof crmOn === "function" && crmOn();
   switch (role) {
     case "student": return S.me.full === false ? [tb("home", "home", t("tab_home")), tb("profile", "user", t("tab_profile"))]
       : [tb("home", "home", t("tab_home")), tb("schedule", "calendar", t("tab_schedule")), tb("study", "pen", t("tab_exercises")), tb("pay", "card", t("tab_pay")), tb("profile", "user", t("tab_profile"))];
     case "teacher": return [tb("today", "calendar", "Darslar"), tb("students", "users", "O'quvchilar"), tb("study", "pen", "Mashqlar"), tb("wallet", "wallet", "Kassa"), tb("tasks", "tasks", "Vazifalar")];
     // tartib hamma joyda bir xil: Ta'lim → Jamoa → CRM → Moliya
     case "admin": return [tb("today", "calendar", "Darslar"), tb("students", "users", "O'quvchilar"), tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), more];
-    case "sales": return [tb("students", "users", "O'quvchilar"), tb("tasks", "tasks", "Vazifalar"), crm ? tb("crm", "kanban", "Voronka") : tb("leads", "bolt", "Lidlar"), tb("payments", "inbox", "To'lovlar"), more];
-    case "finance": return [tb("students", "users", "O'quvchilar"), tb("tasks", "tasks", "Vazifalar"), crm ? tb("crm", "kanban", "Voronka") : tb("leads", "bolt", "Lidlar"), tb("dash", "chart", "Moliya"), more];
-    case "owner": return [tb("students", "users", "O'quvchilar"), tb("tasks", "tasks", "Vazifalar"), crm ? tb("crm", "kanban", "Voronka") : tb("leads", "bolt", "Lidlar"), tb("dash", "chart", "Moliya"), more];
+    case "sales": return [tb("students", "users", "O'quvchilar"), tb("tasks", "tasks", "Vazifalar"), tb("crm", "kanban", "Voronka"), tb("payments", "inbox", "To'lovlar"), more];
+    case "finance": return [tb("students", "users", "O'quvchilar"), tb("tasks", "tasks", "Vazifalar"), tb("crm", "kanban", "Voronka"), tb("dash", "chart", "Moliya"), more];
+    case "owner": return [tb("students", "users", "O'quvchilar"), tb("tasks", "tasks", "Vazifalar"), tb("crm", "kanban", "Voronka"), tb("dash", "chart", "Moliya"), more];
     case "marketing": return [tb("marketing", "trend", "Marketing"), tb("feeds", "send", "Manbalar"), tb("ads", "coin", "Xarajat")];
     default: return [tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), tb("people", "user", "Xodimlar"), more];
   }
@@ -389,34 +388,34 @@ function navFor(role) {
   const grp = (name) => { g = name; return null; };
   const tb = (id, ic, label) => ({ id, ic, label, g });
   const list = (...xs) => xs.filter(Boolean);
-  const on = typeof crmOn === "function" && crmOn();
-  const crmIf = (id, ic, label) => (on ? tb(id, ic, label) : null);
-  const leads = () => tb("leads", "bolt", on ? "Platforma lidlari" : "Lidlar");  // guruh nomi chaqirilgan joydan olinadi
+  const leads = () => tb("leads", "bolt", "Platforma lidlari");  // guruh nomi chaqirilgan joydan olinadi
+  // CRM — o'zimizning voronka: Voronka, Chatlar, vazifalar, kontaktlar, hisobot; sozlamalar — rahbariyat
+  const crmBase = () => [tb("crm", "kanban", "Voronka"), tb("crm_chats", "msg", "Chatlar"), tb("crm_tasks", "clock", "CRM vazifalari"), tb("crm_contacts", "contacts", "Kontaktlar")];
   switch (role) {
     case "owner": return list(grp("Ta'lim"), tb("students", "users", "O'quvchilar"), tb("today", "calendar", "Darslar"), tb("verify", "shield", "Tekshiruv"), tb("study", "pen", "Mashq va materiallar"),
       grp("Jamoa"), tb("overview", "home", "Nazorat"), tb("tasks", "tasks", "Vazifalar"), tb("people", "user", "Xodimlar"), tb("ops", "grid", "Ish jarayonlari"), tb("complaints", "alert", "Shikoyatlar"), tb("convos", "msg", "Yozishmalar"),
-      grp("CRM"), tb("crm", "kanban", "Voronka"), crmIf("crm_tasks", "clock", "CRM vazifalari"), crmIf("crm_contacts", "contacts", "Kontaktlar"), leads(), crmIf("crm_report", "chart", "Sotuv hisoboti"), tb("marketing", "trend", "Marketing"), tb("feeds", "send", "Lid manbalari"), tb("crm_sync", "sync", "amoCRM sinxron"),
+      grp("CRM"), ...crmBase(), leads(), tb("crm_report", "chart", "Sotuv hisoboti"), tb("marketing", "trend", "Marketing"), tb("feeds", "send", "Lid manbalari"), tb("crm_settings", "cog", "CRM sozlamalari"),
       grp("Moliya"), tb("dash", "chart", "Moliya"), tb("payments", "inbox", "To'lovlar"), tb("payroll", "coin", "Oyliklar"), tb("analytics", "trend", "LTV va reklama"),
       grp("Tizim"), tb("texts", "file", "Xabar matnlari"), tb("report", "file", "Hisobot"), tb("settings", "cog", "Sozlamalar"));
     case "finance": return list(grp("Ta'lim"), tb("students", "users", "O'quvchilar"),
       grp("Jamoa"), tb("overview", "home", "Nazorat"), tb("tasks", "tasks", "Vazifalar"), tb("people", "user", "Xodimlar"), tb("ops", "grid", "Ish jarayonlari"), tb("complaints", "alert", "Shikoyatlar"), tb("convos", "msg", "Yozishmalar"),
-      grp("CRM"), tb("crm", "kanban", "Voronka"), crmIf("crm_tasks", "clock", "CRM vazifalari"), crmIf("crm_contacts", "contacts", "Kontaktlar"), leads(), crmIf("crm_report", "chart", "Sotuv hisoboti"), tb("marketing", "trend", "Marketing"), tb("feeds", "send", "Lid manbalari"), tb("crm_sync", "sync", "amoCRM sinxron"),
+      grp("CRM"), ...crmBase(), leads(), tb("crm_report", "chart", "Sotuv hisoboti"), tb("marketing", "trend", "Marketing"), tb("feeds", "send", "Lid manbalari"), tb("crm_settings", "cog", "CRM sozlamalari"),
       grp("Moliya"), tb("dash", "chart", "Moliya"), tb("payments", "inbox", "To'lovlar"), tb("payroll", "coin", "Oyliklar"), tb("analytics", "trend", "LTV va reklama"),
       grp("Tizim"), tb("texts", "file", "Xabar matnlari"), tb("report", "file", "Hisobot"), tb("settings", "cog", "Sozlamalar"));
     case "admin": return list(grp("Ta'lim"), tb("today", "calendar", "Darslar"), tb("verify", "shield", "Tekshiruv"), tb("students", "users", "O'quvchilar"), tb("study", "pen", "Mashq va materiallar"),
       grp("Jamoa"), tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), tb("ops", "grid", "Ish jarayonlari"), tb("people", "user", "Xodimlar"),
-      grp("CRM"), crmIf("crm", "kanban", "Voronka"), crmIf("crm_tasks", "clock", "CRM vazifalari"), leads(),
+      grp("CRM"), tb("crm", "kanban", "Voronka"), tb("crm_chats", "msg", "Chatlar"), tb("crm_tasks", "clock", "CRM vazifalari"), leads(),
       grp("Moliya"), tb("payments", "inbox", "To'lovlar"), tb("wallet", "wallet", "Kassa"),
       grp("Tizim"), tb("settings", "cog", "Sozlamalar"));
     case "sales": return list(grp("Ta'lim"), tb("students", "users", "O'quvchilar"),
       grp("Jamoa"), tb("tasks", "tasks", "Vazifalar"),
-      grp("CRM"), crmIf("crm", "kanban", "Voronka"), crmIf("crm_tasks", "clock", "CRM vazifalari"), crmIf("crm_contacts", "contacts", "Kontaktlar"), leads(), crmIf("crm_report", "chart", "Sotuv hisoboti"),
+      grp("CRM"), ...crmBase(), leads(), tb("crm_report", "chart", "Sotuv hisoboti"),
       grp("Moliya"), tb("payments", "inbox", "To'lovlar"), tb("wallet", "wallet", "Kassa"));
     case "developer": return list(grp("Ta'lim"), tb("students", "users", "O'quvchilar"),
       grp("Jamoa"), tb("overview", "home", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), tb("people", "user", "Xodimlar"),
-      grp("CRM"), tb("crm", "kanban", "Voronka"), tb("marketing", "trend", "Marketing"), tb("crm_sync", "sync", "amoCRM sinxron"),
+      grp("CRM"), ...crmBase(), tb("marketing", "trend", "Marketing"), tb("crm_settings", "cog", "CRM sozlamalari"),
       grp("Tizim"), tb("report", "file", "Hisobot"), tb("settings", "cog", "Sozlamalar"));
-    case "marketing": return list(grp("Marketing"), tb("marketing", "trend", "Statistika"), tb("feeds", "send", "Lid manbalari"), tb("ads", "coin", "Reklama xarajati"), crmIf("crm_report", "chart", "Sotuv hisoboti"));
+    case "marketing": return list(grp("Marketing"), tb("marketing", "trend", "Statistika"), tb("feeds", "send", "Lid manbalari"), tb("ads", "coin", "Reklama xarajati"), tb("crm_report", "chart", "Sotuv hisoboti"));
     default: return tabsFor(role);
   }
 }
@@ -2503,7 +2502,7 @@ async function studentSheet(id) {
       ${e?.teacher_id && d.can_schedule ? `<button class="btn soft" data-act="enr-schedule" data-id="${e.id}">${icon("calendar", 18)} ${e.schedule ? "Jadvalni o'zgartirish" : "Jadval tuzish"}</button>` : ""}
       ${d.can_act ? `<button class="btn plain" data-act="act-pick" data-id="${d.id}">${icon("eye", 18)} Uning ko'zi bilan</button>` : ""}
       <button class="btn plain" data-act="person-open" data-id="${d.id}">${icon("cog", 18)} Boshqa amallar</button>
-      ${d.amo_lead_id && crmOn() && CRM_WORK.includes(S.me.user.role) ? `<button class="btn plain" data-act="crm-lead" data-id="${d.amo_lead_id}">${icon("kanban", 18)} CRM kartasi</button>` : ""}
+      ${d.crm_lead_id && CRM_WORK.includes(S.me.user.role) ? `<button class="btn plain" data-act="crm-lead" data-id="${d.crm_lead_id}">${icon("kanban", 18)} CRM kartasi</button>` : ""}
     </div>`);
 }
 
@@ -3545,16 +3544,18 @@ const A = {
   },
 };
 
-// ================================================================== CRM: amoCRM voronkasi (ikki tomonlama sinxron)
-// O'qish — serverdagi nusxadan (tez); har bir o'zgarish darhol amoCRM'ga yoziladi, amoCRM'dagi o'zgarishlar
-// (Whatcrm chatlari, Exode, menejerlar) har daqiqada va webhook orqali shu yerga keladi.
+// ================================================================== CRM: o'zimizning voronka (amoCRM o'rniga)
+// Lidlar o'zi keladi: Telegram bot va reklama havolalari, Google jadval (Meta formalari), sayt formasi,
+// Telegram biznes akkaunt chatlari, Instagram/Messenger, Quo qo'ng'iroqlari. Hammasi shu bazada.
 const CRM_WORK = ["owner", "finance", "sales", "admin", "developer"];
-const crmOn = () => !!S.me?.crm?.connected;
-const crmTech = () => ["owner", "finance", "developer"].includes(S.me.user.role);
+const crmAdmin = () => ["owner", "finance", "developer"].includes(S.me.user.role);
 const usd = (v) => "$" + Math.round(+v || 0).toLocaleString("en-US");
 const crmColor = (c) => (/^#[0-9a-f]{3,8}$/i.test(c || "") ? c : "var(--line-2)");
 const crmPipe = (n) => (String(n || "").match(/\(([^)]+)\)/) || [])[1] || n || "";
 const crmWhen = (iso) => (iso ? `${fmtDate(iso, false)}, ${fmtTime(iso)}` : "—");
+const CH = { tg: ["send", "Telegram"], ig: ["image", "Instagram"], fb: ["msg", "Facebook"], bot: ["send", "Bot"], sheet: ["table", "Lid formasi"],
+  form: ["link", "Sayt formasi"], call: ["phone", "Qo'ng'iroq"], manual: ["user", "Qo'lda"], platform: ["bolt", "Platforma"] };
+const crmCh = (c, size = 12) => (CH[c] ? `<span class="ch" title="${esc(CH[c][1])}">${icon(CH[c][0], size)}</span>` : "");
 function crmAgo(iso) {
   if (!iso) return "—";
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -3565,7 +3566,7 @@ function crmDue(iso) {
   const k = dayKey(iso), today = dayKey(new Date().toISOString()), tmr = dayKey(new Date(Date.now() + 86400000).toISOString());
   return k === today ? `bugun ${fmtTime(iso)}` : k === tmr ? `ertaga ${fmtTime(iso)}` : fmtDate(iso, false);
 }
-// datetime-local uchun qiymat amoCRM zonasida (CRM_TIMEZONE)
+// datetime-local uchun qiymat kompaniya zonasida (Toshkent)
 function crmLocal(tz, ms) {
   const p = dparts(new Date(ms).toISOString(), tz);
   return `${p.y}-${pad(p.mo)}-${pad(p.d)}T${p.hh}:${p.mm}`;
@@ -3575,78 +3576,64 @@ function crmAt(tz, dayAdd, hh) {
   return `${p.y}-${pad(p.mo)}-${pad(p.d)}T${pad(hh)}:00`;
 }
 
-function crmOff(st = {}) {
-  const tech = crmTech();
-  return `<section class="card crm-off">
-    <div class="card-h"><b>amoCRM hali ulanmagan</b>${pill("grey", "sozlanmagan")}</div>
-    <div class="muted">Ulangach, shu yerda amoCRM voronkasi to'liq ishlaydi: lidni sudrab bosqichdan bosqichga o'tkazish, karta maydonlari, izoh va vazifalar, kontaktlar va sotuv hisoboti.
-      Hammasi amoCRM bilan ikki tomonlama sinxron — Whatcrm chatlari va Exode avvalgidek ishlayveradi. Bot va jadvaldan kelgan lidlar ham shu voronkaga tushadi.</div>
-    ${tech ? `<ol class="crm-steps">
-      <li>amoCRM → <b>Настройки → Интеграции</b> → «Создать интеграцию» → «Внешняя интеграция» (huquqlar: hammasi).</li>
-      <li>Integratsiya oynasi → <b>«Ключи и доступы»</b> → «Сгенерировать долгосрочный токен» (muddat: 5 yil).</li>
-      <li>Serverdagi <code>.env</code> faylga yozing: <code>AMO_SUBDOMAIN=${esc(st.subdomain || "subdomen")}</code> va <code>AMO_TOKEN=…</code></li>
-      <li><code>./update.sh</code> — 1–2 daqiqada hamma lidlar shu yerda paydo bo'ladi.</li></ol>
-      <div class="banner"><span>${icon("shield", 18)}</span><div class="grow">Token — parol kabi. Uni chatga yoki Telegramga yozmang, faqat serverdagi <code>.env</code> faylga. Batafsil: ISHGA_TUSHIRISH.md → 5m.</div></div>`
-      : `<div class="tiny">Rahbar amoCRM tokenini serverga yozgach, voronka shu yerda ochiladi.</div>`}
-  </section>`;
-}
-
 // ---------------------------------------------------------------- voronka (kanban)
 function crmQs() {
   const f = S.filter, q = new URLSearchParams();
   if (f.crmp) q.set("pipeline", f.crmp);
   if (f.crmq) q.set("q", f.crmq);
-  if (f.crmmgr) q.set("manager", f.crmmgr);
+  if (f.crmmgr) q.set("responsible", f.crmmgr);
   if (f.crmcourse) q.set("course", f.crmcourse);
+  if (f.crmsrc) q.set("source", f.crmsrc);
   if (f.crmmine === "1") q.set("mine", "1");
   return q.toString();
 }
 function crmCard(x, st) {
-  const open = st && !st.closed && st.type !== 1;
+  const uns = st?.kind === "unsorted", open = st && st.kind === "open";
   const due = x.task ? `<span class="due ${x.task.late ? "late" : dayKey(x.task.due) === dayKey(new Date().toISOString()) ? "today" : ""}">${icon("clock", 12)}${x.task.late ? "Kechikdi · " : ""}${esc(crmDue(x.task.due))}</span>`
     : open ? `<span class="due none">${icon("alert", 12)}Vazifa yo'q</span>` : "";
-  const who = [x.contact && x.contact !== x.name ? x.contact : "", x.phone].filter(Boolean);
-  return `<article class="bcard${x.pending ? " pend" : ""}" role="button" tabindex="0" data-act="crm-lead" data-id="${x.id}" data-st="${st?.id || ""}" ${S.wide && st?.type !== 1 ? 'draggable="true"' : ""}>
-    <span class="t"><span class="nm">${esc(x.name || "Lid #" + x.id)}</span>${x.price ? `<span class="p">${usd(x.price)}</span>` : ""}</span>
+  const who = [x.contact && x.contact !== x.name ? x.contact : "", x.phone || x.telegram].filter(Boolean);
+  return `<article class="bcard${x.unread ? " unread" : ""}" role="button" tabindex="0" data-act="crm-lead" data-id="${x.id}" data-st="${st?.id || ""}" ${S.wide && !uns ? 'draggable="true"' : ""}>
+    <span class="t">${crmCh(x.channel)}<span class="nm">${esc(x.name || "Lid #" + x.id)}</span>${x.unread ? `<span class="ub" title="O'qilmagan xabar">${x.unread}</span>` : ""}${x.price ? `<span class="p">${usd(x.price)}</span>` : ""}</span>
     ${who.length ? `<span class="s">${esc(who.join(" · "))}</span>` : ""}
     ${x.badges?.length ? `<span class="tags">${x.badges.map((b) => `<span>${esc(b)}</span>`).join("")}</span>` : ""}
-    <span class="f">${due}<span class="grow"></span>${x.pending ? `<span class="sync" title="amoCRM'ga yuborilmoqda">${icon("sync", 12)}</span>` : ""}${x.responsible ? `<span title="Mas'ul: ${esc(x.responsible)}">${esc(x.responsible.split(" ")[0])}</span>` : ""}</span>
+    ${uns ? `<span class="f acc"><button class="btn ok sm" data-act="crm-accept" data-id="${x.id}">${icon("check", 14)} Qabul qilish</button><button class="btn ghost sm" data-act="crm-decline" data-id="${x.id}" title="Keraksiz murojaat">${icon("x", 14)}</button><span class="grow"></span><span class="tiny">${crmAgo(x.created_at)}</span></span>`
+      : `<span class="f">${due}<span class="grow"></span>${x.responsible ? `<span title="Mas'ul: ${esc(x.responsible)}">${esc(x.responsible.split(" ")[0])}</span>` : `<span class="c-warn" title="Mas'ul biriktirilmagan">—</span>`}</span>`}
   </article>`;
 }
 SCREENS.crm = {
-  load: async () => (crmOn() ? api("crm/board?" + crmQs()) : { off: true, st: S.me.crm || {} }),
-  fab: (d) => (d.off || S.wide ? "" : `<button class="fab" data-act="crm-new" aria-label="Yangi lid">${icon("plus", 26)}</button>`),
+  load: () => api("crm/board?" + crmQs()),
+  fab: () => (S.wide ? "" : `<button class="fab" data-act="crm-new" aria-label="Yangi lid">${icon("plus", 26)}</button>`),
   view(d) {
-    if (d.off) return crmOff(d.st);
     const f = S.filter;
-    const cols = d.columns.filter((c) => c.type !== 1 || c.count);  // «Неразобранное» — faqat ichida lid bo'lsa
-    const open = cols.filter((c) => !c.closed && c.type !== 1);
+    const cols = d.columns.filter((c) => c.kind !== "unsorted" || c.count);  // saralanmagan — faqat ichida murojaat bo'lsa
+    const open = cols.filter((c) => c.kind === "open"), uns = d.columns.find((c) => c.kind === "unsorted");
     const openN = open.reduce((a, c) => a + c.count, 0), openSum = open.reduce((a, c) => a + c.sum, 0);
     const openLeads = open.flatMap((c) => c.leads);
     const late = openLeads.filter((x) => x.task?.late).length, noTask = openLeads.filter((x) => !x.task).length;
-    const filtered = f.crmq || f.crmmgr || f.crmcourse || f.crmmine === "1";
+    const filtered = f.crmq || f.crmmgr || f.crmcourse || f.crmsrc || f.crmmine === "1";
     const pipes = d.pipelines.length > 1 ? `<div class="seg inline">${d.pipelines.map((p) => `<button data-act="crm-pipe" data-v="${p.id}" aria-pressed="${p.id === d.pipeline_id}">${esc(crmPipe(p.name))}</button>`).join("")}</div>` : "";
     const sel = (k, label, items) => `<select class="input" data-change="crm-f" data-k="${k}" aria-label="${label}"><option value="">${label}: hammasi</option>${items.map((e) => `<option value="${e.id}" ${String(e.id) === String(f[k] || "") ? "selected" : ""}>${esc(e.value)}</option>`).join("")}</select>`;
     const search = `<input class="input q" id="crm-q" type="search" placeholder="Ism, telefon, Telegram yoki #ID…" value="${esc(f.crmq || "")}" data-input="crm-search">`;
     const mine = `<button class="chip" data-act="crm-mine" aria-pressed="${f.crmmine === "1"}">${icon("user", 14)} Meniki</button>`;
     const sum = `<div class="crm-sum"><span><b class="num">${num(openN)}</b> ochiq lid</span>${openSum ? `<span><b class="num">${usd(openSum)}</b> byudjet</span>` : ""}
+      ${uns?.count ? `<span class="c-brand">${icon("inbox", 13)} ${uns.count} ta yangi murojaat — qabul qiling</span>` : ""}
       ${late ? `<button class="lnk c-bad" data-act="tab" data-tab="crm_tasks">${icon("clock", 13)} ${late} ta vazifa kechikdi</button>` : ""}
       ${noTask ? `<span class="c-warn" title="Har bir ochiq lidda keyingi qadam (vazifa) bo'lishi kerak">${icon("alert", 13)} ${noTask} ta lidda vazifa yo'q</span>` : ""}
-      <span class="grow"></span><span class="tiny">${d.status?.demo ? "Demo ma'lumot" : "amoCRM bilan sinxron"}${filtered ? ` · <button class="lnk" data-act="crm-clear">filtrni tozalash</button>` : ""}</span></div>`;
+      <span class="grow"></span><span class="tiny">${d.own_only && S.me.user.role === "sales" ? "Sizning va biriktirilmagan lidlar" : ""}${filtered ? ` · <button class="lnk" data-act="crm-clear">filtrni tozalash</button>` : ""}</span></div>`;
     if (S.wide) {
-      return `<div class="crm-bar">${pipes}${search}${sel("crmmgr", "Menejer", d.managers)}${sel("crmcourse", "Kurs", d.courses)}${mine}
+      return `<div class="crm-bar">${pipes}${search}${S.me.user.role !== "sales" || !d.own_only ? sel("crmmgr", "Menejer", d.managers) : ""}${sel("crmcourse", "Kurs", d.courses)}${sel("crmsrc", "Manba", d.sources)}${mine}
           <span class="grow"></span><button class="btn primary sm" data-act="crm-new">${icon("plus", 16)} Yangi lid</button></div>
         ${sum}
-        <div class="board">${cols.map((c) => `<section class="bcol${c.closed ? " closed" : ""}" data-st="${c.id}" data-pid="${d.pipeline_id}" ${c.type === 1 ? 'data-nodrop="1"' : ""} style="--stage:${crmColor(c.color)}">
+        <div class="board">${cols.map((c) => `<section class="bcol${c.closed ? " closed" : ""}${c.kind === "unsorted" ? " uns" : ""}" data-st="${c.id}" data-pid="${d.pipeline_id}" ${c.kind === "unsorted" ? 'data-nodrop="1"' : ""} style="--stage:${crmColor(c.color)}">
           <div class="bcol-h"><div class="nm"><span>${esc(c.name)}</span><span class="n num">${c.count}</span></div>
             <div class="meta">${c.sum ? usd(c.sum) : "&nbsp;"}${c.closed ? `<span class="tiny"> · 30 kun</span>` : ""}</div></div>
           <div class="bcol-b">${c.leads.map((x) => crmCard(x, c)).join("") || `<div class="bempty">Bo'sh</div>`}
             ${c.more ? `<div class="tiny bempty">yana ${c.more} ta — qidiruv bilan toping</div>` : ""}</div></section>`).join("")}</div>`;
     }
-    const cur = cols.find((c) => String(c.id) === String(f.crmst)) || open.find((c) => c.count) || cols[0];
+    const cur = cols.find((c) => String(c.id) === String(f.crmst)) || (uns?.count ? uns : null) || open.find((c) => c.count) || cols[0];
     return `${pipes ? `<div style="display:flex">${pipes}</div>` : ""}${search}
       <div class="chips">${cols.map((c) => `<button class="chip" data-act="filter" data-k="crmst" data-v="${c.id}" aria-pressed="${c.id === cur?.id}"><i class="sdot" style="--stage:${crmColor(c.color)}"></i>${esc(c.name)}<span class="n">${c.count}</span></button>`).join("")}</div>
-      <div class="filters">${sel("crmmgr", "Menejer", d.managers)}${mine}</div>
+      <div class="filters">${S.me.user.role !== "sales" || !d.own_only ? sel("crmmgr", "Menejer", d.managers) : ""}${mine}</div>
       ${sum}
       <div class="cards">${cur?.leads.map((x) => crmCard(x, cur)).join("") || `<div class="card">${empty("kanban", "Bu bosqichda lid yo'q")}</div>`}</div>`;
   },
@@ -3657,28 +3644,26 @@ function crmInput(f, pre = "cf") {
   const id = `${pre}-${f.id}`, v = f.value;
   const req = f.required?.length ? ` <em class="req" title="Ba'zi bosqichlarga o'tishda majburiy">*</em>` : "";
   const lab = `<label for="${id}">${esc(f.name)}${req}</label>`;
-  const wide = ["textarea", "multitext", "multiselect"].includes(f.type) ? " wide" : "";
-  if (f.readonly) return `<div class="field${wide}"><label>${esc(f.name)}</label><div class="ro">${esc(f.display || "—")}</div></div>`;
+  const wide = ["textarea", "multiselect"].includes(f.type) ? " wide" : "";
   const init = (x) => `data-cf="${f.id}" data-init="${esc(x ?? "")}"`;
   let el;
-  if (["select", "radiobutton", "category"].includes(f.type)) {
+  if (["select", "staff"].includes(f.type)) {
     el = `<select class="input" id="${id}" ${init(v)}><option value="">—</option>${f.enums.map((e) => `<option value="${e.id}" ${String(e.id) === String(v) ? "selected" : ""}>${esc(e.value)}</option>`).join("")}</select>`;
   } else if (f.type === "multiselect") {
     const cur = (v || []).map(String);
     el = `<div class="ms" id="${id}" data-ms="1" ${init(JSON.stringify([...cur].sort()))}>${f.enums.map((e) => `<label class="chk"><input type="checkbox" value="${e.id}" ${cur.includes(String(e.id)) ? "checked" : ""}> ${esc(e.value)}</label>`).join("")}</div>`;
   } else if (f.type === "checkbox") {
     return `<div class="field"><label class="chk"><input type="checkbox" id="${id}" ${init(v ? "1" : "")} ${v ? "checked" : ""}> ${esc(f.name)}</label></div>`;
-  } else if (f.type === "date_time") {
+  } else if (f.type === "datetime") {
     el = `<input class="input" type="datetime-local" id="${id}" value="${esc(v || "")}" ${init(v)}>`;
-  } else if (["date", "birthday"].includes(f.type)) {
+  } else if (f.type === "date") {
     el = `<input class="input" type="date" id="${id}" value="${esc(v || "")}" ${init(v)}>`;
-  } else if (["textarea", "multitext"].includes(f.type)) {
+  } else if (f.type === "textarea") {
     el = `<textarea class="input" rows="2" id="${id}" ${init(v)}>${esc(v || "")}</textarea>`;
   } else if (f.type === "url") {
     el = `<div class="url-in"><input class="input" id="${id}" value="${esc(v || "")}" placeholder="https://…" ${init(v)}>${v ? `<button class="btn ghost sm" data-act="open-url" data-url="${esc(v)}" title="Ochish" aria-label="Ochish">${icon("ext", 15)}</button>` : ""}</div>`;
   } else {
-    const dec = ["numeric", "price", "monetary"].includes(f.type) ? ' inputmode="decimal"' : "";
-    el = `<input class="input" id="${id}" value="${esc(v ?? "")}"${dec} ${init(v)}>`;
+    el = `<input class="input" id="${id}" value="${esc(v ?? "")}"${f.type === "number" ? ' inputmode="decimal"' : ""} ${init(v)}>`;
   }
   return `<div class="field${wide}">${lab}${el}</div>`;
 }
@@ -3697,86 +3682,98 @@ function crmRead(root) {
   });
   return out;
 }
-const NOTE_IC = { call_in: "callIn", call_out: "callOut", service_message: "bolt", extended_service_message: "bolt", sms_in: "msg", sms_out: "msg" };
-
-// Menejer uchun avval Call-Center va Sotuv bo'limi, keyin To'lov, oxirida faqat o'qiladigan UTM
-const crmSections = (xs) => [...xs].sort((a, b) => (a.readonly - b.readonly) || ((/to.?lov/i.test(a.title) ? 1 : 0) - (/to.?lov/i.test(b.title) ? 1 : 0)));
-const SYNC_K = { leads: "lid", contacts: "kontakt", tasks: "vazifa", deleted_leads: "o'chirilgan", done: "yuborildi", conflict: "ziddiyat", error: "xato" };
-function syncDetails(t) {
-  try {
-    const o = JSON.parse(t);
-    const flat = Object.entries(o).flatMap(([k, v]) => (v && typeof v === "object" ? Object.entries(v).map(([k2, v2]) => [k2, v2]) : [[k, v]]));
-    return flat.filter(([, v]) => v).map(([k, v]) => `${v} ${SYNC_K[k] || k}`).join(" · ") || "o'zgarish yo'q";
-  } catch (_) { return t; }
+const NOTE_IC = { call_in: "callIn", call_out: "callOut", system: "bolt", stage: "chevR", note: "msg" };
+function crmChat(d) {
+  if (!d.messages.length && !d.reply?.can) return "";
+  const ch = d.reply?.channel || d.messages[d.messages.length - 1]?.channel;
+  const msgs = d.messages.map((m) => `<div class="msg ${m.dir}${m.status === "failed" ? " failed" : ""}"><div class="b">${esc(m.text)}</div>
+      <div class="tiny">${m.dir === "out" ? esc(m.author || "Telefondan") + " · " : ""}${crmWhen(m.at)}${m.status === "failed" ? ` · <span class="c-bad">yuborilmadi: ${esc(m.error || "")}</span>` : ""}</div></div>`).join("");
+  return `<section class="lc-box"><div class="lc-bh"><b>Chat</b>${ch ? `<span class="tiny">${crmCh(ch, 13)} ${esc(CH[ch]?.[1] || "")}</span>` : ""}</div>
+    <div class="chat" id="lc-chat">${msgs || `<div class="tiny">Hali xabar yo'q</div>`}</div>
+    ${d.reply?.can ? `<div class="row chat-in"><textarea class="input" id="ch-text" rows="2" placeholder="Javob yozing — mijozga ${esc(CH[ch]?.[1] || "")} orqali boradi" maxlength="4000"></textarea>
+      <button class="btn primary sm" data-act="crm-send" aria-label="Yuborish">${icon("send", 16)}</button></div>`
+      : d.reply?.why ? `<div class="tiny">Javob yozish uchun: ${esc(d.reply.why)}${crmAdmin() ? ` — <button class="lnk" data-act="tab" data-tab="crm_settings">CRM sozlamalari</button>` : ""}</div>` : ""}</section>`;
 }
-async function crmLeadSheet(id) {
+async function crmLeadSheet(id, scrollChat) {
   const d = await run(() => api(`crm/leads/${id}`));
   if (!d) return;
   S.crmLead = d;
   const p = d.pipelines.find((x) => x.id === d.pipeline_id) || { statuses: [] };
-  const unsorted = d.status.type === 1, closed = d.status.closed;
-  const steps = p.statuses.filter((s) => s.type !== 1 && !s.closed);
+  const unsorted = d.status.kind === "unsorted", closed = d.status.closed;
+  const steps = p.statuses.filter((s) => s.kind === "open");
   const ci = steps.findIndex((s) => s.id === d.status.id);
-  const won = p.statuses.find((s) => s.id === 142), lost = p.statuses.find((s) => s.id === 143);
-  const stageBar = `<div class="stages" role="group" aria-label="Bosqich">${steps.map((s, i) => `<button data-act="crm-stage" data-pid="${p.id}" data-st="${s.id}" style="--stage:${crmColor(s.color)}"
-      class="${i < ci ? "done" : i === ci ? "cur" : ""}" ${unsorted || i === ci ? "disabled" : ""} aria-pressed="${i === ci}" title="${esc(s.name)}">${esc(s.name)}</button>`).join("")}</div>
-    <div class="stage-end">${won ? `<button class="btn sm ${d.status.id === 142 ? "ok" : "soft"}" data-act="crm-stage" data-pid="${p.id}" data-st="142" ${unsorted || d.status.id === 142 ? "disabled" : ""}>${icon("check", 15)} ${esc(won.name)}</button>` : ""}
-      ${lost ? `<button class="btn sm bad" data-act="crm-stage" data-pid="${p.id}" data-st="143" ${unsorted || d.status.id === 143 ? "disabled" : ""}>${icon("x", 15)} ${esc(lost.name)}</button>` : ""}
-      ${d.pipelines.length > 1 ? `<select class="input sm" data-change="crm-pipemove" aria-label="Boshqa voronkaga"><option value="">Boshqa voronkaga…</option>${d.pipelines.filter((x) => x.id !== p.id).map((x) => `<optgroup label="${esc(x.name)}">${x.statuses.filter((s) => s.type !== 1).map((s) => `<option value="${x.id}:${s.id}">${esc(s.name)}</option>`).join("")}</optgroup>`).join("")}</select>` : ""}</div>`;
-  const bad = d.outbox.filter((o) => o.status !== "pending");
+  const won = p.statuses.find((s) => s.kind === "won"), lost = p.statuses.find((s) => s.kind === "lost");
+  const stageBar = unsorted ? "" : `<div class="stages" role="group" aria-label="Bosqich">${steps.map((s, i) => `<button data-act="crm-stage" data-pid="${p.id}" data-st="${s.id}" style="--stage:${crmColor(s.color)}"
+      class="${i < ci ? "done" : i === ci ? "cur" : ""}" ${i === ci ? "disabled" : ""} aria-pressed="${i === ci}" title="${esc(s.name)}">${esc(s.name)}</button>`).join("")}</div>
+    <div class="stage-end">${won ? `<button class="btn sm ${d.status.kind === "won" ? "ok" : "soft"}" data-act="crm-stage" data-pid="${p.id}" data-st="${won.id}" ${d.status.kind === "won" ? "disabled" : ""}>${icon("check", 15)} ${esc(won.name)}</button>` : ""}
+      ${lost ? `<button class="btn sm bad" data-act="crm-stage" data-pid="${p.id}" data-st="${lost.id}" ${d.status.kind === "lost" ? "disabled" : ""}>${icon("x", 15)} ${esc(lost.name)}</button>` : ""}
+      ${d.pipelines.length > 1 ? `<select class="input sm" data-change="crm-pipemove" aria-label="Boshqa voronkaga"><option value="">Boshqa voronkaga…</option>${d.pipelines.filter((x) => x.id !== p.id).map((x) => `<optgroup label="${esc(x.name)}">${x.statuses.filter((s) => s.kind !== "unsorted").map((s) => `<option value="${x.id}:${s.id}">${esc(s.name)}</option>`).join("")}</optgroup>`).join("")}</select>` : ""}</div>`;
   const banners = [
-    unsorted ? `<div class="banner"><span>${icon("alert", 18)}</span><div class="grow">Lid «Неразобранное»da. Uni avval amoCRM'da qabul qiling — keyin bosqichlarni shu yerdan o'zgartirasiz.</div></div>` : "",
+    unsorted ? `<div class="banner brand"><span>${icon("inbox", 18)}</span><div class="grow"><b>Yangi murojaat</b> · ${esc(d.channel_name || "")}<div class="tiny" style="color:var(--ink)">Qabul qiling — lid sizga biriktiriladi va voronkaga o'tadi. Keraksiz bo'lsa — rad eting.</div></div>
+      <select class="input sm" id="acc-st" aria-label="Bosqich"><option value="">Manbaga qarab</option>${steps.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select>
+      <button class="btn ok sm" data-act="crm-accept" data-id="${d.id}" data-from="card">${icon("check", 15)} Qabul qilish</button><button class="btn ghost sm" data-act="crm-decline" data-id="${d.id}" data-from="card">Rad etish</button></div>` : "",
     closed ? `<div class="banner ${d.status.won ? "ok" : "bad"}"><span>${icon(d.status.won ? "check" : "x", 18)}</span><div class="grow">Lid yopilgan: <b>${esc(d.status.name)}</b>${d.closed_at ? ` · ${crmWhen(d.closed_at)}` : ""}</div></div>` : "",
-    bad.length ? `<div class="banner bad"><span>${icon("alert", 18)}</span><div class="grow"><b>amoCRM'ga yozilmadi</b>${bad.map((o) => `<div class="tiny">${esc(o.error || o.status)}</div>`).join("")}</div>
-      ${crmTech() ? `<button class="btn soft sm" data-act="tab" data-tab="crm_sync">Hal qilish</button>` : ""}</div>` : "",
   ].join("");
-  const ct = d.contacts.map((c) => `<div class="lc-ct"><div class="between"><b>${esc(c.name || "Kontakt")}</b><button class="btn ghost sm" data-act="crm-contact" data-id="${c.id}">${icon("pen", 14)} Tahrirlash</button></div>
+  const c = d.contact;
+  const ct = c ? `<div class="lc-ct"><div class="between"><b>${esc(c.name || "Kontakt")}</b><button class="btn ghost sm" data-act="crm-contact" data-id="${c.id}">${icon("pen", 14)} Tahrirlash</button></div>
       ${c.phones.map((ph) => `<div class="row"><a href="tel:${esc(ph)}">${icon("phone", 14)} ${esc(ph)}</a><button class="btn ghost sm" data-act="copy" data-v="${esc(ph)}" aria-label="Nusxa">${icon("copy", 14)}</button></div>`).join("")}
-      ${c.telegram ? `<div><button class="lnk" data-act="open-url" data-url="${esc(/^https?:/.test(c.telegram) ? c.telegram : "https://t.me/" + c.telegram.replace(/^@/, ""))}">${icon("send", 14)} ${esc(c.telegram.replace(/^https?:\/\/t\.me\//, "@"))}</button></div>` : ""}
-      ${c.emails.map((em) => `<div class="tiny">${esc(em)}</div>`).join("")}</div>`).join("") || `<div class="tiny">Kontakt biriktirilmagan</div>`;
+      ${c.telegram ? `<div><button class="lnk" data-act="open-url" data-url="${esc("https://t.me/" + c.telegram.replace(/^@/, ""))}">${icon("send", 14)} ${esc(c.telegram)}</button></div>` : ""}
+      ${c.email ? `<div class="tiny">${esc(c.email)}</div>` : ""}
+      ${!c.phones.length && !c.telegram && !c.email ? `<div class="tiny c-warn">Telefon yozilmagan — chatda so'rang</div>` : ""}</div>
+      ${d.other_leads.length ? `<details class="lc-done"><summary class="tiny">Boshqa lidlari: ${d.other_leads.length}</summary>${d.other_leads.map((x) => `<div class="item click" data-act="crm-lead" data-id="${x.id}"><div class="grow"><div class="t">${esc(x.name)}</div><div class="s">${esc(x.status)} · ${crmAgo(x.updated_at)}</div></div></div>`).join("")}</details>` : ""}`
+    : `<div class="tiny">Kontakt biriktirilmagan</div>`;
   const open = d.tasks.filter((t) => !t.done), done = d.tasks.filter((t) => t.done);
   const task = (t) => `<div class="lc-task${t.late ? " late" : ""}${t.done ? " done" : ""}">
-      ${t.done ? `<span class="tcheck on">${icon("check", 13)}</span>` : `<button class="tcheck" data-act="crm-task-done" data-id="${t.id}" ${t.pending ? "disabled" : ""} title="Bajarildi" aria-label="Bajarildi"></button>`}
-      <div class="grow"><div><b>${esc(t.type)}</b> · <span class="${t.late ? "c-bad" : ""}">${esc(crmDue(t.due))}</span>${t.responsible ? ` · ${esc(t.responsible)}` : ""}${t.pending ? ` ${pill("warn", "yuborilmoqda")}` : ""}</div>
+      ${t.done ? `<span class="tcheck on">${icon("check", 13)}</span>` : `<button class="tcheck" data-act="crm-task-done" data-id="${t.id}" title="Bajarildi" aria-label="Bajarildi"></button>`}
+      <div class="grow"><div><b>${esc(t.type)}</b> · <span class="${t.late ? "c-bad" : ""}">${esc(crmDue(t.due))}</span>${t.responsible ? ` · ${esc(t.responsible)}` : ""}</div>
         <div>${esc(t.text)}</div>${t.result ? `<div class="tiny">Natija: ${esc(t.result)}</div>` : ""}</div></div>`;
   const tz = d.tz || "Asia/Tashkent";
   const presets = [["1 soatdan", crmLocal(tz, Date.now() + 3600000)], ["Bugun 18:00", crmAt(tz, 0, 18)], ["Ertaga 10:00", crmAt(tz, 1, 10)], ["3 kundan", crmAt(tz, 3, 10)]];
-  const notes = d.notes.map((n) => `<div class="lc-note${n.pending ? " pend" : ""}"><span class="ic">${icon(NOTE_IC[n.type] || "msg", 14)}</span><div class="grow">
-      <div class="tiny">${esc(n.author || "amoCRM")} · ${crmWhen(n.at)}${n.pending ? " · yuborilmoqda" : ""}</div><div class="nt">${esc(n.text)}</div></div></div>`).join("") || `<div class="tiny">Izoh yo'q</div>`;
-  const users = (sel) => d.users.map((u) => `<option value="${u.id}" ${u.id === sel ? "selected" : ""}>${esc(u.name)}</option>`).join("");
+  const nf = S.filter.crmnf || "all";
+  const shown = d.notes.filter((n) => nf === "all" || (nf === "note" ? ["note", "call_in", "call_out"].includes(n.type) : true));
+  const notes = shown.map((n) => `<div class="lc-note ${n.type}"><span class="ic">${icon(NOTE_IC[n.type] || "msg", 14)}</span><div class="grow">
+      <div class="tiny">${esc(n.author || "Tizim")} · ${crmWhen(n.at)}</div><div class="nt">${esc(n.text)}</div></div></div>`).join("") || `<div class="tiny">Yozuv yo'q</div>`;
+  const users = (sel) => d.users.map((u) => `<option value="${u.id}" ${u.id === sel ? "selected" : ""}>${esc(u.value)}</option>`).join("");
+  const plat = d.platform ? `<button class="btn ghost sm" data-act="st-open" data-id="${d.platform.id}" title="Platformadagi o'quvchi: ${esc(STATUS_UZ[d.platform.status] || d.platform.status || "")}">${icon("user", 15)} Platformada · ${esc(STATUS_UZ[d.platform.status] || "")}</button>`
+    : `<button class="btn ghost sm" data-act="crm-platform" title="Sinov darsi, o'qituvchi va to'lov uchun platformaga o'quvchi (lid) qilib qo'shish">${icon("plus", 15)} Platformaga qo'shish</button>`;
   openSheet(`<div class="lc-head">
       <div class="lc-top"><span class="sdot lg" style="--stage:${crmColor(d.status.color)}"></span><input class="input lc-name" id="lc-name" value="${esc(d.name)}" aria-label="Lid nomi">
-        <button class="btn ghost sm" data-act="open-url" data-url="${esc(d.amo_url)}">${icon("ext", 15)} amoCRM</button>
-        ${d.platform ? `<button class="btn ghost sm" data-act="st-open" data-id="${d.platform.id}" title="Platformadagi o'quvchi">${icon("user", 15)} Platformada</button>` : ""}</div>
-      <div class="tiny">#${d.id} · ${esc(crmPipe(d.pipelines.find((x) => x.id === d.pipeline_id)?.name))} · <b>${esc(d.status.name)}</b> · yaratilgan ${crmWhen(d.created_at)} · yangilangan ${crmAgo(d.updated_at)}${d.pending ? ` · ${pill("warn", "amoCRM'ga yuborilmoqda")}` : ""}</div>
+        ${plat}${d.can_delete ? `<button class="btn ghost sm" data-act="crm-del" title="Lidni o'chirish" aria-label="O'chirish">${icon("trash", 15)}</button>` : ""}</div>
+      <div class="tiny">#${d.id} · ${esc(crmPipe(p.name))} · <b>${esc(d.status.name)}</b>${d.channel_name ? ` · ${crmCh(d.channel)} ${esc(d.channel_name)}` : ""} · yaratilgan ${crmWhen(d.created_at)} · bosqichda ${crmAgo(d.stage_at).replace(" oldin", "")}</div>
     </div>
     ${stageBar}${banners}
     <div class="lc-grid">
       <div class="lc-main" id="lc-fields">
         <div class="lc-fields"><div class="field"><label for="lc-price">Byudjet, $</label><input class="input" id="lc-price" inputmode="decimal" value="${d.price || ""}"></div>
           <div class="field"><label for="lc-resp">Mas'ul</label><select class="input" id="lc-resp"><option value="">—</option>${users(d.responsible_user_id)}</select></div></div>
-        ${crmSections(d.sections).map((s) => `<details class="lc-sec" ${s.readonly ? "" : "open"}><summary>${esc(s.title)}</summary><div class="lc-fields">${s.items.map((f) => crmInput(f)).join("")}</div></details>`).join("")}
-        <div class="lc-save"><button class="btn primary" data-act="crm-save">${icon("check", 17)} Saqlash</button><span class="tiny">Faqat o'zgargan maydonlar amoCRM'ga yuboriladi</span></div>
+        ${d.sections.map((s) => `<details class="lc-sec" open><summary>${esc(s.title)}</summary><div class="lc-fields">${s.items.map((f) => crmInput(f)).join("")}</div></details>`).join("")}
+        ${d.utm.length ? `<details class="lc-sec"><summary>Reklama / UTM</summary><div class="lc-fields">${d.utm.map(([k, v]) => `<div class="field"><label>${esc(k)}</label><div class="ro">${esc(v)}</div></div>`).join("")}</div></details>` : ""}
+        <div class="lc-save"><button class="btn primary" data-act="crm-save">${icon("check", 17)} Saqlash</button><span class="tiny">O'zgarishlar lid tarixiga yoziladi</span></div>
       </div>
       <div class="lc-side">
+        ${crmChat(d)}
         <section class="lc-box"><div class="lc-bh"><b>Kontakt</b></div>${ct}</section>
         <section class="lc-box"><div class="lc-bh"><b>Vazifalar</b><span class="tiny">${open.length ? `${open.length} ta ochiq` : ""}</span></div>
-          ${open.map(task).join("") || `<div class="banner"><span>${icon("alert", 16)}</span><div class="grow tiny" style="color:var(--ink)">Keyingi qadam yo'q — vazifa qo'ying</div></div>`}
+          ${open.map(task).join("") || (closed ? "" : `<div class="banner"><span>${icon("alert", 16)}</span><div class="grow tiny" style="color:var(--ink)">Keyingi qadam yo'q — vazifa qo'ying</div></div>`)}
           <div class="lc-add">
             <div class="row"><select class="input sm" id="tk-type" aria-label="Turi">${d.task_types.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join("")}</select>
               <input class="input sm" type="datetime-local" id="tk-due" value="${presets[2][1]}" aria-label="Muddat"></div>
             <div class="chips">${presets.map(([n, v]) => `<button class="chip" data-act="crm-due" data-v="${v}">${n}</button>`).join("")}</div>
             <div class="row"><input class="input sm" id="tk-text" placeholder="Nima qilish kerak? (masalan: qayta qo'ng'iroq)" maxlength="1000">
-              <select class="input sm" id="tk-resp" aria-label="Mas'ul" style="max-width:130px">${users(d.responsible_user_id || +d.me_amo || null)}</select>
-              <button class="btn primary sm" data-act="crm-task-add">${icon("plus", 15)}</button></div>
+              <select class="input sm" id="tk-resp" aria-label="Mas'ul" style="max-width:130px">${users(d.responsible_user_id || d.me)}</select>
+              <button class="btn primary sm" data-act="crm-task-add" aria-label="Vazifa qo'shish">${icon("plus", 15)}</button></div>
           </div>
           ${done.length ? `<details class="lc-done"><summary class="tiny">Bajarilgan: ${done.length}</summary>${done.slice(0, 20).map(task).join("")}</details>` : ""}</section>
-        <section class="lc-box"><div class="lc-bh"><b>Izohlar va tarix</b></div>
-          <div class="row"><textarea class="input" id="nt-text" rows="2" placeholder="Izoh yozing — amoCRM'da ham ko'rinadi" maxlength="4000"></textarea></div>
+        <section class="lc-box"><div class="lc-bh"><b>Izohlar va tarix</b><div class="seg inline mini"><button data-act="crm-nf" data-v="all" aria-pressed="${nf === "all"}">Hammasi</button><button data-act="crm-nf" data-v="note" aria-pressed="${nf === "note"}">Izohlar</button></div></div>
+          <div class="row"><textarea class="input" id="nt-text" rows="2" placeholder="Izoh yozing" maxlength="4000"></textarea></div>
           <div class="btns" style="justify-content:flex-end"><button class="btn soft sm" data-act="crm-note">${icon("send", 15)} Qo'shish</button></div>
           <div class="lc-notes">${notes}</div></section>
       </div>
-    </div>`, (root) => root.querySelector(".sheet").classList.add("wide", "xwide", "nofocus"));
+    </div>`, (root) => {
+    root.querySelector(".sheet").classList.add("wide", "xwide", "nofocus");
+    const ch = root.querySelector("#lc-chat");
+    if (ch) { ch.scrollTop = ch.scrollHeight; if (scrollChat) ch.closest(".lc-box").scrollIntoView({ block: "nearest" }); }
+  });
 }
 
 async function crmMove(id, pid, st, cf) {
@@ -3788,7 +3785,7 @@ async function crmMove(id, pid, st, cf) {
     toast(r.error || "Bo'lmadi", "bad");
     return false;
   }
-  toast(r.push === "done" || r.changed === false ? "✅ Bosqich o'zgardi" : r.push === "conflict" ? "⚠️ amoCRM'da boshqa o'zgarish bor — Sinxronlash sahifasida hal qiling" : "✅ Saqlandi — amoCRM'ga navbat bilan yuboriladi");
+  toast("✅ Bosqich o'zgardi");
   if (S.tab === "crm") load("crm", true);
   return true;
 }
@@ -3799,7 +3796,7 @@ function crmStageName(pid, st) {
 function crmRequired(id, pid, st, r) {
   const reopen = S.sheet && S.crmLead?.id === id;
   openSheet(`<h3>«${esc(crmStageName(pid, st))}» bosqichi uchun</h3>
-    <div class="muted">amoCRM qoidasi: bu bosqichga o'tkazishdan oldin quyidagilarni to'ldiring.</div>
+    <div class="muted">Qoida: bu bosqichga o'tkazishdan oldin quyidagilarni to'ldiring.</div>
     <div class="lc-fields one" id="req-f">${r.missing.map((f) => crmInput(f, "rq")).join("")}</div>
     <button class="btn primary block" data-act="sheet-submit">${icon("check", 18)} Saqlash va o'tkazish</button>`);
   S.sheetSubmit = async () => {
@@ -3808,7 +3805,7 @@ function crmRequired(id, pid, st, r) {
     if (await crmMove(id, pid, st, cf)) { if (reopen) crmLeadSheet(id); else closeSheet(); }
   };
 }
-// Kanban: sichqoncha bilan sudrab bosqichni o'zgartirish (darhol ko'rinadi, amoCRM'ga fonda yoziladi)
+// Kanban: sichqoncha bilan sudrab bosqichni o'zgartirish
 function crmDrop(id, from, to, pid) {
   const d = S.data.crm;
   const a = d?.columns?.find((c) => c.id === from), b = d?.columns?.find((c) => c.id === to);
@@ -3856,27 +3853,41 @@ document.addEventListener("keydown", (e) => {
   if ((e.key === "Enter" || e.key === " ") && e.target.matches?.('[role="button"][data-act]')) { e.preventDefault(); e.target.click(); }
 });
 
+// ---------------------------------------------------------------- chatlar
+SCREENS.crm_chats = {
+  load: () => api("crm/chats" + (S.filter.crmcu === "1" ? "?unread=1" : "")),
+  view(d) {
+    const u = S.filter.crmcu === "1";
+    const head = `<div class="filters"><div class="seg inline"><button data-act="crm-cu" data-v="" aria-pressed="${!u}">Hammasi</button><button data-act="crm-cu" data-v="1" aria-pressed="${u}">O'qilmagan</button></div>
+      <span class="grow"></span><span class="tiny">Telegram biznes akkaunt, Instagram va Messenger yozishmalari</span></div>`;
+    if (!d.items.length) return `${head}<div class="card">${empty("msg", u ? "O'qilmagan xabar yo'q" : "Hali yozishma yo'q", crmAdmin() ? "Telegram biznes akkaunt va Instagram'ni CRM sozlamalari → Ulanishlar bo'limida ulang" : "")}</div>`;
+    return `${head}<div class="card"><div class="list">${d.items.map((x) => `<div class="item click chat-row${x.unread ? " unread" : ""}" data-act="crm-lead" data-id="${x.lead_id}" data-chat="1">
+        <div class="avatar xs">${esc(initials(x.name))}</div>
+        <div class="grow"><div class="t">${crmCh(x.channel, 13)} ${esc(x.name || "—")} ${x.unsorted ? pill("brand", "yangi") : `<i class="sdot" style="--stage:${crmColor(x.stage_color)}" title="${esc(x.stage)}"></i><span class="tiny">${esc(x.stage)}</span>`}</div>
+          <div class="s">${x.dir === "out" ? "Siz: " : ""}${esc(x.text)}</div></div>
+        <div class="r"><div class="tiny">${crmAgo(x.at)}</div>${x.unread ? `<span class="ub">${x.unread}</span>` : x.responsible ? `<div class="tiny">${esc(x.responsible.split(" ")[0])}</div>` : ""}</div></div>`).join("")}</div></div>`;
+  },
+};
+
 // ---------------------------------------------------------------- CRM vazifalari
 SCREENS.crm_tasks = {
   load: async () => {
-    if (!crmOn()) return { off: true, st: S.me.crm || {} };
     const mine = (S.filter.crmtm || (S.me.user.role === "sales" ? "mine" : "all")) === "mine";
     return api(`crm/tasks?mine=${mine ? 1 : ""}&done=${S.filter.crmtd === "1" ? 1 : ""}`);
   },
   view(d) {
-    if (d.off) return crmOff(d.st);
     const tm = S.filter.crmtm || (S.me.user.role === "sales" ? "mine" : "all");
     const today = dayKey(new Date().toISOString());
     const groups = [["Muddati o'tgan", d.items.filter((t) => !t.done && t.late), "bad"], ["Bugun", d.items.filter((t) => !t.done && !t.late && dayKey(t.due) === today), "warn"],
-      ["Keyingi", d.items.filter((t) => !t.done && !t.late && dayKey(t.due) !== today), ""], ["Bajarilgan", d.items.filter((t) => t.done), "ok"]].filter((g) => g[1].length);
+      ["Keyingi", d.items.filter((t) => !t.done && !t.late && dayKey(t.due) !== today), ""], ["Bajarilgan (14 kun)", d.items.filter((t) => t.done), "ok"]].filter((g) => g[1].length);
     const row = (t) => `<div class="item task-row${t.done ? " done" : ""}">
-      ${t.done ? `<span class="tcheck on">${icon("check", 13)}</span>` : `<button class="tcheck" data-act="crm-task-done" data-id="${t.id}" data-from="list" ${t.pending ? "disabled" : ""} aria-label="Bajarildi" title="Bajarildi"></button>`}
+      ${t.done ? `<span class="tcheck on">${icon("check", 13)}</span>` : `<button class="tcheck" data-act="crm-task-done" data-id="${t.id}" data-from="list" aria-label="Bajarildi" title="Bajarildi"></button>`}
       <div class="grow"><div class="t">${esc(t.text || t.type)}</div>
         <div class="s">${esc(t.type)} · <span class="${t.late && !t.done ? "c-bad" : ""}">${esc(crmDue(t.due))}</span>${t.responsible ? ` · ${esc(t.responsible)}` : ""}${t.result ? ` · natija: ${esc(t.result)}` : ""}</div></div>
       ${t.lead_id ? `<button class="btn soft sm" data-act="crm-lead" data-id="${t.lead_id}">${icon("kanban", 14)} ${esc((t.lead || "Lid").slice(0, 28))}</button>` : ""}</div>`;
     return `<div class="filters"><div class="seg inline"><button data-act="crm-tm" data-v="mine" aria-pressed="${tm === "mine"}">Meniki</button><button data-act="crm-tm" data-v="all" aria-pressed="${tm === "all"}">Hammasi</button></div>
         <button class="chip" data-act="crm-td" aria-pressed="${S.filter.crmtd === "1"}">${icon("check", 14)} Bajarilganlar</button>
-        <span class="grow"></span><span class="tiny">amoCRM vazifalari · keyingi qadam har bir lidda bo'lsin</span></div>
+        <span class="grow"></span><span class="tiny">Keyingi qadam har bir ochiq lidda bo'lsin</span></div>
       ${groups.length ? groups.map(([n, items, cls]) => `<section class="card"><div class="card-h"><b>${n}</b>${pill(cls || "grey", String(items.length))}</div><div class="list">${items.map(row).join("")}</div></section>`).join("")
         : `<div class="card">${empty("tasks", "Vazifa yo'q", tm === "mine" ? "Sizga biriktirilgan ochiq vazifa qolmadi" : "")}</div>`}`;
   },
@@ -3884,39 +3895,41 @@ SCREENS.crm_tasks = {
 
 // ---------------------------------------------------------------- kontaktlar
 SCREENS.crm_contacts = {
-  load: async () => (crmOn() ? api("crm/contacts" + (S.filter.crmcq ? "?q=" + encodeURIComponent(S.filter.crmcq) : "")) : { off: true, st: S.me.crm || {} }),
+  load: () => api("crm/contacts" + (S.filter.crmcq ? "?q=" + encodeURIComponent(S.filter.crmcq) : "")),
   view(d) {
-    if (d.off) return crmOff(d.st);
-    const search = `<input class="input" id="crm-cq" type="search" placeholder="Ism, telefon, Telegram…" value="${esc(S.filter.crmcq || "")}" data-input="crm-csearch">`;
+    const search = `<input class="input" id="crm-cq" type="search" placeholder="Ism, telefon, Telegram, email…" value="${esc(S.filter.crmcq || "")}" data-input="crm-csearch">`;
     if (!d.items.length) return `${search}<div class="card">${empty("contacts", S.filter.crmcq ? "Topilmadi" : "Kontakt yo'q")}</div>`;
-    const tg = (x) => (x.telegram ? esc(x.telegram.replace(/^https?:\/\/t\.me\//, "@")) : "");
+    const chs = (x) => `${x.tg ? crmCh("tg") : ""}${x.ig ? crmCh("ig") : ""}`;
     return `${search}${S.wide ? table(["Ism", "Telefon", "Telegram", ["Lidlar", "r"], "Yangilangan"], d.items.map((x) => `<tr class="click" data-act="crm-contact" data-id="${x.id}">
-        <td><div class="row" style="gap:10px"><div class="avatar xs">${esc(initials(x.name))}</div><b>${esc(x.name || "—")}</b>${x.pending ? pill("warn", "yuborilmoqda") : ""}</div></td>
-        <td class="num">${esc(x.phones.join(", ") || "—")}</td><td>${tg(x) || "—"}</td><td class="r num">${x.leads}</td><td class="tiny">${crmAgo(x.updated_at)}</td></tr>`))
+        <td><div class="row" style="gap:10px"><div class="avatar xs">${esc(initials(x.name))}</div><b>${esc(x.name || "—")}</b>${chs(x)}</div></td>
+        <td class="num">${esc(x.phones.join(", ") || "—")}</td><td>${esc(x.telegram || "—")}</td><td class="r num">${x.leads}</td><td class="tiny">${crmAgo(x.updated_at)}</td></tr>`))
       : `<div class="card"><div class="list">${d.items.map((x) => `<div class="item click" data-act="crm-contact" data-id="${x.id}"><div class="avatar xs">${esc(initials(x.name))}</div>
-          <div class="grow"><div class="t">${esc(x.name || "—")}</div><div class="s">${esc([x.phones[0], tg(x)].filter(Boolean).join(" · "))}</div></div><span class="tiny">${x.leads} lid</span></div>`).join("")}</div></div>`}
+          <div class="grow"><div class="t">${esc(x.name || "—")} ${chs(x)}</div><div class="s">${esc([x.phones[0], x.telegram].filter(Boolean).join(" · "))}</div></div><span class="tiny">${x.leads} lid</span></div>`).join("")}</div></div>`}
       ${d.items.length >= 300 ? `<div class="tiny">Oxirgi 300 ta ko'rsatildi — qidiruvdan foydalaning</div>` : ""}`;
   },
 };
 async function crmContactSheet(id) {
+  const fromLead = S.sheet && S.crmLead ? S.crmLead.id : null;  // lid kartasidan ochilgan bo'lsa — saqlagach qaytamiz
   const c = await run(() => api(`crm/contacts/${id}`));
   if (!c) return;
-  openSheet(`<div class="between"><h3>${esc(c.name || "Kontakt")}</h3><button class="btn ghost sm" data-act="open-url" data-url="${esc(c.amo_url)}">${icon("ext", 15)} amoCRM</button></div>
+  openSheet(`<h3>${esc(c.name || "Kontakt")}</h3>
     <div class="field"><label for="ct-name">Ism</label><input class="input" id="ct-name" value="${esc(c.name || "")}"></div>
     <div class="field"><label for="ct-ph">Telefon(lar) — har biri alohida qatorda</label><textarea class="input" id="ct-ph" rows="2">${esc(c.phones.join("\n"))}</textarea></div>
-    <div class="field"><label for="ct-tg">Telegram</label><input class="input" id="ct-tg" value="${esc(c.telegram || "")}" placeholder="@username"></div>
+    <div class="grid2"><div class="field"><label for="ct-tg">Telegram</label><input class="input" id="ct-tg" value="${esc(c.telegram || "")}" placeholder="@username"></div>
+      <div class="field"><label for="ct-em">Email</label><input class="input" id="ct-em" type="email" value="${esc(c.email || "")}"></div></div>
     <button class="btn primary block" data-act="sheet-submit">${icon("check", 18)} Saqlash</button>
     ${c.leads.length ? `<div class="field"><label>Lidlari</label><div class="list">${c.leads.map((x) => `<div class="item click" data-act="crm-lead" data-id="${x.id}"><div class="grow"><div class="t">${esc(x.name)}</div><div class="s">${esc(x.status)} · ${crmAgo(x.updated_at)}</div></div>${x.price ? `<span class="amt">${usd(x.price)}</span>` : ""}</div>`).join("")}</div></div>` : ""}`);
   S.sheetSubmit = async () => {
-    const body = { name: $("#ct-name").value.trim(), phones: $("#ct-ph").value, telegram: $("#ct-tg").value.trim() };
+    const body = { name: $("#ct-name").value.trim(), phones: $("#ct-ph").value, telegram: $("#ct-tg").value.trim(), email: $("#ct-em").value.trim() };
     const r = await run(() => api(`crm/contacts/${id}`, { method: "POST", body }), (x) => (x.changed === false ? "O'zgarish yo'q" : "✅ Saqlandi"));
     if (!r) return;
     closeSheet();
+    if (fromLead) crmLeadSheet(fromLead);
     if (S.tab === "crm_contacts") load("crm_contacts", true);
   };
 }
 
-// ---------------------------------------------------------------- sotuv hisoboti (amoCRM)
+// ---------------------------------------------------------------- sotuv hisoboti
 const CRM_PERIODS = [["7", "7 kun"], ["30", "30 kun"], ["90", "90 kun"], ["month", "Shu oy"]];
 function crmRange() {
   const k = S.filter.crmrp || "30", now = new Date();
@@ -3930,26 +3943,24 @@ function hbars(rows, { val = (r) => r.count, label = (r) => r.name, sub = () => 
     <span class="val num">${num(val(r))}${sub(r) ? `<small>${sub(r)}</small>` : ""}</span></div>`).join("")}</div>`;
 }
 SCREENS.crm_report = {
-  load: async () => {
-    if (!crmOn()) return { off: true, st: S.me.crm || {} };
+  load: () => {
     const [a, b] = crmRange();
     return api(`crm/report?from=${a}&to=${b}${S.filter.crmrpp ? "&pipeline=" + S.filter.crmrpp : ""}`);
   },
   view(d) {
-    if (d.off) return crmOff(d.st);
     const k = d.kpi, rp = S.filter.crmrp || "30";
     const [a, b] = crmRange();
     const lead = (r, extra) => `<div class="item click" data-act="crm-lead" data-id="${r.id}"><div class="grow"><div class="t">${esc(r.name)}</div><div class="s">${extra}</div></div></div>`;
     const tblOrList = (head, rows, cells) => (S.wide ? table(head, rows.map((r) => `<tr>${cells(r).map((c, i) => `<td class="${i ? "r num" : ""}">${c}</td>`).join("")}</tr>`))
       : `<div class="list">${rows.map((r) => { const c = cells(r); return `<div class="item"><div class="grow"><div class="t">${c[0]}</div><div class="s">${head.slice(1).map((h, i) => `${esc(Array.isArray(h) ? h[0] : h).toLowerCase()} ${c[i + 1]}`).join(" · ")}</div></div></div>`; }).join("")}</div>`);
-    const fun = d.funnel.filter((x) => x.count || (!x.closed && !/^неразобран/i.test(x.name)));
+    const fun = d.funnel.filter((x) => x.count || x.kind === "open");
     const byPipe = [...new Set(fun.map((x) => x.pipeline))];
     return `<div class="filters">
         <div class="seg" style="min-width:300px">${CRM_PERIODS.map(([v, n]) => `<button data-act="crm-rp" data-v="${v}" aria-pressed="${rp === v}">${n}</button>`).join("")}</div>
         ${d.pipelines.length > 1 ? `<div class="seg inline"><button data-act="crm-rpp" data-v="" aria-pressed="${!S.filter.crmrpp}">Hammasi</button>${d.pipelines.map((p) => `<button data-act="crm-rpp" data-v="${p.id}" aria-pressed="${String(p.id) === String(S.filter.crmrpp || "")}">${esc(crmPipe(p.name))}</button>`).join("")}</div>` : ""}
-        <span class="grow"></span><span class="tiny">${esc(fmtDate(a + "T12:00:00Z", false))} — ${esc(fmtDate(b + "T12:00:00Z", false))} · amoCRM ma'lumoti</span></div>
+        <span class="grow"></span><span class="tiny">${esc(fmtDate(a + "T12:00:00Z", false))} — ${esc(fmtDate(b + "T12:00:00Z", false))}</span></div>
       <div class="kpis" style="grid-template-columns:repeat(${S.wide ? 4 : 2},minmax(0,1fr))">
-        ${kpi("Yangi lidlar", num(k.leads), `${num(k.open)} ta ochiq lid hozir`)}
+        ${kpi("Yangi lidlar", num(k.leads), `${num(k.open)} ta ochiq lid hozir${k.unsorted ? ` · ${k.unsorted} ta qabul qilinmagan` : ""}`)}
         ${kpi("Sinov darsi", num(k.trials), `${num(k.trials_done)} tasi o'tdi`)}
         ${kpi("To'lov qildi", num(k.won), `konversiya ${pct(k.conv_lead_won)} · sinovdan ${pct(k.conv_trial_won)}`)}
         ${kpi("Rad etildi", num(k.lost), k.leads ? `${pct(share(k.lost, k.leads))} liddan` : "")}
@@ -3983,67 +3994,130 @@ SCREENS.crm_report = {
   },
 };
 
-// ---------------------------------------------------------------- amoCRM sinxron holati
-const OB_OP = { update_lead: "Lid o'zgarishi", add_note: "Izoh", create_task: "Vazifa", complete_task: "Vazifa bajarildi", update_contact: "Kontakt o'zgarishi" };
-const OB_ST = { pending: ["navbatda", "warn"], error: ["xato", "bad"], conflict: ["ziddiyat", "bad"] };
-SCREENS.crm_sync = {
-  load: () => api("crm/sync"),
+// ---------------------------------------------------------------- CRM sozlamalari: voronka, maydonlar, ulanishlar
+const FT = { text: "Matn", textarea: "Katta matn", number: "Raqam", select: "Ro'yxat", multiselect: "Bir nechta tanlov", date: "Sana", datetime: "Sana va vaqt", url: "Havola", checkbox: "Belgi (ha/yo'q)", staff: "Xodim" };
+const KIND = { unsorted: ["Saralanmagan", "brand"], won: ["Muvaffaqiyatli", "ok"], lost: ["Yo'qotilgan", "grey"] };
+SCREENS.crm_settings = {
+  load: () => api("crm/settings"),
   view(d) {
-    if (!d.connected) return crmOff(d);
-    const okNow = !d.last_error;
-    const hook = d.webhook_url ? `<div class="tiny">amoCRM → <b>Настройки → Интеграции → Web-хуки</b> → «Добавить хук» → manzil:</div>${copyRow(d.webhook_url)}
-        <div class="tiny">Hodisalar: lid qo'shildi / o'zgardi / bosqich o'zgardi / o'chirildi, kontakt qo'shildi / o'zgardi, izoh qo'shildi. Shunda o'zgarishlar soniyalarda keladi.</div>`
-      : `<div class="tiny">Webhook sozlanmagan — o'zgarishlar har ${d.interval} soniyada keladi. Darhol kelishi uchun serverdagi <code>.env</code> ga <code>CRM_WEBHOOK_SECRET</code> (tasodifiy uzun so'z) va <code>PUBLIC_BASE_URL</code> yozing.</div>`;
-    const ob = d.outbox.map((o) => `<div class="item"><div class="grow"><div class="t">${esc(OB_OP[o.op] || o.op)} · ${esc(o.name || `${o.entity} #${o.entity_id}`)}</div>
-        <div class="s">${esc(o.actor || "")} · ${crmWhen(o.at)} · ${o.attempts} urinish${o.error ? ` · <span class="c-bad">${esc(o.error)}</span>` : ""}</div></div>
-        ${pill((OB_ST[o.status] || ["", "grey"])[1], (OB_ST[o.status] || [o.status])[0])}
-        <div class="btns nowrap">${o.entity === "leads" ? `<button class="btn ghost sm" data-act="crm-lead" data-id="${o.entity_id}" title="Lidni ochish">${icon("kanban", 15)}</button>` : ""}
-          <button class="btn soft sm" data-act="crm-ob" data-id="${o.id}" data-v="retry">Qayta</button>
-          ${o.status === "conflict" ? `<button class="btn soft sm" data-act="crm-ob" data-id="${o.id}" data-v="force" title="amoCRM'dagi qiymat ustidan yoziladi">Bizniki to'g'ri</button>` : ""}
-          <button class="btn bad sm" data-act="crm-ob" data-id="${o.id}" data-v="discard" title="O'zgarish bekor qilinadi, amoCRM'dagisi qoladi">Bekor</button></div></div>`).join("");
-    return `<div class="kpis" style="grid-template-columns:repeat(${S.wide ? 4 : 2},minmax(0,1fr))">
-        ${kpi("Holat", okNow ? `<span style="color:var(--ok)">${d.demo ? "Demo" : "Ulangan"}</span>` : `<span style="color:var(--bad)">Xato</span>`, esc(d.account_name || d.account || ""))}
-        ${kpi("Oxirgi sinxron", crmAgo(d.last_sync_at), `to'liq: ${crmAgo(d.last_full_sync_at)}`)}
-        ${kpi("Lid / kontakt", `${num(d.leads)}<small>/ ${num(d.contacts)}</small>`, "serverdagi nusxa")}
-        ${kpi("Navbatda", `<span style="color:${d.error || d.conflict ? "var(--bad)" : "inherit"}">${num(d.pending + d.error + d.conflict)}</span>`, `${d.error} xato · ${d.conflict} ziddiyat`)}
-      </div>
-      ${d.last_error ? `<div class="banner bad"><span>${icon("alert", 18)}</span><div class="grow"><b>Oxirgi xato</b><div class="tiny">${esc(d.last_error)}</div></div></div>` : ""}
-      <section class="card"><div class="card-h"><b>Sinxronlash</b><span class="tiny">har ${d.interval} soniyada avtomatik</span></div>
-        <div class="tiny">Panelda qilingan o'zgarish darhol amoCRM'ga yoziladi. amoCRM'dagi (Whatcrm, Exode, menejerlar) o'zgarishlar shu yerga avtomatik keladi. Bot va jadvaldan kelgan yangi lidlar amoCRM'da ham yaratiladi — bitta voronka.</div>
-        <div class="btns"><button class="btn primary sm" data-act="crm-sync" data-v="">${icon("sync", 16)} Hozir sinxronlash</button>
-          <button class="btn soft sm" data-act="crm-sync" data-v="1" title="Bosqichlar, maydonlar va hamma lidlar qaytadan yuklanadi">${icon("refresh", 16)} To'liq qayta yuklash</button></div></section>
-      <section class="card"><div class="card-h"><b>Webhook (darhol yangilanish)</b>${d.webhook_url ? pill("ok", "tayyor") : pill("grey", "ixtiyoriy")}</div>${hook}</section>
-      <section class="card"><div class="card-h"><b>Yuborilmagan o'zgarishlar</b>${pill(d.outbox.length ? "warn" : "ok", String(d.outbox.length))}</div>
-        ${d.outbox.length ? `<div class="tiny">Ziddiyat — shu maydonni amoCRM'da ham kimdir o'zgartirgan. «Bizniki to'g'ri» — paneldagi qiymat yoziladi; «Bekor» — amoCRM'dagisi qoladi.</div><div class="list">${ob}</div>` : `<div class="tiny">Hammasi amoCRM'ga yetib bordi</div>`}</section>
-      <section class="card"><div class="card-h"><b>Jurnal</b></div><div class="list">${d.log.map((r) => `<div class="item"><span class="ic" style="color:${r.ok ? "var(--ok)" : "var(--bad)"}">${icon(r.ok ? "check" : "alert", 16)}</span>
-        <div class="grow"><div class="t">${esc(r.kind === "full" ? "To'liq sinxron" : r.kind === "incremental" ? "Yangilanishlar" : r.kind)}</div><div class="s">${esc(syncDetails(r.details))}</div></div><span class="tiny">${crmAgo(r.at)}</span></div>`).join("") || `<div class="tiny">Hali yo'q</div>`}</div></section>`;
+    const tab = S.filter.crmset || "pipes", ed = d.can_edit;
+    const seg = `<div class="seg" style="max-width:520px">${[["pipes", "Voronka va bosqichlar"], ["fields", "Karta maydonlari"], ["src", "Lid manbalari"]].map(([v, n]) => `<button data-act="crm-set" data-v="${v}" aria-pressed="${tab === v}">${n}</button>`).join("")}</div>`;
+    if (tab === "fields") {
+      const secs = [...new Set(d.fields.map((f) => f.section))];
+      const stName = (id) => d.pipelines.flatMap((p) => p.statuses.map((s) => ({ ...s, p: crmPipe(p.name) }))).find((s) => s.id === id);
+      return `${seg}<section class="card"><div class="card-h"><b>Lid kartasidagi maydonlar</b>${ed ? `<button class="btn primary sm" data-act="crm-field" data-id="">${icon("plus", 15)} Maydon qo'shish</button>` : ""}</div>
+        <div class="tiny">Bo'limlar kartada shu tartibda chiqadi. «*» — ba'zi bosqichlarga o'tishda majburiy.</div>
+        ${secs.map((sec) => `<div class="set-sec"><div class="tiny"><b>${esc(sec)}</b></div><div class="list">${d.fields.filter((f) => f.section === sec).map((f) => `<div class="item${ed ? " click" : ""}" ${ed ? `data-act="crm-field" data-id="${f.id}"` : ""}>
+            <div class="grow"><div class="t">${esc(f.name)}${f.required.length ? ` <em class="req">*</em>` : ""}</div>
+              <div class="s">${esc(FT[f.type] || f.type)}${f.options.length ? ` · ${f.options.length} ta variant` : ""}${f.type === "staff" && f.role ? ` · ${esc(ROLE_NAMES[f.role] || f.role)}lar` : ""}${f.required.length ? ` · majburiy: ${f.required.map((id) => stName(id)).filter(Boolean).map((s) => esc(`${s.name} (${s.p})`)).join(", ")}` : ""}</div></div>
+            ${ed ? icon("chevR", 16) : ""}</div>`).join("")}</div></div>`).join("")}</section>`;
+    }
+    if (tab === "src") return seg + crmSources(d.integrations);
+    return `${seg}
+      <section class="card"><div class="card-h"><b>Kim nimani ko'radi</b></div>
+        <label class="chk"><input type="checkbox" data-change="crm-own" ${d.own_only ? "checked" : ""} ${ed ? "" : "disabled"}> Sotuv menejeri faqat o'z lidlarini va hali biriktirilmagan murojaatlarni ko'radi</label>
+        <div class="tiny">Rahbar, Umida va administrator hamma lidlarni ko'radi.</div></section>
+      ${d.pipelines.map((p) => `<section class="card"><div class="card-h"><div class="row" style="gap:8px;flex:1">${ed ? `<input class="input" value="${esc(p.name)}" data-change="crm-pname" data-id="${p.id}" aria-label="Voronka nomi" style="max-width:320px">` : `<b>${esc(p.name)}</b>`}
+          ${p.main ? pill("brand", "asosiy") : ed ? `<button class="btn ghost sm" data-act="crm-pmain" data-id="${p.id}">Asosiy qilish</button>` : ""}
+          ${p.lang === "ru" ? pill("grey", "rus tilidagi lidlar") : ""}</div>
+          ${ed && !p.main ? `<button class="btn ghost sm" data-act="crm-parch" data-id="${p.id}" title="Voronkani yashirish">${icon("trash", 15)}</button>` : ""}</div>
+        <div class="list stages-ed">${p.statuses.map((s, i, arr) => `<div class="item"><input type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(s.color) ? s.color : "#99ccff")}" data-change="crm-scolor" data-id="${s.id}" ${ed ? "" : "disabled"} aria-label="Rang">
+            <div class="grow">${ed ? `<input class="input sm" value="${esc(s.name)}" data-change="crm-sname" data-id="${s.id}" aria-label="Bosqich nomi">` : `<b>${esc(s.name)}</b>`}</div>
+            ${KIND[s.kind] ? pill(KIND[s.kind][1], KIND[s.kind][0]) : ""}<span class="tiny num" title="Lidlar soni">${s.leads}</span>
+            ${ed && s.kind === "open" ? `<div class="btns nowrap"><button class="btn ghost sm" data-act="crm-smove" data-id="${s.id}" data-pid="${p.id}" data-v="-1" ${arr[i - 1]?.kind !== "open" ? "disabled" : ""} aria-label="Yuqoriga">↑</button>
+              <button class="btn ghost sm" data-act="crm-smove" data-id="${s.id}" data-pid="${p.id}" data-v="1" ${arr[i + 1]?.kind !== "open" ? "disabled" : ""} aria-label="Pastga">↓</button>
+              <button class="btn ghost sm" data-act="crm-sdel" data-id="${s.id}" aria-label="O'chirish">${icon("trash", 14)}</button></div>` : ""}</div>`).join("")}</div>
+        ${ed ? `<div class="btns"><button class="btn soft sm" data-act="crm-sadd" data-pid="${p.id}">${icon("plus", 15)} Bosqich qo'shish</button></div>` : ""}</section>`).join("")}
+      ${ed ? `<button class="btn soft" data-act="crm-padd">${icon("plus", 16)} Yangi voronka</button>` : ""}`;
   },
 };
+function crmSources(x) {
+  const n = (k, label = "") => (x.counts[k] ? `<span class="tiny">${label ? label + ": " : ""}${x.counts[k]} ta lid</span>` : "");
+  const ok = (b, on = "ulangan", off = "ulanmagan") => pill(b ? "ok" : "grey", b ? on : off);
+  const noUrl = !x.https ? `<div class="banner warn"><span>${icon("alert", 18)}</span><div class="grow tiny" style="color:var(--ink)">Tashqi manzil (https) yo'q — serverdagi <code>.env</code> ga <code>PUBLIC_BASE_URL</code> yozilgach, quyidagi webhook manzillari chiqadi.</div></div>` : "";
+  const biz = x.tg_business;
+  return `${noUrl}
+    <section class="card"><div class="card-h"><b>${icon("send", 16)} Telegram bot va reklama havolalari</b>${ok(true, "ishlayapti")}</div>
+      <div class="tiny">@${esc(x.bot || "bot")} ga /start bosib raqam bergan, reklama havolasidan (/go) kelib anketani to'ldirgan har bir odam voronkaga o'zi tushadi: manba, kurs, kampaniya va javoblari bilan. Platformada sinov belgilansa / o'tsa / to'lasa — lid ham shu bosqichga suriladi.</div>
+      <div class="src-f">${n("bot")}<span class="grow"></span><button class="btn soft sm" data-act="tab" data-tab="feeds">Reklama havolalari</button></div></section>
+    <section class="card"><div class="card-h"><b>${icon("table", 16)} Instagram / Facebook lid formalari (Google jadval)</b>${ok(x.feeds.length, `${x.feeds.length} ta jadval`)}</div>
+      <div class="tiny">Targetolog bergan jadvaldagi har bir yangi anketa — lid (Instagram bosqichiga). Takroriy raqam yangi lid ochmaydi, mavjudiga izoh yoziladi.</div>
+      ${x.feeds.map((f) => `<div class="tiny">${f.ok ? "✅" : "⚠️"} ${esc(f.title)} · ${esc(f.source)}${f.error ? ` · <span class="c-bad">${esc(f.error)}</span>` : ""}</div>`).join("")}
+      <div class="src-f">${n("sheet")}<span class="grow"></span><button class="btn soft sm" data-act="tab" data-tab="feeds">Jadvallar</button></div></section>
+    <section class="card"><div class="card-h"><b>${icon("send", 16)} Telegram biznes akkaunt chatlari</b>${ok(biz.connected, biz.name ? `ulangan · ${biz.name}` : "ulangan")}</div>
+      <div class="tiny">Whatcrm o'rniga: akademiya Telegram akkauntiga yozgan har bir odam «Saralanmagan»ga tushadi, yozishma lid kartasida ko'rinadi, javobni panelning o'zidan yozasiz (mijozga akkaunt nomidan boradi).</div>
+      ${biz.connected ? (biz.can_reply === false ? `<div class="banner warn"><span>${icon("alert", 16)}</span><div class="grow tiny" style="color:var(--ink)">Botga «xabarlarga javob berish» ruxsati berilmagan — paneldan javob ketmaydi. Telegram → Biznes → Chat-botlar → @${esc(x.bot)} → ruxsatlarni yoqing.</div></div>` : "")
+        : `<ol class="crm-steps"><li><b>@BotFather</b> → /mybots → @${esc(x.bot || "bot")} → Bot Settings → <b>Business Mode</b> → yoqing (bir marta).</li><li>Akademiya akkauntida <b>Telegram Premium</b> bo'lsin.</li><li>Telegram → Sozlamalar → <b>Telegram Business</b> → <b>Chat-botlar</b>.</li><li>Bot manzili: <b>@${esc(x.bot || "bot")}</b> → «Hamma shaxsiy chatlar» va «Xabarlarga javob berish» ruxsatini yoqing.</li><li>Tamom — keyingi xabardan boshlab hammasi shu yerga tushadi.</li></ol>`}
+      <div class="src-f">${n("tg")}${x.last_msg.tg ? `<span class="tiny">oxirgi xabar ${crmAgo(x.last_msg.tg)}</span>` : ""}<span class="grow"></span><button class="btn soft sm" data-act="tab" data-tab="crm_chats">Chatlar</button></div></section>
+    <section class="card"><div class="card-h"><b>${icon("image", 16)} Instagram Direct, Messenger va Meta lid formalari</b>${ok(x.meta_secret && x.meta_token)}</div>
+      <div class="tiny">Instagram'ga yozgan odam — «Saralanmagan»ga, Facebook/Instagram lid formasi — Instagram bosqichiga (kampaniya, reklama va javoblar bilan). Javob paneldan Instagram'ga ketadi.</div>
+      ${x.meta_url ? `<div class="tiny" style="margin-top:6px">Meta for Developers → ilova → <b>Webhooks</b>: Callback URL va Verify token:</div>${copyRow(x.meta_url)}${copyRow(x.meta_verify)}` : ""}
+      <ol class="crm-steps"><li>developers.facebook.com → ilova yarating (Business) → <b>Instagram</b> va <b>Messenger</b> mahsulotlarini qo'shing, sahifa va Instagram akkauntni ulang.</li>
+        <li>Webhooks: <b>instagram</b> → messages; <b>page</b> → messages, leadgen. Manzil va tokenni yuqoridan nusxalang.</li>
+        <li>Serverdagi <code>.env</code>: <code>META_APP_SECRET</code> ${x.meta_secret ? "✅" : "—"} va <code>META_PAGE_TOKEN</code> ${x.meta_token ? "✅" : "—"} (sahifa tokeni) → <code>sudo bash deploy/update.sh</code>.</li>
+        <li>Boshqa odamlarning xabarlari kelishi uchun Meta ilovani tekshiruvdan o'tkazish (App Review) kerak.</li></ol>
+      <div class="src-f">${n("ig", "Instagram")}${n("fb", "Facebook")}${crmAdmin() ? `<span class="grow"></span><button class="btn ghost sm" data-act="crm-rot" data-v="rotate_meta">Tokenni yangilash</button>` : ""}</div></section>
+    <section class="card"><div class="card-h"><b>${icon("link", 16)} Sayt formasi, Tilda, Make / Zapier</b>${ok(x.form_url && x.counts.form, "keldi", "tayyor")}</div>
+      <div class="tiny">Formadagi ism, telefon, email, kurs, izoh va utm_* belgilar o'zi taniladi (JSON yoki oddiy forma). Tilda → Sayt sozlamalari → Formalar → Webhook.</div>
+      ${x.form_url ? copyRow(x.form_url) : ""}
+      <div class="tiny">Misol: <code>{"name": "Ali", "phone": "+1 917 555 0101", "course": "General English", "utm_source": "instagram"}</code></div>
+      <div class="src-f">${n("form")}${crmAdmin() ? `<span class="grow"></span><button class="btn ghost sm" data-act="crm-rot" data-v="rotate_form" title="Eski manzil ishlamay qoladi">Manzilni yangilash</button>` : ""}</div></section>
+    <section class="card"><div class="card-h"><b>${icon("phone", 16)} Qo'ng'iroqlar (Quo)</b>${ok(x.quo)}</div>
+      <div class="tiny">Har bir qo'ng'iroq lid tarixiga yoziladi (davomiyligi, kim, AI xulosa). Notanish raqamdan kiruvchi qo'ng'iroq — yangi murojaat.</div>
+      <div class="src-f">${n("call")}</div></section>`;
+}
+function crmFieldSheet(f) {
+  const d = S.data.crm_settings;
+  const isNew = !f, type = f?.type || "text";
+  const opts = (f?.options || []).map((o) => `<div class="row opt"><input class="input sm" data-oid="${o.id}" value="${esc(o.value)}" aria-label="Variant"><button class="btn ghost sm" data-act="crm-optdel" aria-label="O'chirish">${icon("x", 14)}</button></div>`).join("");
+  const secs = [...new Set(d.fields.map((x) => x.section))];
+  openSheet(`<h3>${isNew ? "Yangi maydon" : esc(f.name)}</h3>
+    <div class="field"><label for="fd-name">Nomi</label><input class="input" id="fd-name" value="${esc(f?.name || "")}" placeholder="Masalan: Shtat"></div>
+    <div class="grid2"><div class="field"><label for="fd-type">Turi</label><select class="input" id="fd-type" ${isNew ? "" : "disabled"} data-change="crm-ftype">${Object.entries(FT).map(([k, v]) => `<option value="${k}" ${k === type ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+      <div class="field"><label for="fd-sec">Bo'lim</label><input class="input" id="fd-sec" list="fd-secs" value="${esc(f?.section || secs[0] || "Asosiy")}"><datalist id="fd-secs">${secs.map((s) => `<option value="${esc(s)}">`).join("")}</datalist></div></div>
+    <div class="field" id="fd-opts" ${["select", "multiselect"].includes(type) ? "" : "hidden"}><label>Variantlar</label><div id="fd-ol">${opts}</div><button class="btn soft sm" data-act="crm-optadd">${icon("plus", 14)} Variant</button></div>
+    <div class="field" id="fd-role" ${type === "staff" ? "" : "hidden"}><label for="fd-r">Kimlar ro'yxati</label><select class="input" id="fd-r"><option value="teacher" ${f?.role === "teacher" ? "selected" : ""}>O'qituvchilar</option><option value="sales" ${f?.role === "sales" ? "selected" : ""}>Sotuv menejerlari</option><option value="" ${f && !f.role ? "selected" : ""}>Hamma xodimlar</option></select></div>
+    <div class="field"><label>Majburiy — shu bosqichlarga o'tishda</label><div class="ms">${d.pipelines.map((p) => p.statuses.filter((s) => s.kind !== "unsorted").map((s) => `<label class="chk"><input type="checkbox" value="${s.id}" data-req="1" ${(f?.required || []).includes(s.id) ? "checked" : ""}> ${esc(s.name)} <span class="tiny">${esc(crmPipe(p.name))}</span></label>`).join("")).join("")}</div></div>
+    <button class="btn primary block" data-act="sheet-submit">${icon("check", 18)} Saqlash</button>
+    ${!isNew ? `<button class="btn ghost block" data-act="crm-fdel" data-id="${f.id}">${icon("trash", 16)} Maydonni o'chirish</button>` : ""}`);
+  S.sheetSubmit = async () => {
+    const body = { id: f?.id, name: $("#fd-name").value.trim(), section: $("#fd-sec").value.trim(), type: $("#fd-type").value, role: $("#fd-r").value,
+      required: [...document.querySelectorAll("[data-req]:checked")].map((i) => +i.value) };
+    if (!body.name) return toast("⚠️ Nomini yozing");
+    if (["select", "multiselect"].includes(body.type)) body.options = [...document.querySelectorAll("#fd-ol input")].map((i) => ({ id: i.dataset.oid || null, value: i.value.trim() })).filter((o) => o.value);
+    if (await run(() => api("crm/settings/field", { method: "POST", body }), "✅ Saqlandi")) { closeSheet(); load("crm_settings", true); }
+  };
+}
 
 // ---------------------------------------------------------------- yangi lid
 function crmNewSheet() {
-  const b = S.data.crm && !(S.data.crm instanceof Error) && !S.data.crm.off ? S.data.crm : null;
+  const b = S.data.crm && !(S.data.crm instanceof Error) ? S.data.crm : null;
   if (!b) return toast("Voronka hali yuklanmadi");
   const pid = b.pipeline_id, p = b.pipelines.find((x) => x.id === pid);
-  const steps = (p?.statuses || []).filter((s) => s.type !== 1 && !s.closed);
+  const steps = (p?.statuses || []).filter((s) => s.kind === "open");
   const opt = (items) => `<option value="">—</option>${items.map((e) => `<option value="${e.id}">${esc(e.value)}</option>`).join("")}`;
   openSheet(`<h3>Yangi lid · ${esc(crmPipe(p?.name))}</h3>
     <div class="grid2"><div class="field"><label for="nl-name">Ism</label><input class="input" id="nl-name" placeholder="Ism Familiya"></div>
       <div class="field"><label for="nl-phone">Telefon</label><input class="input" id="nl-phone" inputmode="tel" placeholder="+1 … yoki +998 …"></div></div>
     <div class="grid2"><div class="field"><label for="nl-tg">Telegram</label><input class="input" id="nl-tg" placeholder="@username"></div>
-      <div class="field"><label for="nl-st">Bosqich</label><select class="input" id="nl-st">${steps.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select></div></div>
+      <div class="field"><label for="nl-st">Bosqich</label><select class="input" id="nl-st">${steps.map((s) => `<option value="${s.id}" ${s.code === "new" ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div></div>
     <div class="grid2"><div class="field"><label for="nl-src">Manba</label><select class="input" id="nl-src">${opt(b.sources || [])}</select></div>
       <div class="field"><label for="nl-course">Kurs</label><select class="input" id="nl-course">${opt(b.courses || [])}</select></div></div>
-    <div class="tiny">Lid darhol amoCRM'da yaratiladi va sizga biriktiriladi.</div>
+    <div class="tiny">Lid sizga biriktiriladi. Shu raqamning ochiq lidi bo'lsa — ogohlantiramiz.</div>
     <button class="btn primary block" data-act="sheet-submit">${icon("plus", 18)} Yaratish</button>`);
-  S.sheetSubmit = async () => {
+  S.sheetSubmit = async (force) => {
     const name = $("#nl-name").value.trim(), phone = $("#nl-phone").value.trim();
     if (!name && !phone) return toast("⚠️ Ism yoki telefon kiriting");
     const cf = {};
-    if ($("#nl-src").value) cf[b.fids.source] = $("#nl-src").value;
-    if ($("#nl-course").value) cf[b.fids.course] = $("#nl-course").value;
-    const r = await run(() => api("crm/leads", { method: "POST", body: { name: name || phone, contact_name: name || phone, phone, telegram: $("#nl-tg").value.trim(), pipeline_id: pid, status_id: +$("#nl-st").value, cf } }), "✅ Lid yaratildi");
+    if ($("#nl-src").value && b.fids.source) cf[b.fids.source] = $("#nl-src").value;
+    if ($("#nl-course").value && b.fids.course) cf[b.fids.course] = $("#nl-course").value;
+    const r = await run(() => api("crm/leads", { method: "POST", body: { name: name || phone, phone, telegram: $("#nl-tg").value.trim(), pipeline_id: pid, status_id: +$("#nl-st").value, cf, force: force === true } }));
     if (!r) return;
+    if (r.ok === false && r.duplicate) {
+      if (confirm(`Bu odamning ochiq lidi bor: «${r.duplicate.name}» (${r.duplicate.status}).\nOK — o'sha lidni ochish, Bekor — baribir yangisini yaratish.`)) return crmLeadSheet(r.duplicate.id);
+      return S.sheetSubmit(true);
+    }
+    toast("✅ Lid yaratildi", "ok");
     load("crm", true);
     crmLeadSheet(r.id);
   };
@@ -4064,19 +4138,36 @@ document.addEventListener("input", (e) => {
     if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (_) { /* search */ } }
   }, 350);
 });
+const crmSet = async (url, body, msg) => { if (await run(() => api(url, { method: "POST", body }), msg)) load("crm_settings", true); };
 Object.assign(A, {
-  "crm-lead": (el) => crmLeadSheet(+el.dataset.id),
+  "crm-lead": (el) => crmLeadSheet(+el.dataset.id, el.dataset.chat === "1"),
   "crm-contact": (el) => crmContactSheet(+el.dataset.id),
   "crm-new": () => crmNewSheet(),
   "crm-pipe": (el) => { S.filter.crmp = el.dataset.v; S.filter.crmst = ""; load("crm"); },
   "crm-mine": () => { S.filter.crmmine = S.filter.crmmine === "1" ? "" : "1"; load("crm", true); },
   "crm-f": (el) => { S.filter[el.dataset.k] = el.value; load("crm", true); },
-  "crm-clear": () => { Object.assign(S.filter, { crmq: "", crmmgr: "", crmcourse: "", crmmine: "" }); load("crm", true); },
+  "crm-clear": () => { Object.assign(S.filter, { crmq: "", crmmgr: "", crmcourse: "", crmsrc: "", crmmine: "" }); load("crm", true); },
   "crm-tm": (el) => { S.filter.crmtm = el.dataset.v; load("crm_tasks", true); },
   "crm-td": () => { S.filter.crmtd = S.filter.crmtd === "1" ? "" : "1"; load("crm_tasks", true); },
+  "crm-cu": (el) => { S.filter.crmcu = el.dataset.v; load("crm_chats", true); },
   "crm-rp": (el) => { S.filter.crmrp = el.dataset.v; load("crm_report", true); },
   "crm-rpp": (el) => { S.filter.crmrpp = el.dataset.v; load("crm_report", true); },
+  "crm-nf": (el) => { S.filter.crmnf = el.dataset.v; if (S.crmLead) crmLeadSheet(S.crmLead.id); },
   "crm-due": (el) => { const i = $("#tk-due"); if (i) i.value = el.dataset.v; },
+  "crm-accept": async (el) => {
+    const fromCard = el.dataset.from === "card", st = fromCard ? +($("#acc-st")?.value || 0) : null;
+    if (await run(() => api(`crm/leads/${el.dataset.id}/accept`, { method: "POST", body: { status_id: st || null } }), "✅ Qabul qilindi — lid sizga biriktirildi")) {
+      if (S.tab === "crm") load("crm", true);
+      if (fromCard || !S.wide) crmLeadSheet(+el.dataset.id);
+    }
+  },
+  "crm-decline": async (el) => {
+    if (!confirm("Murojaat keraksiz deb rad etilsinmi? (Rad etildi bosqichiga o'tadi)")) return;
+    if (await run(() => api(`crm/leads/${el.dataset.id}/decline`, { method: "POST" }), "Rad etildi")) {
+      if (el.dataset.from === "card") closeSheet();
+      load(S.tab, true);
+    }
+  },
   "crm-stage": async (el) => {
     const d = S.crmLead;
     if (!d) return;
@@ -4102,7 +4193,7 @@ Object.assign(A, {
     const r = await run(() => api(`crm/leads/${d.id}`, { method: "POST", body }));
     if (!r) return;
     if (r.ok === false) return toast(r.error || "Bo'lmadi", "bad");
-    toast(r.push === "done" ? "✅ Saqlandi va amoCRM'ga yozildi" : r.push === "conflict" ? "⚠️ amoCRM'da ham o'zgargan — Sinxronlash sahifasida hal qiling" : r.changed === false ? "O'zgarish yo'q" : "✅ Saqlandi — amoCRM'ga navbat bilan yuboriladi");
+    toast(r.changed === false ? "O'zgarish yo'q" : "✅ Saqlandi");
     crmLeadSheet(d.id);
     if (S.tab === "crm") load("crm", true);
   },
@@ -4111,16 +4202,35 @@ Object.assign(A, {
     if (!d || !text) return toast("Izoh bo'sh");
     if (await run(() => api(`crm/leads/${d.id}/note`, { method: "POST", body: { text } }), "✅ Izoh qo'shildi")) crmLeadSheet(d.id);
   },
+  "crm-send": async (el) => {
+    const d = S.crmLead, text = $("#ch-text")?.value.trim();
+    if (!d || !text) return toast("Xabar bo'sh");
+    el.disabled = true;
+    const r = await run(() => api(`crm/leads/${d.id}/send`, { method: "POST", body: { text } }));
+    el.disabled = false;
+    if (!r) return;
+    if (r.ok === false) toast(r.error || "Yuborilmadi", "bad");
+    crmLeadSheet(d.id, true);
+  },
+  "crm-platform": async () => {
+    const d = S.crmLead;
+    if (d && await run(() => api(`crm/leads/${d.id}/platform`, { method: "POST" }), "✅ Platformaga qo'shildi — endi sinov darsi va o'qituvchi belgilash mumkin")) crmLeadSheet(d.id);
+  },
+  "crm-del": async () => {
+    const d = S.crmLead;
+    if (!d || !confirm(`«${d.name}» lidi o'chirilsinmi?`)) return;
+    if (await run(() => api(`crm/leads/${d.id}/delete`, { method: "POST" }), "O'chirildi")) { closeSheet(); load(S.tab, true); }
+  },
   "crm-task-add": async () => {
     const d = S.crmLead, text = $("#tk-text")?.value.trim();
     if (!d) return;
     if (!text) return toast("⚠️ Vazifa matnini yozing");
-    const body = { text, due: $("#tk-due").value, type: +$("#tk-type").value, responsible_user_id: +$("#tk-resp").value || null };
+    const body = { text, due: $("#tk-due").value, type: $("#tk-type").value, responsible_user_id: +$("#tk-resp").value || null };
     if (await run(() => api(`crm/leads/${d.id}/task`, { method: "POST", body }), "✅ Vazifa qo'yildi")) { crmLeadSheet(d.id); if (S.tab === "crm") load("crm", true); }
   },
   "crm-task-done": (el) => {
     const id = +el.dataset.id, lead = S.crmLead, fromList = el.dataset.from === "list";
-    textSheet({ title: "Vazifa bajarildi", sub: "Natijani qisqa yozing — amoCRM'da ham saqlanadi", placeholder: "Masalan: gaplashdik, ertaga sinovga keladi", button: "Bajarildi",
+    textSheet({ title: "Vazifa bajarildi", sub: "Natijani qisqa yozing — lid tarixida qoladi", placeholder: "Masalan: gaplashdik, ertaga sinovga keladi", button: "Bajarildi",
       onSubmit: async () => {
         const r = await run(() => api(`crm/tasks/${id}/done`, { method: "POST", body: { result: $("#sheet-text").value.trim() } }), "✅ Bajarildi");
         if (!r) return;
@@ -4129,15 +4239,33 @@ Object.assign(A, {
         load(S.tab, true);
       } });
   },
-  "crm-sync": async (el) => {
-    const full = el.dataset.v === "1";
-    el.disabled = true;
-    const r = await run(() => api("crm/sync/run", { method: "POST", body: { full } }), (x) => `✅ Sinxron: ${x.pulled?.leads ?? 0} lid yangilandi${x.created ? `, ${x.created} ta yangi lid amoCRM'ga yozildi` : ""}`);
-    el.disabled = false;
-    if (r) { S.data.crm = undefined; load("crm_sync", true); }
+  // sozlamalar
+  "crm-set": (el) => { S.filter.crmset = el.dataset.v; render(); },
+  "crm-own": (el) => crmSet("crm/settings/option", { key: "own_only", on: el.checked }, "✅ Saqlandi"),
+  "crm-rot": (el) => { if (confirm("Eski manzil/token ishlamay qoladi. Davom etilsinmi?")) crmSet("crm/settings/option", { key: el.dataset.v }, "✅ Yangilandi"); },
+  "crm-pname": (el) => el.value.trim() && crmSet("crm/settings/pipeline", { id: +el.dataset.id, name: el.value.trim() }, "✅ Saqlandi"),
+  "crm-pmain": (el) => crmSet("crm/settings/pipeline", { id: +el.dataset.id, main: true }, "✅ Asosiy voronka"),
+  "crm-parch": (el) => { if (confirm("Voronka yashirilsinmi? Lidlari bazada qoladi.")) crmSet("crm/settings/pipeline", { id: +el.dataset.id, archive: true }, "Yashirildi"); },
+  "crm-padd": () => textSheet({ title: "Yangi voronka", placeholder: "Masalan: Korporativ mijozlar", button: "Yaratish", input: "input",
+    onSubmit: async () => { const name = $("#sheet-text").value.trim(); if (!name) return; if (await run(() => api("crm/settings/pipeline", { method: "POST", body: { name } }), "✅ Yaratildi")) { closeSheet(); load("crm_settings", true); } } }),
+  "crm-sname": (el) => el.value.trim() && crmSet("crm/settings/stage", { id: +el.dataset.id, name: el.value.trim() }, "✅ Saqlandi"),
+  "crm-scolor": (el) => crmSet("crm/settings/stage", { id: +el.dataset.id, color: el.value }),
+  "crm-sadd": (el) => crmSet("crm/settings/stage", { pipeline_id: +el.dataset.pid, name: "Yangi bosqich" }, "✅ Bosqich qo'shildi — nomini yozing"),
+  "crm-sdel": (el) => { if (confirm("Bosqich o'chirilsinmi?")) crmSet("crm/settings/stage", { id: +el.dataset.id, delete: true }, "O'chirildi"); },
+  "crm-smove": (el) => {
+    const p = S.data.crm_settings.pipelines.find((x) => x.id === +el.dataset.pid);
+    const ids = p.statuses.filter((s) => s.kind === "open").map((s) => s.id), i = ids.indexOf(+el.dataset.id), j = i + +el.dataset.v;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    crmSet("crm/settings/stages/order", { ids });
   },
-  "crm-ob": async (el) => {
-    if (await run(() => api(`crm/outbox/${el.dataset.id}/${el.dataset.v}`, { method: "POST" }), (x) => (x.result === "done" ? "✅ amoCRM'ga yozildi" : x.result === "discarded" ? "Bekor qilindi" : `Natija: ${x.result}`))) load("crm_sync", true);
+  "crm-field": (el) => crmFieldSheet(el.dataset.id ? S.data.crm_settings.fields.find((f) => f.id === +el.dataset.id) : null),
+  "crm-ftype": (el) => { $("#fd-opts").hidden = !["select", "multiselect"].includes(el.value); $("#fd-role").hidden = el.value !== "staff"; },
+  "crm-optadd": () => { $("#fd-ol").insertAdjacentHTML("beforeend", `<div class="row opt"><input class="input sm" data-oid="" placeholder="Variant" aria-label="Variant"><button class="btn ghost sm" data-act="crm-optdel" aria-label="O'chirish">${icon("x", 14)}</button></div>`); $("#fd-ol").lastElementChild.querySelector("input").focus(); },
+  "crm-optdel": (el) => el.closest(".opt")?.remove(),
+  "crm-fdel": async (el) => {
+    if (!confirm("Maydon o'chirilsinmi? Lidlardagi qiymatlari kartada ko'rinmay qoladi.")) return;
+    if (await run(() => api("crm/settings/field", { method: "POST", body: { id: +el.dataset.id, delete: true } }), "O'chirildi")) { closeSheet(); load("crm_settings", true); }
   },
 });
 
@@ -4312,7 +4440,7 @@ async function boot() {
   const alias = { materials: "study", exercises: "study", today: S.me.user.role === "student" ? "home" : "today", payments: S.me.user.role === "student" ? "pay" : "payments" };
   const want = alias[start] && !tabs.includes(start) ? alias[start] : start;
   if (start === "materials") S.filter.study = "mat";
-  const home = S.me.user.role === "sales" && crmOn() ? "crm" : navNow()[0].id;  // menejer — voronkadan
+  const home = S.me.user.role === "sales" ? "crm" : navNow()[0].id;  // menejer — voronkadan
   go(want && tabs.includes(want) ? want : home);
   if (S.me.user.role === "student" && S.me.full && !S.me.consent && !S.me.acting) setTimeout(consentSheet, 400);
   const lessonParam = new URLSearchParams(location.search).get("lesson");

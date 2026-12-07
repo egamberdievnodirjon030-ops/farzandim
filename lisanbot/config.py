@@ -122,14 +122,10 @@ class Config:
     quo_api_key: str | None = None  # Quo → Settings → API → API key (qo'ng'iroq tafsilotlari, xulosa, matn)
     quo_webhook_secret: str | None = None  # Quo → Settings → Webhooks → webhook → «Signing secret»
     quo_api_url: str = "https://api.openphone.com"
-    # amoCRM — CRM bo'limi ikki tomonlama sinxron (token: amoCRM → Настройки → Интеграции → «Ключи и доступы»)
-    amo_subdomain: str | None = None  # ahmadalikromov21 (…amocrm.ru dan oldingi qism)
-    amo_domain: str = "amocrm.ru"
-    amo_token: str | None = None  # uzoq muddatli token — faqat serverdagi .env da
-    crm_db_path: str = "crm/lisan_crm.sqlite3"  # amoCRM nusxasi va yuborish navbati
-    crm_webhook_secret: str | None = None  # amoCRM → Web hooks: https://<domen>/webhooks/amocrm/<shu so'z>
-    crm_sync_interval: int = 60  # soniya
-    crm_timezone: str = "Asia/Tashkent"  # amoCRM akkauntining vaqt zonasi
+    # CRM: Instagram/Messenger (Meta) — lidlar va chatlar (ixtiyoriy). Kalitlar faqat serverdagi .env da
+    meta_app_secret: str | None = None  # Meta ilova → Settings → Basic → App secret (webhook imzosi)
+    meta_page_token: str | None = None  # Facebook sahifa tokeni (lid formalari va Instagram javoblari)
+    meta_graph_version: str = "v21.0"
     anthropic_model: str = "claude-opus-5-5"
     healthcheck_url: str | None = None  # healthchecks.io "dead man's switch"
     # Kompyuterda https: auto — PUBLIC_BASE_URL https bo'lmasa cloudflared tunnel o'zi ochiladi; off — o'chiq
@@ -184,7 +180,7 @@ class Config:
         return bool(self.anthropic_api_key)
 
     @classmethod
-    def from_env(cls, env_file: str | Path | None = None) -> "Config":
+    def from_env(cls, env_file: str | Path | None = None) -> Config:
         load_env_file(env_file)
         g = _get
         token = g("BOT_TOKEN", "TOKEN", "TELEGRAM_BOT_TOKEN", "TELEGRAM_TOKEN", "API_TOKEN")
@@ -221,13 +217,9 @@ class Config:
             quo_api_key=g("QUO_API_KEY", "OPENPHONE_API_KEY"),
             quo_webhook_secret=g("QUO_WEBHOOK_SECRET", "OPENPHONE_WEBHOOK_SECRET"),
             quo_api_url=(g("QUO_API_URL", default="https://api.openphone.com") or "").rstrip("/"),
-            amo_subdomain=(g("AMO_SUBDOMAIN") or "").strip().lower() or None,
-            amo_domain=g("AMO_DOMAIN", default="amocrm.ru") or "amocrm.ru",
-            amo_token=g("AMO_TOKEN"),
-            crm_db_path=g("CRM_DB_PATH", default="crm/lisan_crm.sqlite3") or "crm/lisan_crm.sqlite3",
-            crm_webhook_secret=g("CRM_WEBHOOK_SECRET"),
-            crm_sync_interval=max(15, _int(g("CRM_SYNC_INTERVAL")) or 60),
-            crm_timezone=g("CRM_TIMEZONE", default="Asia/Tashkent") or "Asia/Tashkent",
+            meta_app_secret=g("META_APP_SECRET"),
+            meta_page_token=g("META_PAGE_TOKEN"),
+            meta_graph_version=g("META_GRAPH_VERSION", default="v21.0") or "v21.0",
             anthropic_model=g("ANTHROPIC_MODEL", default="claude-opus-5-5"),
             healthcheck_url=g("HEALTHCHECK_URL"),
             tunnel=(g("TUNNEL", default="auto") or "auto").lower(),

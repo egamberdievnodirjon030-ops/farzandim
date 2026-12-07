@@ -300,14 +300,152 @@ def links(base: str) -> dict[str, str]:
     return out
 
 
-async def demo_crm(ctx: Ctx, folder: Path) -> None:
-    """CRM bo'limi: soxta amoCRM (haqiqiy sxema — Lisan voronkalari va maydonlari, lidlar to'qima)."""
-    from lisanbot.crm.demo import FakeAmoClient
-    from lisanbot.services import crm
+class PreviewBot:
+    """Ko'rish rejimi uchun soxta bot: xabar «yuboriladi», lekin hech qayerga ketmaydi."""
 
-    c = crm.setup(ctx, FakeAmoClient(seed=11, n_leads=140), demo=True, db_path=str(folder / "crm.sqlite3"))
+    async def send_message(self, chat_id, text, **kw):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(message_id=int(time.time()))
+
+    def __getattr__(self, name):
+        async def noop(*a, **kw):
+            return None
+
+        return noop
+
+
+async def demo_crm(ctx: Ctx) -> None:
+    """CRM bo'limi: o'zimizning voronka — to'qima lidlar, kontaktlar, vazifalar, izohlar va chatlar."""
+    import random
+
+    from sqlalchemy import update
+
+    from lisanbot.models import CrmMessage, CrmNote, CrmTask
+    from lisanbot.services import crm as C
+    from lisanbot.services import crm_inbox as I
+
+    rnd = random.Random(11)
+    now = utcnow()
+    first = ["Aziz", "Bekzod", "Dilnoza", "Gulnora", "Jasur", "Kamola", "Laziz", "Madina", "Nodira", "Otabek", "Rustam",
+             "Sardor", "Shahnoza", "Umid", "Feruza", "Zilola", "Islom", "Mohira", "Javlon", "Nigora", "Akmal", "Sevara"]
+    last = ["Karimov", "Aliyev", "Rahimov", "Tursunov", "Yusupov", "Saidov", "Ergashev", "Nazarov", "Qodirov", "Mirzayev"]
     async with ctx.sessionmaker() as s:
-        await crm.cycle(s, ctx, c, utcnow())
+        await I.job(s, ctx)  # platformadagi lidlar (bot, reklama, jadval) — voronkaga
+        sc = await C.load_schema(s, ctx.tz)
+        sales = [u for u in sc.people.values() if u.role == Role.SALES]
+        sales += [u for u in sc.people.values() if u.role == Role.FINANCE]
+        teachers = sc.staff_options(Role.TEACHER)
+        main = sc.main()
+        ru = next(p for p in sc.pipelines if p.lang == "ru")
+        fid = {code: str(sc.f(code).id) for code in ("source", "course", "level", "trial_date", "trial_status", "teacher",
+                                                      "start_date", "end_date", "paid_amount", "debt_amount", "pay_status",
+                                                      "pay_method", "loss_reason", "age", "address", "weekdays", "lesson_time")}
+
+        def opt(code, i=None):
+            o = sc.f(code).options
+            return int((o[i] if i is not None else rnd.choice(o))["id"])
+
+        def key_opt(code, key):
+            return next(int(o["id"]) for o in sc.f(code).options if o.get("key") == key)
+
+        ch_by_src = {0: "ig", 1: "tg", 2: "sheet", 4: "fb", 5: "form", 6: "call"}
+        texts_in = ["Assalomu alaykum, kurs narxi qancha?", "Sinov darsi bepulmi?", "Qaysi kunlari dars bo'ladi?",
+                    "Men truck driver, menga qaysi kurs to'g'ri keladi?", "Rahmat, o'ylab ko'raman",
+                    "Ertaga soat 8 da bo'shman", "To'lovni Zelle orqali qilsam bo'ladimi?"]
+        texts_out = ["Va alaykum assalom! Oyiga $120, sinov darsi bepul 🙂", "Darslar haftada 3 marta, kechqurun",
+                     "Ertaga 8:00 ga sinov darsini belgilab qo'ydim", "Ha, Zelle bo'ladi — rekvizitlarni yuboraman"]
+        for i in range(132):
+            p = ru if i % 7 == 6 else main
+            stages = [x for x in sc.stages_of(p.id) if x.kind != C.UNSORTED]
+            weights = [1.2 if x.kind == C.LOST else 1.5 if x.kind == C.WON else 2.4 for x in stages]
+            st = rnd.choices(stages, weights=weights)[0]
+            name = f"{rnd.choice(first)} {rnd.choice(last)}"
+            src = rnd.choices(range(7), weights=[5, 3, 3, 1, 1, 1, 1])[0]
+            channel = ch_by_src.get(src, "manual")
+            c = await C.upsert_contact(s, name=name, phone=f"+1 {rnd.choice(['917', '646', '718', '347', '929'])} 555 {1000 + i:04d}",
+                                       telegram=f"@{name.split()[0].lower()}_{i}" if rnd.random() < .45 else None)
+            age_d = rnd.randint(0, 58)
+            created = now - timedelta(days=age_d, hours=rnd.randint(0, 20))
+            vals = {fid["source"]: opt("source", src), fid["course"]: opt("course"), fid["level"]: opt("level"),
+                    fid["age"]: rnd.randint(22, 55)}
+            if rnd.random() < .6:
+                vals[fid["address"]] = rnd.choice(["New York, NY", "Chicago, IL", "Philadelphia, PA", "Brooklyn, NY", "Houston, TX"])
+            idx = [x.id for x in stages].index(st.id)
+            code = st.code or ""
+            trial_at = created + timedelta(days=rnd.randint(1, 4), hours=rnd.randint(0, 6))
+            if code in ("trial_set", "trial_done", "wait_pay", "won") or st.kind == C.WON:
+                if code == "trial_set":
+                    trial_at = now + timedelta(days=rnd.randint(0, 6), hours=rnd.randint(1, 10))
+                vals[fid["trial_date"]] = trial_at.replace(minute=0).isoformat(timespec="minutes")
+                vals[fid["trial_status"]] = key_opt("trial_status", "scheduled" if code == "trial_set" else "done")
+            if st.kind == C.WON:
+                start = (created + timedelta(days=rnd.randint(3, 8))).date()
+                paid = rnd.choice([120, 240, 360, 480])
+                debt = rnd.choice([0, 0, 0, 60, 120])
+                vals.update({fid["teacher"]: rnd.choice(teachers)["id"] if teachers else None,
+                             fid["start_date"]: start.isoformat(), fid["paid_amount"]: paid,
+                             fid["end_date"]: (start + timedelta(days=rnd.choice([12, 30, 60, 90]))).isoformat(),
+                             fid["pay_status"]: key_opt("pay_status", "debt" if debt else "full"),
+                             fid["pay_method"]: opt("pay_method"), fid["weekdays"]: opt("weekdays"),
+                             fid["lesson_time"]: rnd.choice(["19:00", "20:30", "21:00"])})
+                if debt:
+                    vals[fid["debt_amount"]] = debt
+            if st.kind == C.LOST:
+                vals[fid["loss_reason"]] = opt("loss_reason")
+            vals = {k: v for k, v in vals.items() if v is not None}
+            price = vals.get(fid["paid_amount"]) or rnd.choice([0, 120, 120, 240, 360])
+            lead = await C.create_lead(s, sc, None, name=name, contact=c, pipeline_id=p.id, stage_id=st.id, price=price,
+                                       responsible_id=rnd.choice(sales).id if sales else None, values=vals, channel=channel,
+                                       utm={"campaign": rnd.choice(["Dekabr — truck", "Nursing lead form", "Bio link"]),
+                                            "ad": f"Video {rnd.randint(1, 6)}"} if channel in ("ig", "fb", "sheet") else None)
+            moved = created + timedelta(days=rnd.randint(0, max(0, min(age_d, 2 + idx))), hours=rnd.randint(0, 5))
+            lead.created_at, lead.stage_at, lead.updated_at = created, moved, moved
+            lead.closed_at = moved if st.kind in C.CLOSED else None
+            await s.flush()
+            await s.execute(update(CrmNote).where(CrmNote.lead_id == lead.id).values(created_at=created))
+            if idx:
+                s.add(CrmNote(lead_id=lead.id, kind="stage", text=f"Bosqich: {stages[0].name} → {st.name}",
+                              author_id=lead.responsible_id, created_at=moved))
+            if rnd.random() < .5:
+                s.add(CrmNote(lead_id=lead.id, kind="call_out", author_id=lead.responsible_id,
+                              text=f"Chiquvchi qo'ng'iroq · {rnd.randint(1, 9)}:{rnd.randint(0, 59):02d} · {sc.name_of(lead.responsible_id)}\n"
+                                   "Xulosa: kurs haqida ma'lumot berildi, sinov darsiga qiziqdi",
+                              created_at=created + timedelta(hours=2)))
+            if rnd.random() < .35:
+                s.add(CrmNote(lead_id=lead.id, kind="note", author_id=lead.responsible_id, created_at=moved,
+                              text=rnd.choice(["Kechqurun 7 dan keyin qo'ng'iroq qilish kerak", "Eri bilan maslahatlashadi",
+                                               "Ishdan keyin bo'sh — dam olish kunlari ma'qul", "CDL imtihoniga tayyorlanyapti"])))
+            if st.kind == C.OPEN and rnd.random() < .82:
+                due = now + timedelta(hours=rnd.randint(-70, 120))
+                s.add(CrmTask(lead_id=lead.id, type=rnd.choice(["follow", "call", "call", "trial"]), due_at=due,
+                              text=rnd.choice(["Qayta qo'ng'iroq qilish", "Sinov darsi vaqtini kelishish",
+                                               "To'lov haqida eslatish", "Guruh linkini yuborish"]),
+                              responsible_id=lead.responsible_id, created_by_id=lead.responsible_id, created_at=created))
+            if channel in ("tg", "ig") and c.telegram is None:
+                c.tg_id = 700000 + i if channel == "tg" else None
+                c.ig_id = f"IG{9000 + i}" if channel == "ig" else None
+            if channel in ("tg", "ig") and rnd.random() < .7:
+                t = created
+                for k in range(rnd.randint(2, 5)):
+                    t = min(t + timedelta(minutes=rnd.randint(3, 300)), now - timedelta(minutes=40 - k))
+                    out = k % 2 == 1
+                    s.add(CrmMessage(lead_id=lead.id, channel=channel, direction="out" if out else "in",
+                                     text=rnd.choice(texts_out if out else texts_in), chat_id=str(c.tg_id or c.ig_id or 700000 + i),
+                                     conn_id="demo" if channel == "tg" else None, author_id=lead.responsible_id if out else None,
+                                     created_at=t))
+                lead.last_msg_at = t
+        # yangi (saralanmagan) murojaatlar — Telegram biznes akkaunt va Instagram'dan
+        await put_setting(s, I.TG_BIZ_KEY, {"id": "demo", "enabled": True, "can_reply": True, "name": "Lisan Academy",
+                                            "username": "lisan_academy", "at": now.isoformat(timespec="seconds")})
+        for j, (ch, nm, txt) in enumerate([("tg", "Muxlisa Ergasheva", "Assalomu alaykum! Nursing kursi bormi?"),
+                                           ("ig", "dilshod.ny", "Salom, narxlar qanday?"),
+                                           ("tg", "Bobur Xolmatov", "Truck driverlar uchun kurs haqida bilmoqchi edim"),
+                                           ("tg", "Сабина", "Здравствуйте, есть курсы на русском?"),
+                                           ("ig", "nilufar_usa", "Sinov darsiga yozilsam bo'ladimi?")]):
+            await I.incoming_message(s, ctx, channel=ch, chat_id=str(880000 + j) if ch == "tg" else f"IGNEW{j}", text=txt,
+                                     ext_id=f"demo{j}", name=nm, conn_id="demo" if ch == "tg" else None,
+                                     lang="ru" if nm == "Сабина" else None, at=now - timedelta(minutes=7 + 23 * j))
         await s.commit()
 
 
@@ -316,7 +454,7 @@ async def main() -> None:
     ap.add_argument("--port", type=int, default=8090)
     ap.add_argument("--db", default=None)
     ap.add_argument("--links-json", default=None, help="havolalarni faylga yozish")
-    ap.add_argument("--no-crm", action="store_true", help="amoCRM ulanmagan holatni ko'rish")
+    ap.add_argument("--no-crm", action="store_true", help="CRM'ni bo'sh holatda ko'rish (demo lidlarsiz)")
     ap.add_argument("--local-panel", action="store_true",
                     help="bot kompyuterda tunnel bilan ishlayotgandek: panelda «Shu kompyuterda ochish» tugmasi")
     args = ap.parse_args()
@@ -324,7 +462,7 @@ async def main() -> None:
     cfg = Config(bot_token=TOKEN, database_url=f"sqlite+aiosqlite:///{db}", public_base_url="https://lisan.example.com")
     engine = make_engine(cfg.database_url)
     await create_all(engine)
-    ctx = Ctx(config=cfg, sessionmaker=make_sessionmaker(engine), bot_username="lisan_preview_bot")
+    ctx = Ctx(config=cfg, sessionmaker=make_sessionmaker(engine), bot=PreviewBot(), bot_username="lisan_preview_bot")
     if args.local_panel:
         ctx.extra["local_panel"] = f"http://localhost:{args.port}"
     await seed(ctx)
@@ -332,7 +470,7 @@ async def main() -> None:
     await demo_marketing(ctx)
     await demo_adbot(ctx)
     if not args.no_crm:
-        await demo_crm(ctx, Path(db).parent)
+        await demo_crm(ctx)
     runner = web.AppRunner(build_app(ctx))
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", args.port).start()

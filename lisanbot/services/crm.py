@@ -1,530 +1,1069 @@
-"""CRM bo'limi: amoCRM yadrosi (lisanbot/crm) bilan platforma o'rtasidagi qatlam.
+"""CRM bo'limi — o'zimizning voronka (amoCRM o'rniga; u bilan hech qanday bog'liqlik yo'q).
 
-- amoCRM yadrosi sinxron (requests + SQLite) — bu yerda hammasi ``asyncio.to_thread`` orqali chaqiriladi.
-- Fon ishi (scheduler): har ``CRM_SYNC_INTERVAL`` soniyada amoCRM bilan sinxron, platforma o'quvchilarini
-  amoCRM lidlariga raqam bo'yicha bog'lash va **bitta voronka**: bot / jadval / qo'lda qo'shilgan yangi lidlar
-  amoCRM'da ham yaratiladi (manba, kurs, Telegram, anketa javoblari bilan).
-- Panel uchun ma'lumot: voronka (kanban), lid kartasi, kontaktlar, vazifalar, hisobot, sinxron holati.
+Tuzilishi amoCRM'dagi Lisan akkauntidan olingan: «Call-Center (UZB)» va «Call-Center (RUSS)» voronkalari,
+bosqichlar, kartadagi maydonlar, majburiy maydon qoidalari, vazifa turlari, rad etish sabablari.
+Hammasi panelda o'zgartiriladi (CRM sozlamalari).
+
+Lidlar qayerdan keladi — ``crm_inbox.py``: Telegram bot va reklama havolalari, Google jadval (Meta lid
+formalari), sayt formasi (webhook), Telegram biznes akkaunt chatlari, Instagram/Messenger, Quo qo'ng'iroqlari.
 """
 from __future__ import annotations
 
-import asyncio
-import logging
-import time
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
-from pathlib import Path
+from datetime import date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..crm import analytics
-from ..crm import lisan_layout as L
-from ..crm import utils as U
-from ..crm.amo_client import AmoAuthError, AmoClient, AmoError
-from ..crm.db import Database, lead_from_row
-from ..crm.schema import (
-    READONLY_TYPES,
-    Schema,
-    display_value,
-    input_value,
-    is_header_field,
+from ..domain.timeutil import as_utc, utcnow
+from ..models import (
+    CrmContact,
+    CrmField,
+    CrmLead,
+    CrmMessage,
+    CrmNote,
+    CrmPipeline,
+    CrmStage,
+    CrmTask,
+    Role,
+    User,
 )
-from ..crm.services import CrmService, ValidationError, note_text
-from ..crm.sync import SyncEngine
-from ..models import Role, StudentStatus, User
 from . import phones
-from .core import Ctx
+from .core import get_setting
 
-log = logging.getLogger(__name__)
+UNSORTED, OPEN, WON, LOST = "unsorted", "open", "won", "lost"
+CLOSED = (WON, LOST)
+KINDS = (UNSORTED, OPEN, WON, LOST)
+FIELD_TYPES = ("text", "textarea", "number", "select", "multiselect", "date", "datetime", "url", "checkbox", "staff")
+TASK_TYPES = {"follow": "Bog'lanish", "call": "Qo'ng'iroq", "meeting": "Uchrashuv", "trial": "Sinov darsi",
+              "other": "Boshqa"}
+CHANNELS = {"bot": "Telegram bot", "sheet": "Lid formasi (jadval)", "form": "Sayt formasi", "tg": "Telegram chat",
+            "ig": "Instagram", "fb": "Facebook", "call": "Qo'ng'iroq", "manual": "Qo'lda", "platform": "Platforma"}
+OWN_ONLY_KEY = "crm_own_only"  # sotuvchi faqat o'z lidlarini ko'radi (amoCRM'dagi «Menejer» roli kabi)
+CLOSED_DAYS = 30  # voronkada yopilgan lidlar shuncha kun ko'rinadi
+PALETTE = ("#99ccff", "#ffcc66", "#ff8f92", "#eb93ff", "#ccff66", "#ffce5a", "#98cbff", "#ffcccc", "#c1c1c1",
+           "#d5d8db", "#fff000", "#87f2c0")
 
-PUSH_PER_CYCLE = 10  # bir siklda amoCRM'da yaratiladigan platforma lidlari (7 so'rov/s cheklovi)
-WON, LOST = L.STATUS_WON, L.STATUS_LOST
+
+class CrmError(Exception):
+    def __init__(self, message: str, missing: list[dict] | None = None):
+        super().__init__(message)
+        self.missing = missing or []
 
 
+# ================================================================ standart tuzilma (amoCRM'dagidek)
+def _opts(*values: str, keys: tuple[str, ...] = ()) -> list[dict]:
+    return [{"id": i + 1, "value": v, **({"key": keys[i]} if i < len(keys) else {})} for i, v in enumerate(values)]
+
+
+DEFAULT_PIPELINES = [
+    ("Call-Center (UZB)", True, None, [
+        ("Saralanmagan", "#c1c1c1", UNSORTED, None), ("Instagram", "#ff8f92", OPEN, "instagram"),
+        ("Telegram", "#eb93ff", OPEN, "telegram"), ("Yangi lead", "#99ccff", OPEN, "new"),
+        ("Bog'lanib bo'lmadi", "#ff8f92", OPEN, "no_answer"), ("Ma'lumot berildi", "#ffcc66", OPEN, "informed"),
+        ("Guruh linki yuborildi", "#99ccff", OPEN, "group_link"), ("Ustoz kerak", "#99ccff", OPEN, "need_teacher"),
+        ("Sinov darsi belgilandi", "#ffcccc", OPEN, "trial_set"),
+        ("Sinov darsi bo'ldi / O'ylayapti", "#eb93ff", OPEN, "trial_done"),
+        ("To'lov kutilyapti", "#99ccff", OPEN, "wait_pay"), ("To'lov qildi", "#ccff66", WON, "won"),
+        ("Rad etildi / Otkaz", "#d5d8db", LOST, "lost")]),
+    ("Call-Center (RUSS)", False, "ru", [
+        ("Неразобранное", "#c1c1c1", UNSORTED, None), ("Инстаграм", "#ff8f92", OPEN, "instagram"),
+        ("Телеграм", "#ffce5a", OPEN, "telegram"), ("Новый лид", "#98cbff", OPEN, "new"),
+        ("Не удалось связаться", "#ff8f92", OPEN, "no_answer"),
+        ("Информация предоставлена", "#eb93ff", OPEN, "informed"),
+        ("Пробный урок назначен", "#fff000", OPEN, "trial_set"), ("Нужен преподаватель", "#ff8f92", OPEN, "need_teacher"),
+        ("Пробный урок состоялся / Думает", "#ffce5a", OPEN, "trial_done"),
+        ("Ссылка на группу отправлена", "#99ccff", OPEN, "group_link"),
+        ("Полная оплата произведена", "#ccff66", WON, "won"), ("Отказ", "#d5d8db", LOST, "lost")]),
+]
+# (code, nomi, turi, bo'lim, variantlar, qo'shimcha)
+DEFAULT_FIELDS: list[tuple[str, str, str, str, list | None, dict]] = [
+    ("gender", "Jinsi", "select", "Call-Center", _opts("Erkak", "Ayol"), {}),
+    ("age", "Yoshi", "number", "Call-Center", None, {}),
+    ("address", "Yashash manzili", "text", "Call-Center", None, {}),
+    ("job", "Kasbi", "text", "Call-Center", None, {}),
+    ("source", "Manba", "select", "Call-Center",
+     _opts("Instagram", "Telegram", "Target", "Tanish orqali", "Facebook", "Sayt", "Qo'ng'iroq"), {}),
+    ("course", "Qiziqgan kursi", "select", "Call-Center",
+     _opts("General English", "Sprint Speaking", "English for truck drivers", "English for U.S. Citizenship",
+           "English for Nursing"), {}),
+    ("level", "Hozirgi ingliz tili darajasi", "select", "Call-Center",
+     _opts("Beginner", "Elementary", "Pre-intermediate", "Intermediate", "Upper-Intermediate+"), {}),
+    ("trial_date", "Sinov darsi kuni", "datetime", "Sotuv bo'limi", None, {}),
+    ("trial_status", "Sinov darsi holati", "select", "Sotuv bo'limi",
+     _opts("Belgilandi", "O'tdi", "Qatnashmadi", keys=("scheduled", "done", "missed")), {}),
+    ("teacher", "Biriktirilgan o'qituvchi", "staff", "Sotuv bo'limi", None, {"role": Role.TEACHER}),
+    ("start_date", "Dars boshlanadigan sana", "date", "Sotuv bo'limi", None, {}),
+    ("weekdays", "Hafta kunlari", "select", "Sotuv bo'limi",
+     _opts("Toq kunlar", "Juft kunlar", "Dam olish kunlari", "Har kuni"), {}),
+    ("lesson_time", "Dars vaqti (Toshkent)", "text", "Sotuv bo'limi", None, {}),
+    ("end_date", "Dars tugaydigan sana", "date", "Sotuv bo'limi", None, {}),
+    ("student_status", "O'quvchi statusi", "select", "Sotuv bo'limi",
+     _opts("Aktiv", "Akademik ta'til", "Bitiruvchi", "Drop-out", keys=("active", "leave", "graduate", "dropout")), {}),
+    ("lessons_total", "Umumiy darslar soni", "number", "Sotuv bo'limi", None, {}),
+    ("group_link", "Guruh linki", "url", "Sotuv bo'limi", None, {"required": ("group_link",)}),
+    ("loss_reason", "Rad etish sababi", "select", "Sotuv bo'limi",
+     _opts("Narxi qimmatlik qildi", "Onlayn format ma'qul kelmadi", "Hozir moliyaviy imkoniyati yo'q",
+           "Keyinroq o'qimoqchi", "Aloqaga chiqmay qo'ydi", "Ko'tarmadi", "Adashib tushdi"), {"required": ("lost",)}),
+    ("paid_amount", "To'lagan summa, $", "number", "To'lov", None, {}),
+    ("debt_amount", "Qarzdorlik summasi, $", "number", "To'lov", None, {}),
+    ("pay_status", "To'lov holati", "select", "To'lov",
+     _opts("To'liq to'langan", "Qisman", "Qarzdorlik bor", keys=("full", "partial", "debt")), {}),
+    ("pay_method", "To'lov usuli", "select", "To'lov", _opts("Zelle", "Visa", "Mastercard"), {}),
+]
+
+
+async def ensure_layout(session: AsyncSession) -> bool:
+    """Birinchi ishga tushishda standart voronkalar va maydonlar yaratiladi. True — yaratildi."""
+    if await session.scalar(select(CrmPipeline.id).limit(1)):
+        return False
+    codes: dict[str, list[int]] = defaultdict(list)
+    for i, (name, main, lang, stages) in enumerate(DEFAULT_PIPELINES):
+        p = CrmPipeline(name=name, sort=i, is_main=main, lang=lang)
+        session.add(p)
+        await session.flush()
+        for j, (sname, color, kind, code) in enumerate(stages):
+            st = CrmStage(pipeline_id=p.id, name=sname, color=color, sort=j * 10, kind=kind, code=code)
+            session.add(st)
+            await session.flush()
+            if code:
+                codes[code].append(st.id)
+    for i, (code, name, ftype, section, options, extra) in enumerate(DEFAULT_FIELDS):
+        req = [sid for c in extra.get("required", ()) for sid in codes[c]]
+        session.add(CrmField(code=code, name=name, type=ftype, section=section, sort=i * 10, options=options,
+                             role=extra.get("role"), required=req or None))
+    await session.flush()
+    return True
+
+
+# ================================================================ sxema
 @dataclass
-class Crm:
-    db: Database
-    schema: Schema
-    client: Any
-    engine: SyncEngine
-    service: CrmService
-    base_url: str
-    demo: bool = False
-    last_cycle: float = 0.0
-    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-    failures: dict[int, int] = field(default_factory=dict)  # platforma lidi → amoCRM'da yaratilmagan urinishlar
+class Schema:
+    pipelines: list[CrmPipeline]
+    stages: dict[int, CrmStage]
+    fields: list[CrmField]
+    people: dict[int, User]  # xodimlar (mas'ul, o'qituvchi maydoni)
+    tz: str = "Asia/Tashkent"
+    _by_code: dict[str, CrmField] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        self._by_code = {f.code: f for f in self.fields if f.code}
+
+    def f(self, code: str) -> CrmField | None:
+        return self._by_code.get(code)
+
+    def field_by_id(self, fid: int | str) -> CrmField | None:
+        try:
+            i = int(fid)
+        except (TypeError, ValueError):
+            return None
+        return next((x for x in self.fields if x.id == i), None)
+
+    def stages_of(self, pipeline_id: int) -> list[CrmStage]:
+        return sorted((s for s in self.stages.values() if s.pipeline_id == pipeline_id and not s.archived),
+                      key=lambda s: (s.sort, s.id))
+
+    def pipeline(self, pid: int | None) -> CrmPipeline | None:
+        return next((p for p in self.pipelines if p.id == pid), None)
+
+    def main(self) -> CrmPipeline | None:
+        return next((p for p in self.pipelines if p.is_main), self.pipelines[0] if self.pipelines else None)
+
+    def stage_by_code(self, pipeline_id: int, code: str) -> CrmStage | None:
+        return next((s for s in self.stages_of(pipeline_id) if s.code == code), None)
+
+    def kind_stage(self, pipeline_id: int, kind: str) -> CrmStage | None:
+        return next((s for s in self.stages_of(pipeline_id) if s.kind == kind), None)
+
+    def first_open(self, pipeline_id: int) -> CrmStage | None:
+        return self.kind_stage(pipeline_id, OPEN)
+
+    def name_of(self, uid: int | None) -> str:
+        u = self.people.get(uid or 0)
+        return u.full_name if u else ""
+
+    def staff_options(self, role: str | None = None) -> list[dict]:
+        roles = (role,) if role else (Role.OWNER, Role.FINANCE, Role.SALES, Role.ADMIN, Role.DEVELOPER)
+        return [{"id": u.id, "value": u.full_name} for u in sorted(self.people.values(), key=lambda u: u.full_name)
+                if u.is_active and u.role in roles]
+
+    def options(self, f: CrmField) -> list[dict]:
+        return self.staff_options(f.role) if f.type == "staff" else list(f.options or [])
+
+    def sections(self) -> list[tuple[str, list[CrmField]]]:
+        out: dict[str, list[CrmField]] = {}
+        for x in self.fields:
+            out.setdefault(x.section or "Asosiy", []).append(x)
+        return list(out.items())
+
+    def required_for(self, stage_id: int) -> list[CrmField]:
+        return [x for x in self.fields if stage_id in (x.required or [])]
 
 
-def setup(ctx: Ctx, client: Any, *, demo: bool = False, db_path: str | None = None) -> Crm:
-    """CRM yadrosini ishga tushiradi (token bo'lsa — haqiqiy amoCRM, demo/testda — soxta mijoz)."""
-    cfg = ctx.config
-    U.set_timezone(cfg.crm_timezone)
-    path = Path(db_path or cfg.crm_db_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    db = Database(str(path))
-    schema = Schema(db)
-    engine = SyncEngine(db, client, schema)
-    crm = Crm(db=db, schema=schema, client=client, engine=engine,
-              service=CrmService(db, schema, engine, client, None),
-              base_url=f"https://{cfg.amo_subdomain or 'demo'}.{cfg.amo_domain}", demo=demo)
-    ctx.extra["crm"] = crm
-    return crm
+async def load_schema(session: AsyncSession, tz: str = "Asia/Tashkent") -> Schema:
+    pipes = list(await session.scalars(select(CrmPipeline).where(CrmPipeline.archived.is_(False))
+                                       .order_by(CrmPipeline.sort, CrmPipeline.id)))
+    stages = {s.id: s for s in await session.scalars(select(CrmStage))}
+    fields = list(await session.scalars(select(CrmField).where(CrmField.archived.is_(False))
+                                        .order_by(CrmField.sort, CrmField.id)))
+    people = {u.id: u for u in await session.scalars(select(User).where(User.role != Role.STUDENT))}
+    return Schema(pipes, stages, fields, people, tz)
 
 
-def get(ctx: Ctx) -> Crm | None:
-    crm = ctx.extra.get("crm")
-    if crm is not None:
-        return crm
-    cfg = ctx.config
-    if not (cfg.amo_token and cfg.amo_subdomain):
+# ================================================================ qiymatlar
+def _opt_text(options: list[dict], oid: Any) -> str:
+    for o in options:
+        if str(o.get("id")) == str(oid):
+            return o.get("value") or ""
+    return ""
+
+
+def opt_key(sc: Schema, lead: CrmLead, code: str) -> str | None:
+    f = sc.f(code)
+    if not f:
         return None
-    return setup(ctx, AmoClient(cfg.amo_subdomain, cfg.amo_token, cfg.amo_domain))
+    v = (lead.fields or {}).get(str(f.id))
+    o = next((o for o in f.options or [] if str(o.get("id")) == str(v)), None)
+    return (o or {}).get("key")
 
 
-async def call(fn, *a, **kw):
-    return await asyncio.to_thread(fn, *a, **kw)
-
-
-def iso(ts: int | None) -> str | None:
-    if not ts:
-        return None
-    return datetime.fromtimestamp(int(ts), UTC).replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
-
-
-def label(name: str | None) -> str:
-    return (name or "").strip().strip("*").strip().rstrip(":").strip()
-
-
-# ================================================================ xodim ↔ amoCRM foydalanuvchisi
-def amo_user_for(crm: Crm, name: str | None) -> int | None:
-    """Platformadagi xodim ismi → amoCRM foydalanuvchisi (Durdona ↔ Durdona). Topilmasa — None."""
-    n = (name or "").strip().casefold()
-    if not n:
-        return None
-    users = crm.schema.users()
-    for uid, u in users.items():
-        if (u.get("name") or "").strip().casefold() == n:
-            return uid
-    first = n.split()[0]
-    for uid, u in users.items():
-        un = (u.get("name") or "").strip().casefold()
-        if un and (un.split()[0] == first):
-            return uid
-    return None
-
-
-def manager_enum_for(crm: Crm, name: str | None) -> int | None:
-    f = crm.schema.field(L.F.SALES_MANAGER)
-    return enum_match(f, name) if f else None
-
-
-def enum_match(field: dict | None, text: str | None) -> int | None:
-    """Matnni ro'yxat qiymatiga moslaydi: aynan → boshlanishi → umumiy so'z (Truck Drivers ↔ English for truck drivers)."""
+def enum_match(options: list[dict], text: str | None) -> int | None:
+    """Matnni variantga moslaydi: aynan → boshlanishi → umumiy so'z (Truck Drivers ↔ English for truck drivers)."""
     t = (text or "").strip().casefold()
-    if not field or not t:
+    if not t:
         return None
-    enums = [(int(e["id"]), (e.get("value") or "").casefold()) for e in field.get("enums") or []]
-    for eid, v in enums:
+    items = [(o["id"], (o.get("value") or "").casefold()) for o in options]
+    for oid, v in items:
         if v == t:
-            return eid
-    for eid, v in enums:
-        if v.startswith(t) or t.startswith(v):
-            return eid
+            return oid
+    for oid, v in items:
+        if v and (v.startswith(t) or t.startswith(v)):
+            return oid
     stop = {"english", "for", "the", "u.s.", "us", "kurs", "course", "ingliz", "tili"}
     words = {w.strip(".,") for w in t.split()} - stop
-    for eid, v in enums:
+    for oid, v in items:
         if words & ({w.strip(".,") for w in v.split()} - stop):
-            return eid
+            return oid
     return None
 
 
-# ================================================================ telefon → amoCRM lidi
-def phone_index(crm: Crm) -> dict[str, int]:
-    """Oxirgi 9 raqam → amoCRM lidi (ochiq lid afzal, keyin eng yangisi)."""
-    rows = crm.db.all("""SELECT lc.lead_id, c.phones, l.status_id, l.updated_at FROM lead_contacts lc
-                         JOIN contacts c ON c.id=lc.contact_id JOIN leads l ON l.id=lc.lead_id
-                         WHERE l.is_deleted=0 AND c.is_deleted=0""")
-    best: dict[str, tuple[int, int, int]] = {}
-    for r in rows:
-        rank = (1 if r["status_id"] in (WON, LOST) else 0, -(r["updated_at"] or 0))
-        for p in U.jload(r["phones"], []) or []:
-            t = phones.tail(p)
-            if t and (t not in best or rank < best[t][:2]):
-                best[t] = (*rank, r["lead_id"])
-    return {t: v[2] for t, v in best.items()}
+def _num(raw: Any) -> int | float:
+    s = str(raw).strip().replace(" ", "").replace(",", ".").replace("$", "")
+    x = float(s)
+    return int(x) if x.is_integer() else round(x, 2)
 
 
-async def link_students(session: AsyncSession, crm: Crm) -> int:
-    """Platformadagi o'quvchi/lidni amoCRM lidiga raqam bo'yicha bog'laydi (User.amo_lead_id)."""
-    idx = await call(phone_index, crm)
-    if not idx:
-        return 0
-    n = 0
-    rows = await session.scalars(select(User).where(User.role == Role.STUDENT, User.amo_lead_id.is_(None),
-                                                    User.phone.is_not(None)))
-    for u in rows:
-        lid = idx.get(phones.tail(u.phone) or "")
-        if lid:
-            u.amo_lead_id = lid
-            n += 1
+def parse_value(sc: Schema, f: CrmField, raw: Any) -> Any:
+    """Formadan kelgan qiymat → bazadagi ko'rinish. Bo'sh — None. Noto'g'ri — CrmError."""
+    if raw is None or (isinstance(raw, str) and not raw.strip()) or raw == []:
+        return False if f.type == "checkbox" and raw is not None else None
+    t = f.type
+    try:
+        if t == "multiselect":
+            ids = [int(x) for x in (raw if isinstance(raw, list) else [raw]) if str(x).strip()]
+            valid = {int(o["id"]) for o in f.options or []}
+            return [i for i in ids if i in valid] or None
+        if t in ("select", "staff"):
+            opts = sc.options(f)
+            i = int(raw) if str(raw).strip().isdigit() else enum_match(opts, str(raw))  # id yoki variant matni
+            if i is None or not any(int(o["id"]) == i for o in opts):
+                raise CrmError(f"«{f.name}»: noto'g'ri tanlov")
+            return i
+        if t == "number":
+            return _num(raw)
+        if t == "checkbox":
+            return bool(raw) and str(raw).lower() not in ("0", "false", "off")
+        if t == "date":
+            return date.fromisoformat(str(raw).strip()[:10]).isoformat()
+        if t == "datetime":
+            s = str(raw).strip()
+            if s.endswith("Z"):  # tashqaridan UTC ko'rinishida
+                return datetime.fromisoformat(s[:-1]).replace(tzinfo=None).isoformat(timespec="minutes")
+            loc = datetime.fromisoformat(s[:16]).replace(tzinfo=ZoneInfo(sc.tz))
+            return loc.astimezone(ZoneInfo("UTC")).replace(tzinfo=None).isoformat(timespec="minutes")
+    except CrmError:
+        raise
+    except (TypeError, ValueError):
+        raise CrmError(f"«{f.name}»: noto'g'ri qiymat") from None
+    s = str(raw).strip()[:2000]
+    if t == "url" and s and not s.lower().startswith(("http://", "https://", "tg://")):
+        s = "https://t.me/" + s[1:] if s.startswith("@") else ("https://" + s if "." in s else s)
+    return s
+
+
+def _utc(v: Any) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(v)) if v else None
+    except ValueError:
+        return None
+
+
+def display(sc: Schema, f: CrmField, v: Any) -> str:
+    if v in (None, "", []):
+        return ""
+    t = f.type
+    if t == "select":
+        return _opt_text(f.options or [], v)
+    if t == "multiselect":
+        return ", ".join(x for x in (_opt_text(f.options or [], i) for i in v) if x)
+    if t == "staff":
+        return sc.name_of(int(v)) if str(v).isdigit() else ""
+    if t == "checkbox":
+        return "Ha" if v else "Yo'q"
+    if t == "datetime":
+        d = _utc(v)
+        return as_utc(d).astimezone(ZoneInfo(sc.tz)).strftime("%d.%m.%Y %H:%M") if d else ""
+    if t == "date":
+        try:
+            return date.fromisoformat(str(v)).strftime("%d.%m.%Y")
+        except ValueError:
+            return str(v)
+    return str(v)
+
+
+def input_value(sc: Schema, f: CrmField, v: Any) -> Any:
+    if v in (None, ""):
+        return [] if f.type == "multiselect" else ("" if f.type != "checkbox" else False)
+    if f.type == "datetime":
+        d = _utc(v)
+        return as_utc(d).astimezone(ZoneInfo(sc.tz)).strftime("%Y-%m-%dT%H:%M") if d else ""
+    return v
+
+
+def field_json(sc: Schema, f: CrmField, v: Any = None) -> dict:
+    req = [{"pipeline_id": sc.stages[s].pipeline_id, "status_id": s} for s in f.required or [] if s in sc.stages]
+    return {"id": f.id, "code": f.code, "name": f.name, "type": f.type, "section": f.section,
+            "value": input_value(sc, f, v), "display": display(sc, f, v), "enums": sc.options(f),
+            "readonly": False, "required": req, "role": f.role}
+
+
+def get_val(sc: Schema, lead: CrmLead, code: str) -> Any:
+    f = sc.f(code)
+    return (lead.fields or {}).get(str(f.id)) if f else None
+
+
+def text_of(sc: Schema, lead: CrmLead, code: str) -> str:
+    f = sc.f(code)
+    return display(sc, f, (lead.fields or {}).get(str(f.id))) if f else ""
+
+
+def put_text(sc: Schema, values: dict, code: str, text: Any) -> None:
+    """Manbadan kelgan matnni maydonga yozadi (ro'yxat bo'lsa — mos variant). Bo'sh joyni to'ldiradi xolos."""
+    f = sc.f(code)
+    if not f or text in (None, "") or values.get(str(f.id)) not in (None, "", []):
+        return
+    if f.type == "select":
+        oid = enum_match(f.options or [], str(text))
+        if oid:
+            values[str(f.id)] = oid
+    elif f.type == "staff":
+        if isinstance(text, int):
+            values[str(f.id)] = text
+    else:
+        try:
+            v = parse_value(sc, f, text)
+        except CrmError:
+            return
+        if v not in (None, "", []):
+            values[str(f.id)] = v
+
+
+def stage_json(s: CrmStage) -> dict:
+    return {"id": s.id, "name": s.name, "color": s.color, "kind": s.kind, "code": s.code,
+            "type": 1 if s.kind == UNSORTED else 0, "closed": s.kind in CLOSED, "won": s.kind == WON}
+
+
+def pipelines_json(sc: Schema) -> list[dict]:
+    return [{"id": p.id, "name": p.name, "main": p.is_main, "lang": p.lang,
+             "statuses": [stage_json(s) for s in sc.stages_of(p.id)]} for p in sc.pipelines]
+
+
+def iso(dt: datetime | None) -> str | None:
+    return dt.isoformat(timespec="seconds") + "Z" if dt else None
+
+
+# ================================================================ kontaktlar
+async def find_contact(session: AsyncSession, *, phone: str | None = None, tg_id: int | None = None,
+                       ig_id: str | None = None, telegram: str | None = None) -> CrmContact | None:
+    conds = []
+    t = phones.tail(phone)
+    if t:
+        conds.append(CrmContact.phone_tail == t)
+    if tg_id:
+        conds.append(CrmContact.tg_id == tg_id)
+    if ig_id:
+        conds.append(CrmContact.ig_id == str(ig_id))
+    u = (telegram or "").strip().lstrip("@").casefold()
+    if u:
+        conds.append(func.lower(CrmContact.telegram) == "@" + u)
+    if not conds:
+        return None
+    return await session.scalar(select(CrmContact).where(CrmContact.deleted.is_(False), or_(*conds))
+                                .order_by(CrmContact.id.desc()).limit(1))
+
+
+def set_phones(c: CrmContact, items: list[str]) -> None:
+    clean = []
+    for p in items:
+        p2 = phones.clean(p) or (p or "").strip()
+        if p2 and p2 not in clean:
+            clean.append(p2[:40])
+    c.phones = clean or None
+    c.phone_tail = phones.tail(clean[0]) if clean else None
+
+
+def tg_handle(v: str | None) -> str | None:
+    s = (v or "").strip()
+    if not s:
+        return None
+    s = s.removeprefix("https://t.me/").removeprefix("http://t.me/").removeprefix("t.me/").lstrip("@")
+    return ("@" + s)[:64] if s else None
+
+
+async def upsert_contact(session: AsyncSession, *, name: str | None = None, phone: str | None = None,
+                         telegram: str | None = None, email: str | None = None, tg_id: int | None = None,
+                         ig_id: str | None = None, user_id: int | None = None) -> CrmContact:
+    c = await find_contact(session, phone=phone, tg_id=tg_id, ig_id=ig_id, telegram=telegram)
+    if c is None:
+        c = CrmContact(name=(name or "").strip()[:200])
+        session.add(c)
+    if name and not c.name:
+        c.name = name.strip()[:200]
+    if phone and phones.tail(phone) and phones.tail(phone) not in {phones.tail(p) for p in c.phones or []}:
+        set_phones(c, [*(c.phones or []), phone])
+    if telegram and not c.telegram:
+        c.telegram = tg_handle(telegram)
+    if email and not c.email:
+        c.email = email.strip()[:200]
+    if tg_id and not c.tg_id:
+        c.tg_id = tg_id
+    if ig_id and not c.ig_id:
+        c.ig_id = str(ig_id)[:64]
+    if user_id and not c.user_id:
+        c.user_id = user_id
+    c.updated_at = utcnow()
+    await session.flush()
+    return c
+
+
+async def open_lead_of(session: AsyncSession, contact_id: int) -> CrmLead | None:
+    """Kontaktning ochiq (yopilmagan) lidi — takroriy murojaat yangi lid ochmasin."""
+    closed = select(CrmStage.id).where(CrmStage.kind.in_(CLOSED))
+    return await session.scalar(select(CrmLead).where(
+        CrmLead.contact_id == contact_id, CrmLead.deleted.is_(False), CrmLead.stage_id.not_in(closed))
+        .order_by(CrmLead.updated_at.desc()).limit(1))
+
+
+# ================================================================ lid amallari
+def _note(session: AsyncSession, lead: CrmLead, text: str, kind: str = "system", author: User | None = None,
+          meta: dict | None = None) -> CrmNote:
+    n = CrmNote(lead_id=lead.id, kind=kind, text=text[:8000], author_id=author.id if author else None, meta=meta)
+    session.add(n)
     return n
 
 
-# ================================================================ bitta voronka: platforma → amoCRM
-def _stage_for(crm: Crm, pipeline_id: int, source: str | None) -> int | None:
-    p = crm.schema.pipeline(pipeline_id)
-    if not p:
-        return None
-    open_ = [s for s in p["statuses"] if s["type"] != 1 and s["id"] not in (WON, LOST)]
-    by = {s["name"].strip().casefold(): s["id"] for s in open_}
-    src = (source or "").strip().casefold()
-    for key, names in (("instagram", ("instagram", "инстаграм")), ("facebook", ("instagram", "инстаграм")),
-                       ("telegram", ("telegram", "телеграм"))):
-        if src == key:
-            for n in names:
-                if n in by:
-                    return by[n]
-    for n in ("yangi lead", "новый лид"):
-        if n in by:
-            return by[n]
-    return open_[0]["id"] if open_ else None
+def _touch(lead: CrmLead) -> None:
+    lead.updated_at = utcnow()
 
 
-SOURCE_ALIASES = {"tavsiya": "Tanish orqali", "tanish": "Tanish orqali", "referral": "Tanish orqali",
-                  "facebook": "Target", "tiktok": "Target", "meta": "Target", "youtube": "Target", "google": "Target"}
+def target_pipeline(sc: Schema, lang: str | None) -> CrmPipeline | None:
+    if lang:
+        p = next((p for p in sc.pipelines if p.lang == lang), None)
+        if p:
+            return p
+    return sc.main()
 
 
-async def _lead_payload(session: AsyncSession, ctx: Ctx, crm: Crm, u: User) -> tuple[dict, str]:
-    from ..models import Course
-    from . import leadfeed
+def stage_for_source(sc: Schema, pipeline_id: int, source: str | None, channel: str | None = None) -> CrmStage | None:
+    s = (source or "").casefold()
+    code = ("instagram" if ("instagram" in s or "facebook" in s or channel in ("ig", "fb", "sheet"))
+            else "telegram" if ("telegram" in s or channel in ("tg", "bot")) else "new")
+    return sc.stage_by_code(pipeline_id, code) or sc.stage_by_code(pipeline_id, "new") or sc.first_open(pipeline_id)
 
-    s = crm.schema
-    pipeline_id = L.PIPELINE_RUS if (u.lang == "ru" and s.pipeline(L.PIPELINE_RUS)) else (s.main_pipeline_id() or L.PIPELINE_UZB)
-    cf: dict[str, Any] = {}
 
-    def put(fid: int, text: str | None, alias: dict | None = None) -> None:
-        f = s.field(fid)
-        if not f or not text:
-            return
-        eid = enum_match(f, text) or enum_match(f, (alias or {}).get(text.strip().casefold()))
-        if f["type"] in ("select", "radiobutton"):
-            if eid:
-                cf[str(fid)] = str(eid)
+async def create_lead(session: AsyncSession, sc: Schema, actor: User | None, *, name: str = "",
+                      contact: CrmContact | None = None, pipeline_id: int | None = None, stage_id: int | None = None,
+                      price: Any = None, responsible_id: int | None = None, values: dict | None = None,
+                      raw: dict | None = None, channel: str = "manual", utm: dict | None = None,
+                      user_id: int | None = None, note: str | None = None, unsorted: bool = False) -> CrmLead:
+    p = sc.pipeline(int(pipeline_id)) if pipeline_id else sc.main()
+    if p is None:
+        raise CrmError("Voronka topilmadi")
+    if unsorted:
+        st = sc.kind_stage(p.id, UNSORTED) or sc.first_open(p.id)
+    elif stage_id:
+        st = sc.stages.get(int(stage_id))
+        if st is None or st.pipeline_id != p.id or st.archived:
+            raise CrmError("Bosqich topilmadi")
+    else:
+        st = sc.first_open(p.id)
+    if st is None:
+        raise CrmError("Voronkada bosqich yo'q")
+    vals = dict(values or {})
+    for fid, rv in (raw or {}).items():
+        f = sc.field_by_id(fid)
+        if f:
+            v = parse_value(sc, f, rv)
+            if v not in (None, [], ""):
+                vals[str(f.id)] = v
+    if responsible_id and int(responsible_id) not in sc.people:
+        raise CrmError("Bunday xodim yo'q")
+    now = utcnow()
+    lead = CrmLead(name=(name or (contact.name if contact else "") or "Lid").strip()[:200], pipeline_id=p.id,
+                   stage_id=st.id, price=int(_num(price)) if str(price or "").strip() else 0,
+                   responsible_id=int(responsible_id) if responsible_id else None,
+                   contact_id=contact.id if contact else None, user_id=user_id, fields=vals, channel=channel,
+                   utm=utm or None, stage_at=now, created_at=now, updated_at=now,
+                   closed_at=now if st.kind in CLOSED else None)
+    session.add(lead)
+    await session.flush()
+    who = actor.full_name if actor else CHANNELS.get(channel, channel)
+    _note(session, lead, f"Lid yaratildi · {who}" + (f" · {CHANNELS[channel]}" if actor and channel in CHANNELS
+                                                      and channel != "manual" else ""), author=actor)
+    if note:
+        _note(session, lead, note, kind="note")
+    return lead
+
+
+def _missing(sc: Schema, lead: CrmLead, stage_id: int, pending: dict) -> list[CrmField]:
+    vals = {**(lead.fields or {}), **pending}
+    return [f for f in sc.required_for(stage_id) if vals.get(str(f.id)) in (None, "", [], False)]
+
+
+async def move(session: AsyncSession, sc: Schema, actor: User | None, lead: CrmLead, pipeline_id: int, stage_id: int,
+               raw: dict | None = None, *, system: bool = False, reason: str | None = None) -> bool:
+    """Bosqichni o'zgartirish. Majburiy maydonlar yetishmasa — CrmError(missing=...). True — o'zgardi."""
+    st = sc.stages.get(int(stage_id or 0))
+    if st is None or st.archived or st.pipeline_id != int(pipeline_id or st.pipeline_id):
+        raise CrmError("Bunday bosqich yo'q")
+    cur = sc.stages.get(lead.stage_id)
+    if st.id == lead.stage_id and not raw:
+        return False
+    if st.kind == UNSORTED and not system:
+        raise CrmError("Saralanmagan bosqichiga qo'lda o'tkazib bo'lmaydi")
+    pending: dict[str, Any] = {}
+    for fid, rv in (raw or {}).items():
+        f = sc.field_by_id(fid)
+        if f:
+            pending[str(f.id)] = parse_value(sc, f, rv)
+    if not system:
+        miss = _missing(sc, lead, st.id, pending)
+        if miss:
+            raise CrmError("Bu bosqichga o'tkazish uchun to'ldiring: " + ", ".join(f.name for f in miss),
+                           missing=[field_json(sc, f, (lead.fields or {}).get(str(f.id))) for f in miss])
+    if pending:
+        _apply_fields(sc, lead, pending, actor, session)
+    if st.id == lead.stage_id:
+        return bool(pending)
+    now = utcnow()
+    old_name = cur.name if cur else "?"
+    if st.pipeline_id != lead.pipeline_id:
+        old_p = sc.pipeline(lead.pipeline_id)
+        old_name = f"{old_p.name if old_p else '?'} · {old_name}"
+    lead.pipeline_id, lead.stage_id, lead.stage_at = st.pipeline_id, st.id, now
+    lead.closed_at = now if st.kind in CLOSED else None
+    if cur and cur.kind == UNSORTED and not lead.responsible_id and actor and actor.id in sc.people:
+        lead.responsible_id = actor.id  # saralanmagandan olgan xodim — mas'ul
+    _touch(lead)
+    _note(session, lead, f"Bosqich: {old_name} → {st.name}" + (f" ({reason})" if reason else ""), kind="stage",
+          author=actor, meta={"from": cur.id if cur else None, "to": st.id})
+    if st.kind in CLOSED:  # yopilgan lidning ochiq vazifalari ham yopiladi
+        for t in await session.scalars(select(CrmTask).where(CrmTask.lead_id == lead.id, CrmTask.done.is_(False))):
+            t.done, t.done_at, t.result = True, now, "Lid yopildi"
+    return True
+
+
+def _apply_fields(sc: Schema, lead: CrmLead, new: dict[str, Any], actor: User | None, session: AsyncSession) -> list[str]:
+    old = dict(lead.fields or {})
+    lines = []
+    for fid, v in new.items():
+        f = sc.field_by_id(fid)
+        if not f:
+            continue
+        ov = old.get(fid)
+        if (ov in (None, "", [], False)) and (v in (None, "", [], False)):
+            continue
+        if ov == v:
+            continue
+        lines.append(f"{f.name}: {display(sc, f, ov) or '—'} → {display(sc, f, v) or '—'}")
+        if v in (None, "", []):
+            old.pop(fid, None)
         else:
-            cf[str(fid)] = text
-
-    put(L.F.SOURCE, u.source, SOURCE_ALIASES)
-    if u.course_id:
-        c = await session.get(Course, u.course_id)
-        put(L.F.COURSE, c.name if c else None)
-    put(L.F.LEVEL, getattr(u, "level", None))
-    if u.tg_username:
-        put(L.F.TELEGRAM, "@" + u.tg_username.lstrip("@"))
-    if getattr(u, "state", None):
-        put(L.F.ADDRESS, u.state)
-    sales = await session.get(User, u.sales_id) if u.sales_id else None
-    if sales:
-        put(L.F.SALES_MANAGER, sales.full_name)
-    resp = amo_user_for(crm, sales.full_name) if sales else None
-    # anketa / reklama ma'lumoti — izoh bo'lib yoziladi
-    lines = [f"Platformadan keldi · manba: {u.source or '—'}"]
-    try:
-        org = await leadfeed.lead_origin(session, u.id)
-    except Exception:  # noqa: BLE001 — izohsiz ham lid yaratilsin
-        org = []
-    if org:
-        o = org[0]
-        bits = [x for x in (o.get("campaign"), o.get("adset"), o.get("ad")) if x]
-        if bits:
-            lines.append("Reklama: " + " · ".join(bits))
-        if o.get("form"):
-            lines.append(f"Forma: {o['form']}")
-        for k, v in (o.get("answers") or {}).items():
-            lines.append(f"{k}: {v}")
-    payload = {"name": u.full_name or "Lid", "contact_name": u.full_name or "Lid", "phone": u.phone or "",
-               "telegram": ("@" + u.tg_username.lstrip("@")) if u.tg_username else "", "pipeline_id": pipeline_id,
-               "status_id": _stage_for(crm, pipeline_id, u.source), "responsible_user_id": resp, "cf_raw": cf,
-               "actor": "Lisan platforma"}
-    return payload, "\n".join(lines)
+            old[fid] = v
+    if lines:
+        lead.fields = old
+        _touch(lead)
+        _note(session, lead, "\n".join(lines), author=actor)
+    return lines
 
 
-async def push_platform_leads(session: AsyncSession, ctx: Ctx, crm: Crm, now: datetime) -> int:
-    """CRM ulangandan keyin platformada paydo bo'lgan lidlar (bot, jadval, qo'lda) amoCRM'da ham yaratiladi."""
-    since = int(crm.db.get_meta("platform_since", "0") or 0)
-    if not since or not crm.schema.pipelines():
-        return 0
-    since_dt = datetime.fromtimestamp(since, UTC).replace(tzinfo=None)
-    rows = list(await session.scalars(
-        select(User).where(User.role == Role.STUDENT, User.amo_lead_id.is_(None), User.phone.is_not(None),
-                           User.is_active.is_(True), User.status.in_(StudentStatus.PIPELINE),
-                           User.created_at >= since_dt).order_by(User.id).limit(PUSH_PER_CYCLE * 3)))
-    if not rows:
-        return 0
-    idx = await call(phone_index, crm)
-    made = 0
-    for u in rows:
-        if made >= PUSH_PER_CYCLE or crm.failures.get(u.id, 0) >= 5:
-            continue
-        lid = idx.get(phones.tail(u.phone) or "")
-        if lid:  # bu raqam amoCRM'da bor (masalan Instagram chatidan) — yangisini yaratmaymiz
-            u.amo_lead_id = lid
-            continue
-        payload, note = await _lead_payload(session, ctx, crm, u)
+async def update(session: AsyncSession, sc: Schema, actor: User | None, lead: CrmLead, *, name: str | None = None,
+                 price: Any = None, responsible_id: Any = None, raw: dict | None = None) -> bool:
+    lines = []
+    if name is not None and name.strip() and name.strip() != lead.name:
+        lines.append(f"Nomi: {lead.name} → {name.strip()}")
+        lead.name = name.strip()[:200]
+    if price is not None and str(price).strip() != "":
         try:
-            new_id = await call(crm.service.create_lead, **payload)
-        except (ValidationError, AmoError) as e:
-            crm.failures[u.id] = crm.failures.get(u.id, 0) + 1
-            log.warning("amoCRM'da lid yaratilmadi (%s): %s", u.id, e)
-            continue
-        u.amo_lead_id = new_id
-        made += 1
+            p = int(_num(price))
+        except ValueError:
+            raise CrmError("Byudjet raqam bo'lishi kerak") from None
+        if p != lead.price:
+            lines.append(f"Byudjet: ${lead.price} → ${p}")
+            lead.price = p
+    if responsible_id not in (None, ""):
+        r = int(responsible_id)
+        if r and r != (lead.responsible_id or 0):
+            if r not in sc.people:
+                raise CrmError("Bunday xodim yo'q")
+            lines.append(f"Mas'ul: {sc.name_of(lead.responsible_id) or '—'} → {sc.name_of(r)}")
+            lead.responsible_id = r
+    pending: dict[str, Any] = {}
+    for fid, rv in (raw or {}).items():
+        f = sc.field_by_id(fid)
+        if f:
+            pending[str(f.id)] = parse_value(sc, f, rv)
+    if lines:
+        _touch(lead)
+        _note(session, lead, "\n".join(lines), author=actor)
+    changed = bool(_apply_fields(sc, lead, pending, actor, session)) if pending else False
+    return bool(lines) or changed
+
+
+async def accept(session: AsyncSession, sc: Schema, actor: User, lead: CrmLead, stage_id: int | None = None) -> None:
+    """Saralanmagan murojaatni qabul qilish: manbaga mos bosqichga o'tadi, qabul qilgan xodim — mas'ul."""
+    cur = sc.stages.get(lead.stage_id)
+    if not cur or cur.kind != UNSORTED:
+        raise CrmError("Lid allaqachon qabul qilingan")
+    st = sc.stages.get(int(stage_id)) if stage_id else stage_for_source(sc, lead.pipeline_id, text_of(sc, lead, "source"),
+                                                                       lead.channel)
+    if st is None or st.kind != OPEN:
+        raise CrmError("Ochiq bosqichni tanlang")
+    if not lead.responsible_id and actor.id in sc.people:
+        lead.responsible_id = actor.id
+    await move(session, sc, actor, lead, st.pipeline_id, st.id, system=True, reason="qabul qilindi")
+
+
+async def decline(session: AsyncSession, sc: Schema, actor: User, lead: CrmLead) -> None:
+    cur = sc.stages.get(lead.stage_id)
+    if not cur or cur.kind != UNSORTED:
+        raise CrmError("Faqat saralanmagan murojaatni rad etish mumkin")
+    st = sc.kind_stage(lead.pipeline_id, LOST)
+    if st is None:
+        raise CrmError("Voronkada «Rad etildi» bosqichi yo'q")
+    await move(session, sc, actor, lead, st.pipeline_id, st.id, system=True, reason="keraksiz murojaat")
+
+
+async def add_note(session: AsyncSession, actor: User | None, lead: CrmLead, text: str, kind: str = "note",
+                   meta: dict | None = None) -> CrmNote:
+    text = (text or "").strip()
+    if not text:
+        raise CrmError("Izoh bo'sh")
+    n = _note(session, lead, text, kind=kind, author=actor, meta=meta)
+    _touch(lead)
+    await session.flush()
+    return n
+
+
+async def add_task(session: AsyncSession, sc: Schema, actor: User | None, lead: CrmLead, *, text: str, due: Any,
+                   type_: str = "follow", responsible_id: int | None = None) -> CrmTask:
+    text = (text or "").strip()
+    if not text:
+        raise CrmError("Vazifa matnini yozing")
+    if isinstance(due, datetime):
+        due_at = due
+    else:
         try:
-            await call(crm.service.add_note, new_id, note)
-        except (ValidationError, AmoError):
-            pass
-    return made
+            loc = datetime.fromisoformat(str(due or "").strip()[:16]).replace(tzinfo=ZoneInfo(sc.tz))
+        except ValueError:
+            raise CrmError("Muddatni kiriting") from None
+        due_at = loc.astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
+    resp = int(responsible_id) if responsible_id else (lead.responsible_id or (actor.id if actor else None))
+    if resp and resp not in sc.people:
+        raise CrmError("Bunday xodim yo'q")
+    t = CrmTask(lead_id=lead.id, type=type_ if type_ in TASK_TYPES else "follow", text=text[:2000], due_at=due_at,
+                responsible_id=resp, created_by_id=actor.id if actor else None)
+    session.add(t)
+    _touch(lead)
+    await session.flush()
+    return t
 
 
-# ================================================================ fon ishi
-async def job(session: AsyncSession, ctx: Ctx, now: datetime) -> None:
-    crm = get(ctx)
-    if crm is None:
+async def complete_task(session: AsyncSession, actor: User | None, task: CrmTask, result: str = "") -> None:
+    if task.done:
         return
-    t = time.monotonic()
-    if crm.last_cycle and t - crm.last_cycle < ctx.config.crm_sync_interval:
-        return
-    crm.last_cycle = t
-    await cycle(session, ctx, crm, now)
+    task.done, task.done_at, task.result = True, utcnow(), (result or "").strip()[:2000] or None
+    lead = await session.get(CrmLead, task.lead_id)
+    if lead:
+        _note(session, lead, f"Vazifa bajarildi: {task.text}" + (f"\nNatija: {task.result}" if task.result else ""),
+              author=actor)
+        _touch(lead)
 
 
-async def cycle(session: AsyncSession, ctx: Ctx, crm: Crm, now: datetime) -> dict:
-    async with crm.lock:
-        try:
-            res = await call(crm.engine.cycle)
-        except AmoAuthError as e:
-            await _alert(session, crm, str(e), now)
-            return {"error": str(e)}
-        except Exception as e:  # noqa: BLE001 — internet uzilishi va h.k.: keyingi siklda qayta urinadi
-            log.warning("CRM sinxron xatosi: %s", e)
-            return {"error": str(e)}
-    if not crm.db.get_meta("platform_since"):
-        crm.db.set_meta("platform_since", int(now.replace(tzinfo=UTC).timestamp()))
-    res["linked"] = await link_students(session, crm)
-    res["created"] = await push_platform_leads(session, ctx, crm, now)
-    if res["created"]:
-        res["linked"] += await link_students(session, crm)
-    return res
+# ================================================================ ko'rinish (panel)
+def _visible(lead: CrmLead, sc: Schema, viewer: User | None, own_only: bool) -> bool:
+    if not own_only or viewer is None or viewer.role != Role.SALES:
+        return True
+    st = sc.stages.get(lead.stage_id)
+    return lead.responsible_id in (None, viewer.id) or (st is not None and st.kind == UNSORTED)
 
 
-async def _alert(session: AsyncSession, crm: Crm, msg: str, now: datetime) -> None:
-    from .core import notify_roles
-
-    await notify_roles(session, [Role.OWNER, Role.DEVELOPER],
-                       f"⚠️ amoCRM ulanmadi: {msg}\nServerdagi .env → AMO_TOKEN ni yangilang (amoCRM → Интеграции → "
-                       f"«Ключи и доступы»).", dedup=f"amo_auth:{now.date()}")
+async def own_only(session: AsyncSession) -> bool:
+    return bool(await get_setting(session, OWN_ONLY_KEY, True))
 
 
-# ================================================================ panel uchun ma'lumot
-def _status_json(s: dict) -> dict:
-    return {"id": s["id"], "name": s["name"], "color": s.get("color"), "type": s.get("type", 0),
-            "closed": s["id"] in (WON, LOST), "won": s["id"] == WON}
+def _match_q(q: str, lead: CrmLead, c: CrmContact | None) -> bool:
+    q = q.strip().casefold()
+    if not q:
+        return True
+    if q.lstrip("#").isdigit() and int(q.lstrip("#")) == lead.id:
+        return True
+    hay = [lead.name, c.name if c else "", c.telegram if c else "", c.email if c else ""]
+    if any(q in (h or "").casefold() for h in hay):
+        return True
+    d = phones.digits(q)
+    return len(d) >= 3 and c is not None and any(d in phones.digits(p) for p in c.phones or [])
 
 
-def pipelines_json(crm: Crm) -> list[dict]:
-    return [{"id": p["id"], "name": p["name"], "main": bool(p["is_main"]),
-             "statuses": [_status_json(s) for s in p["statuses"]]} for p in crm.schema.pipelines()]
+async def _contacts(session: AsyncSession, ids: set[int]) -> dict[int, CrmContact]:
+    if not ids:
+        return {}
+    return {c.id: c for c in await session.scalars(select(CrmContact).where(CrmContact.id.in_(ids)))}
 
 
-def _enums(f: dict | None) -> list[dict]:
-    return [{"id": e["id"], "value": e["value"]} for e in (f or {}).get("enums") or []]
+async def _open_tasks(session: AsyncSession, lead_ids: list[int] | None = None) -> dict[int, dict]:
+    now = utcnow()
+    q = (select(CrmTask.lead_id, func.min(CrmTask.due_at), func.count()).where(CrmTask.done.is_(False))
+         .group_by(CrmTask.lead_id))
+    if lead_ids is not None:
+        if not lead_ids:
+            return {}
+        q = q.where(CrmTask.lead_id.in_(lead_ids))
+    return {lid: {"due": iso(due), "late": due < now, "n": n} for lid, due, n in await session.execute(q)}
 
 
-def board(crm: Crm, pipeline_id: int | None, *, q: str = "", manager: str = "", course: str = "",
-          responsible: str = "", closed_days: int = 30) -> dict:
-    pid = pipeline_id or crm.schema.main_pipeline_id()
-    cols = crm.service.kanban(pid, q=q, manager=manager, course=course, responsible=responsible,
-                              closed_days=closed_days, per_column=150) if pid else []
-    now = U.now_ts()
-    tasks: dict[int, dict] = {}
-    for r in crm.db.all("""SELECT entity_id, MIN(complete_till) due, COUNT(*) n FROM tasks
-                           WHERE entity_type='leads' AND is_completed=0 GROUP BY entity_id"""):
-        tasks[r["entity_id"]] = {"due": iso(r["due"]), "late": (r["due"] or 0) < now, "n": r["n"]}
+def card_json(sc: Schema, lead: CrmLead, c: CrmContact | None, task: dict | None = None) -> dict:
+    badges = [x for x in (text_of(sc, lead, "course"),) if x]
+    td = get_val(sc, lead, "trial_date")
+    if td:
+        badges.append("Sinov: " + display(sc, sc.f("trial_date"), td))
+    return {"id": lead.id, "name": lead.name, "price": lead.price, "badges": badges,
+            "responsible": sc.name_of(lead.responsible_id), "responsible_id": lead.responsible_id,
+            "contact": c.name if c else None, "phone": (c.phones or [None])[0] if c else None,
+            "telegram": c.telegram if c else None, "channel": lead.channel, "unread": lead.unread,
+            "updated_at": iso(lead.updated_at), "created_at": iso(lead.created_at), "task": task}
+
+
+async def board(session: AsyncSession, sc: Schema, viewer: User, *, pipeline_id: int | None = None, q: str = "",
+                responsible: int | None = None, course: str = "", source: str = "", per_column: int = 150) -> dict:
+    p = sc.pipeline(pipeline_id) if pipeline_id else sc.main()
+    if p is None:
+        return {"pipeline_id": None, "pipelines": [], "columns": []}
+    since = utcnow() - timedelta(days=CLOSED_DAYS)
+    leads = list(await session.scalars(select(CrmLead).where(CrmLead.pipeline_id == p.id, CrmLead.deleted.is_(False),
+                                                             or_(CrmLead.closed_at.is_(None), CrmLead.closed_at >= since))
+                                       .order_by(CrmLead.updated_at.desc())))
+    contacts = await _contacts(session, {x.contact_id for x in leads if x.contact_id})
+    oo = await own_only(session)
+    cf, sf = sc.f("course"), sc.f("source")
     out = []
-    for c in cols:
-        leads = []
-        for x in c["leads"]:
-            ct = x.get("contact") or {}
-            leads.append({"id": x["id"], "name": x["name"], "price": x["price"], "badges": x["badges"],
-                          "pending": x["pending"], "responsible": x["responsible"],
-                          "contact": ct.get("name"), "phone": (ct.get("phones") or [None])[0],
-                          "telegram": ct.get("telegram"), "updated_at": iso(x["updated_at"]),
-                          "created_at": iso(x["created_at"]), "task": tasks.get(x["id"])})
-        out.append({**_status_json(c["status"]), "count": c["count"], "sum": c["sum"], "more": c["more"], "leads": leads})
-    return {"pipeline_id": pid, "pipelines": pipelines_json(crm), "columns": out,
-            "managers": _enums(crm.schema.field(L.F.SALES_MANAGER)), "courses": _enums(crm.schema.field(L.F.COURSE)),
-            "sources": _enums(crm.schema.field(L.F.SOURCE)),
-            "fids": {"course": L.F.COURSE, "source": L.F.SOURCE, "manager": L.F.SALES_MANAGER},
-            "users": [{"id": i, "name": u["name"]} for i, u in crm.schema.users().items() if u.get("is_active", 1)]}
+    for x in leads:
+        if not _visible(x, sc, viewer, oo):
+            continue
+        if responsible and x.responsible_id != responsible:
+            continue
+        if course and cf and str((x.fields or {}).get(str(cf.id))) != course:
+            continue
+        if source and sf and str((x.fields or {}).get(str(sf.id))) != source:
+            continue
+        if q and not _match_q(q, x, contacts.get(x.contact_id or 0)):
+            continue
+        out.append(x)
+    tasks = await _open_tasks(session, [x.id for x in out])
+    by_stage: dict[int, list[CrmLead]] = defaultdict(list)
+    for x in out:
+        by_stage[x.stage_id].append(x)
+    cols = []
+    for s in sc.stages_of(p.id):
+        items = by_stage.get(s.id, [])
+        cols.append({**stage_json(s), "count": len(items), "sum": sum(i.price for i in items),
+                     "more": max(0, len(items) - per_column),
+                     "leads": [card_json(sc, i, contacts.get(i.contact_id or 0), tasks.get(i.id)) for i in items[:per_column]]})
+    return {"pipeline_id": p.id, "pipelines": pipelines_json(sc), "columns": cols,
+            "managers": sc.staff_options(), "courses": list(cf.options or []) if cf else [],
+            "sources": list(sf.options or []) if sf else [],
+            "fids": {"course": cf.id if cf else None, "source": sf.id if sf else None}, "own_only": oo}
 
 
-def _field_json(f: dict, vals: list | None, readonly: bool) -> dict:
-    ro = readonly or f["type"] in READONLY_TYPES
-    v = None if ro else input_value(f, vals)
-    return {"id": f["id"], "name": label(f["name"]), "type": f["type"], "value": v, "display": display_value(f, vals),
-            "enums": _enums(f), "readonly": ro, "code": f.get("code"),
-            "required": [{"pipeline_id": int(r.get("pipeline_id", 0)), "status_id": int(r.get("status_id", 0))}
-                         for r in f.get("required") or []]}
+def task_json(sc: Schema, t: CrmTask, lead_name: str | None = None) -> dict:
+    now = utcnow()
+    late = not t.done and t.due_at < now
+    return {"id": t.id, "text": t.text, "type": TASK_TYPES.get(t.type, t.type), "type_code": t.type, "due": iso(t.due_at),
+            "done": t.done, "result": t.result, "responsible": sc.name_of(t.responsible_id),
+            "responsible_user_id": t.responsible_id, "late": late,
+            "today": not t.done and not late and t.due_at < now + timedelta(days=1), "lead_id": t.lead_id,
+            "lead": lead_name, "done_at": iso(t.done_at)}
 
 
-def lead_card(crm: Crm, lead_id: int) -> dict | None:
-    lead = crm.db.lead(lead_id)
-    if not lead:
+def message_json(sc: Schema, m: CrmMessage) -> dict:
+    return {"id": m.id, "dir": m.direction, "text": m.text, "channel": m.channel, "at": iso(m.created_at),
+            "author": sc.name_of(m.author_id) if m.author_id else None, "status": m.status, "error": m.error}
+
+
+async def lead_card(session: AsyncSession, sc: Schema, lead: CrmLead) -> dict:
+    vals = lead.fields or {}
+    sections = [{"title": title, "readonly": False, "items": [field_json(sc, f, vals.get(str(f.id))) for f in fs]}
+                for title, fs in sc.sections()]
+    st = sc.stages.get(lead.stage_id)
+    c = await session.get(CrmContact, lead.contact_id) if lead.contact_id else None
+    notes = list(await session.scalars(select(CrmNote).where(CrmNote.lead_id == lead.id)
+                                       .order_by(CrmNote.created_at.desc(), CrmNote.id.desc()).limit(300)))
+    tasks = list(await session.scalars(select(CrmTask).where(CrmTask.lead_id == lead.id)
+                                       .order_by(CrmTask.done, CrmTask.due_at)))
+    msgs = list(await session.scalars(select(CrmMessage).where(CrmMessage.lead_id == lead.id)
+                                      .order_by(CrmMessage.created_at.desc(), CrmMessage.id.desc()).limit(200)))
+    msgs.reverse()
+    others = []
+    if c:
+        others = [{"id": x.id, "name": x.name, "status": sc.stages[x.stage_id].name if x.stage_id in sc.stages else "",
+                   "updated_at": iso(x.updated_at)}
+                  for x in await session.scalars(select(CrmLead).where(CrmLead.contact_id == c.id, CrmLead.id != lead.id,
+                                                                       CrmLead.deleted.is_(False))
+                                                 .order_by(CrmLead.created_at.desc()).limit(10))]
+    utm = [[k, str(v)] for k, v in (lead.utm or {}).items() if v not in (None, "")]
+    return {"id": lead.id, "name": lead.name, "price": lead.price, "pipeline_id": lead.pipeline_id,
+            "status": stage_json(st) if st else {"id": lead.stage_id, "name": "?", "kind": OPEN, "closed": False},
+            "responsible_user_id": lead.responsible_id, "responsible": sc.name_of(lead.responsible_id),
+            "created_at": iso(lead.created_at), "updated_at": iso(lead.updated_at), "closed_at": iso(lead.closed_at),
+            "stage_at": iso(lead.stage_at), "channel": lead.channel, "channel_name": CHANNELS.get(lead.channel or "", ""),
+            "sections": sections, "utm": utm, "other_leads": others,
+            "contact": contact_json(c) if c else None,
+            "notes": [{"id": n.id, "text": n.text, "type": n.kind, "author": sc.name_of(n.author_id) or None,
+                       "at": iso(n.created_at)} for n in notes],
+            "tasks": [task_json(sc, t) for t in tasks], "messages": [message_json(sc, m) for m in msgs],
+            "task_types": [{"id": k, "name": v} for k, v in TASK_TYPES.items()]}
+
+
+def contact_json(c: CrmContact) -> dict:
+    return {"id": c.id, "name": c.name, "phones": list(c.phones or []), "telegram": c.telegram, "email": c.email,
+            "emails": [c.email] if c.email else [], "tg": bool(c.tg_id), "ig": bool(c.ig_id), "user_id": c.user_id,
+            "updated_at": iso(c.updated_at)}
+
+
+async def tasks_list(session: AsyncSession, sc: Schema, *, done: bool = False, responsible: int | None = None) -> list[dict]:
+    q = select(CrmTask, CrmLead.name).join(CrmLead, CrmLead.id == CrmTask.lead_id).where(CrmLead.deleted.is_(False))
+    if not done:
+        q = q.where(CrmTask.done.is_(False))
+    else:
+        q = q.where(or_(CrmTask.done.is_(False), CrmTask.done_at >= utcnow() - timedelta(days=14)))
+    if responsible:
+        q = q.where(CrmTask.responsible_id == responsible)
+    rows = await session.execute(q.order_by(CrmTask.done, CrmTask.due_at).limit(1000))
+    return [task_json(sc, t, name) for t, name in rows]
+
+
+async def contacts_list(session: AsyncSession, q: str = "", limit: int = 300) -> list[dict]:
+    stmt = select(CrmContact).where(CrmContact.deleted.is_(False))
+    s = (q or "").strip()
+    if s:
+        like = f"%{s.casefold()}%"
+        d = phones.digits(s)
+        conds = [func.lower(CrmContact.name).like(like), func.lower(CrmContact.telegram).like(like),
+                 func.lower(CrmContact.email).like(like)]
+        if len(d) >= 3:
+            conds.append(CrmContact.phone_tail.like(f"%{d[-9:]}%"))
+        stmt = stmt.where(or_(*conds))
+    rows = list(await session.scalars(stmt.order_by(CrmContact.updated_at.desc()).limit(limit)))
+    counts = dict((await session.execute(select(CrmLead.contact_id, func.count()).where(
+        CrmLead.contact_id.in_([c.id for c in rows]), CrmLead.deleted.is_(False)).group_by(CrmLead.contact_id))).all()) \
+        if rows else {}
+    return [{**contact_json(c), "leads": counts.get(c.id, 0)} for c in rows]
+
+
+async def contact_card(session: AsyncSession, sc: Schema, c: CrmContact) -> dict:
+    leads = list(await session.scalars(select(CrmLead).where(CrmLead.contact_id == c.id, CrmLead.deleted.is_(False))
+                                       .order_by(CrmLead.updated_at.desc())))
+    return {**contact_json(c), "leads": [{"id": x.id, "name": x.name, "price": x.price, "updated_at": iso(x.updated_at),
+                                          "status": sc.stages[x.stage_id].name if x.stage_id in sc.stages else ""}
+                                         for x in leads]}
+
+
+async def update_contact(session: AsyncSession, actor: User | None, c: CrmContact, *, name: str | None = None,
+                         phones_text: str | None = None, telegram: str | None = None, email: str | None = None) -> bool:
+    changed = False
+    if name is not None and name.strip() and name.strip() != c.name:
+        c.name, changed = name.strip()[:200], True
+    if phones_text is not None:
+        items = [x.strip() for x in str(phones_text).replace(",", "\n").splitlines() if x.strip()]
+        before = list(c.phones or [])
+        set_phones(c, items)
+        changed = changed or before != list(c.phones or [])
+    if telegram is not None and tg_handle(telegram) != c.telegram:
+        c.telegram, changed = tg_handle(telegram), True
+    if email is not None and (email.strip() or None) != c.email:
+        c.email, changed = email.strip()[:200] or None, True
+    if changed:
+        c.updated_at = utcnow()
+    return changed
+
+
+async def chats(session: AsyncSession, sc: Schema, viewer: User, *, unread_only: bool = False) -> list[dict]:
+    """Chatlar: oxirgi yozishmasi bor lidlar (yangilari tepada)."""
+    q = select(CrmLead).where(CrmLead.deleted.is_(False), CrmLead.last_msg_at.is_not(None))
+    if unread_only:
+        q = q.where(CrmLead.unread > 0)
+    leads = list(await session.scalars(q.order_by(CrmLead.last_msg_at.desc()).limit(300)))
+    oo = await own_only(session)
+    leads = [x for x in leads if _visible(x, sc, viewer, oo)]
+    contacts = await _contacts(session, {x.contact_id for x in leads if x.contact_id})
+    last: dict[int, CrmMessage] = {}
+    if leads:
+        sub = (select(CrmMessage.lead_id, func.max(CrmMessage.id).label("mid"))
+               .where(CrmMessage.lead_id.in_([x.id for x in leads])).group_by(CrmMessage.lead_id).subquery())
+        for m in await session.scalars(select(CrmMessage).join(sub, CrmMessage.id == sub.c.mid)):
+            last[m.lead_id] = m
+    out = []
+    for x in leads:
+        m = last.get(x.id)
+        st = sc.stages.get(x.stage_id)
+        c = contacts.get(x.contact_id or 0)
+        out.append({"lead_id": x.id, "name": (c.name if c else "") or x.name, "unread": x.unread, "channel": m.channel if m else x.channel,
+                    "text": (m.text if m else "")[:160], "dir": m.direction if m else None, "at": iso(x.last_msg_at),
+                    "stage": st.name if st else "", "stage_color": st.color if st else None,
+                    "unsorted": bool(st and st.kind == UNSORTED), "responsible": sc.name_of(x.responsible_id)})
+    return out
+
+
+# ================================================================ hisobot
+def _pct(a: float, b: float) -> float:
+    return round(100.0 * a / b, 1) if b else 0.0
+
+
+def _money(v: Any) -> float:
+    try:
+        return float(_num(v)) if v not in (None, "") else 0.0
+    except ValueError:
+        return 0.0
+
+
+async def report(session: AsyncSession, sc: Schema, *, pipeline_id: int | None, start: datetime | None,
+                 end: datetime | None) -> dict:
+    q = select(CrmLead).where(CrmLead.deleted.is_(False))
+    if pipeline_id:
+        q = q.where(CrmLead.pipeline_id == pipeline_id)
+    all_leads = list(await session.scalars(q))
+    now = utcnow()
+
+    def kind(x: CrmLead) -> str:
+        s = sc.stages.get(x.stage_id)
+        return s.kind if s else OPEN
+
+    def in_period(x: CrmLead) -> bool:
+        return (not start or x.created_at >= start) and (not end or x.created_at < end)
+
+    def closed_in_period(x: CrmLead) -> bool:
+        ref = x.closed_at or x.updated_at
+        return (not start or ref >= start) and (not end or ref < end)
+
+    trial_codes = {"trial_set", "trial_done"}
+
+    def had_trial(x: CrmLead) -> bool:
+        s = sc.stages.get(x.stage_id)
+        return (opt_key(sc, x, "trial_status") in ("scheduled", "done", "missed") or bool(get_val(sc, x, "trial_date"))
+                or bool(s and s.code in trial_codes))
+
+    def trial_done(x: CrmLead) -> bool:
+        return opt_key(sc, x, "trial_status") == "done" or (kind(x) == WON and had_trial(x))
+
+    period = [x for x in all_leads if in_period(x)]
+    won = [x for x in all_leads if kind(x) == WON and closed_in_period(x)]
+    lost = [x for x in all_leads if kind(x) == LOST and closed_in_period(x)]
+    trials = [x for x in period if had_trial(x)]
+    paid = lambda x: _money(get_val(sc, x, "paid_amount"))
+    debt = lambda x: _money(get_val(sc, x, "debt_amount"))
+    revenue = sum(paid(x) for x in won)
+    avg = (sum(x.price or paid(x) for x in won) / len(won)) if won else 0
+    kpi = {"leads": len(period), "trials": len(trials), "trials_done": len([x for x in period if trial_done(x)]),
+           "won": len(won), "lost": len(lost), "conv_lead_won": _pct(len([x for x in period if kind(x) == WON]), len(period)),
+           "conv_trial_won": _pct(len([x for x in trials if kind(x) == WON]), len(trials)),
+           "revenue": revenue, "debt": sum(debt(x) for x in all_leads if kind(x) == WON), "avg_check": avg,
+           "open": len([x for x in all_leads if kind(x) in (OPEN, UNSORTED)]),
+           "unsorted": len([x for x in all_leads if kind(x) == UNSORTED])}
+
+    funnel = []
+    for p in ([sc.pipeline(pipeline_id)] if pipeline_id else sc.pipelines):
+        if not p:
+            continue
+        for s in sc.stages_of(p.id):
+            items = [x for x in all_leads if x.stage_id == s.id and (s.kind not in CLOSED or closed_in_period(x))]
+            funnel.append({"name": s.name, "pipeline": p.name, "color": s.color, "count": len(items),
+                           "sum": sum(x.price for x in items), "closed": s.kind in CLOSED, "kind": s.kind})
+
+    mgr: dict[str, dict] = defaultdict(lambda: {"leads": 0, "trials": 0, "won": 0, "lost": 0, "revenue": 0.0})
+    for x in period:
+        m = mgr[sc.name_of(x.responsible_id) or "Biriktirilmagan"]
+        m["leads"] += 1
+        m["trials"] += int(had_trial(x))
+    for x in won:
+        m = mgr[sc.name_of(x.responsible_id) or "Biriktirilmagan"]
+        m["won"] += 1
+        m["revenue"] += paid(x)
+    for x in lost:
+        mgr[sc.name_of(x.responsible_id) or "Biriktirilmagan"]["lost"] += 1
+    managers = sorted(({"name": k, **v, "conv": _pct(v["won"], v["leads"])} for k, v in mgr.items()), key=lambda r: -r["leads"])
+
+    def group(code: str, fallback: str = "Ko'rsatilmagan") -> list[dict]:
+        g: dict[str, dict] = defaultdict(lambda: {"leads": 0, "won": 0})
+        for x in period:
+            k = text_of(sc, x, code) or (CHANNELS.get(x.channel or "", "") if code == "source" else "") or fallback
+            g[k]["leads"] += 1
+            g[k]["won"] += int(kind(x) == WON)
+        return sorted(({"name": k, **v, "conv": _pct(v["won"], v["leads"])} for k, v in g.items()), key=lambda r: -r["leads"])
+
+    loss = Counter(text_of(sc, x, "loss_reason") or "Sabab ko'rsatilmagan" for x in lost).most_common()
+    teachers: Counter = Counter()
+    for x in all_leads:
+        if kind(x) == WON and opt_key(sc, x, "student_status") in (None, "active"):
+            t = text_of(sc, x, "teacher")
+            if t:
+                teachers[t] += 1
+
+    def ts(x: CrmLead, code: str) -> datetime | None:
+        v = get_val(sc, x, code)
+        if not v:
+            return None
         try:
-            crm.engine.refresh_lead(lead_id)
-        except AmoError:
-            pass
-        lead = crm.db.lead(lead_id)
-    if not lead or lead["is_deleted"]:
-        return None
-    sections = []
-    for s in crm.schema.lead_sections():
-        items = []
-        for f in s["fields"]:
-            vals = lead["cf"].get(str(f["id"]))
-            if s.get("readonly") and not vals:
-                continue
-            items.append(_field_json(f, vals, bool(s.get("readonly"))))
-        if items:
-            sections.append({"title": label(s["title"]), "readonly": bool(s.get("readonly")), "items": items})
-    st = crm.schema.status(lead["pipeline_id"], lead["status_id"]) or {"id": lead["status_id"], "name": "?"}
-    notes = [{"id": n["id"], "text": n["display"], "type": n["note_type"], "author": n["author"],
-              "at": iso(n["created_at"]), "pending": n["pending"]} for n in crm.service.lead_notes(lead_id)]
-    tasks = [task_json(t) for t in crm.service.lead_tasks(lead_id)]
-    contacts = [{"id": c["id"], "name": c["name"], "phones": c["phones"], "emails": c["emails"],
-                 "telegram": c["telegram"], "main": bool(c.get("is_main"))} for c in crm.db.lead_contacts(lead_id)]
-    outbox = [{"id": o["id"], "op": o["op"], "status": o["status"], "error": o["error"], "at": iso(o["created_at"])}
-              for o in crm.db.outbox_items(("pending", "error", "conflict"), entity_id=lead_id, entity="leads")]
-    return {"id": lead["id"], "name": lead["name"], "price": int(lead["price"] or 0), "pipeline_id": lead["pipeline_id"],
-            "status": _status_json(st), "responsible_user_id": lead["responsible_user_id"],
-            "responsible": crm.schema.user_name(lead["responsible_user_id"]), "created_at": iso(lead["created_at"]),
-            "updated_at": iso(lead["updated_at"]), "closed_at": iso(lead["closed_at"]), "pending": bool(lead["pending"]),
-            "tags": lead.get("tags") or [], "sections": sections, "contacts": contacts, "notes": notes, "tasks": tasks,
-            "outbox": outbox, "amo_url": f"{crm.base_url}/leads/detail/{lead['id']}",
-            "task_types": [{"id": i, "name": t["name"]} for i, t in crm.schema.task_types().items()]}
+            return datetime.fromisoformat(str(v)) if "T" in str(v) else datetime.combine(date.fromisoformat(str(v)), datetime.min.time())
+        except ValueError:
+            return None
 
-
-def task_json(t: dict) -> dict:
-    return {"id": t["id"], "text": t["text"], "type": t["type_name"], "due": iso(t["complete_till"]),
-            "done": bool(t["is_completed"]), "result": t.get("result"), "responsible": t["responsible"],
-            "responsible_user_id": t.get("responsible_user_id"), "late": t["overdue"], "today": t["today"],
-            "lead_id": t["entity_id"] if t.get("entity_type") == "leads" else None, "lead": t.get("lead_name"),
-            "pending": bool(t.get("pending")) or t["id"] < 0}
-
-
-def tasks_list(crm: Crm, *, done: bool = False, responsible: str = "") -> list[dict]:
-    return [task_json(t) for t in crm.service.tasks(include_completed=done, responsible=responsible)]
-
-
-def contacts_list(crm: Crm, q: str = "") -> list[dict]:
-    return [{"id": c["id"], "name": c["name"], "phones": c["phones"], "emails": c["emails"], "telegram": c["telegram"],
-             "leads": c["lead_count"], "updated_at": iso(c["updated_at"]), "pending": bool(c["pending"])}
-            for c in crm.service.contacts(q, limit=300)]
-
-
-def contact_card(crm: Crm, contact_id: int) -> dict | None:
-    c = crm.db.contact(contact_id)
-    if not c or c["is_deleted"]:
-        return None
-    leads = [{"id": x["id"], "name": x["name"], "status": x["status_name"], "price": x["price"],
-              "updated_at": iso(x["updated_at"])} for x in crm.service.contact_leads(contact_id)]
-    return {"id": c["id"], "name": c["name"], "phones": c["phones"], "emails": c["emails"], "telegram": c["telegram"],
-            "pending": bool(c["pending"]), "leads": leads, "amo_url": f"{crm.base_url}/contacts/detail/{c['id']}"}
-
-
-def report(crm: Crm, pipeline_id: int | None, date_from: int | None, date_to: int | None) -> dict:
-    d = analytics.dashboard(crm.db, crm.schema, pipeline_id=pipeline_id, date_from=date_from, date_to=date_to)
-    for r in d["upcoming_trials"]:
-        r["when"] = iso(r["when"])
-    for r in d["ending"]:
-        r["end"] = iso(r["end"])
-    d["loss_reasons"] = [{"name": n, "count": c} for n, c in d["loss_reasons"]]
-    d["teachers"] = [{"name": n, "count": c} for n, c in d["teachers"]]
-    d["pipelines"] = pipelines_json(crm)
-    return d
-
-
-def sync_info(crm: Crm, ctx: Ctx) -> dict:
-    st = crm.service.sync_status()
-    items = []
-    for o in crm.db.outbox_items(("pending", "error", "conflict"), limit=100):
-        name = ""
-        if o["entity"] == "leads":
-            row = crm.db.one("SELECT name FROM leads WHERE id=?", (o["entity_id"],))
-            name = row["name"] if row else ""
-        items.append({"id": o["id"], "entity": o["entity"], "entity_id": o["entity_id"], "name": name,
-                      "op": o["op"], "status": o["status"], "error": o["error"], "actor": o["actor"],
-                      "attempts": o["attempts"], "at": iso(o["created_at"])})
-    log_rows = [{"kind": r["kind"], "ok": bool(r["ok"]), "at": iso(r["finished_at"]),
-                 "details": (r["details"] or "")[:300]}
-                for r in crm.db.all("SELECT * FROM sync_log ORDER BY id DESC LIMIT 12")]
-    base = (ctx.config.public_base_url or "").rstrip("/")
-    hook = f"{base}/webhooks/amocrm/{ctx.config.crm_webhook_secret}" if base and ctx.config.crm_webhook_secret else None
-    return {**{k: v for k, v in st.items() if not k.startswith("last_") or k == "last_error"},
-            "last_sync_at": iso(st["last_sync_at"]), "last_full_sync_at": iso(st["last_full_sync_at"]),
-            "outbox": items, "log": log_rows, "webhook_url": hook, "demo": crm.demo, "amo_url": crm.base_url,
-            "interval": ctx.config.crm_sync_interval}
-
-
-def outbox_action(crm: Crm, item_id: int, action: str) -> str:
-    row = crm.db.one("SELECT * FROM outbox WHERE id=?", (item_id,))
-    if not row:
-        raise ValueError("Yozuv topilmadi")
-    item = dict(row)
-    item["payload"] = U.jload(item["payload"], {})
-    if action == "discard":
-        crm.db.set_outbox_status(item_id, "discarded")
-        if item["entity"] == "leads":
-            try:
-                crm.engine.refresh_lead(item["entity_id"])
-            except AmoError:
-                pass
-        crm.db.refresh_pending_flags()
-        return "discarded"
-    if action not in ("retry", "force"):
-        raise ValueError("Noma'lum amal")
-    res = crm.engine.push_item(item, force=action == "force")
-    crm.db.refresh_pending_flags()
-    return res
+    upcoming = sorted(({"id": x.id, "name": x.name, "when": iso(ts(x, "trial_date")), "manager": sc.name_of(x.responsible_id),
+                        "course": text_of(sc, x, "course")}
+                       for x in all_leads if kind(x) != LOST and ts(x, "trial_date")
+                       and now - timedelta(hours=1) <= ts(x, "trial_date") <= now + timedelta(days=7)), key=lambda r: r["when"])
+    ending = sorted(({"id": x.id, "name": x.name, "end": iso(ts(x, "end_date")), "teacher": text_of(sc, x, "teacher"),
+                      "course": text_of(sc, x, "course")}
+                     for x in all_leads if kind(x) == WON and opt_key(sc, x, "student_status") in (None, "active")
+                     and ts(x, "end_date") and now - timedelta(days=1) <= ts(x, "end_date") <= now + timedelta(days=14)),
+                    key=lambda r: r["end"])
+    debtors = sorted(({"id": x.id, "name": x.name, "debt": debt(x), "paid": paid(x), "status": text_of(sc, x, "pay_status")}
+                      for x in all_leads if debt(x) > 0 or opt_key(sc, x, "pay_status") in ("partial", "debt")),
+                     key=lambda r: -r["debt"])
+    stale = sorted(({"id": x.id, "name": x.name, "status": sc.stages[x.stage_id].name if x.stage_id in sc.stages else "",
+                     "days": (now - x.updated_at).days, "manager": sc.name_of(x.responsible_id)}
+                    for x in all_leads if kind(x) == OPEN and now - x.updated_at > timedelta(days=3)),
+                   key=lambda r: -r["days"])
+    return {"kpi": kpi, "funnel": funnel, "managers": managers, "courses": group("course"), "sources": group("source"),
+            "loss_reasons": [{"name": n, "count": c} for n, c in loss],
+            "teachers": [{"name": n, "count": c} for n, c in teachers.most_common()],
+            "upcoming_trials": upcoming, "ending": ending, "debtors": debtors[:50], "stale": stale[:50],
+            "stale_total": len(stale), "pipelines": pipelines_json(sc)}
 
 
 def platform_view(u: User | None) -> dict | None:
     if u is None:
         return None
-    return {"id": u.id, "name": u.full_name, "status": u.status, "phone": u.phone, "source": u.source,
-            "tg": bool(u.tg_id)}
-
-
-__all__ = [
-    "AmoAuthError",
-    "AmoError",
-    "Crm",
-    "ValidationError",
-    "board",
-    "call",
-    "contact_card",
-    "contacts_list",
-    "cycle",
-    "get",
-    "is_header_field",
-    "job",
-    "lead_card",
-    "lead_from_row",
-    "note_text",
-    "outbox_action",
-    "report",
-    "setup",
-    "sync_info",
-    "tasks_list",
-]
+    return {"id": u.id, "name": u.full_name, "status": u.status, "phone": u.phone, "source": u.source, "tg": bool(u.tg_id)}

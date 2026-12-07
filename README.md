@@ -28,7 +28,7 @@ v1.1 hujjatdagi qarorlar asosida qurilgan. Hujjatdagi kamchiliklar va ularning y
 | Yordam | Murojaat bot ichida, administrator Reply qiladi, SLA soati birinchi javobda to'xtaydi |
 | Sinov AI | Zoom transkripti → gapirish ulushi + Claude tahlili (kontakt, 8 bosqich, narx/chegirma) → administratorga |
 | Moliya | Cho'ntaklar (marketing 20%, tizim 5%, o'qituvchi, Stripe komissiyasi), taxminiy foyda — faqat Axmadali va Umida |
-| CRM (amoCRM) | Voronka (kanban, sudrab o'tkazish), lid kartasi (maydonlar, kontakt, vazifa, izoh), kontaktlar, CRM vazifalari, sotuv hisoboti — amoCRM bilan ikki tomonlama sinxron (Whatcrm va Exode ishlayveradi). Bitta voronka: bot/jadval lidlari amoCRM'da ham yaratiladi. Menyu: Ta'lim → Jamoa → CRM → Moliya → Tizim |
+| CRM | O'zimizning voronka (amoCRM'siz): kanban, lid kartasi (maydonlar, chat, vazifa, izoh, qo'ng'iroqlar), Chatlar, kontaktlar, CRM vazifalari, sotuv hisoboti, CRM sozlamalari (bosqich, maydon, manbalar). Lidlar o'zi keladi: bot va reklama havolalari, Google jadval, platforma, Telegram biznes akkaunt, Instagram/Messenger va Meta lid formalari, sayt formasi (Tilda/Make), Quo qo'ng'iroqlari. Menyu: Ta'lim → Jamoa → CRM → Moliya → Tizim |
 | Ishonchlilik | Bazaga asoslangan xabar navbati (restartda yo'qolmaydi, takrorlanmaydi), kunlik backup Nodirga, `/health` + tashqi heartbeat, audit log |
 
 ## Telegram Mini App (bot ichidagi ilova)
@@ -84,8 +84,10 @@ Sessiya 7 kun, cookie HttpOnly; chiqishda serverda bekor qilinadi; Telegram akka
 
 ## Integratsiyalar
 
-**amoCRM.** `AMO_SUBDOMAIN`, `AMO_TOKEN` (uzoq muddatli token), ixtiyoriy `CRM_WEBHOOK_SECRET` → amoCRM web-hook:
-`https://<PUBLIC_BASE_URL>/webhooks/amocrm/<CRM_WEBHOOK_SECRET>`. Qadamlar: ISHGA_TUSHIRISH.md → 5m.
+**CRM lid manbalari.** Telegram biznes akkaunt — Telegram → Business → Chat-botlar (Premium kerak).
+Meta (Instagram Direct, Messenger, lid formalari): `META_APP_SECRET`, `META_PAGE_TOKEN`, webhook
+`https://<PUBLIC_BASE_URL>/webhooks/meta`. Sayt formasi / Tilda / Make: `https://<PUBLIC_BASE_URL>/webhooks/crm/form/<kalit>`
+(kalit — CRM sozlamalari → Lid manbalari). Qadamlar: ISHGA_TUSHIRISH.md → 5m.
 
 **Stripe.** `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. Webhook: `https://<PUBLIC_BASE_URL>/webhooks/stripe`,
 hodisalar: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
@@ -135,11 +137,11 @@ PostgreSQL'da: `TEST_DATABASE_URL=postgresql+asyncpg://user@host/db pytest -q`.
 ```
 lisanbot/
   domain/      sof biznes qoidalari (narx, chegirma, no-show, freeze, xavf, KPI, vaqt zonalari)
-  services/    bazaga yozadigan logika (darslar, to'lovlar, coinlar, vazifalar, hisobotlar, integratsiyalar)
+  services/    bazaga yozadigan logika (darslar, to'lovlar, coinlar, vazifalar, hisobotlar, integratsiyalar;
+               crm.py — voronka, crm_inbox.py — CRM lid manbalari)
   bot/         Telegram handlerlar (rollar bo'yicha), klaviaturalar, middleware
   scheduler.py fon ishlari (eslatmalar, nazorat, kunlik reja/hisobot, backup)
-  web.py       Stripe/Zoom/Quo/amoCRM webhooklari, /health
-  crm/         amoCRM yadrosi: API mijozi, SQLite nusxa, o'zgarishlar navbati, ziddiyat, majburiy maydonlar (lisan_layout.py — ID'lar)
+  web.py       Stripe/Zoom/Quo/Meta/sayt formasi webhooklari, /health
   webapp/      Mini App va kompyuter paneli: api.py (REST), auth.py (initData), panel_auth.py (QR / sessiya),
                static/ (index.html, app.css, app.js)
   doctor.py    ishga tushirishdan keyingi tekshiruv: python -m lisanbot.doctor

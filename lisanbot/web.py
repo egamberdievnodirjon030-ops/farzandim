@@ -1,7 +1,6 @@
 """HTTP server: Stripe, Zoom va Quo webhooklari, /health (tashqi monitoring uchun)."""
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 
@@ -14,7 +13,6 @@ from .services import integrations, payments, quo
 from .services.core import Ctx
 
 log = logging.getLogger(__name__)
-_bg: set[asyncio.Task] = set()  # fondagi webhook ishlari (yig'ib olinmasin)
 
 
 def build_app(ctx: Ctx) -> web.Application:
@@ -87,30 +85,58 @@ def build_app(ctx: Ctx) -> web.Application:
         log.info("quo %s -> %s", event.get("type"), res)
         return web.json_response({"ok": True, "result": res})
 
-    async def amocrm_hook(request: web.Request) -> web.Response:
-        # amoCRM → lid/kontakt o'zgardi: panelda darhol yangilanadi (aks holda har daqiqalik sinxronda)
-        import secrets as _secrets
+    async def crm_form(request: web.Request) -> web.Response:
+        # Sayt formasi / Tilda / Make / Zapier → CRM lid (kalit panelda: CRM sozlamalari → Ulanishlar)
+        from .services import crm_inbox
 
-        from .services import crm
+        async with ctx.sessionmaker() as s:
+            if not crm_inbox.secret_ok(request.match_info.get("secret", ""), await crm_inbox.secret(s, crm_inbox.FORM_KEY)):
+                return web.Response(status=404)
+            if (request.content_type or "").endswith("json"):
+                try:
+                    data = await request.json()
+                except ValueError:
+                    return web.json_response({"ok": False, "error": "JSON noto'g'ri"}, status=400)
+                if isinstance(data, list):
+                    data = data[0] if data else {}
+            else:
+                data = {k: str(v) for k, v in (await request.post()).items()}
+            if not isinstance(data, dict):
+                return web.json_response({"ok": False}, status=400)
+            res = await crm_inbox.handle_form(s, ctx, data)
+            await s.commit()
+        return web.json_response(res, status=200 if res.get("ok") else 422)
 
-        secret = ctx.config.crm_webhook_secret
-        given = request.match_info.get("secret", "")
-        if not secret or not _secrets.compare_digest(given.encode(), secret.encode()):
-            return web.Response(status=404)
-        c = crm.get(ctx)
-        if c is None:
-            return web.Response(status=404)
-        form = {k: str(v) for k, v in (await request.post()).items()}
+    async def meta_verify(request: web.Request) -> web.Response:
+        # Meta webhook ulanishini tekshiradi: hub.verify_token panelda ko'rsatilgan so'z bilan bir xil bo'lsin
+        from .services import crm_inbox
 
-        async def apply() -> None:
+        q = request.query
+        async with ctx.sessionmaker() as s:
+            token = await crm_inbox.secret(s, crm_inbox.META_VERIFY_KEY)
+            await s.commit()
+        if q.get("hub.mode") == "subscribe" and crm_inbox.secret_ok(q.get("hub.verify_token", ""), token):
+            return web.Response(text=q.get("hub.challenge", ""))
+        return web.Response(status=403)
+
+    async def meta_hook(request: web.Request) -> web.Response:
+        # Instagram Direct, Messenger va Facebook/Instagram lid formalari
+        from .services import crm_inbox
+
+        body = await request.read()
+        if not crm_inbox.meta_signature_ok(body, request.headers.get("X-Hub-Signature-256"), ctx.config.meta_app_secret):
+            return web.Response(status=403)
+        try:
+            payload = json.loads(body or b"{}")
+        except ValueError:
+            return web.Response(status=400)
+        async with ctx.sessionmaker() as s:
             try:
-                await crm.call(c.engine.handle_webhook, form)
-            except Exception:  # keyingi sinxron baribir yangilaydi
-                log.exception("amoCRM webhook")
-
-        task = asyncio.create_task(apply())  # amoCRM javobni 2 soniyada kutadi — ishni fonda qilamiz
-        _bg.add(task)
-        task.add_done_callback(_bg.discard)
+                await crm_inbox.handle_meta(s, ctx, payload)
+                await s.commit()
+            except Exception:  # Meta qayta yuboradi — xatoni yozib qo'yamiz
+                log.exception("meta webhook")
+                return web.Response(status=500)
         return web.Response(text="ok")
 
     async def go(request: web.Request) -> web.Response:
@@ -144,7 +170,9 @@ def build_app(ctx: Ctx) -> web.Application:
     app.router.add_post("/webhooks/stripe", stripe_hook)
     app.router.add_post("/webhooks/zoom", zoom_hook)
     app.router.add_post("/webhooks/quo", quo_hook)
-    app.router.add_post("/webhooks/amocrm/{secret}", amocrm_hook)
+    app.router.add_post("/webhooks/crm/form/{secret}", crm_form)
+    app.router.add_get("/webhooks/meta", meta_verify)
+    app.router.add_post("/webhooks/meta", meta_hook)
     app.router.add_get("/go/{code}", go)
     return app
 

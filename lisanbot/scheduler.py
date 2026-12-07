@@ -216,15 +216,13 @@ class Scheduler:
                     pass
 
         async def crm_loop():
-            # amoCRM: ikki tomonlama sinxron + platforma lidlarini amoCRM'ga yozish (bitta voronka).
-            # Tarmoq so'rovlari sekin bo'lishi mumkin — alohida, eslatmalarni to'smaydi
-            from .services import crm
+            # CRM: platforma lidlari (bot, jadval, reklama) voronkaga, platformadagi holat → bosqich, Quo qo'ng'iroqlari
+            from .services import crm_inbox
 
             while not self._stop.is_set():
-                if crm.get(self.ctx) is not None:
-                    await self._run("crm", crm.job, utcnow())
+                await self._run("crm", crm_inbox.job, utcnow())
                 try:
-                    await asyncio.wait_for(self._stop.wait(), timeout=max(15, self.ctx.config.crm_sync_interval))
+                    await asyncio.wait_for(self._stop.wait(), timeout=20)
                 except asyncio.TimeoutError:
                     pass
 
