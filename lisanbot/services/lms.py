@@ -50,6 +50,7 @@ COLORS = ("#2563eb", "#7c3aed", "#0891b2", "#059669", "#d97706", "#dc2626", "#db
 
 BLOCK_TYPES = {
     "text": ("Matn", "Sarlavha va formatlangan matn, ro'yxat, jadval"),
+    "image": ("Rasm", "Rasm, sxema yoki jadval surati (izoh bilan)"),
     "video": ("Video", "YouTube, Vimeo, Kinescope havolasi yoki yuklangan fayl"),
     "audio": ("Audio", "Dialog, talaffuz, tinglab tushunish"),
     "files": ("Fayllar", "PDF, taqdimot, ish varag'i"),
@@ -415,6 +416,10 @@ def normalize_block(btype: str, data: dict | None) -> dict:
     d = dict(data or {})
     if btype == "text":
         return {"title": _s(d.get("title"), 300), "html": G.clean_html(d.get("html"))}
+    if btype == "image":
+        return {"title": _s(d.get("title"), 300), "url": G.safe_url(d.get("url"), allow_other=False),
+                "material_id": G.clamp_int(d.get("material_id"), 1, None, None) if d.get("material_id") else None,
+                "caption": _s(d.get("caption"), 1000)}
     if btype in ("video", "audio"):
         return {"title": _s(d.get("title"), 300), "url": G.safe_url(d.get("url"), allow_other=False),
                 "material_id": G.clamp_int(d.get("material_id"), 1, None, None) if d.get("material_id") else None,

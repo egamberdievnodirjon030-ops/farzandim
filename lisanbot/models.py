@@ -480,6 +480,7 @@ class Material(Base):
     library: Mapped[bool] = mapped_column(Boolean, default=False)
     folder: Mapped[str | None] = mapped_column(String(120))
     public: Mapped[bool] = mapped_column(Boolean, default=False)  # kutubxonada o'quvchilarga ham ko'rinadi
+    source: Mapped[str | None] = mapped_column(String(1000))  # tashqi manba (masalan, Exode fayli) — qayta yuklamaslik uchun
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
 
@@ -980,6 +981,7 @@ class LmsCourse(Base):
     chat_url: Mapped[str | None] = mapped_column(String(300))  # kurs Telegram guruhi
     position: Mapped[int] = mapped_column(Integer, default=0)
     author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    source: Mapped[str | None] = mapped_column(String(80))  # "exode:<id>" — tashqi platformadan ko'chirilgan kurs
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
@@ -1043,7 +1045,7 @@ class LmsLesson(Base):
 
 
 class LmsBlock(Base):
-    """Dars bloki: text | video | audio | files | message | quiz | checklist | poll | button | divider | embed | code."""
+    """Dars bloki: text | image | video | audio | files | message | quiz | checklist | poll | button | divider | embed | code."""
     __tablename__ = "lms_blocks"
     id: Mapped[int] = mapped_column(primary_key=True)
     lesson_id: Mapped[int] = mapped_column(ForeignKey("lms_lessons.id", ondelete="CASCADE"), index=True)

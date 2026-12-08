@@ -29,7 +29,7 @@ v1.1 hujjatdagi qarorlar asosida qurilgan. Hujjatdagi kamchiliklar va ularning y
 | Sinov AI | Zoom transkripti → gapirish ulushi + Claude tahlili (kontakt, 8 bosqich, narx/chegirma) → administratorga |
 | Moliya | Cho'ntaklar (marketing 20%, tizim 5%, o'qituvchi, Stripe komissiyasi), taxminiy foyda — faqat Axmadali va Umida |
 | CRM | O'zimizning voronka (amoCRM'siz): kanban, lid kartasi (maydonlar, chat, vazifa, izoh, qo'ng'iroqlar), Chatlar, kontaktlar, CRM vazifalari, sotuv hisoboti, CRM sozlamalari (bosqich, maydon, manbalar). Lidlar o'zi keladi: bot va reklama havolalari, Google jadval, platforma, Telegram biznes akkaunt, Instagram/Messenger va Meta lid formalari, sayt formasi (Tilda/Make), Quo qo'ng'iroqlari. Menyu: Ta'lim → Jamoa → CRM → Moliya → Tizim |
-| Ta'lim (kurslar) | Exode o'rniga, platformaning o'zida: kurs → modul → dars (sudrab tashlash, nusxa), 12 xil blok (matn, video, audio, fayl, o'qituvchi xabari, tezkor savol, chek-list, so'rovnoma, tugma, embed…), amaliyot — 9 xil topshiriq (ovozli ham), O'rganish / Test / Imtihon rejimlari, o'tish bali, urinish, vaqt, muddat, variantlar, matndan import, savollar bazasi. Tekshirish markazi (24 soatdan oshgani qizil, kurator faqat o'z o'quvchilarini ko'radi), statistika (qayerda to'xtashadi, eng qiyin savollar), yulduz, streak, reyting, sertifikat, kutubxona, guruh va Telegram chat |
+| Ta'lim (kurslar) | Exode o'rniga, platformaning o'zida: kurs → modul → dars (sudrab tashlash, nusxa), 13 xil blok (matn, rasm, video, audio, fayl, o'qituvchi xabari, tezkor savol, chek-list, so'rovnoma, tugma, embed…), amaliyot — 9 xil topshiriq (ovozli ham), O'rganish / Test / Imtihon rejimlari, o'tish bali, urinish, vaqt, muddat, variantlar, matndan import, savollar bazasi. **Exode'dan ko'chirish** — kurslar, darslar, bloklar, mashqlar va fayllar xuddi o'shanday (ISHGA_TUSHIRISH.md, 5n). Tekshirish markazi (24 soatdan oshgani qizil, kurator faqat o'z o'quvchilarini ko'radi), statistika (qayerda to'xtashadi, eng qiyin savollar), yulduz, streak, reyting, sertifikat, kutubxona, guruh va Telegram chat |
 | Ishonchlilik | Bazaga asoslangan xabar navbati (restartda yo'qolmaydi, takrorlanmaydi), kunlik backup Nodirga, `/health` + tashqi heartbeat, audit log |
 
 ## Telegram Mini App (bot ichidagi ilova)
@@ -166,5 +166,5 @@ scripts/webapp_preview.py  Mini App'ni demo ma'lumot bilan brauzerda ko'rish
 
 ## Keyingi bosqich
 
-Levelix CRM integratsiyasi, Exode'dagi kurslarni bir martalik ko'chirish, Google Sheets'ga to'g'ridan sinxron (hozircha `/export` XLSX),
+Levelix CRM integratsiyasi, Google Sheets'ga to'g'ridan sinxron (hozircha `/export` XLSX),
 o'zbek tilini taniydigan STT (REVIEW.md, 7-band), har dars uchun alohida Zoom uchrashuvi (Zoom API).

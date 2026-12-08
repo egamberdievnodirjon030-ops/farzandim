@@ -28,6 +28,7 @@ from ..models import (
     StudentStatus,
     User,
 )
+from ..services import exode as X
 from ..services import lms as L
 from ..services import lms_grading as G
 from ..services import lms_stats as LS
@@ -229,7 +230,7 @@ async def lesson_create(session, ctx, user, request, body):
 async def _block_view(session, ctx, b: LmsBlock, editor: bool) -> dict:
     d = dict(b.data or {})
     out = {"id": b.id, "type": b.type, "visible": b.visible, "data": d}
-    if b.type in ("video", "audio") and d.get("material_id"):
+    if b.type in ("video", "audio", "image") and d.get("material_id"):
         out["media"] = await media(session, ctx, d["material_id"])
     elif b.type == "files":
         out["files"] = [x for x in [await media(session, ctx, i) for i in d.get("material_ids") or []] if x]
@@ -840,6 +841,70 @@ async def library_delete(session, ctx, user, request, body):
     return {"ok": True}
 
 
+# =================================================================================== Exode'dan ko'chirish
+EXODE_MAX = 300 * 1024 * 1024  # eksport JSON fayli (fayllarning o'zi emas — havolalari)
+
+
+def _exode_payload(ctx, user, body):
+    """JSON: upload={uid} (bo'laklab yuklangan eksport fayli) yoki payload={...}. → (payload, part fayl yo'li)."""
+    from .api import _part_path
+
+    if isinstance(body.get("payload"), (dict, list)):
+        return body["payload"], None
+    up = body.get("upload") if isinstance(body.get("upload"), dict) else None
+    if not up:
+        raise _err(400, "Exode eksport faylini tanlang")
+    part = _part_path(ctx, user, str(up.get("uid", "")))
+    if not part.exists() or part.stat().st_size == 0:
+        raise _err(400, "Fayl yuklanmagan — qaytadan urinib ko'ring")
+    if part.stat().st_size > EXODE_MAX:
+        raise _err(413, "Eksport fayli juda katta")
+    try:
+        return json.loads(part.read_bytes().decode("utf-8-sig")), part
+    except (ValueError, UnicodeDecodeError):
+        raise _err(400, "Fayl JSON emas — Exode eksport faylini tanlang") from None
+
+
+@wrap
+async def exode_preview(session, ctx, user, request, body):
+    L.need_editor(user)
+    payload, _ = _exode_payload(ctx, user, body)
+    items = X.summary(X.courses_from_payload(payload))
+    sources = [i["source"] for i in items if i["source"]]
+    have = set(await session.scalars(select(LmsCourse.source).where(LmsCourse.source.in_(sources)))) if sources else set()
+    for i in items:
+        i["exists"] = i["source"] in have
+    return {"courses": items, "running": X.is_running(ctx)}
+
+
+@wrap
+async def exode_import(session, ctx, user, request, body):
+    L.need_editor(user)
+    payload, part = _exode_payload(ctx, user, body)
+    if not X.courses_from_payload(payload):
+        raise _err(400, "Faylda kurs topilmadi")
+    only = {str(x) for x in body["only"]} if isinstance(body.get("only"), list) else None
+    if only is not None and not only:
+        raise _err(400, "Kamida bitta kursni tanlang")
+    X.start_job(ctx, user.id, payload, replace=bool(body.get("replace")), publish=bool(body.get("publish")),
+                media=body.get("media", True) is not False, only=only)
+    if part is not None:
+        part.unlink(missing_ok=True)
+        part.with_suffix(".seq").unlink(missing_ok=True)
+    await audit(session, user, "lms.exode.start", "lms_course", None, {"only": sorted(only) if only else None})
+    return {"ok": True}
+
+
+@wrap
+async def exode_status(session, ctx, user, request, body):
+    L.need_editor(user)
+    state = await X.load_state(session)
+    running = X.is_running(ctx)
+    if state.get("status") == "running" and not running:
+        state["status"] = "interrupted"
+    return {"state": state or None, "running": running}
+
+
 # =================================================================================== yo'nalishlar
 def register(add) -> None:
     from .api import material_chunk
@@ -906,6 +971,9 @@ def register(add) -> None:
     add("POST", "lms/library/chunk", material_chunk, ED)
     add("POST", "lms/library/{id}", library_save, ED)
     add("POST", "lms/library/{id}/delete", library_delete, ED)
+    add("POST", "lms/exode/preview", exode_preview, ED)
+    add("POST", "lms/exode/import", exode_import, ED)
+    add("GET", "lms/exode/status", exode_status, ED)
 
 
 def setup_public(app: web.Application, ctx) -> None:

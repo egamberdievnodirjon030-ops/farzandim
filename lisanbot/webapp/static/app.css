@@ -904,6 +904,9 @@ button.lm-stat:hover{border-color:var(--line-2)}
 .lb-divider,.lb-button{background:none;border:0;padding:4px 0}
 .lb-t{margin:0;font-size:1rem;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
 .lb-desc{color:var(--ink-2);white-space:pre-wrap;font-size:.92rem}
+.lb-img{display:block;width:100%;padding:0;border:0;background:var(--surface-2);border-radius:10px;overflow:hidden;cursor:zoom-in}
+.lb-img img{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain}
+.lb-cap{color:var(--ink-2);font-size:.88rem;text-align:center;margin-top:6px;white-space:pre-wrap}
 .lms-html{line-height:1.65;overflow-wrap:anywhere;min-width:0}
 .lms-html > :first-child{margin-top:0}.lms-html > :last-child{margin-bottom:0}
 .lms-html p{margin:.55em 0}
@@ -1062,6 +1065,13 @@ button.lm-stat:hover{border-color:var(--line-2)}
 .rte-bar button:hover{background:var(--surface);color:var(--ink)}
 .rte-area{min-height:150px;max-height:52vh;overflow:auto;padding:10px 12px;outline:none}
 .lm-types{display:grid;grid-template-columns:1fr;gap:8px}
+.lm-exc{align-items:flex-start;cursor:pointer}
+.lm-exopts{display:grid;gap:10px;margin:14px 0}.lm-exc input{margin-top:3px}
+.lm-exnums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.lm-exnums span{display:flex;flex-direction:column;align-items:center;padding:8px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface)}
+.lm-exnums b{font-size:1.15rem}.lm-exnums small{color:var(--ink-2);font-size:.78rem}
+.lm-exwarn{margin:6px 0 0;padding-left:18px;font-size:.82rem;color:var(--ink-2);max-height:220px;overflow:auto}
+.lm-exlast{margin-top:12px}.lm-exlast summary,.lm-exwarn+summary{cursor:pointer}
 .wide .lm-types,.sheet .lm-types{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
 .lm-type{display:flex;align-items:flex-start;gap:10px;text-align:left;border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px;background:var(--surface)}
 .lm-type:hover{border-color:var(--brand)}

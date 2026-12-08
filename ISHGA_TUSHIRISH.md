@@ -871,6 +871,61 @@ Ta'lim → Mashqlar / Materiallar. Kurslar — umumiy dasturiy darsliklar uchun.
 **JSON import/eksport**: Kurslar → «JSON import» va kurs menyusidan «Eksport» — kursni boshqa serverga yoki
 nusxaga ko'chirish uchun.
 
+### Exode'dan ko'chirish (kurslar, darsliklar, mashqlar — xuddi o'shanday)
+
+**Ta'lim → Kurslar → «Exode'dan ko'chirish»** Exode'dagi kurslarni bu yerga ko'chiradi: modullar va darslar
+o'sha tartibda, dars ichidagi bloklar, amaliyot mashqlari (to'g'ri javoblari bilan) va fayllar.
+
+| Exode'da | Bu yerda |
+|---|---|
+| Matn (EditorJS): sarlavha, paragraf, ro'yxat, jadval, iqtibos, ajratgich | «Matn» bloki (formatlash saqlanadi) |
+| Matn ichidagi rasm | «Rasm» bloki (yangi) — rasm serverga yuklab olinadi |
+| Matn ichidagi fayl (PDF, Word…) | «Fayllar» bloki — fayl Kutubxonaga yuklab olinadi |
+| Video: YouTube / Vimeo / Kinescope havolasi | «Video» bloki (havola) |
+| Video / Audio: Exode'ga yuklangan fayl | «Video» / «Audio» bloki — fayl serverga yuklab olinadi |
+| TaskQuestion (dars ichidagi savol) | «Tezkor savol» (bitta / bir nechta javob, izohlari bilan) |
+| Checklist, Button, Checkpoint, ChatMessage | Chek-list, Tugma, Bo'lim ajratgich, O'qituvchi xabari |
+| Iframe, Notion sahifasi | «Embed» bloki |
+| Amaliyot: sozlamalar (o'tish bali, urinishlar, vaqt, muddat, rejim, variantlar) | Dars amaliyoti — o'sha sozlamalar |
+| Amaliyot savollari: bitta / bir nechta javob, qisqa javob, moslashtirish, erkin javob, fayl, ovozli | Shu turdagi topshiriqlar |
+| Modul / dars holati (Published / Draft) | E'lon / Qoralama |
+
+Fayllar Kutubxonadagi **«Exode / kurs nomi»** papkasiga tushadi — Exode o'chirilsa ham darslar ishlayveradi.
+Fayl yuklab olinmasa (masalan, Exode himoyalangan pleyerda bo'lsa), blokda Exode havolasi qoladi va natijada
+«N ta fayl yuklab olinmadi» deb ko'rsatiladi. SCORM paketlar ko'chmaydi (ogohlantirishda ko'rsatiladi).
+Kurslar **qoralama** bo'lib tushadi — tekshirib, Sozlamalar'da yo'nalishga bog'lab, keyin e'lon qilasiz
+(yoki «Kurslarni darhol e'lon qilish» belgisi). Bir kurs ikki marta ko'chirilmaydi; «Avval ko'chirilganlarini
+qaytadan yozish» belgilansa — eski nusxa (undagi o'quvchi natijalari bilan) o'chib, yangidan yoziladi.
+
+**1-qadam — Exode'dan eksport faylini olish.** Exode'ning oddiy API'si dars ichidagi bloklar va mashq
+savollarini bermaydi, shuning uchun kontent Exode'ning rasmiy **AI ulagichi** (MCP) orqali o'qiladi:
+
+1. Exode admin panelida: **Manage → School → Integrations → AI clients** (manzil oxiri
+   `/manage/school/integrations/ai`) → **«Connect»** — havolani nusxalang (`https://mcp.exode.biz/mcp/<maktab-manzili>`).
+2. [claude.ai](https://claude.ai/customize/connectors) → **Customize → Connectors → «+ Add» → «Add custom
+   connector»**: nomi `Exode`, URL — 1-banddagi havola → «Add» → «Connect». Exode'ga kiring va kirish
+   darajasida **«View only»** (faqat ko'rish) ni tanlang — Exode'da hech narsa o'zgartirilmaydi.
+3. Claude Code'da shu loyiha bilan **yangi sessiya** oching (ulagich sessiya boshlanganda ulanadi) va yozing:
+   «Exode'dagi barcha kurslarni exode-export faylga yig'». Claude har bir kurs, modul, dars, blok va mashqni
+   o'qib, `exode-export` JSON fayl tayyorlaydi (format — `lisanbot/services/exode.py` boshida).
+
+Muqobil: Exode qo'llab-quvvatlash xizmatidan kurslar eksportini (JSON: kurs → modul → dars → bloklar,
+amaliyot) so'rang — importer shu tuzilmani o'qiydi.
+
+**2-qadam — ko'chirish.** Kurslar → «Exode'dan ko'chirish» → faylni tanlang → ro'yxatda kurslar (nechta
+modul, dars, blok, mashq, fayl) chiqadi → keraklilarini belgilang → «Ko'chirishni boshlash». Ish fonda ketadi
+(videolar ko'p bo'lsa — bir necha soat), oynani yopsangiz ham davom etadi; qayta ochsangiz holati ko'rinadi.
+
+Katta fayl bo'lsa, serverda buyruq bilan ham bo'ladi:
+
+```bash
+cp exode.json /opt/lisan/materials/exode.json
+cd /opt/lisan
+docker compose exec bot python -m lisanbot.services.exode /app/materials/exode.json --preview   # nima ko'chadi
+docker compose exec bot python -m lisanbot.services.exode /app/materials/exode.json             # ko'chirish
+# --publish — darhol e'lon; --replace — qaytadan yozish; --no-media — fayllarni yuklamasdan, havolalar bilan
+```
+
 ## 5o. Reklama kabineti — Meta Ads Manager'dan balans va xarajat (qo'lda kiritilmaydi)
 
 Targetolog reklamani yoqadigan **Meta Ads Manager** (reklama hisobi) platformaga ulanadi. Shundan keyin

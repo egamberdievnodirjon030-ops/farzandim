@@ -4867,6 +4867,11 @@ function lmsBlockHtml(b, opts = {}) {
   const title = (x) => (x ? `<h3 class="lb-t">${esc(x)}</h3>` : "");
   switch (b.type) {
     case "text": return `${title(d.title)}<div class="lms-html">${d.html || (ed ? '<p class="tiny">Matn hali yozilmagan</p>' : "")}</div>`;
+    case "image": {
+      const src = b.media?.url || d.url;
+      const img = src ? `<button class="lb-img" data-act="mat-zoom" data-src="${esc(src)}" aria-label="Kattalashtirish"><img src="${esc(src)}" alt="${esc(d.caption || d.title || "")}" loading="lazy"></button>` : ed ? '<div class="tiny">Rasm tanlanmagan</div>' : "";
+      return `${title(d.title)}${img}${d.caption ? `<div class="lb-cap">${esc(d.caption)}</div>` : ""}`;
+    }
     case "video": case "audio": {
       const body = lmsMediaHtml(b.type, b);
       return `${title(d.title)}${body || (ed ? `<div class="tiny">${b.type === "video" ? "Video" : "Audio"} tanlanmagan</div>` : "")}${d.description ? `<div class="lb-desc">${esc(d.description)}</div>` : ""}`;
@@ -5399,7 +5404,7 @@ SCREENS.lms = {
     const cnt = (s) => d.courses.filter((c) => s === "all" || c.status === s).length;
     const chips = `<div class="filters"><div class="chips">${[["all", "Hammasi"], ["published", "E'lon qilingan"], ["draft", "Qoralama"], ...(d.can_edit ? [["archived", "Arxiv"]] : [])]
       .map(([v, n]) => `<button class="chip" data-act="filter" data-k="lmsSt" data-v="${v}" aria-pressed="${f === v}">${n}<span class="n">${cnt(v)}</span></button>`).join("")}</div>
-      ${d.can_edit ? `<span class="grow"></span><label class="btn plain sm">${icon("upload", 15)} JSON import<input type="file" hidden accept=".json,application/json" data-change="lms-import"></label>
+      ${d.can_edit ? `<span class="grow"></span><button class="btn soft sm" data-act="lms-exode">${icon("download", 15)} Exode'dan ko'chirish</button><label class="btn plain sm">${icon("upload", 15)} JSON import<input type="file" hidden accept=".json,application/json" data-change="lms-import"></label>
         ${S.wide ? `<button class="btn primary sm" data-act="lms-new">${icon("plus", 15)} Yangi kurs</button>` : ""}` : ""}</div>`;
     const list = d.courses.filter((c) => f === "all" || c.status === f);
     const intro = !d.courses.length ? `<div class="card">${empty("grad", "Kurs yo'q", d.can_edit ? "«Yangi kurs» bilan boshlang: modul → dars → bloklar va amaliyot" : "Rahbariyat kurs yaratganda shu yerda chiqadi")}</div>` : "";
@@ -5683,7 +5688,7 @@ async function lmsLessonStats(id) {
 }
 
 // ------------------------------------------------------------------ dars muharriri (rahbariyat): bloklar + amaliyot
-const LMS_BLOCK_IC = { text: "type", video: "video", audio: "music", files: "file", message: "msg", quiz: "help", checklist: "tasks", poll: "chart",
+const LMS_BLOCK_IC = { text: "type", image: "image", video: "video", audio: "music", files: "file", message: "msg", quiz: "help", checklist: "tasks", poll: "chart",
   button: "link", divider: "minus", embed: "ext", code: "code" };
 SCREENS.lms_edit = {
   load: () => api(`lms/lessons/${S.lms.p.edit}/edit`),
@@ -5727,6 +5732,59 @@ function lmsContentEditor(d) {
 }
 const lmsBlockLabel = (d, type) => d.meta.block_types.find((x) => x.id === type)?.label || type;
 
+// ---- Exode'dan ko'chirish: eksport fayli → ko'rib chiqish → fon ishi (holati har 2 soniyada)
+function lmsExodeStop() { clearTimeout(S.exodeTimer); S.exodeTimer = null; }
+async function lmsExodeOpen() {
+  lmsExodeStop();
+  let st = null;
+  try { st = await api("lms/exode/status"); } catch (e) { return toast(e.message, "bad"); }
+  if (st.running) return lmsExodeProgress(st.state);
+  openSheet(`<h3>${icon("download", 20)} Exode'dan ko'chirish</h3>
+    <div class="tiny">Exode'dagi kurslar — modullar, darslar, dars bloklari (matn, rasm, video, audio, fayl, savollar) va amaliyot mashqlari shu yerga xuddi o'shanday ko'chiriladi. Rasm, audio, video va fayllar serverga yuklab olinib, Kutubxonadagi «Exode / kurs nomi» papkasiga tushadi.</div>
+    <label class="btn primary block">${icon("upload", 18)} Exode eksport faylini tanlash (.json)<input type="file" hidden accept=".json,application/json" data-change="lms-exode-file"></label>
+    <div class="tiny" id="lm-exup"></div><div id="lm-exprev"></div>
+    ${st.state && st.state.status !== "running" ? `<details class="lm-exlast"><summary>Oxirgi ko'chirish natijasi</summary>${lmsExodeResult(st.state)}</details>` : ""}`);
+}
+function lmsExodePreview(courses) {
+  const box = $("#lm-exprev");
+  if (!box) return;
+  S.sel.exode = courses;
+  box.innerHTML = `<h4 class="sec">Faylda ${courses.length} ta kurs</h4><div class="list">${courses.map((c, i) => `
+    <label class="item lm-exc"><input type="checkbox" data-exc="${i}" ${c.exists ? "" : "checked"}><div class="grow"><div class="t">${esc(c.title)} ${c.exists ? pill("warn", "avval ko'chirilgan") : ""}</div>
+      <div class="s">${c.modules} modul · ${c.lessons} dars · ${c.blocks} blok · ${c.tasks} mashq · ${c.media} fayl${c.warnings ? ` · ${c.warnings} ogohlantirish` : ""}</div></div></label>`).join("")}</div>
+    <div class="lm-exopts"><label class="check"><input type="checkbox" id="lm-exmedia" checked><span>Rasm, audio, video va fayllarni serverga yuklab olish (tavsiya etiladi — Exode o'chirilsa ham ishlaydi)</span></label>
+    <label class="check"><input type="checkbox" id="lm-exrepl" data-change="lms-exode-repl"><span>Avval ko'chirilganlarini qaytadan yozish (eski nusxa va undagi o'quvchi natijalari o'chadi)</span></label>
+    <label class="check"><input type="checkbox" id="lm-expub"><span>Kurslarni darhol e'lon qilish (aks holda qoralama — tekshirib, keyin e'lon qilasiz)</span></label></div>
+    <button class="btn primary block" data-act="lms-exode-start">${icon("play", 18)} Ko'chirishni boshlash</button>`;
+}
+function lmsExodeResult(st) {
+  const c = st.counts || {};
+  const head = st.status === "done" ? `<div class="banner ok"><span>${icon("check", 18)}</span><div class="grow"><b>Ko'chirish tugadi</b></div></div>`
+    : st.status === "running" ? "" : `<div class="banner bad"><span>${icon("alert", 18)}</span><div class="grow"><b>${st.status === "interrupted" ? "Ko'chirish to'xtab qoldi (server qayta ishga tushgan)" : "Ko'chirishda xato"}</b><div class="tiny">Qaytadan boshlang — ko'chib bo'lganlari o'tkazib yuboriladi</div></div></div>`;
+  const nums = `<div class="lm-exnums">${[["Kurs", c.courses], ["Modul", c.modules], ["Dars", c.lessons], ["Blok", c.blocks], ["Mashq", c.tasks], ["Fayl", c.media_ok]].map(([k, v]) => `<span><b class="num">${v || 0}</b><small>${k}</small></span>`).join("")}</div>`;
+  const failed = c.media_failed ? `<div class="tiny c-warn">${c.media_failed} ta fayl yuklab olinmadi — ularning o'rnida Exode havolasi qoldi</div>` : "";
+  const created = (st.created || []).length ? `<div class="list">${st.created.map((x) => `<div class="item click" role="button" tabindex="0" data-act="lms-course" data-id="${x.id}"><span class="ic lm-ic brand">${icon("grad", 16)}</span><div class="grow"><div class="t">${esc(x.title)}</div><div class="s">Yangi kurs — ochish</div></div>${icon("chevR", 18)}</div>`).join("")}</div>` : "";
+  const skipped = (st.skipped || []).length ? `<div class="tiny">O'tkazib yuborildi: ${st.skipped.map((x) => `${esc(x.title)} (${esc(x.reason)})`).join("; ")}</div>` : "";
+  const warns = (st.warnings || []).length ? `<details><summary>${st.warnings.length} ta ogohlantirish</summary><ul class="lm-exwarn">${st.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></details>` : "";
+  return `${head}${nums}${failed}${created}${skipped}${warns}`;
+}
+function lmsExodeProgress(st) {
+  const pct = st && st.total ? Math.round((st.done / st.total) * 100) : 0;
+  const running = !st || st.status === "running";
+  const html = `<h3>${icon("download", 20)} Exode'dan ko'chirish</h3>${running ? `<div class="tiny">Ko'chirilmoqda: ${st ? st.done : 0} / ${st ? st.total : "…"} kurs${st?.current ? ` — <b>${esc(st.current)}</b>` : ""}. Videolar ko'p bo'lsa, bu bir necha soat olishi mumkin — oynani yopsangiz ham davom etadi.</div>${lmsBar(pct)}` : ""}
+    <div id="lm-exres">${st ? lmsExodeResult(st) : skeleton()}</div>`;
+  if ($("#lm-exbox")) $("#lm-exbox").innerHTML = html;
+  else openSheet(`<div id="lm-exbox">${html}</div>`);
+  lmsExodeStop();
+  if (running) {
+    S.exodeTimer = setTimeout(async () => {
+      if (!$("#lm-exbox")) return lmsExodeStop();
+      try { const r = await api("lms/exode/status"); lmsExodeProgress(r.running ? r.state : (r.state || { status: "done" })); }
+      catch (_) { S.exodeTimer = setTimeout(() => lmsExodeProgress(st), 4000); }
+    }, 2000);
+  } else if (S.tab === "lms") load("lms", true);
+}
+
 function lmsBlockTypeSheet(after) {
   const d = S.data.lms_edit;
   openSheet(`<h3>Blok qo'shish</h3><div class="lm-types">${d.meta.block_types.map((x) => `<button class="lm-type" data-act="lms-bnew" data-v="${x.id}" data-after="${after || ""}">
@@ -5757,6 +5815,10 @@ function lmsBlockEditor(id) {
       S.sel.lmsMedia = b.media ? [b.media] : [];
       f = inp("title", "Sarlavha", v.title) + inp("url", b.type === "video" ? "Havola (YouTube, Vimeo, Kinescope, Rutube yoki .mp4)" : "Havola (.mp3 va h.k.)", v.url, "https://…")
         + `<div class="field"><label>yoki kutubxonadagi fayl</label><div id="lm-media"></div></div>` + area("description", "Tavsif", v.description, "", 3); break;
+    case "image":
+      S.sel.lmsMedia = b.media ? [b.media] : [];
+      f = inp("title", "Sarlavha (ixtiyoriy)", v.title) + `<div class="field"><label>Kutubxonadagi rasm</label><div id="lm-media"></div></div>`
+        + inp("url", "yoki rasm havolasi", v.url, "https://….jpg") + area("caption", "Izoh (rasm ostida)", v.caption, "", 2); break;
     case "files":
       S.sel.lmsMedia = (b.files || []).slice();
       f = inp("title", "Sarlavha", v.title, "Masalan: Ish varag'i") + `<div class="field"><label>Fayllar</label><div id="lm-media"></div></div>`; break;
@@ -5787,7 +5849,7 @@ function lmsBlockEditor(id) {
     if ($("#lm-rte")) data.html = $("#lm-rte").innerHTML;
     if (b.type === "checklist") data.items = (data.items || "").split("\n").map((x) => x.trim()).filter(Boolean);
     if (b.type === "poll") data.options = (data.options || "").split("\n").map((x) => x.trim()).filter(Boolean);
-    if (b.type === "video" || b.type === "audio") data.material_id = S.sel.lmsMedia?.[0]?.id || null;
+    if (b.type === "video" || b.type === "audio" || b.type === "image") data.material_id = S.sel.lmsMedia?.[0]?.id || null;
     if (b.type === "files") data.material_ids = (S.sel.lmsMedia || []).map((m) => m.id);
     if (b.type === "quiz") { lmsTaskCollect(); const tk = S.sel.lmsTask; data.task = { type: tk.type, title: tk.title, data: tk.data, explanation: tk.explanation }; }
     const r = await run(() => api(`lms/blocks/${b.id}`, { method: "POST", body: { data, visible: $("#lm-bvis").checked } }), "✅ Saqlandi");
@@ -5812,7 +5874,7 @@ async function lmsMediaPicker(btype) {
   const box = $("#lm-mp");
   if (!box) return;
   box.innerHTML = skeleton();
-  const want = btype === "video" ? ["video"] : btype === "audio" ? ["audio"] : btype === "task" ? ["image", "audio", "video"] : null;
+  const want = btype === "video" ? ["video"] : btype === "audio" ? ["audio"] : btype === "image" ? ["image"] : btype === "task" ? ["image", "audio", "video"] : null;
   let r;
   try { r = await api("lms/library"); } catch (e) { box.innerHTML = ""; return toast(e.message, "bad"); }
   const items = r.items.filter((m) => !want || want.includes(m.type));
@@ -6323,6 +6385,32 @@ Object.assign(A, {
     const c = S.data.lms_course.course;
     if (!(await confirmDialog(`«${c.title}» butunlay o'chirilsinmi? Qaytarib bo'lmaydi.`))) return;
     if (await run(() => api(`lms/courses/${c.id}/delete`, { method: "POST", body: {} }), "🗑 O'chirildi")) { closeSheet(); S.lms.stack = [{ tab: "lms" }]; S.data.lms = undefined; go("lms"); }
+  },
+  "lms-exode": () => lmsExodeOpen(),
+  "lms-exode-file": async (el) => {
+    const f = el.files?.[0];
+    el.value = "";
+    if (!f) return;
+    const prog = $("#lm-exup");
+    try {
+      S.sel.exodeUid = await uploadChunked(f, (p) => { if (prog) prog.textContent = `Yuklanmoqda… ${Math.round(p * 100)}%`; }, "lms/library/chunk");
+      if (prog) prog.textContent = "Fayl o'qilmoqda…";
+      const r = await api("lms/exode/preview", { method: "POST", body: { upload: { uid: S.sel.exodeUid } } });
+      if (prog) prog.textContent = `${f.name} — tayyor`;
+      lmsExodePreview(r.courses);
+    } catch (e) { if (prog) prog.textContent = ""; toast(e.message, "bad"); }
+  },
+  "lms-exode-repl": (el) => {
+    const list = S.sel.exode || [];
+    document.querySelectorAll("[data-exc]").forEach((x) => { if (list[+x.dataset.exc]?.exists) x.checked = el.checked; });
+  },
+  "lms-exode-start": async () => {
+    const list = S.sel.exode || [];
+    const only = [...document.querySelectorAll("[data-exc]")].filter((x) => x.checked).map((x) => list[+x.dataset.exc]?.source).filter(Boolean);
+    if (!only.length) return toast("Kamida bitta kursni belgilang", "bad");
+    const body = { upload: { uid: S.sel.exodeUid }, only, media: $("#lm-exmedia").checked, replace: $("#lm-exrepl").checked, publish: $("#lm-expub").checked };
+    if (body.replace && !confirm("Avval ko'chirilgan kurslar o'chirilib, qaytadan yoziladi. O'quvchilarning shu kurslardagi natijalari ham o'chadi. Davom etilsinmi?")) return;
+    if (await run(() => api("lms/exode/import", { method: "POST", body }), "Ko'chirish boshlandi")) lmsExodeProgress(null);
   },
   "lms-import": async (el) => {
     const f = el.files?.[0];
