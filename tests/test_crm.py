@@ -321,7 +321,7 @@ async def test_telegram_business_two_accounts_one_bot(ctx, team, client):
     assert tb["secretary"] is True and a.lead_id != b.lead_id
     assert "id" not in tb["accounts"][0]
     # javob — mijoz yozgan akkaunt orqali
-    status, card = await call(client, SALES_TG, f"crm/leads/{b.lead_id}")
+    _, card = await call(client, SALES_TG, f"crm/leads/{b.lead_id}")
     assert card["reply"]["can"] and card["reply"]["via"] == "@lisan_support"
     await call(client, SALES_TG, f"crm/leads/{b.lead_id}/send", {"text": "Narxi $120"})
     await call(client, SALES_TG, f"crm/leads/{a.lead_id}/send", {"text": "Va alaykum assalom"})
@@ -330,7 +330,7 @@ async def test_telegram_business_two_accounts_one_bot(ctx, team, client):
     async with ctx.sessionmaker() as s:
         await I.tg_connection(s, _conn("BC2", 888, "Lisan Support", enabled=False))
         await s.commit()
-    status, card = await call(client, SALES_TG, f"crm/leads/{b.lead_id}")
+    _, card = await call(client, SALES_TG, f"crm/leads/{b.lead_id}")
     assert not card["reply"]["can"] and "uzilgan" in card["reply"]["why"]
     _, card = await call(client, SALES_TG, f"crm/leads/{a.lead_id}")
     assert card["reply"]["can"]
