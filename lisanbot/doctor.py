@@ -161,9 +161,63 @@ async def run() -> int:
         r.line(WARN, "Quo: QUO_WEBHOOK_SECRET yo'q — qo'ng'iroqlar botga kelmaydi",
                "Quo → Settings → Webhooks → https://<domen>/webhooks/quo → «Signing secret» ni .env ga yozing")
 
+    await check_meta(r, cfg)
+
     print("\n" + ("❌ Muammolar bor — yuqoridagi ❌ qatorlarni tuzating." if r.failed else "✅ Asosiy tekshiruvlar o'tdi."),
           flush=True)
     return 1 if r.failed else 0
+
+
+async def _graph(http: aiohttp.ClientSession, base: str, path: str, **params: str) -> dict:
+    async with http.get(f"{base}/{path}", params=params) as resp:
+        data = await resp.json(content_type=None)
+    return data if isinstance(data, dict) else {}
+
+
+def _err(d: dict) -> str:
+    return str((d.get("error") or {}).get("message") or "")[:160]
+
+
+async def check_meta(r: Report, cfg: Config) -> None:
+    """Instagram/Messenger kalitlari: sahifa tokeni haqiqiy, sahifaniki, muddatsiz va App secret shu ilovaniki."""
+    title = "Instagram/Messenger chatlari"
+    if not cfg.meta_app_secret and not cfg.meta_page_token:
+        r.line(WARN, f"{title}: {OFF_TXT}", "Yoqish uchun: META_APP_SECRET va META_PAGE_TOKEN (ISHGA_TUSHIRISH.md, 5m)")
+        return
+    if not (cfg.meta_app_secret and cfg.meta_page_token):
+        r.line(FAIL, f"{title}: kalitlardan biri yo'q",
+               f"META_APP_SECRET {'bor' if cfg.meta_app_secret else NO}, META_PAGE_TOKEN {'bor' if cfg.meta_page_token else NO}"
+               " — ikkalasi ham .env da bo'lsin")
+        return
+    base = f"https://graph.facebook.com/{cfg.meta_graph_version}"
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as http:
+            app = await _graph(http, base, "app", access_token=cfg.meta_page_token)
+            if not app.get("id"):
+                r.line(FAIL, "META_PAGE_TOKEN ishlamayapti",
+                       f"Tokenni qayta oling (Graph API Explorer → me/accounts). Meta: {_err(app)}")
+                return
+            dbg = await _graph(http, base, "debug_token", input_token=cfg.meta_page_token,
+                               access_token=f"{app['id']}|{cfg.meta_app_secret}")
+            me = await _graph(http, base, "me", fields="name", access_token=cfg.meta_page_token)
+    except (aiohttp.ClientError, TimeoutError) as e:
+        r.line(WARN, f"{title}: Meta'ga ulanib bo'lmadi", f"{type(e).__name__}: {str(e)[:120]}")
+        return
+    if "error" in dbg:
+        r.line(FAIL, f"META_APP_SECRET noto'g'ri (yoki boshqa ilovaniki — token «{app.get('name')}» ilovasidan)",
+               f"Meta for Developers → {app.get('name')} → App settings → Basic → App secret → Show. Meta: {_err(dbg)}")
+        return
+    d = dbg.get("data") or {}
+    if not d.get("is_valid"):
+        r.line(FAIL, "META_PAGE_TOKEN yaroqsiz", "Tokenni qayta oling (Graph API Explorer → me/accounts)")
+    elif str(d.get("type", "")).upper() != "PAGE":
+        r.line(FAIL, f"META_PAGE_TOKEN sahifa tokeni emas ({d.get('type')})",
+               "Graph API Explorer → me/accounts?fields=name,access_token → sahifa yonidagi access_token ni oling")
+    elif d.get("expires_at"):
+        r.line(WARN, f"{title}: sahifa «{me.get('name')}» — lekin token muddatli",
+               "Avval Debugger'da Extend Access Token, keyin me/accounts orqali sahifa tokenini qayta oling")
+    else:
+        r.line(OK, f"{title}: sahifa «{me.get('name')}», ilova «{app.get('name')}» — kalitlar to'g'ri")
 
 
 def main() -> None:

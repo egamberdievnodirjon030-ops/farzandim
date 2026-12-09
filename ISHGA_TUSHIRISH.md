@@ -763,8 +763,10 @@ yangisini yaratish shart emas).
    - **Access Token Debugger** → tokenni qo'yib **Debug** → pastda **Extend Access Token** → uzun tokenni nusxalang.
    - Explorer'ga qaytib, Access Token maydoniga uzun tokenni qo'ying, so'rov: `me/accounts?fields=name,access_token` →
      Submit → akademiya sahifasi yonidagi `access_token` — shu **META_PAGE_TOKEN** (Debugger'da «Expires: Never»).
-   - `.env` ga `META_PAGE_TOKEN=` → `cd /opt/lisan && docker compose up -d`.
-     Panel → CRM sozlamalari → Lid manbalari → Instagram kartasida ikkalasi ✅ bo'ladi.
+   - `.env` ga `META_PAGE_TOKEN=` (PowerShell'dan `ssh` bilan kiring — Hetzner brauzer konsoli `_` belgisini buzadi) →
+     `cd /opt/lisan` → `bash deploy/update.sh`. Oxirgi tekshiruvda **«Instagram/Messenger chatlari: sahifa «…», ilova «…» —
+     kalitlar to'g'ri»** chiqishi kerak; ❌ bo'lsa qaysi kalit noto'g'riligi (secret boshqa ilovaniki, token sahifaniki emas
+     yoki muddatli) yoziladi. Panel → CRM sozlamalari → Lid manbalari → Instagram kartasida ikkalasi ✅ bo'ladi.
 4. **Webhook:** panel → CRM sozlamalari → Lid manbalari → Instagram kartasidan Callback URL va Verify token'ni nusxalang.
    - Messenger → **Messenger API Settings** → Webhooks → Callback URL + Verify token → **Verify and save** →
      «Add subscriptions»: akademiya sahifasi → `messages` (Meta lid formalari ham shu yo'l bilan kelsin desangiz — `leadgen`).
