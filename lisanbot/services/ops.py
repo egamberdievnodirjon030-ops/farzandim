@@ -348,27 +348,73 @@ async def winback_job(session: AsyncSession, ctx: Ctx, now: datetime | None = No
 
 
 # ================================================================ mavjud o'quvchilarni ko'chirish (import)
-IMPORT_COLUMNS = ["name", "phone", "telegram", "state", "course", "days", "schedule", "teacher",
-                  "loyalty_months", "lessons_done", "next_payment", "lang"]
+IMPORT_COLUMNS = ["name", "phone", "telegram", "state", "course", "level", "teacher", "days", "schedule", "tz",
+                  "amount", "paid_at", "method", "lessons_paid", "lessons_left", "next_payment", "loyalty_months",
+                  "lessons_done", "note", "lang"]
 _ALIASES = {
     "fio": "name", "ism": "name", "ism familiya": "name", "name": "name", "o'quvchi": "name",
     "telefon": "phone", "phone": "phone", "tel": "phone",
     "telegram": "telegram", "tg": "telegram", "username": "telegram",
     "shtat": "state", "state": "state",
-    "kurs": "course", "course": "course",
+    "kurs": "course", "course": "course", "kurs nomi": "course",
+    "daraja": "level", "darajasi": "level", "level": "level",
+    "o'qituvchi": "teacher", "teacher": "teacher", "ustoz": "teacher",
     "kun": "days", "kunlar": "days", "haftasiga": "days", "days": "days",
     "jadval": "schedule", "schedule": "schedule",
-    "o'qituvchi": "teacher", "teacher": "teacher", "ustoz": "teacher",
+    "jadval zonasi": "tz", "vaqt zonasi": "tz", "zona": "tz", "tz": "tz",
+    "summa": "amount", "summa $": "amount", "to'lov summasi": "amount", "to'lov summasi ($)": "amount", "amount": "amount",
+    "to'lov sanasi": "paid_at", "to'langan sana": "paid_at", "paid_at": "paid_at",
+    "to'lov usuli": "method", "usul": "method", "method": "method",
+    "to'langan darslar": "lessons_paid", "nechta darsga": "lessons_paid", "lessons_paid": "lessons_paid",
+    "qolgan darslar": "lessons_left", "lessons_left": "lessons_left",
+    "keyingi to'lov": "next_payment", "tugash sanasi": "next_payment", "next_payment": "next_payment",
     "sodiqlik oylari": "loyalty_months", "oylar": "loyalty_months", "loyalty_months": "loyalty_months",
     "o'tilgan darslar": "lessons_done", "darslar": "lessons_done", "lessons_done": "lessons_done",
-    "keyingi to'lov": "next_payment", "to'lov sanasi": "next_payment", "next_payment": "next_payment",
+    "izoh": "note", "eslatma": "note", "note": "note",
     "til": "lang", "lang": "lang",
 }
+_TZ_NAMES = {"toshkent": "Asia/Tashkent", "tashkent": "Asia/Tashkent", "uzb": "Asia/Tashkent", "uz": "Asia/Tashkent",
+             "o'zbekiston": "Asia/Tashkent", "uzbekistan": "Asia/Tashkent"}
+_LEVELS = (("beg", "A1"), ("big", "A1"), ("bosh", "A1"), ("ele", "A2"), ("elm", "A2"), ("pre", "B1"), ("int", "B1"),
+           ("upp", "B2"), ("adv", "C1"))
+_METHODS = {"zelle": "zelle", "zell": "zelle", "zel": "zelle", "stripe": "stripe", "karta": "stripe", "card": "stripe",
+            "uzs": "uzs", "so'm": "uzs", "som": "uzs", "naqd": "uzs", "click": "uzs", "payme": "uzs"}
+
+
+def _fold(v) -> str:
+    """Solishtirish uchun: kichik harf, apostrof turlari bitta, ortiqcha bo'shliqsiz (ò → o')."""
+    t = str(v or "").strip().lower()
+    for a in ("‘", "’", "ʻ", "ʼ", "`", "´"):
+        t = t.replace(a, "'")
+    t = t.replace("ò", "o'").replace("ó", "o'").replace("g`", "g'")
+    return " ".join(t.split())
+
+
+def _name_key(v) -> frozenset[str]:
+    """Ism so'zlari to'plami: «Nilufar Islomova» = «Islomova Nilufar», «Dilsòz» = «Dilso'z»."""
+    import re
+
+    return frozenset(re.findall(r"\w+", _fold(v).replace("'", ""), re.UNICODE))
 
 
 def _norm_header(h: str) -> str | None:
-    k = str(h or "").strip().lower().replace("‘", "'").replace("’", "'").replace("ʻ", "'")
-    return _ALIASES.get(k)
+    return _ALIASES.get(_fold(h))
+
+
+def match_teacher(name: str, teachers: list[User]) -> tuple[User | None, list[User]]:
+    """Ism bo'yicha o'qituvchi: aynan / so'zlar tartibi boshqa / faqat ismi yoki familiyasi (yagona bo'lsa).
+    Qaytaradi (topilgan, mos kelgan hammasi) — bir nechta bo'lsa, topilgan None."""
+    key = _name_key(name)
+    if not key:
+        return None, []
+    same = [t for t in teachers if _name_key(t.full_name) == key]
+    if len(same) == 1:
+        return same[0], same
+    if same:
+        return None, same
+    near = [t for t in teachers if key <= _name_key(t.full_name) or _name_key(t.full_name) <= key]
+    near = [t for t in near if _name_key(t.full_name)]
+    return (near[0], near) if len(near) == 1 else (None, near)
 
 
 def parse_table(name: str, data: bytes) -> list[dict]:
@@ -394,8 +440,17 @@ def parse_table(name: str, data: bytes) -> list[dict]:
     for r in rows[1:501]:
         item = {}
         for k, v in zip(keys, r, strict=False):
-            if k:
-                item[k] = v.strftime("%Y-%m-%d") if isinstance(v, (datetime, date)) else ("" if v is None else str(v).strip())
+            if not k:
+                continue
+            if isinstance(v, datetime):
+                v = v.strftime("%Y-%m-%d") if not (v.hour or v.minute) else v.strftime("%Y-%m-%d %H:%M")
+            elif isinstance(v, date):
+                v = v.strftime("%Y-%m-%d")
+            elif isinstance(v, time):
+                v = v.strftime("%H:%M")
+            elif isinstance(v, float) and v.is_integer():
+                v = int(v)
+            item[k] = "" if v is None else str(v).strip()
         out.append(item)
     return out
 
@@ -404,7 +459,7 @@ def _parse_date(v: str) -> date | None:
     v = (v or "").strip()
     if not v:
         return None
-    for fmt in ("%Y-%m-%d", "%d.%m.%Y", "%d/%m/%Y", "%m/%d/%Y", "%Y-%m-%d %H:%M:%S"):
+    for fmt in ("%Y-%m-%d", "%d.%m.%Y", "%d/%m/%Y", "%m/%d/%Y", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
         try:
             return datetime.strptime(v, fmt).date()
         except ValueError:
@@ -412,16 +467,89 @@ def _parse_date(v: str) -> date | None:
     raise ValueError(f"Sana noto'g'ri: {v}")
 
 
-async def check_import(session: AsyncSession, rows: list[dict]) -> list[dict]:
-    """Har bir qatorni tekshiradi: xatolar va nima yaratilishi (oldindan ko'rish)."""
+def _parse_tz(v: str | None, default: str) -> str:
+    raw = (v or "").strip()
+    if not raw:
+        return default
+    f = _fold(raw)
+    if f in _TZ_NAMES:
+        return _TZ_NAMES[f]
+    if raw.upper() in STATE_TZ:
+        return STATE_TZ[raw.upper()]
+    from zoneinfo import ZoneInfo
+
+    try:
+        ZoneInfo(raw)
+    except Exception:  # noqa: BLE001 — noto'g'ri nom
+        raise ValueError(f"vaqt zonasi noto'g'ri: {raw} (Toshkent, NY yoki America/Chicago)") from None
+    return raw
+
+
+def _parse_int(v, what: str, errs: list[str]) -> int | None:
+    v = str(v if v is not None else "").strip()
+    if not v:
+        return None
+    try:
+        n = int(float(v.replace(",", ".")))
+    except ValueError:
+        errs.append(f"{what} noto'g'ri: {v}")
+        return None
+    if n < 0:
+        errs.append(f"{what} manfiy")
+        return None
+    return n
+
+
+def _parse_money(v, errs: list[str]) -> int:
+    t = str(v if v is not None else "").replace("$", "").replace(" ", "").replace(",", ".").strip()
+    if not t:
+        return 0
+    try:
+        c = round(float(t) * 100)
+    except ValueError:
+        errs.append(f"summa noto'g'ri: {v}")
+        return 0
+    if c < 0:
+        errs.append("summa manfiy")
+        return 0
+    return c
+
+
+def _parse_level(v) -> str | None:
+    f = _fold(v)
+    if not f:
+        return None
+    if f.upper() in ("A1", "A2", "B1", "B2", "C1", "C2"):
+        return f.upper()
+    return next((lv for p, lv in _LEVELS if f.startswith(p)), None)
+
+
+async def _imported_twins(session: AsyncSession, names: set[frozenset[str]]) -> dict[frozenset[str], list[set]]:
+    """Avval ko'chirilgan o'quvchilar: ism → [o'qituvchilari ism-kalitlari] (ikki marta ko'chirmaslik uchun)."""
+    out: dict[frozenset[str], list[set]] = {}
+    for st in await session.scalars(select(User).where(User.role == Role.STUDENT, User.source == "import",
+                                                       User.is_active.is_(True))):
+        k = _name_key(st.full_name)
+        if k not in names:
+            continue
+        tnames = set(await session.scalars(select(User.full_name).join(Enrollment, Enrollment.teacher_id == User.id)
+                                           .where(Enrollment.student_id == st.id)))
+        out.setdefault(k, []).append({_name_key(t) for t in tnames})
+    return out
+
+
+async def check_import(session: AsyncSession, rows: list[dict], new_teachers: bool = False) -> list[dict]:
+    """Har bir qatorni tekshiradi: xatolar (qator ko'chirilmaydi), ogohlantirishlar va nima yaratilishi."""
     courses = {c.code.lower(): c for c in await session.scalars(select(Course))}
     courses.update({c.name.lower(): c for c in courses.copy().values()})
-    teachers = {t.full_name.lower(): t for t in await session.scalars(select(User).where(User.role == Role.TEACHER,
-                                                                                        User.is_active.is_(True)))}
+    teachers = list(await session.scalars(select(User).where(User.role == Role.TEACHER, User.is_active.is_(True))))
+    twins = await _imported_twins(session, {_name_key(r.get("name")) for r in rows})
+    seen: dict[tuple, int] = {}
     out = []
     for i, r in enumerate(rows, 2):
-        errs = []
-        name = (r.get("name") or "").strip()
+        errs: list[str] = []
+        warns: list[str] = []
+        name = " ".join(str(r.get("name") or "").split())
         if len(name) < 2:
             errs.append("FIO yo'q")
         state = (r.get("state") or "").strip().upper()
@@ -430,56 +558,137 @@ async def check_import(session: AsyncSession, rows: list[dict]) -> list[dict]:
         course = courses.get((r.get("course") or "").strip().lower()) if r.get("course") else None
         if r.get("course") and course is None:
             errs.append(f"kurs topilmadi: {r.get('course')}")
-        teacher = teachers.get((r.get("teacher") or "").strip().lower()) if r.get("teacher") else None
-        if r.get("teacher") and teacher is None:
-            errs.append(f"o'qituvchi topilmadi: {r.get('teacher')}")
-        try:
-            days = int(float(r.get("days") or 0))
-        except ValueError:
-            days, _ = 0, errs.append("kunlar soni noto'g'ri")
+        tname = " ".join(str(r.get("teacher") or "").split())
+        teacher, cands, is_new = None, [], False
+        if tname:
+            teacher, cands = match_teacher(tname, teachers)
+            if teacher is None and len(cands) > 1:
+                errs.append(f"o'qituvchi aniq emas: {tname} — {', '.join(t.full_name for t in cands)}")
+            elif teacher is None and new_teachers:
+                is_new = True  # ro'yxat tepasida bir marta ko'rsatiladi
+            elif teacher is None:
+                errs.append(f"o'qituvchi topilmadi: {tname}")
+            elif _name_key(teacher.full_name) != _name_key(tname):
+                warns.append(f"o'qituvchi: {tname} → {teacher.full_name}")
+        days = _parse_int(r.get("days"), "kunlar soni", errs) or 0
         sched = (r.get("schedule") or "").strip()
         if sched:
             try:
                 slots = rules.parse_schedule(sched)
-                days = days or len(slots)
+                sched = rules.schedule_to_str(slots)
+                if days and days != len(slots):
+                    warns.append(f"haftasiga {days} kun yozilgan, jadvalda {len(slots)} kun — jadval olindi")
+                days = len(slots)
             except ValueError as e:
                 errs.append(f"jadval: {e}")
         if days and not 1 <= days <= 7:
             errs.append("kunlar soni 1–7")
+        student_tz = tz_for_state(state) if state and state in STATE_TZ else "America/New_York"
         try:
-            months = int(float(r.get("loyalty_months") or 0))
-            done = int(float(r.get("lessons_done") or 0))
-        except ValueError:
-            months, done = 0, 0
-            errs.append("oylar/darslar soni noto'g'ri")
+            sched_tz = _parse_tz(r.get("tz"), student_tz)
+        except ValueError as e:
+            sched_tz, _ = student_tz, errs.append(str(e))
+        months = _parse_int(r.get("loyalty_months"), "sodiqlik oylari", errs) or 0
+        done = _parse_int(r.get("lessons_done"), "o'tilgan darslar", errs) or 0
+        lessons_paid = _parse_int(r.get("lessons_paid"), "to'langan darslar", errs)
+        lessons_left = _parse_int(r.get("lessons_left"), "qolgan darslar", errs)
+        amount = _parse_money(r.get("amount"), errs)
+        due = paid = None
         try:
             due = _parse_date(r.get("next_payment") or "")
         except ValueError as e:
-            due, _ = None, errs.append(str(e))
+            errs.append(str(e))
+        try:
+            paid = _parse_date(r.get("paid_at") or "")
+        except ValueError as e:
+            errs.append(str(e).replace("Sana", "To'lov sanasi"))
+        if amount and not paid:
+            warns.append("to'lov sanasi yo'q — bugungi sana bilan yoziladi")
+        mraw = _fold(r.get("method"))
+        method = _METHODS.get(mraw) or (mraw[:10] if mraw in ("import", "stripe", "zelle", "uzs") else None)
+        if mraw and method is None:
+            warns.append(f"to'lov usuli tanilmadi: {r.get('method')} — «import» deb yoziladi")
+        level = _parse_level(r.get("level"))
+        if r.get("level") and level is None:
+            warns.append(f"daraja tanilmadi: {r.get('level')}")
         phone = (r.get("phone") or "").strip()[:40] or None
         if phone and await session.scalar(select(User.id).where(User.phone == phone).limit(1)):
             errs.append("bu telefon bazada bor")
+        nk = _name_key(name)
+        tk = _name_key(teacher.full_name if teacher else tname)
+        for prev in twins.get(nk, []):
+            if not tname or not prev or tk in prev:
+                errs.append("allaqachon ko'chirilgan (shu ism va o'qituvchi bazada bor)")
+                break
+        if (nk, tk) in seen:
+            warns.append(f"{seen[(nk, tk)]}-qatorda ham shu ism va o'qituvchi")
+        seen.setdefault((nk, tk), i)
+        if tname and not sched:
+            warns.append("jadval (kun va soat) yo'q — darslar administrator jadval tuzgach boshlanadi")
         out.append({"row": i, "name": name, "phone": phone, "telegram": (r.get("telegram") or "").lstrip("@")[:64] or None,
                     "state": state or None, "course_id": course.id if course else None,
-                    "course": course.name if course else None, "teacher_id": teacher.id if teacher else None,
-                    "teacher": teacher.full_name if teacher else None, "days": days or None, "schedule": sched or None,
-                    "loyalty_months": max(months, 0), "lessons_done": max(done, 0),
+                    "course": course.name if course else None, "level": level,
+                    "teacher_id": teacher.id if teacher else None,
+                    "teacher": teacher.full_name if teacher else (tname or None), "new_teacher": is_new,
+                    "days": days or None, "schedule": sched or None, "tz": sched_tz,
+                    "amount": amount / 100 if amount else None, "paid_at": paid.isoformat() if paid else None,
+                    "method": method, "lessons_paid": lessons_paid, "lessons_left": lessons_left,
                     "next_payment": due.isoformat() if due else None,
-                    "lang": r.get("lang") if r.get("lang") in ("uz", "ru", "en") else "uz", "errors": errs})
+                    "loyalty_months": months, "lessons_done": done,
+                    "note": " ".join(str(r.get("note") or "").split())[:1000] or None,
+                    "lang": r.get("lang") if r.get("lang") in ("uz", "ru", "en") else "uz", "errors": errs,
+                    "warnings": warns})
     return out
 
 
+def lessons_left(r: dict, now: datetime) -> int:
+    """Ko'chirilgan paytdagi qolgan to'langan darslar.
+
+    - «Qolgan darslar» yozilgan bo'lsa — o'sha;
+    - «Keyingi to'lov» (to'langan darslar tugaydigan sana) bo'lsa — hozirdan shu sanagacha jadvaldagi darslar;
+    - bo'lmasa «To'langan darslar» − to'lov sanasidan beri jadval bo'yicha o'tgan darslar.
+    Jadval (aniq kunlar) yo'q bo'lsa — haftasiga kunlar soni bo'yicha taxmin. «To'langan darslar»dan oshmaydi."""
+    if r.get("lessons_left") is not None:
+        return int(r["lessons_left"])
+    tz = r.get("tz") or "America/New_York"
+    today = local(now, tz).date()
+    slots = rules.parse_schedule(r["schedule"]) if r.get("schedule") else None
+    days = r.get("days") or (len(slots) if slots else 0)
+    paid_n = r.get("lessons_paid")
+    left: int | None = None
+    if r.get("next_payment"):
+        due = date.fromisoformat(r["next_payment"])
+        if slots:
+            left = sum(1 for d, t in rules.occurrences(slots, today, due - timedelta(days=1))
+                       if local_to_utc(d, t, tz) > now)
+        elif days:
+            left = max(0, round((due - today).days / 7 * days))
+    elif paid_n and r.get("paid_at"):
+        paid = date.fromisoformat(r["paid_at"])
+        if slots:
+            done = sum(1 for d, t in rules.occurrences(slots, paid, today) if local_to_utc(d, t, tz) <= now)
+        else:
+            done = round((today - paid).days / 7 * days) if days else 0
+        left = paid_n - done
+    left = max(left or 0, 0)
+    return min(left, paid_n) if paid_n else left
+
+
 async def run_import(session: AsyncSession, ctx: Ctx, actor: User, rows: list[dict],
-                     now: datetime | None = None) -> list[dict]:
-    """Xatosiz qatorlardan o'quvchilarni yaratadi: yozilish, jadval, sodiqlik oylari, keyingi to'lov sanasi, havola."""
-    from . import people
+                     now: datetime | None = None, new_teachers: bool = False) -> list[dict]:
+    """Xatosiz qatorlardan o'quvchilarni yaratadi: (kerak bo'lsa) o'qituvchi, yozilish, jadval, to'lov va qolgan
+    darslar, keyingi to'lov sanasi, shaxsiy havola. O'quvchilar lid emas — darrov «o'qiyapti» holatida."""
+    from . import billing, people
     from .lessons import generate_lessons
 
     now = now or utcnow()
     if actor.role not in MANAGE:
         raise PermissionError("Ruxsat yo'q")
-    checked = await check_import(session, rows)
+    policy = await get_policy(session)
+    checked = await check_import(session, rows, new_teachers)
+    made_teachers: dict[frozenset[str], tuple[User, object]] = {}
     created = []
+    notes: list[str] = []
     for r in checked:
         if r["errors"]:
             created.append({"row": r["row"], "name": r["name"], "error": "; ".join(r["errors"])})
@@ -490,37 +699,62 @@ async def run_import(session: AsyncSession, ctx: Ctx, actor: User, rows: list[di
             select(Course).where(Course.active.is_(True)).order_by(Course.id))
         st, inv = await people.create_person(session, Role.STUDENT, r["name"], actor, state=state, tz=tz,
                                              course_id=course.id, phone=r["phone"], tg_username=r["telegram"],
-                                             lang=r["lang"], source="import")
-        teacher = await session.get(User, r["teacher_id"]) if r["teacher_id"] else None
+                                             lang=r["lang"], source="import", level=r["level"], note=r["note"])
+        teacher, rate = None, policy.teacher_rate_cents
+        if r["new_teacher"]:
+            key = _name_key(r["teacher"])
+            if key not in made_teachers:
+                made_teachers[key] = await people.create_person(session, Role.TEACHER, r["teacher"], actor)
+            teacher = made_teachers[key][0]
+        elif r["teacher_id"]:
+            teacher = await session.get(User, r["teacher_id"])
+            rate = await people.teacher_rate_for(session, teacher)
+        sched_tz = r["tz"] or tz
+        paid_day = date.fromisoformat(r["paid_at"]) if r["paid_at"] else None
         enr = Enrollment(student_id=st.id, teacher_id=teacher.id if teacher else None, course_id=course.id,
-                         days_per_week=r["days"] or 3, tz=tz, schedule=r["schedule"],
+                         days_per_week=r["days"] or 3, tz=sched_tz, schedule=r["schedule"],
                          status="active" if r["schedule"] and teacher else "pending_schedule",
-                         teacher_rate_cents=await people.teacher_rate_for(session, teacher) if teacher else 400,
-                         start_date=local(now, tz).date())
+                         teacher_rate_cents=rate, start_date=paid_day or local(now, sched_tz).date())
         session.add(enr)
         await session.flush()
-        # Sodiqlik oylari va to'langan darslar: keyingi to'lov sanasigacha bo'lgan darslar to'langan hisoblanadi
-        lessons_left = 0
-        if r["next_payment"] and r["schedule"]:
-            slots = rules.parse_schedule(r["schedule"])
-            today = local(now, tz).date()
-            lessons_left = len(rules.occurrences(slots, today, date.fromisoformat(r["next_payment"]) - timedelta(days=1)))
-        if r["loyalty_months"] or lessons_left:
-            session.add(Payment(student_id=st.id, enrollment_id=enr.id, months=r["loyalty_months"], lessons=lessons_left,
-                                list_cents=0, amount_cents=0, method="import", status="confirmed", confirmed_at=now,
-                                audited_at=now, discount_kind="none"))
+        left = lessons_left({**r, "tz": sched_tz}, now)
+        amount = round((r["amount"] or 0) * 100)
+        if r["loyalty_months"] or left or amount:
+            paid_at = local_to_utc(paid_day, time(12, 0), sched_tz) if paid_day else now
+            info = "Jadvaldan ko'chirildi" + (f": {r['lessons_paid']} ta darsga to'langan" if r["lessons_paid"] else "")
+            info += f", ko'chirilganda {left} ta dars qolgan"
+            session.add(Payment(student_id=st.id, enrollment_id=enr.id,
+                                months=r["loyalty_months"] or (1 if amount else 0), lessons=left,
+                                list_cents=amount, amount_cents=amount,
+                                method=(r["method"] or "import") if amount else "import", status="confirmed",
+                                confirmed_at=paid_at, created_at=paid_at, locked_at=paid_at, audited_at=now,
+                                discount_kind="none", audit_note=info[:300]))
         st.legacy_lessons = r["lessons_done"]
         await session.flush()
         if enr.status == "active":
             await generate_lessons(session, ctx, enr, now)
+        await billing.recompute_due(session, enr, now)
         await set_student_status(session, st, StudentStatus.ACTIVE)
+        if r["note"] or r["warnings"]:
+            notes.append(f"• {st.full_name}" + (f" ({teacher.full_name})" if teacher else "") + ": "
+                         + "; ".join(([r["note"]] if r["note"] else []) + r["warnings"]))
         created.append({"row": r["row"], "id": st.id, "name": st.full_name, "invite": people.invite_link(ctx, inv),
-                        "phone": st.phone, "telegram": st.tg_username})
-    ok = [c for c in created if c.get("id")]
-    await audit(session, actor, "students.import", "user", None, {"created": len(ok), "skipped": len(created) - len(ok)})
+                        "phone": st.phone, "telegram": st.tg_username, "teacher": teacher.full_name if teacher else None,
+                        "lessons_left": left})
+    teachers_out = [{"id": t.id, "name": t.full_name, "invite": people.invite_link(ctx, inv)}
+                    for t, inv in made_teachers.values()]
+    for t in teachers_out:
+        created.append({"teacher_created": True, **t})
+    ok = [c for c in created if c.get("id") and not c.get("teacher_created")]
+    await audit(session, actor, "students.import", "user", None,
+                {"created": len(ok), "teachers": len(teachers_out), "skipped": len(created) - len(ok) - len(teachers_out)})
     if ok:
+        body = (f"{actor.full_name} {len(ok)} ta o'quvchini jadvaldan ko'chirdi"
+                + (f" va {len(teachers_out)} ta yangi o'qituvchi qo'shdi" if teachers_out else "")
+                + ". O'qituvchi, jadval, to'lov va qolgan darslarni tekshiring; jadvali yo'qlariga jadval tuzing.")
+        if notes:
+            body += "\n\nIzoh va ogohlantirishlar:\n" + "\n".join(notes)
         await create_task(session, ctx, title=f"Ko'chirilgan o'quvchilarni tekshirish ({len(ok)} ta)",
-                          body=f"{actor.full_name} {len(ok)} ta o'quvchini jadvaldan ko'chirdi. Sodiqlik oylari, "
-                               f"o'qituvchi va to'lov sanalarini tekshiring.", group="C", kind="import_check",
+                          body=body[:8000], group="C", kind="import_check",
                           assignee_role=Role.FINANCE, dedup_key=f"import:{now:%Y%m%d%H%M%S%f}", now=now)
     return created

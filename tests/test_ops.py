@@ -217,3 +217,74 @@ async def test_import_students_from_table(client, ctx, team):
         assert await s.scalar(select(Task).where(Task.kind == "import_check", Task.assignee_role == Role.FINANCE))
     status, r = await call(client, ADMIN, "import/run", {"rows": raw})  # takror — telefon bor
     assert not r["created"] and "telefon" in r["skipped"][0]["error"]
+
+
+async def test_import_roster_new_teachers_payments_and_tashkent_schedule(client, ctx, team):
+    """Eski jadval: o'qituvchilar yaratiladi, o'quvchilar lid emas — o'qiyotgan, to'lov va qolgan darslar bilan."""
+    now = utcnow()
+    paid = (now - timedelta(days=7)).date().isoformat()
+    due = (now + timedelta(days=14)).date().isoformat()
+    rows = [
+        {"name": "Ali Vali", "course": "general", "level": "bigenner", "teacher": "Malika",
+         "schedule": "Du 21:00, Ch 21:00, Ju 21:00", "tz": "Toshkent", "amount": "144", "paid_at": paid,
+         "method": "zell", "lessons_paid": "12", "next_payment": due, "note": "ko'p dars qoldiradi", "days": "2"},
+        {"name": "Sardor", "course": "truck", "teacher": "Zarifa", "schedule": "Se 20:00, Pa 20:00, Sh 20:00",
+         "tz": "Toshkent", "amount": "120", "paid_at": paid, "method": "zelle", "lessons_paid": "12", "lessons_left": "7"},
+        {"name": "Laylo", "course": "citizenship", "teacher": "zarifa ", "days": "4", "note": "kunlar kelishiladi, 20:00"},
+        {"name": "Kimdir", "teacher": "Dilsòz", "level": "elmentary"},
+    ]
+    status, d = await call(client, ADMIN, "import/check", {"rows": rows})
+    assert status == 200 and d["ok"] == 1 and d["missing_teachers"] == ["Dilsòz", "Zarifa"], d
+    status, d = await call(client, ADMIN, "import/check", {"rows": rows, "new_teachers": True})
+    assert d["ok"] == 4 and d["new_teachers"] == ["Dilsòz", "Zarifa"], d
+    ali = d["rows"][0]
+    assert ali["teacher"] == "Malika Teacher" and ali["level"] == "A1" and ali["tz"] == "Asia/Tashkent"
+    assert any("Malika Teacher" in w for w in ali["warnings"]) and any("jadval olindi" in w for w in ali["warnings"])
+    assert any("jadval" in w for w in d["rows"][2]["warnings"])  # kunlari kelishiladi — jadval keyin
+    status, r = await call(client, ADMIN, "import/run", {"rows": d["rows"], "new_teachers": True})
+    assert status == 200 and len(r["created"]) == 4 and len(r["teachers"]) == 2, r
+    assert all("start=i_" in t["invite"] for t in r["teachers"])
+    async with ctx.sessionmaker() as s:
+        zarifa = list(await s.scalars(select(User).where(User.role == Role.TEACHER, User.full_name == "Zarifa")))
+        assert len(zarifa) == 1
+        st = await s.scalar(select(User).where(User.full_name == "Ali Vali"))
+        assert st.status == StudentStatus.ACTIVE and st.level == "A1" and st.note == "ko'p dars qoldiradi"
+        enr = await s.scalar(select(Enrollment).where(Enrollment.student_id == st.id))
+        assert enr.tz == "Asia/Tashkent" and enr.status == "active" and enr.teacher_id == team["teacher"]
+        assert enr.days_per_week == 3 and enr.next_due_at is not None
+        pay = await s.scalar(select(Payment).where(Payment.student_id == st.id))
+        assert pay.amount_cents == 14400 and pay.method == "zelle" and pay.status == "confirmed"
+        assert local(pay.confirmed_at, "Asia/Tashkent").date().isoformat() == paid and 5 <= pay.lessons <= 6
+        les = await s.scalar(select(Lesson).where(Lesson.student_id == st.id).order_by(Lesson.starts_at))
+        assert les is not None and local(les.starts_at, "Asia/Tashkent").strftime("%H:%M") == "21:00"
+        sardor = await s.scalar(select(User).where(User.full_name == "Sardor"))
+        e2 = await s.scalar(select(Enrollment).where(Enrollment.student_id == sardor.id))
+        p2 = await s.scalar(select(Payment).where(Payment.student_id == sardor.id))
+        assert e2.teacher_id == zarifa[0].id and e2.teacher_rate_cents == 400 and p2.lessons == 7
+        laylo = await s.scalar(select(User).where(User.full_name == "Laylo"))
+        e3 = await s.scalar(select(Enrollment).where(Enrollment.student_id == laylo.id))
+        assert e3.status == "pending_schedule" and e3.teacher_id == zarifa[0].id and e3.days_per_week == 4
+        assert await s.scalar(select(func.count(Payment.id)).where(Payment.student_id == laylo.id)) == 0
+        task = await s.scalar(select(Task).where(Task.kind == "import_check"))
+        assert "ko'p dars qoldiradi" in task.body and "Zarifa" in task.body
+    status, r2 = await call(client, ADMIN, "import/run", {"rows": d["rows"], "new_teachers": True})
+    assert not r2["created"] and not r2["teachers"] and all("allaqachon" in x["error"] for x in r2["skipped"]), r2
+    status, p = await call(client, ADMIN, f"people/{st.id}")
+    assert p["note"] == "ko'p dars qoldiradi"
+    status, _ = await call(client, ADMIN, f"people/{st.id}/edit", {"note": "interview yaqin"})
+    status, p = await call(client, ADMIN, f"people/{st.id}")
+    assert status == 200 and p["note"] == "interview yaqin"
+
+
+def test_import_lessons_left_estimates():
+    now = utcnow()
+    today = local(now, "Asia/Tashkent").date()
+    base = {"tz": "Asia/Tashkent", "schedule": "Du 21:00, Se 21:00, Ch 21:00, Pa 21:00, Ju 21:00, Sh 21:00, Ya 21:00"}
+    paid = (today - timedelta(days=5)).isoformat()
+    # har kuni dars, 12 taga to'lagan, 5 kun oldin: 5–6 tasi o'tgan
+    assert 6 <= ops.lessons_left({**base, "lessons_paid": 12, "paid_at": paid}, now) <= 7
+    assert ops.lessons_left({**base, "lessons_paid": 3, "paid_at": paid}, now) == 0  # tugagan
+    assert ops.lessons_left({**base, "lessons_left": 4, "lessons_paid": 12}, now) == 4
+    nxt = (today + timedelta(days=7)).isoformat()
+    assert ops.lessons_left({"tz": "Asia/Tashkent", "days": 3, "next_payment": nxt}, now) == 3  # jadvalsiz taxmin
+    assert ops.lessons_left({**base, "next_payment": nxt, "lessons_paid": 5}, now) == 5  # to'langanidan oshmaydi

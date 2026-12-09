@@ -170,17 +170,29 @@ async def import_check(session, ctx, user, request, body):
             raise _err(400, "Faylni o'qib bo'lmadi (Excel .xlsx yoki CSV kerak)") from None
     if not isinstance(rows, list) or len(rows) > 500:
         raise _err(400, "Ko'pi bilan 500 qator")
-    checked = await ops.check_import(session, rows)
-    return {"rows": checked, "ok": sum(1 for r in checked if not r["errors"]), "bad": sum(1 for r in checked if r["errors"]),
-            "columns": ops.IMPORT_COLUMNS}
+    checked = await ops.check_import(session, rows, bool(body.get("new_teachers")))
+    ok = [r for r in checked if not r["errors"]]
+    return {"rows": checked, "ok": len(ok), "bad": len(checked) - len(ok), "columns": ops.IMPORT_COLUMNS,
+            "new_teachers": _uniq(r["teacher"] for r in ok if r["new_teacher"]),
+            "missing_teachers": _uniq(r["teacher"] for r in checked
+                                      if any(e.startswith("o'qituvchi topilmadi") for e in r["errors"]))}
+
+
+def _uniq(names) -> list[str]:
+    """Bir odamning turli yozilishi (Zarifa / zarifa, Dilsòz / Dilso'z) bitta."""
+    out: dict[frozenset, str] = {}
+    for n in names:
+        out.setdefault(ops._name_key(n), n)
+    return sorted(out.values())
 
 
 async def import_run(session, ctx, user, request, body):
     rows = body.get("rows")
     if not isinstance(rows, list) or not rows or len(rows) > 500:
         raise _err(400, "Qatorlar yo'q")
-    res = await _call(ops.run_import, session, ctx, user, rows, utcnow())
-    return {"created": [r for r in res if r.get("id")], "skipped": [r for r in res if not r.get("id")]}
+    res = await _call(ops.run_import, session, ctx, user, rows, utcnow(), new_teachers=bool(body.get("new_teachers")))
+    return {"created": [r for r in res if r.get("id") and not r.get("teacher_created")],
+            "teachers": [r for r in res if r.get("teacher_created")], "skipped": [r for r in res if not r.get("id")]}
 
 
 def register(add) -> None:

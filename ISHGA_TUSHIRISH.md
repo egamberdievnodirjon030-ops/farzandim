@@ -282,6 +282,45 @@ Ulash (bir marta):
 Storage Box ulanmasa ham hammasi ishlaydi — yozuvlar faqat serverda turadi va yuqoridagi himoya ishlaydi.
 Sozlash (`.env`): `RECORDINGS_LOCAL_DAYS=3` (serverda necha kun), `DISK_MIN_FREE_GB=10` (serverda qancha joy qolsin).
 
+## 4c. Eski Excel jadvaldan o'quvchi va o'qituvchilarni ko'chirish
+
+O'qiyotgan o'quvchilar (lid emas) o'qituvchisi, dars jadvali, to'lovi va qolgan darslari bilan bir martada kiritiladi.
+Panel → **Ish jarayonlari** → «O'quvchilarni jadvaldan ko'chirish».
+
+1. Excel (.xlsx) yoki CSV, birinchi qator — sarlavhalar (keraklisi bo'lsa yetadi):
+
+   | Sarlavha | Misol | Izoh |
+   |---|---|---|
+   | FIO | Sanjar To'ychiyev | majburiy |
+   | Telefon, Telegram, Shtat | +1 917…, @username, NY | bo'lmasa ham bo'ladi |
+   | Kurs | general / truck / citizenship / speaking / nursing | kod yoki kurs nomi |
+   | Daraja | beginner / elementary / A2 | A1–C2 ga aylantiriladi |
+   | O'qituvchi | Zarifa | ism bo'yicha qidiriladi («Zarifa» → bazadagi yagona «Zarifa …») |
+   | Haftasiga | 3 | jadval bo'lmasa |
+   | Jadval | Se 18:00, Pa 18:00, Sh 18:00 | kun va soat |
+   | Jadval zonasi | Toshkent | soatlar O'zbekiston vaqtida bo'lsa; bo'lmasa — o'quvchi shtati vaqti |
+   | To'lov summasi ($), To'lov sanasi, To'lov usuli | 144, 2026-11-25, zelle | to'lov Moliya'da o'sha sana bilan ko'rinadi |
+   | To'langan darslar | 12 | paket |
+   | Qolgan darslar | 7 | aniq bilsangiz; bo'lmasa hisoblanadi |
+   | Keyingi to'lov | 2026-12-25 | to'langan darslar tugaydigan sana |
+   | Izoh | ko'p dars qoldiradi | o'quvchi kartasida «Izoh» |
+
+   Qolgan darslar: «Qolgan darslar» yozilgan bo'lsa — o'sha; bo'lmasa bugundan «Keyingi to'lov»gacha jadvaldagi
+   darslar; u ham bo'lmasa «To'langan darslar» − to'lov sanasidan beri o'tgan darslar.
+2. Bazada yo'q o'qituvchilar bo'lsa — **«yangi o'qituvchi qilib qo'shish»** belgisini qo'ying (bir odamning turli
+   yozilishi — «Dilsòz / Dilso'z», «Islomova Nilufar / Nilufar Islomova» — bitta o'qituvchi bo'ladi).
+3. Faylni tanlang → ro'yxat: yashil — tayyor, sariq — tekshiring (taxmin qilingan joylar), qizil — xato (ko'chirilmaydi).
+4. «N ta o'quvchini ko'chirish» → har bir o'quvchi va yangi o'qituvchiga shaxsiy havola chiqadi («Barcha havolalarni
+   nusxalash»). **O'qituvchilarga havolani darhol yuboring**: darslar platformada rejalashtiriladi, o'qituvchi
+   darsni platformada boshlamasa administratorga «Dars boshlanmadi» vazifasi tushadi.
+5. Jadvali (kun/soat) yo'q o'quvchilar «jadval kutilmoqda» holatida — administrator O'quvchilar → o'quvchi →
+   «O'qituvchi va jadval» da jadval tuzadi. Vazifalarda «Ko'chirilgan o'quvchilarni tekshirish» — hamma izoh va
+   ogohlantirishlar ro'yxati bilan.
+
+Bir xil ism va o'qituvchili o'quvchi ikkinchi marta ko'chirilmaydi (fayl qayta yuklansa takror bo'lmaydi).
+Boshqa ko'rinishdagi eski jadvalni shu formatga keltirish: `python scripts/convert_old_roster.py eski.xlsx yangi.xlsx`
+(ikkinchi varaqda — nimalar taxmin qilingani, uchinchisida — o'qituvchilar ro'yxati).
+
 ## 5. Birinchi kirish
 
 1. **Axmadali** botga `/start` yozadi → avtomatik **egasi** bo'ladi.
@@ -499,7 +538,7 @@ Telefonda bo'limlar pastdagi **«Yana»** ichida, kompyuter panelida — chap me
 | Moliya, LTV, reklama hisoboti, reklama xarajatini kiritish | Moliya; **LTV va reklama** → «Xarajat qo'shish» |
 | Barcha yozishmalar | **Yozishmalar** (jurnalga yoziladi) |
 | Administrator ishlamasa | «Administrator o'rnida ishlash» |
-| ~100 o'quvchini ko'chirishni tekshirish | Vazifalar → «Import tekshiruvi» |
+| ~100 o'quvchini ko'chirishni tekshirish | Vazifalar → «Ko'chirilgan o'quvchilarni tekshirish» (4c-bo'lim) |
 
 **Nozima (administrator)** — Ish jarayonlari: o'qituvchilar bo'sh vaqtini tasdiqlash (3 soat), jadvaldan
 (Excel/CSV) o'quvchilarni ko'chirish, qaytarish xabarlarini yozish; Vazifalar: o'rinbosar topish

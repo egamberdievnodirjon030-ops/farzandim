@@ -954,7 +954,7 @@ SCREENS.people = {
 const PERSON_ACTIONS = {
   reinvite: { label: "Yangi havola (botga qayta ulash)", ic: "share", confirm: "Eski Telegram akkaunt uziladi va yangi havola chiqadi. Davom etamizmi?" },
   agree: { label: "Sinovdan keyin rozi bo'ldi", ic: "check", body: { agreed: true } },
-  edit: { label: "Ma'lumotlarni tahrirlash", ic: "user", form: (p) => [["full_name", "FIO", p.name], ["phone", "Telefon", p.phone || ""], ...(p.role === "student" ? [["goal", "Maqsadi", p.goal || ""], ["profession", "Kasbi", p.profession || ""]] : [])] },
+  edit: { label: "Ma'lumotlarni tahrirlash", ic: "user", form: (p) => [["full_name", "FIO", p.name], ["phone", "Telefon", p.phone || ""], ...(p.role === "student" ? [["goal", "Maqsadi", p.goal || ""], ["profession", "Kasbi", p.profession || ""], ["note", "Izoh", p.note || ""]] : [])] },
   level: { label: "Daraja", ic: "grad", form: (p) => [["value", "Daraja (A1, A2, B1…)", p.level || ""]] },
   tz: { label: "Vaqt zonasi", ic: "clock", form: (p) => [["value", "IANA zona (America/Chicago, Asia/Tashkent…)", p.tz || ""]] },
   maxday: { label: "Kunlik maksimum dars", ic: "calendar", form: (p) => [["value", "Dars soni (0 — umumiy qoida)", p.max_lessons_day || 0, "number"]] },
@@ -982,7 +982,7 @@ async function personSheet(id) {
   const info = [["Rol", p.role_name], p.status ? ["Holat", STATUS_UZ[p.status] || p.status] : null, ["Bot", !p.active ? "o'chirilgan" : p.in_bot ? "ulangan" + (p.username ? " · @" + p.username : "") : p.role === "student" && !p.can_join ? "sinovdan keyin" : "kirmagan"],
     p.phone ? ["Telefon", p.phone] : null, p.shift ? ["Smena", p.shift] : null, ["Zona", p.tz], p.level ? ["Daraja", p.level] : null,
     p.discount ? ["Chegirma", p.discount + "%"] : null, p.lost_reason ? ["Sabab", p.lost_reason] : null, p.zoom ? ["Zoom", p.zoom] : null,
-    p.source ? ["Manba", p.source] : null, p.legacy_lessons ? ["Avval o'tilgan", p.legacy_lessons + " dars"] : null,
+    p.source ? ["Manba", p.source] : null, p.legacy_lessons ? ["Avval o'tilgan", p.legacy_lessons + " dars"] : null, p.note ? ["Izoh", p.note] : null,
     p.max_lessons_day ? ["Kunlik maksimum", p.max_lessons_day + " dars"] : null,
     p.availability?.approved?.length ? ["Bo'sh vaqti", p.availability.approved.map((x) => `${x.day} ${x.start}–${x.end}`).join(", ")] : null,
     p.availability?.pending?.length ? ["Bo'sh vaqt (kutilmoqda)", p.availability.pending.map((x) => `${x.day} ${x.start}–${x.end}`).join(", ")] : null].filter(Boolean);
@@ -1099,7 +1099,8 @@ SCREENS.ops = {
     return `<div class="cols"><div class="col">
       <section class="card"><h3>${icon("clock", 18)} O'qituvchilar bo'sh vaqti</h3><div class="tiny">O'qituvchi o'z smenasi ichida kiritadi — 3 soat ichida tasdiqlang.</div><div class="list">${av}</div></section>
       <section class="card"><h3>${icon("upload", 18)} O'quvchilarni jadvaldan ko'chirish</h3>
-        <div class="tiny">Excel (.xlsx) yoki CSV. Sarlavhalar: <b>FIO, Telefon, Telegram, Shtat, Kurs, Jadval</b> (Du 19:00, Ch 19:00), <b>O'qituvchi, Sodiqlik oylari, O'tilgan darslar, Keyingi to'lov</b> (2026-12-20). Avval tekshiriladi, keyin ko'chiriladi va har biriga shaxsiy havola chiqadi. Umida tekshiradi.</div>
+        <div class="tiny">Excel (.xlsx) yoki CSV. Sarlavhalar: <b>FIO, Telefon, Telegram, Shtat, Kurs, Daraja, O'qituvchi, Jadval</b> (Du 19:00, Ch 19:00), <b>Jadval zonasi</b> (Toshkent — soatlar O'zbekiston vaqtida bo'lsa), <b>To'lov summasi, To'lov sanasi, To'lov usuli, To'langan darslar, Qolgan darslar, Keyingi to'lov</b> (2026-12-20), <b>Izoh</b>. O'quvchilar lid emas — darrov «o'qiyapti» bo'lib, o'qituvchisiga biriktiriladi. Avval tekshiriladi, keyin ko'chiriladi va har biriga shaxsiy havola chiqadi. Umida tekshiradi.</div>
+        <label class="check" style="margin-top:8px"><input type="checkbox" id="imp-newt" ${S.sel.impNewT ? "checked" : ""}><span>Bazada yo'q o'qituvchilarni yangi o'qituvchi qilib qo'shish<div class="tiny">Ism bo'yicha qidiriladi: «Zarifa» bazadagi yagona «Zarifa …» ga biriktiriladi</div></span></label>
         <label class="btn soft block" style="margin-top:8px">${icon("file", 18)} Faylni tanlash<input type="file" id="imp-file" accept=".xlsx,.csv,text/csv" hidden></label>
         <div id="imp-res"></div></section></div>
       <div class="col"><section class="card"><h3>${icon("msg", 18)} Yo'qotilgan o'quvchilarga oylik xabar</h3>
@@ -3553,13 +3554,17 @@ const A = {
   "imp-run": async () => {
     const rows = (S.sel.imp || []).filter((r) => !r.errors.length);
     if (!rows.length) return;
-    if (!(await confirmDialog(`${rows.length} ta o'quvchi ko'chirilsinmi? Yozilish, jadval va to'lov sanasi yaratiladi.`))) return;
-    const r = await run(() => api("import/run", { method: "POST", body: { rows } }));
+    const nt = new Set(rows.filter((r) => r.new_teacher).map((r) => r.teacher)).size;
+    if (!(await confirmDialog(`${rows.length} ta o'quvchi ko'chirilsinmi?${nt ? ` ${nt} ta yangi o'qituvchi qo'shiladi.` : ""} Yozilish, jadval, to'lov va qolgan darslar yaratiladi.`))) return;
+    const r = await run(() => api("import/run", { method: "POST", body: { rows, new_teachers: !!S.sel.impNewT } }));
     if (!r) return;
-    const links = r.created.map((x) => `${x.name}${x.phone ? " (" + x.phone + ")" : ""}: ${x.invite}`).join("\n");
-    $("#imp-res").innerHTML = `<div class="banner"><span style="color:var(--ok)">${icon("check", 20)}</span><div class="grow"><b>${r.created.length} ta ko'chirildi</b>${r.skipped.length ? ` · ${r.skipped.length} ta o'tkazib yuborildi` : ""}</div></div>
+    const teachers = r.teachers || [];
+    const links = [...teachers.map((x) => `O'qituvchi ${x.name}: ${x.invite}`), ...r.created.map((x) => `${x.name}${x.teacher ? " (" + x.teacher + ")" : ""}${x.phone ? " " + x.phone : ""}: ${x.invite}`)].join("\n");
+    $("#imp-res").innerHTML = `<div class="banner"><span style="color:var(--ok)">${icon("check", 20)}</span><div class="grow"><b>${r.created.length} ta o'quvchi ko'chirildi</b>${teachers.length ? ` · ${teachers.length} ta yangi o'qituvchi` : ""}${r.skipped.length ? ` · ${r.skipped.length} ta o'tkazib yuborildi` : ""}</div></div>
       <button class="btn primary block" data-act="copy" data-v="${esc(links)}">${icon("copy", 18)} Barcha havolalarni nusxalash</button>
-      <div class="list">${r.created.map((x) => `<div class="item"><div class="grow"><div class="t">${esc(x.name)}</div><div class="s">${esc(x.phone || "")} ${x.telegram ? "@" + esc(x.telegram) : ""}</div></div>
+      ${teachers.length ? `<div class="tiny" style="margin-top:8px"><b>Yangi o'qituvchilar</b> — havolani o'qituvchiga yuboring, botga shu orqali kiradi:</div><div class="list">${teachers.map((x) => `<div class="item"><div class="grow"><div class="t">${esc(x.name)}</div><div class="s">o'qituvchi</div></div>
+        <button class="btn soft sm" data-act="share" data-v="${esc(x.invite)}">${icon("share", 16)}</button></div>`).join("")}</div>` : ""}
+      <div class="list">${r.created.map((x) => `<div class="item"><div class="grow"><div class="t">${esc(x.name)}</div><div class="s">${esc([x.teacher, x.lessons_left != null ? x.lessons_left + " dars qolgan" : "", x.phone, x.telegram ? "@" + x.telegram : ""].filter(Boolean).join(" · "))}</div></div>
         <button class="btn soft sm" data-act="share" data-v="${esc(x.invite)}">${icon("share", 16)}</button></div>`).join("")}
         ${r.skipped.map((x) => `<div class="item"><div class="grow"><div class="t">${esc(x.name)} · ${x.row}-qator</div><div class="s" style="color:var(--bad)">${esc(x.error)}</div></div></div>`).join("")}</div>`;
   },
@@ -6898,21 +6903,36 @@ document.addEventListener("change", async (e) => {
     else if (!r) el.checked = !el.checked;
     return;
   }
+  if (el.id === "imp-newt") {
+    S.sel.impNewT = el.checked;
+    if (S.sel.impFile) impCheck();
+    return;
+  }
   if (el.id === "imp-file" && el.files[0]) {
     const f = el.files[0];
     if (f.size > 1400 * 1024) return toast("Fayl 1.4 MB dan katta — CSV qilib saqlang");
     const data = await new Promise((ok, bad) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1] || ""); fr.onerror = bad; fr.readAsDataURL(f); });
-    const d = await run(() => api("import/check", { method: "POST", body: { name: f.name, data } }));
     el.value = "";
-    if (!d) return;
-    S.sel.imp = d.rows;
-    $("#imp-res").innerHTML = `<div class="banner ${d.bad ? "" : "brand"}"><span>${icon("file", 18)}</span><div class="grow"><b>${d.ok} ta tayyor</b>${d.bad ? ` · <span style="color:var(--bad)">${d.bad} ta xato</span>` : ""}</div></div>
-      <div class="list">${d.rows.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.name || "—")} <span class="tiny">${r.row}-qator</span></div>
-        <div class="s">${esc([r.phone, r.state, r.course, r.teacher, r.schedule, r.loyalty_months ? r.loyalty_months + " oy" : "", r.lessons_done ? r.lessons_done + " dars o'tilgan" : "", r.next_payment ? "to'lov " + r.next_payment : ""].filter(Boolean).join(" · "))}</div>
-        ${r.errors.length ? `<div class="s" style="color:var(--bad)">${esc(r.errors.join("; "))}</div>` : ""}</div>${r.errors.length ? pill("bad", "xato") : pill("ok", "ok")}</div>`).join("")}</div>
-      ${d.ok ? `<button class="btn primary block" data-act="imp-run">${icon("upload", 18)} ${d.ok} ta o'quvchini ko'chirish</button>` : ""}`;
+    S.sel.impFile = { name: f.name, data };
+    impCheck();
   }
 });
+async function impCheck() {
+  const f = S.sel.impFile;
+  const d = await run(() => api("import/check", { method: "POST", body: { ...f, new_teachers: !!S.sel.impNewT } }));
+  if (!d) return;
+  S.sel.imp = d.rows;
+  const money = (v) => (v ? "$" + (+v).toFixed(v % 1 ? 2 : 0) : "");
+  const miss = d.missing_teachers || [];
+  $("#imp-res").innerHTML = `<div class="banner ${d.bad ? "" : "brand"}"><span>${icon("file", 18)}</span><div class="grow"><b>${d.ok} ta tayyor</b>${d.bad ? ` · <span style="color:var(--bad)">${d.bad} ta xato</span>` : ""}${(d.new_teachers || []).length ? ` · ${d.new_teachers.length} ta yangi o'qituvchi: ${esc(d.new_teachers.join(", "))}` : ""}</div></div>
+    ${miss.length && !S.sel.impNewT ? `<div class="banner warn"><span>${icon("alert", 18)}</span><div class="grow tiny" style="color:var(--ink)">Bazada yo'q o'qituvchilar: <b>${esc(miss.join(", "))}</b>. Yuqoridagi «yangi o'qituvchi qilib qo'shish» belgisini qo'ying yoki avval Xodimlar bo'limida qo'shing.</div></div>` : ""}
+    <div class="list">${d.rows.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.name || "—")} <span class="tiny">${r.row}-qator</span></div>
+      <div class="s">${esc([r.course, r.level, r.teacher ? r.teacher + (r.new_teacher ? " (yangi)" : "") : "", r.schedule ? r.schedule + (r.tz === "Asia/Tashkent" ? " Toshkent" : "") : "", money(r.amount), r.paid_at ? "to'langan " + r.paid_at : "", r.lessons_paid ? r.lessons_paid + " darsga" : "", r.lessons_left != null ? r.lessons_left + " dars qolgan" : "", r.next_payment ? "keyingi to'lov " + r.next_payment : "", r.phone, r.state].filter(Boolean).join(" · "))}</div>
+      ${r.note ? `<div class="s">${esc(r.note)}</div>` : ""}
+      ${(r.warnings || []).length ? `<div class="s" style="color:var(--warn)">${esc(r.warnings.join("; "))}</div>` : ""}
+      ${r.errors.length ? `<div class="s" style="color:var(--bad)">${esc(r.errors.join("; "))}</div>` : ""}</div>${r.errors.length ? pill("bad", "xato") : (r.warnings || []).length ? pill("gold", "tekshiring") : pill("ok", "ok")}</div>`).join("")}</div>
+    ${d.ok ? `<button class="btn primary block" data-act="imp-run">${icon("upload", 18)} ${d.ok} ta o'quvchini ko'chirish</button>` : ""}`;
+}
 let searchTimer = null;
 let actTimer = null;
 document.addEventListener("input", (e) => {

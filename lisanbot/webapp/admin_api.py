@@ -294,7 +294,9 @@ async def _a_edit(session, ctx, user, p: User, body):
     if p.role == Role.STUDENT:
         _own_lead(user, p)
     changed = {}
-    for key, limit in (("full_name", 200), ("phone", 40), ("goal", 200), ("profession", 120)):
+    for key, limit in (("full_name", 200), ("phone", 40), ("goal", 200), ("profession", 120), ("note", 1000)):
+        if key == "note" and p.role != Role.STUDENT:
+            continue
         if key in body and body[key] is not None:
             val = str(body[key]).strip()[:limit]
             if key == "full_name" and len(val) < 2:
@@ -421,7 +423,8 @@ async def person_detail(session, ctx, user, request, body):
     out.update({"actions": allowed_actions(user, p), "status": p.status, "level": p.level,
                 "discount": p.personal_discount_pct, "lost_reason": p.lost_reason, "goal": p.goal,
                 "profession": p.profession, "course_id": p.course_id, "can_join": people.student_can_join(p),
-                "source": p.source, "legacy_lessons": p.legacy_lessons or 0, "max_lessons_day": p.max_lessons_day})
+                "source": p.source, "legacy_lessons": p.legacy_lessons or 0, "max_lessons_day": p.max_lessons_day,
+                "note": p.note if p.role == Role.STUDENT else None})
     if p.role == Role.TEACHER:
         from ..services.ops import availability_of
 
