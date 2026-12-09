@@ -76,6 +76,9 @@ async def run() -> int:
     try:
         me = await bot.get_me()
         r.line(OK, f"Telegram: @{me.username} ({me.first_name})")
+        sec = bool(getattr(me, "can_connect_to_business", False))
+        r.line(OK if sec else WARN, f"Telegram biznes (Secretary Mode): {ON_TXT if sec else OFF_TXT}",
+               "" if sec else f"@BotFather → /mybots → @{me.username} → Bot Settings → Secretary Mode → Turn on")
         wh = await bot.get_webhook_info()
         if cfg.telegram_webhook:
             r.line(OK if wh.url else WARN, f"Webhook: {wh.url or NOT_SET}")

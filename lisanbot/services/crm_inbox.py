@@ -550,6 +550,19 @@ async def handle_meta(session: AsyncSession, ctx: Ctx, payload: dict) -> list[di
 
 
 # ================================================================ ulanishlar holati (sozlamalar sahifasi)
+async def bot_secretary_mode(ctx: Ctx) -> bool | None:
+    """@BotFather → Secretary Mode yoqilganmi (Telegram getMe → can_connect_to_business). None — bilib bo'lmadi."""
+    if ctx.bot is None:
+        return None
+    try:
+        me = await ctx.bot.get_me()
+    except Exception as e:  # noqa: BLE001
+        log.warning("getMe: %s", e)
+        return None
+    v = getattr(me, "can_connect_to_business", None)
+    return None if v is None else bool(v)
+
+
 async def integrations(session: AsyncSession, ctx: Ctx) -> dict:
     from ..models import LeadFeed
 
@@ -570,7 +583,8 @@ async def integrations(session: AsyncSession, ctx: Ctx) -> dict:
         "meta_url": f"{base}/webhooks/meta" if base else None, "meta_verify": verify,
         "meta_secret": bool(ctx.config.meta_app_secret), "meta_token": bool(ctx.config.meta_page_token),
         "tg_business": {"connected": bool(biz.get("id")) and biz.get("enabled", False), "name": biz.get("name"),
-                        "username": biz.get("username"), "can_reply": biz.get("can_reply"), "at": biz.get("at")},
+                        "username": biz.get("username"), "can_reply": biz.get("can_reply"), "at": biz.get("at"),
+                        "secretary": await bot_secretary_mode(ctx)},
         "feeds": [{"id": f.id, "title": f.title, "source": f.source, "ok": f.last_ok_at is not None and not f.last_error,
                    "error": f.last_error} for f in feeds],
         "quo": ctx.config.quo_enabled, "counts": counts,
