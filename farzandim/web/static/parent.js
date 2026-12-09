@@ -31,7 +31,7 @@ function pshell(active, ...content) {
     h("header.topbar", h("div.topbar-in",
       h("a.logo", { href: "#/parent" }, h("span.owl", "🦉"), h("span", me.school || "Farzandim")),
       h("span.chip.hide-sm", "Ota-ona paneli"), h("div.grow"),
-      (me.children || []).length ? h("a.btn.small.green", { href: "#/who" }, "▶ ", h("span.hide-sm", "O'qishni "), "boshlash") : null)),
+      (me.children || []).length ? h("a.btn.small.green", { href: "#/who" }, "▶", h("span", h("span.hide-sm", "O'qishni "), "boshlash")) : null)),
     h("main.page", content),
     h("nav.bottom-nav", nav.map(([href, i, t]) => h("a" + (active === href ? ".on" : ""), { href: "#" + href }, h("span.i", i), h("span", t)))),
   ];
