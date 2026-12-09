@@ -728,7 +728,7 @@ Yangi murojaat kelganda mas'ul menejerga (yo'q bo'lsa — hamma sotuvchilarga) b
 
 ### 1. Telegram biznes akkaunt (akademiyaning Telegram akkaunti chatlari)
 
-1. Botda biznes rejimi yoqilsin (bir marta): **@BotFather** → `/mybots` → botimiz → **Bot Settings → Business Mode → Turn on**.
+1. Botda biznes rejimi yoqilsin (bir marta): **@BotFather** → `/mybots` → botimiz → **Bot Settings → Secretary Mode → Turn on** (eski Telegram'da bu tugma «Business Mode» deb atalardi).
    Bot bilan ishlaydigan server yangilangan bo'lsin (`sudo bash deploy/update.sh`) — u biznes xabarlarini qabul qiladi.
 2. Akademiya akkauntida **Telegram Premium** bo'lsin (Telegram Business shuni talab qiladi).
 3. Telegram → **Sozlamalar → Telegram Business → Chat-botlar** → botimiz manzilini yozing (CRM sozlamalari →
