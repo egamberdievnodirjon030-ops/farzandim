@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..domain.timeutil import UTC, local, tz_for_state, utcnow
 from ..models import (
     AdSpend,
+    AuditLog,
     ContactAttempt,
     LeadFeed,
     LeadRow,
@@ -460,6 +461,40 @@ def period_range(period: str, tz: str, now: datetime | None = None) -> tuple[dat
     raise ValueError("Davr noto'g'ri")
 
 
+VIA_BOT, VIA_SELF, VIA_MANUAL = "Telegram bot (reklama havolasi)", "Botga o'zi yozildi", "Qo'lda qo'shilgan"
+
+
+def _feed_name(f: LeadFeed | None) -> str:
+    """Kanal nomi: «Jadval: <nomi>» (o'chirilgan jadval ham o'z nomi bilan)."""
+    return "Jadval: " + (f.title.removeprefix("[o'chirilgan] ") if f else "o'chirilgan")
+
+
+def _sheet_id(url: str) -> str:
+    """Bitta jadvalning turli havolalari (…/edit, …/edit#gid=0) bir xil bo'lsin."""
+    try:
+        return csv_url(url).removesuffix("&gid=0")
+    except ValueError:
+        return url
+
+
+def one_per_person(evs: list[dict]) -> list[dict]:
+    """Bir odam — bitta lid. Bir davrda bir kishidan bir nechta yozuv kelsa (anketani qayta to'ldirgan, menejer qo'lda
+    qo'shgan va u jadvalda ham bor, bitta jadval ikki marta ulangan...) — bitta lid sanaladi, qolganlari «takror» (rep).
+    Lidning kanali, manbasi va kampaniyasi — reklamadan kelgan yozuvdan (jadval yoki bot), bo'lmasa eng birinchisidan."""
+    out: list[dict] = []
+    by_who: dict[object, list[dict]] = defaultdict(list)
+    for e in evs:
+        who = e["sid"] or e.get("tel")
+        if who:
+            by_who[who].append(e)
+        else:
+            out.append({**e, "rep": 0})
+    for g in by_who.values():
+        best = min(g, key=lambda e: (e["bad"], not e.get("attr"), e["at"]))
+        out.append({**best, "rep": len(g) - 1, "dup": all(x["dup"] for x in g)})
+    return sorted(out, key=lambda e: e["at"])
+
+
 def _median(xs: list[float]) -> float | None:
     xs = sorted(xs)
     if not xs:
@@ -496,21 +531,32 @@ async def stats(session: AsyncSession, ctx: Ctx, period: str = "30d", source: st
     visits = await adbot.visits_between(session, p_start, end)
     from_rows |= set(await session.scalars(select(BotVisit.student_id).where(
         BotVisit.state.in_(("contact", "done")), BotVisit.student_id.is_not(None))))
-    events = adbot.lead_events(visits, p_start, end)
+    events = [{**e, "via": VIA_BOT, "attr": True} for e in adbot.lead_events(visits, p_start, end)]
+    seen_rows: set[tuple[str, str]] = set()
     for r in rows:
-        events.append({"at": r.submitted_at or r.created_at, "source": feeds[r.feed_id].source if r.feed_id in feeds else "—",
+        f = feeds.get(r.feed_id)
+        if r.student_id is None:  # bazaga tushmagan qator: bitta jadval ikki marta ulangan bo'lsa ham bir marta
+            k = (_sheet_id(f.url) if f else str(r.feed_id), r.key)
+            if k in seen_rows:
+                continue
+            seen_rows.add(k)
+        t = phones.tail(r.phone) if r.phone else None
+        events.append({"at": r.submitted_at or r.created_at, "source": f.source if f else "—",
                        "campaign": r.campaign, "adset": r.adset, "ad": r.ad, "form": r.form, "sid": r.student_id,
-                       "dup": r.state == "duplicate", "bad": r.state == "no_phone"})
-    for u in users:
-        if u.id in from_rows or u.source == "import":
-            continue
+                       "tel": f"tel:{t}" if t else None, "dup": r.state == "duplicate", "bad": r.state == "no_phone",
+                       "via": _feed_name(f), "attr": True})
+    others = [u for u in users if u.id not in from_rows and u.source != "import"]
+    self_reg = set(await session.scalars(select(AuditLog.entity_id).where(
+        AuditLog.action == "user.self_register", AuditLog.entity_id.in_([u.id for u in others] or [-1]))))
+    for u in others:
         events.append({"at": u.created_at, "source": u.source or ("Bot" if u.tg_id and not u.sales_id else "—"),
-                       "campaign": None, "adset": None, "ad": None, "form": None, "sid": u.id, "dup": False, "bad": False})
+                       "campaign": None, "adset": None, "ad": None, "form": None, "sid": u.id, "dup": False, "bad": False,
+                       "via": VIA_SELF if u.id in self_reg else VIA_MANUAL, "attr": False})
     sources = sorted({e["source"] for e in events})
     if source:
         events = [e for e in events if e["source"] == source]
-    cur = [e for e in events if e["at"] >= start]
-    prev = [e for e in events if e["at"] < start]
+    cur = one_per_person([e for e in events if e["at"] >= start])
+    prev = one_per_person([e for e in events if e["at"] < start])
 
     # ---- har bir lidning keyingi qadamlari
     sids = {e["sid"] for e in cur if e["sid"]}
@@ -539,7 +585,9 @@ async def stats(session: AsyncSession, ctx: Ctx, period: str = "30d", source: st
         uniq = {e["sid"] for e in evs if e["sid"]}
         f = [fl.get(s) or flags(None) for s in uniq]
         n = len(evs)
-        return {"leads": n, "unique": len(uniq), "dup": sum(e["dup"] for e in evs), "bad": sum(e["bad"] for e in evs),
+        rep = sum(e["rep"] for e in evs)
+        return {"leads": n, "unique": len(uniq), "forms": n + rep, "dup": rep, "old": sum(e["dup"] for e in evs),
+                "bad": sum(e["bad"] for e in evs),
                 "contacted": sum(x["contacted"] for x in f), "reached": sum(x["reached"] for x in f),
                 "trial": sum(x["trial"] for x in f), "paid": sum(x["paid"] for x in f)}
 
@@ -626,8 +674,8 @@ async def stats(session: AsyncSession, ctx: Ctx, period: str = "30d", source: st
     return {"period": period, "label": label, "start": _iso(start), "end": _iso(end), "source": source,
             "sources": sources, "total": total, "prev": {"leads": len(prev)},
             "median_response_min": _median(resp), "series": series, "series_keys": keys,
-            "by": {"source": group("source"), "campaign": group("campaign"), "adset": group("adset"), "ad": group("ad"),
-                   "form": group("form")},
+            "by": {"source": group("source"), "via": group("via"), "campaign": group("campaign"), "adset": group("adset"),
+                   "ad": group("ad"), "form": group("form")},
             "managers": managers, "spend": spend, "spend_auto": spend_auto,
             "cpl": spend // total["leads"] if spend and total["leads"] else None,
             "cac": spend // total["paid"] if spend and total["paid"] else None,
@@ -690,7 +738,7 @@ async def digest(session: AsyncSession, ctx: Ctx, now: datetime | None = None) -
         lines.append(f"Reklama → bot: {b['clicks']} bosish → {b['started']} botga kirdi → {b['contact']} raqam berdi "
                      f"→ {b['done']} anketa to'ldirdi")
     if t["dup"] or t["bad"]:
-        lines.append(f"Takror: {t['dup']} · raqamsiz: {t['bad']}")
+        lines.append(f"Takroriy anketa (bitta lid sanaldi): {t['dup']} · raqamsiz: {t['bad']}")
     for f in s["feeds"]:
         if f["enabled"] and f["error"]:
             lines.append(f"⚠️ Jadval o'qilmayapti: {esc(f['title'])} — {esc(f['error'])}")

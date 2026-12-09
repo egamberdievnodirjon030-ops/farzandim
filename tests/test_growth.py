@@ -435,3 +435,32 @@ async def test_marketing_digest_scheduled(ctx, team, monkeypatch):
         sent = [o for o in await s.scalars(select(Outbox)) if (o.dedup_key or "").startswith("mkdigest:")]
         assert len(sent) == 1 and sent[0].chat_id == 2007
         assert "Camp A" in sent[0].text and "Kecha (1-dekabr): <b>1</b> ta lid" in sent[0].text
+
+
+async def test_marketing_stats_one_lead_per_person(ctx, team):
+    """Bir odam — bitta lid: qo'lda qo'shilgan + jadvalda ikki marta + jadval ikkinchi marta ulangan → 1 lid."""
+    now = utcnow()
+    async with ctx.sessionmaker() as s:
+        await people.create_person(s, Role.STUDENT, "Qo'lda P", None, phone="+19175552001", source="Instagram")
+        await people.create_person(s, Role.STUDENT, "Faqat qo'lda", None, phone="+19175552009", source="Instagram")
+        await s.commit()
+    d1, d2 = [(now - timedelta(days=k)).strftime("%Y-%m-%d %H:%M") for k in (2, 1)]
+    sheet = ("created_time,full_name,phone_number,campaign_name\n"
+             f"{d1},P,+19175552001,Camp A\n{d2},P,+19175552001,Camp A\n{d2},Q,+19175552002,Camp B\n"
+             f"{d2},Raqamsiz,,Camp B\n")
+    await run_sync(ctx, await make_feed(ctx, team["owner"], import_existing=True), sheet, now)
+    async with ctx.sessionmaker() as s:  # o'sha jadval yana ulandi (nusxa): eski qatorlar «history»
+        f2 = LeadFeed(title="Instagram nusxa", url="https://docs.google.com/spreadsheets/d/X/edit#gid=0",
+                      source="Instagram", created_by_id=team["owner"])
+        s.add(f2)
+        await s.commit()
+        fid2 = f2.id
+    await run_sync(ctx, fid2, sheet, now)
+    st = await _stats(ctx, "7d")
+    t = st["total"]
+    # P, Q, raqamsiz qator, faqat qo'lda qo'shilgan — 4 lid; 9 yozuvdan 5 tasi takror
+    assert (t["leads"], t["unique"], t["bad"], t["forms"], t["dup"], t["old"]) == (4, 3, 1, 9, 5, 0)
+    via = {r["key"]: r["leads"] for r in st["by"]["via"]}
+    assert via.get("Qo'lda qo'shilgan") == 1 and sum(via.values()) == 4
+    assert all(k.startswith("Jadval: ") for k in via if k != "Qo'lda qo'shilgan")
+    assert {r["key"]: r["leads"] for r in st["by"]["campaign"]} == {"Camp A": 1, "Camp B": 2, "—": 1}

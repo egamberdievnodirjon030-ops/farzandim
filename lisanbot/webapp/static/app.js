@@ -1162,7 +1162,7 @@ function adsHtml(A, title = true) {
 
 // ================================================================== MARKETING: lidlar dinamikasi, manbalar, voronka, menejerlar, qo'ng'iroqlar
 const MK_PERIODS = [["7d", "7 kun"], ["30d", "30 kun"], ["90d", "90 kun"], ["month", "Oy"]];
-const MK_DIMS = [["source", "Manba"], ["campaign", "Kampaniya"], ["adset", "Reklama to'plami"], ["ad", "Reklama"], ["form", "Forma"]];
+const MK_DIMS = [["source", "Manba"], ["via", "Kanal"], ["campaign", "Kampaniya"], ["adset", "Reklama to'plami"], ["ad", "Reklama"], ["form", "Forma"]];
 const mkPeriod = () => (S.filter.mkp === "month" ? S.period : S.filter.mkp || "30d");
 const canFeeds = () => ["owner", "finance", "marketing"].includes(S.me.user.role);
 const num = (n) => (n ?? 0).toLocaleString("en-US");
@@ -1363,11 +1363,11 @@ SCREENS.marketing = {
     const rows = d.by[dim] || [];
     const dimName = MK_DIMS.find((x) => x[0] === dim)[1];
     const nm = (k) => (k === "—" ? (dim === "source" ? "Manba ko'rsatilmagan" : "Ko'rsatilmagan") : k);
-    const brk = rows.length ? (S.wide ? `<table class="tbl"><thead><tr><th>${esc(dimName)}</th><th class="r">Lid</th><th class="r">Takror</th><th>Bog'lanildi</th><th class="r">Sinov</th><th class="r">To'lov</th><th class="r">Konversiya</th></tr></thead><tbody>
+    const brk = rows.length ? (S.wide ? `<table class="tbl"><thead><tr><th>${esc(dimName)}</th><th class="r">Lid</th><th class="r" title="Shu odamning qayta to'ldirgan anketasi yoki boshqa kanaldagi yozuvi — lid bitta sanaldi">Takror</th><th>Bog'lanildi</th><th class="r">Sinov</th><th class="r">To'lov</th><th class="r">Konversiya</th></tr></thead><tbody>
         ${rows.map((r) => `<tr><td><b>${esc(nm(r.key))}</b></td><td class="r num">${r.leads}</td><td class="r num">${r.dup || "—"}</td><td>${rateCell(r.contacted, r.unique)}</td><td class="r num">${r.trial}</td><td class="r num">${r.paid}</td><td class="r num"><b>${pct(r.conv)}</b></td></tr>`).join("")}</tbody></table>`
       : `<div class="list">${rows.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(nm(r.key))}</div><div class="s">bog'lanildi ${pct(share(r.contacted, r.unique))} · sinov ${r.trial} · to'lov ${r.paid}${r.dup ? ` · takror ${r.dup}` : ""}</div></div>
         <div style="text-align:right"><div class="amt num">${r.leads}</div><div class="tiny">konv. ${pct(r.conv)}</div></div></div>`).join("")}</div>`)
-      : `<div class="tiny" style="padding:12px 0">${dim === "source" ? "Bu davrda lid yo'q" : `Jadvalda «${esc(dimName)}» ustuni yo'q yoki bo'sh`}</div>`;
+      : `<div class="tiny" style="padding:12px 0">${dim === "source" || dim === "via" ? "Bu davrda lid yo'q" : `Jadvalda «${esc(dimName)}» ustuni yo'q yoki bo'sh`}</div>`;
     const cs = Object.fromEntries((d.calls?.by_staff || []).map((x) => [x.name, x]));
     const callCell = (m) => (cs[m.name] ? `${cs[m.name].calls} <span class="tiny">· ${fmtTalk(cs[m.name].talk_s)}</span>` : "—");
     const mgr = d.managers.length ? (S.wide ? `<table class="tbl"><thead><tr><th>Menejer</th><th class="r">Lid</th><th>Bog'lanildi</th><th>${d.sla_min} daq ichida</th><th class="r">Median javob</th>${d.calls ? `<th class="r">Qo'ng'iroq</th>` : ""}<th class="r">Sinov</th><th class="r">To'lov</th><th class="r">Konversiya</th></tr></thead><tbody>
@@ -1401,14 +1401,14 @@ SCREENS.marketing = {
         <span class="grow"></span><span class="tiny">${esc(mode === "month" ? "" : d.label)}</span></div>
       ${mode === "month" ? periodNav() : ""}
       <div class="kpis">
-        ${kpi("Lidlar", num(T.leads), dTxt)}
+        ${kpi("Lidlar", num(T.leads), dTxt, `Bir odam — bitta lid${T.dup ? `. Jami ${num(T.forms)} ta anketa/yozuv, ${num(T.dup)} tasi o'sha odamlarning takrori` : ""}. Qaysi kanaldan kelgani — pastda «Kanal»`)}
         ${kpi("Bog'lanildi", pct(share(T.contacted, u)), `${num(T.contacted)} / ${num(u)} lid`)}
         ${kpi("Sinov darsi", num(T.trial), `${pct(share(T.trial, u))} liddan`)}
         ${kpi("To'lov qildi", num(T.paid), `konversiya ${pct(share(T.paid, u))}`)}
         ${kpi("Birinchi javob", fmtMin(d.median_response_min), `median · me'yor ${d.sla_min} daq`, "Lid kelganidan menejer birinchi bog'langangacha")}
         ${cpl}
       </div>
-      <section class="card"><div class="card-h"><b>Kunlik lidlar</b><span class="tiny">${T.dup ? `${T.dup} takror` : ""}${T.dup && T.bad ? " · " : ""}${T.bad ? `${T.bad} raqamsiz` : ""}</span></div>${chart}</section>
+      <section class="card"><div class="card-h"><b>Kunlik lidlar</b><span class="tiny">${T.dup ? `${T.dup} takroriy anketa (bitta sanaldi)` : ""}${T.dup && T.bad ? " · " : ""}${T.bad ? `${T.bad} raqamsiz` : ""}</span></div>${chart}</section>
       <div class="cols"><div class="col"><section class="card"><div class="card-h"><b>Voronka</b><span class="tiny">${num(u)} ta noyob lid</span></div>${funnel}</section></div>
         <div class="col">${calls}</div></div>
       ${d.bot && (d.bot.total.clicks || d.bot.total.contact || canFeeds()) ? botFunnelHtml(d.bot) : ""}
