@@ -949,15 +949,23 @@ Oylik xarajat **«Xarajat va ROAS»** hisobotiga (CPL, CAC, ROAS) o'zi yoziladi 
 Telegram...) xarajatini qo'lda yozing — Instagram/Facebook'ni qo'lda yozsangiz ikki marta sanaladi (sahifa ogohlantiradi).
 **Statistika** sahifasidagi lid narxi ham endi istalgan davr (7/30/90 kun) uchun Meta xarajatidan hisoblanadi.
 
-### Ulash (bir marta, 10 daqiqa)
+### Ulash (bir marta, 15 daqiqa)
 
-1. **business.facebook.com** → ⚙️ **Business Settings** → Users → **System users** → «Add» (nom: `Lisan platforma`,
-   rol: Employee).
-2. Shu foydalanuvchini tanlang → **Assign assets** → **Ad accounts** → reklama hisobingiz →
+Kompyuter brauzerida qilinadi (telefondagi Facebook ilovasida «System users» bo'limi yo'q). Biznesda **to'liq huquq**
+(«Полный доступ») kerak. Biznes 2FA talab qilsa — avval o'z akkauntingizda yoqing:
+`accountscenter.facebook.com/password_and_security/two_factor` (eski «twofac/intro» sahifasidagi «Продолжить» ishlamaydi).
+
+0. **Avval ilova** — usiz «System users → Add» tugmasi kulrang bo'ladi. developers.facebook.com/apps → «Create app» →
+   nom `Lisan platforma` → «Other» → «Business» → biznes portfeli: sizning biznesingiz → «Create» → ro'yxatdagi
+   **Marketing API → Set up**. Live rejimga o'tkazish shart emas. (Birinchi marta Meta dasturchi sifatida ro'yxatdan
+   o'tkazadi va telefonga SMS kod yuboradi — pastdagi jadvalga qarang.)
+1. **business.facebook.com/settings** → Users → **System users** → «Add» (nom: `Lisan platforma`, rol: Employee).
+2. Shu foydalanuvchini tanlang → **Assign assets** → **Ad accounts** → reklama hisob(lar)ingiz →
    «View performance» ni yoqing. **Balans (qoldiq)** ham ko'rinishi uchun «Manage ad account» ni ham yoqing —
-   platforma hech narsani o'zgartirmaydi, faqat o'qiydi.
-3. **Generate new token** → ilovani tanlang (bo'lmasa developers.facebook.com → My Apps → Create app → «Business»)
-   → ruxsatlar: **`ads_read`** → «Generate» → tokenni nusxa oling. Muddati: «Never» (System user tokeni).
+   platforma hech narsani o'zgartirmaydi, faqat o'qiydi. So'ng yana **Assign assets** → **Apps** → `Lisan platforma`
+   → «Manage app».
+3. **Generate token** (o'ng panelning tepasida) → ilova: `Lisan platforma` → muddati: **«Never»** → ruxsatlar:
+   **`ads_read`** → «Generate» → tokenni nusxa oling. Meta biznes telefoniga SMS kod yuborishi mumkin.
 4. Reklama hisobi raqami — Ads Manager havolasidagi `act=` dan keyingi raqam.
 5. Serverdagi `.env` ga yozing va qayta ishga tushiring (`docker compose up -d`):
 
@@ -975,11 +983,15 @@ yoki ruxsat olib tashlansa, sahifada qizil xabar chiqadi va targetolog bilan das
 
 | Muammo | Yechim |
 |---|---|
-| «Meta tokeni eskirgan» | 3-qadamdan yangi token oling, `.env` dagi `META_ADS_TOKEN` ni almashtiring |
+| «Meta tokeni eskirgan» | 3-qadamdan (yoki 60 kunlik yo'l bilan) yangi token oling, `.env` dagi `META_ADS_TOKEN` ni almashtiring, `docker compose up -d` |
 | «ruxsat berilmagan» | 2-qadam: System user'ga reklama hisobi biriktirilganini va tokenda `ads_read` borligini tekshiring |
 | «Reklama hisobi topilmadi» | `META_AD_ACCOUNT_IDS` dagi raqamni Ads Manager havolasidagi `act=` bilan solishtiring |
 | Balans ko'rinmaydi, «to'lanadigan summa» chiqadi | Hisob karta bilan to'lanadi (oldindan pul turmaydi) yoki System user'da «Manage» ruxsati yo'q |
 | Summalar Ads Manager'dan farq qiladi | Ads Manager'da ham shu davr va vaqt zonasini tanlang; oxirgi 7 kun har soatda yangilanadi |
+| «System users» → «Add» kulrang | Biznesda hali ilova yo'q — 0-qadam, so'ng sahifani yangilang (F5) |
+| Dasturchi ro'yxatida SMS kelmaydi, «too many phone numbers» / «снизить активность» | Meta vaqtincha chekladi: **24 soat kuting**, keyin bitta raqam bilan **bir marta** urining (qayta-qayta bosish cheklovni uzaytiradi). Kutmaslik uchun — ilovani biznesdagi boshqa admin yaratsin (0-qadam), qolganini o'zingiz qilasiz |
+| «Generate token» / «Assign assets» ishlamaydigan (eski) raqamga SMS so'raydi | Raqam biznesning o'ziga bog'langan — kim bossa ham shu raqamga ketadi. Doimiy yechim: SIM-kartani operator ofisida tiklash. **Vaqtincha (60 kun):** ilova admini developers.facebook.com/tools/explorer → Meta App: `Lisan platforma`, User Token, ruxsat `ads_read` → «Generate Access Token» → token'ni developers.facebook.com/tools/debug/accesstoken da **«Extend Access Token»** bilan 60 kunlikka uzaytiradi → `META_ADS_TOKEN`. 60 kundan keyin «Meta tokeni eskirgan» chiqadi — shu qadamlar qaytariladi |
+| Ads Manager'da bo'sh, sozlanmagan hisob ochiladi | Bu boshqa (shaxsiy) hisob — tegmang. Kerakli hisoblar: Settings → Accounts → **Ad accounts** (biznesga tegishli, kampaniyalari bor); ID'lari `META_AD_ACCOUNT_IDS` ga vergul bilan |
 
 ## 6. Ilova va panel
 
@@ -1045,6 +1057,8 @@ Boshqa qulayliklar (kompyuter paneli):
 | Belgi | Sabab va yechim |
 |---|---|
 | `doctor`: «Telegram'ga ulanib bo'lmadi» | Token xato — `.env` dagi `BOT_TOKEN` ni tekshiring |
+| Panel/ilova brauzerda ochilmaydi: `ERR_ADDRESS_INVALID` (serverda `doctor` → 200) | Siz ulangan tarmoq (universitet, ofis Wi-Fi) `sslip.io` manzillarini to'sadi. Tekshirish: telefonda mobil internet bilan oching. Shu kompyuterda: brauzer sozlamalari → qidiruvga «DNS» → **«Безопасный DNS»** → Cloudflare (1.1.1.1). Doimiy yechim — o'z domeningiz (3.5-bo'lim): A-yozuv → server IP, `.env` da `DOMAIN=` ni almashtirib `docker compose up -d` |
+| Boshqa kompyuterdan serverga kirib bo'lmaydi (`ssh` parol so'raydi) | Server faqat SSH kalit bilan kiradi. Hetzner Console → server → **Rescue → Reset root password** → server sahifasidagi **`>_`** (brauzer konsoli) → `root` + yangi parol. Yangi kompyuterni ulash: unda `ssh-keygen -t ed25519`, `cat ~/.ssh/id_ed25519.pub` qatorini GitHub → Settings → SSH keys ga qo'shing, konsolda `ssh-import-id-gh <github-login>`. Brauzer konsoli Shift belgilarini (`: > _ |`) buzishi mumkin — shu buyruqda ular yo'q |
 | Xodim (menejer, moliya, sotuv…) havolani ochdi, lekin o'quvchi bo'lib kirdi yoki «akkaunt boshqa profilga ulangan» chiqdi | Havoladan oldin botga kontakt yuborgan — bot unga o'quvchi profili ochgan. Endi shaxsiy havolani **yana bir marta** ochsin: to'lovi/darsi yo'q o'quvchi profili (lid, yo'qotilgan — farqi yo'q) avtomatik o'chiriladi va «⛔️ O'chirilganlar» ga tushadi, xodim o'z roliga o'tadi. Akkaunt haqiqiy o'quvchiga (to'lovi/darsi bor) ulangan bo'lsa — bot buni aytadi va havolani bergan odamga xabar keladi: o'sha o'quvchini «O'chirish», keyin havolani qayta ochish |
 | O'quvchini o'chirdim, lekin ro'yxatda turibdi | Tuzatildi: «O'chirish» — to'liq o'chirish. O'quvchi botdan uziladi (Telegram akkaunti bo'shaydi), hamma ro'yxat, qidiruv, «Rollar bo'yicha kirish», sotuv voronkasi va hisobotlardan chiqadi, kelgusi darslari bekor bo'ladi, vazifa va eslatmalari to'xtaydi — faqat O'quvchilar → «⛔️ O'chirilganlar» da turadi. Qaytarish: o'sha yerda → o'quvchi → «Qayta yoqish» (darslari qaytadi), keyin «Yangi havola» berib botga qayta kiritiladi. O'quvchini Axmadali va Umida o'chiradi, xodimni — faqat Axmadali |
 | «Rollar bo'yicha kirish» da yo'qotilgan / botdan uzilgan o'quvchilar turibdi | Endi u ro'yxatda o'chirilgan, yo'qotilgan va tugagan o'quvchilar chiqmaydi. Ortiqcha profilni (masalan, xodimning takroriy nusxasi) butunlay olib tashlash: o'quvchi → «Boshqa amallar» → «O'chirish» — u faqat «⛔️ O'chirilganlar» da qoladi |
