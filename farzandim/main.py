@@ -37,7 +37,7 @@ async def bootstrap(ctx: Ctx) -> None:
         from .services.seed import seed_demo
 
         async with ctx.sessionmaker() as session:
-            if await seed_demo(session):
+            if await seed_demo(session, cfg=cfg):
                 log.info("Namuna kurslar qo'shildi (SEED_DEMO=1)")
             await session.commit()
     async with ctx.sessionmaker() as session:
@@ -83,10 +83,11 @@ async def cli_demo(cfg: Config) -> None:
 
     ctx = await make_ctx(cfg)
     async with ctx.sessionmaker() as session:
-        added = await seed_demo(session, force=True)
+        added = await seed_demo(session, force=True, cfg=cfg)
         await session.commit()
     print("Namuna kurslar qo'shildi." if added else "Namuna kurslar allaqachon bor.")
-    print("Demo akkauntlar: administrator 900000001 / admin123 · ota-ona 900000002 / demo123")
+    print("Demo akkauntlar: administrator 900000001 / admin123 · o'qituvchi 900000003 / teacher123 · "
+          "ota-ona 900000002 / demo123")
 
 
 def run(argv: list[str] | None = None) -> None:

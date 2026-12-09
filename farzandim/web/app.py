@@ -27,6 +27,9 @@ from ..services.errors import AppError
 log = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).parent / "static"
 API_HEADER = "X-Fz"
+_RK = getattr(web, "RequestKey", None)  # aiohttp ≥ 3.12
+WS = _RK("ws", object) if _RK else "ws"  # joriy sessiya (WebSession)
+ACCOUNT = _RK("account", object) if _RK else "account"  # kirgan akkaunt (ota-ona yoki xodim)
 
 
 @dataclass
@@ -91,7 +94,7 @@ def endpoint(ctx: Ctx, fn: Handler, roles: tuple[str, ...] | None = None,
             if roles and user.role not in roles:
                 await session.commit()
                 return web.json_response({"error": "Ruxsat yo'q", "code": "forbidden"}, status=403)
-            request["ws"], request["account"] = ws, account
+            request[WS], request[ACCOUNT] = ws, account
             try:
                 result = await fn(session, ctx, user, request, body)
                 await session.commit()

@@ -30,7 +30,7 @@ def make_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
 
 
 async def create_all(engine: AsyncEngine) -> None:
-    from . import models  # noqa: F401  (jadvallarni ro'yxatdan o'tkazish)
+    from . import models  # noqa: F401  (jadvallarni ro'yxatdan o'tkazish)  # noqa: F401 — jadvallarni ro'yxatga olish
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)

@@ -446,7 +446,9 @@ def parse_tasks(text: str) -> tuple[list[dict], list[str]]:
         points = 1.0
         for line in lines[1:]:
             tag, body = line[:1], line[1:].strip()
-            if tag == "+":
+            if tag in "+-=~>!" and not body:
+                errors.append(f"{n}-topshiriq: «{tag}» dan keyin matn yo'q")
+            elif tag == "+":
                 plus.append(body)
             elif tag == "-" and not (" = " in line and line[1:2] != " "):
                 minus.append(body)

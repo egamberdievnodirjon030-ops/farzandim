@@ -18,6 +18,7 @@ from ..services import settings as SET
 from ..services import stats as ST
 from ..services.errors import AppError
 from ..timeutil import iso, utcnow
+from .app import ACCOUNT, WS
 
 ST_ = (Role.STUDENT,)
 VIEW = Role.STAFF + (Role.STUDENT,)
@@ -55,7 +56,7 @@ async def media_of(session, ctx, mid) -> dict | None:
 
 # =================================================================================== umumiy
 async def me(session, ctx, user, request, body):
-    account: User = request["account"]
+    account: User = request[ACCOUNT]
     out = {"account": user_json(account), "child": user_json(user) if user.id != account.id else None,
            "school": await SET.get(session, "school_name"),
            "support": {"phone": await SET.get(session, "support_phone"),
@@ -70,7 +71,7 @@ async def me(session, ctx, user, request, body):
 
 
 async def change_password(session, ctx, user, request, body):
-    await A.change_password(session, request["account"], body.get("old", ""), body.get("new", ""))
+    await A.change_password(session, request[ACCOUNT], body.get("old", ""), body.get("new", ""))
     return {"ok": True}
 
 
@@ -216,7 +217,7 @@ async def live_list(session, ctx, user, request, body):
 
 # =================================================================================== ota-ona
 async def parent_home(session, ctx, user, request, body):
-    parent = request["account"]
+    parent = request[ACCOUNT]
     kids = []
     for c in await A.children(session, parent):
         rep = await ST.child_report(session, ctx.tz, c)
@@ -227,27 +228,27 @@ async def parent_home(session, ctx, user, request, body):
 
 
 async def child_report(session, ctx, user, request, body):
-    child = await A.own_child(session, request["account"], _id(request))
+    child = await A.own_child(session, request[ACCOUNT], _id(request))
     return {"child": user_json(child)} | await ST.child_report(session, ctx.tz, child)
 
 
 async def child_add(session, ctx, user, request, body):
-    child = await A.add_child(session, request["account"], body.get("name", ""), body.get("grade"),
+    child = await A.add_child(session, request[ACCOUNT], body.get("name", ""), body.get("grade"),
                               body.get("avatar", ""), body.get("target", ""))
     return {"child": user_json(child)}
 
 
 async def child_save(session, ctx, user, request, body):
-    child = await A.own_child(session, request["account"], _id(request))
+    child = await A.own_child(session, request[ACCOUNT], _id(request))
     await A.update_child(session, child, {k: body[k] for k in ("full_name", "grade", "avatar", "target", "daily_goal")
                                           if k in body})
     return {"child": user_json(child)}
 
 
 async def child_delete(session, ctx, user, request, body):
-    child = await A.own_child(session, request["account"], _id(request))
+    child = await A.own_child(session, request[ACCOUNT], _id(request))
     child.is_active = False
-    ws = request["ws"]
+    ws = request[WS]
     if ws.child_id == child.id:
         ws.child_id = None
     return {"ok": True}
@@ -255,10 +256,10 @@ async def child_delete(session, ctx, user, request, body):
 
 async def switch(session, ctx, user, request, body):
     """«Kim o'qiydi?»: farzandni tanlash (bola rejimi) yoki ota-ona paneliga qaytish (child_id = null)."""
-    ws = request["ws"]
+    ws = request[WS]
     cid = body.get("child_id")
     if cid:
-        child = await A.own_child(session, request["account"], cid)
+        child = await A.own_child(session, request[ACCOUNT], cid)
         ws.child_id = child.id
         await L.mark_activity(session, ctx.tz, child.id)
         return {"ok": True, "child": user_json(child)}
@@ -267,7 +268,7 @@ async def switch(session, ctx, user, request, body):
 
 
 async def billing(session, ctx, user, request, body):
-    parent = request["account"]
+    parent = request[ACCOUNT]
     kids = await A.children(session, parent)
     pays = list(await session.scalars(select(Payment).where(Payment.parent_id == parent.id)
                                       .order_by(Payment.id.desc()).limit(30)))
@@ -305,13 +306,13 @@ async def receipt_upload(session, ctx, user, request, body):
                     dest.unlink(missing_ok=True)
                     raise AppError("Fayl 10 MB dan katta", 413)
                 fh.write(chunk)
-        m = await MD.register(session, request["account"], rel, name, mime, size, title="To'lov cheki", private=True)
+        m = await MD.register(session, request[ACCOUNT], rel, name, mime, size, title="To'lov cheki", private=True)
         return {"id": m.id, "media": MD.describe(ctx.config, m)}
     raise AppError("Fayl kelmadi")
 
 
 async def payment_create(session, ctx, user, request, body):
-    parent = request["account"]
+    parent = request[ACCOUNT]
     child = await A.own_child(session, parent, body.get("child_id"))
     rid = G.clamp_int(body.get("receipt_id"), 1, None, None)
     m = await session.get(Media, rid) if rid else None
