@@ -701,19 +701,38 @@ Whatcrm'ni shundan keyin o'chirsa bo'ladi.
 
 ### 2. Instagram Direct, Messenger va Meta lid formalari
 
-1. developers.facebook.com → **Create App** (Business) → **Instagram** va **Messenger** mahsulotlarini qo'shing,
-   akademiya Facebook sahifasi va Instagram akkauntini ulang.
-2. Ilova → **Settings → Basic → App secret** va sahifa tokeni (ruxsatlar: `pages_messaging`,
-   `instagram_manage_messages`, `leads_retrieval`, `pages_manage_metadata`) — serverdagi `.env` ga:
-   ```
-   META_APP_SECRET=...
-   META_PAGE_TOKEN=...
-   ```
-   so'ng `sudo bash deploy/update.sh`.
-3. Ilova → **Webhooks**: Callback URL va Verify token — CRM sozlamalari → Lid manbalari kartasidan nusxalang.
-   Obuna: **instagram** → `messages`; **page** → `messages`, `leadgen`.
-4. Boshqa odamlarning xabarlari kelishi uchun Meta ilovani tekshiruvdan o'tkazish (**App Review**, Advanced access)
-   kerak — bu Meta tomonida bir necha kun oladi.
+Kompyuter brauzerida, Meta ilovasining admini qiladi (5o'dagi «Lisan Platforma» ilovasi shu ish uchun ham bo'ladi —
+yangisini yaratish shart emas).
+
+0. **Instagram tayyorlash** (telefon, akademiya Instagram'i): akkaunt **Professional (Biznes)** bo'lsin va akademiya
+   Facebook sahifasiga ulangan bo'lsin. Instagram → Sozlamalar → **Xabarlar va hikoyaga javoblar** → Xabarlarni boshqarish →
+   **Ulangan vositalar** → «Xabarlarga ruxsat berish» ni yoqing (busiz Instagram xabarlari kelmaydi).
+1. developers.facebook.com → **My Apps** → ilova → **Add product** (yoki «Use cases») → **Messenger** va **Instagram**
+   («API setup with Facebook login») → Set up.
+2. **App secret:** ilova → **Settings → Basic → App secret → Show** → serverdagi `.env` ga `META_APP_SECRET=`.
+3. **Sahifa tokeni (muddatsiz):**
+   - developers.facebook.com/tools/explorer → Meta App: ilova → **Get User Access Token** → ruxsatlar:
+     `pages_show_list`, `pages_messaging`, `pages_manage_metadata`, `pages_read_engagement`, `instagram_basic`,
+     `instagram_manage_messages` (lid formalari ham kerak bo'lsa `leads_retrieval`) → Generate → akademiya sahifasi va
+     Instagram'ni belgilang.
+   - **Access Token Debugger** → tokenni qo'yib **Debug** → pastda **Extend Access Token** → uzun tokenni nusxalang.
+   - Explorer'ga qaytib, Access Token maydoniga uzun tokenni qo'ying, so'rov: `me/accounts?fields=name,access_token` →
+     Submit → akademiya sahifasi yonidagi `access_token` — shu **META_PAGE_TOKEN** (Debugger'da «Expires: Never»).
+   - `.env` ga `META_PAGE_TOKEN=` → `cd /opt/lisan && docker compose up -d`.
+     Panel → CRM sozlamalari → Lid manbalari → Instagram kartasida ikkalasi ✅ bo'ladi.
+4. **Webhook:** panel → CRM sozlamalari → Lid manbalari → Instagram kartasidan Callback URL va Verify token'ni nusxalang.
+   - Messenger → **Messenger API Settings** → Webhooks → Callback URL + Verify token → **Verify and save** →
+     «Add subscriptions»: akademiya sahifasi → `messages` (Meta lid formalari ham shu yo'l bilan kelsin desangiz — `leadgen`).
+   - Instagram → API setup with Facebook login → **Configure webhooks** → o'sha manzil va token → `messages`.
+   - Lid formalari Google jadval orqali (5j) kelayotgan bo'lsa `leadgen` shart emas: ikki yo'ldan bir lid kelsa ham
+     yangi lid ochilmaydi, faqat «Takroriy murojaat» izohi yoziladi. `leadgen` uchun Meta Business Suite → Sozlamalar →
+     Integratsiyalar → **Lidlarga kirish** da ilovaga ruxsat bering.
+5. **Sinov:** ilovada roli bor odam (admin) o'z Facebook'idan sahifaga yozsin → CRM → Chatlar'da chiqishi kerak.
+6. **App Review:** begona odamlarning xabarlari kelishi uchun ilova → **App Review → Permissions and Features** →
+   `pages_messaging`, `instagram_manage_messages`, `instagram_basic`, `pages_manage_metadata` (+ `leads_retrieval`) uchun
+   **Advanced access** so'rang. Kerak bo'ladi: Settings → Basic'da Privacy Policy havolasi va ilova belgisi, har ruxsat
+   uchun qisqa video (CRM'da xabar kelishi va javob yozish), ba'zan **Business Verification** (kompaniya hujjatlari).
+   Meta bir necha kunda javob beradi.
 
 ### 3. Sayt formasi, Tilda, Make / Zapier
 
