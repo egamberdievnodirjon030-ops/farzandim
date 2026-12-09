@@ -332,7 +332,7 @@ async def test_telegram_business_two_accounts_one_bot(ctx, team, client):
         await s.commit()
     status, card = await call(client, SALES_TG, f"crm/leads/{b.lead_id}")
     assert not card["reply"]["can"] and "uzilgan" in card["reply"]["why"]
-    status, card = await call(client, SALES_TG, f"crm/leads/{a.lead_id}")
+    _, card = await call(client, SALES_TG, f"crm/leads/{a.lead_id}")
     assert card["reply"]["can"]
     # o'sha akkaunt qayta ulandi (yangi ulanish id) — eski chatga javob yangisi orqali ketadi
     async with ctx.sessionmaker() as s:
