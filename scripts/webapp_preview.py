@@ -750,6 +750,69 @@ async def demo_meta_ads(ctx: Ctx) -> None:
         await s.commit()
 
 
+def _demo_pdf(lines: list[str]) -> bytes:
+    """Namunaviy PDF (kutubxonasiz): himoya ko'rinishini sinash uchun bitta bet matn."""
+    ops = ["BT /F1 26 Tf 60 770 Td (" + lines[0] + ") Tj ET"]
+    ops += [f"BT /F1 15 Tf 60 {720 - i * 30} Td ({x}) Tj ET" for i, x in enumerate(lines[1:])]
+    ops += ["0.15 0.39 0.92 rg 60 300 475 6 re f"]
+    stream = "\n".join(ops).encode()
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream"]
+    out, offs = bytearray(b"%PDF-1.4\n"), []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out))
+        out += f"{i} 0 obj\n".encode() + o + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode() + b"".join(f"{x:010d} 00000 n \n".encode() for x in offs)
+    out += f"trailer << /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    return bytes(out)
+
+
+async def demo_protect(ctx: Ctx) -> None:
+    """Materiallar himoyasi: diskdagi PDF/video (o'quvchi faqat ko'radi) va rahbar jurnali uchun yozuvlar."""
+    import shutil
+
+    from lisanbot.models import ContentView, Material, User
+
+    root = Path(ctx.config.materials_dir)
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "lesson5.pdf").write_bytes(_demo_pdf(["Lesson 5: Road signs", "1. STOP - to'xtang", "2. YIELD - yo'l bering",
+                                                   "3. ONE WAY - bir tomonlama", "4. NO PARKING - to'xtash taqiqlangan",
+                                                   "Homework: 10 ta gap tuzing"]))
+    has_video = False
+    if shutil.which("ffmpeg"):  # namunaviy video (bo'lmasa — faqat PDF)
+        proc = await asyncio.create_subprocess_exec(
+            "ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=24:duration=4",
+            "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(root / "intro.mp4"))
+        has_video = await proc.wait() == 0
+    async with ctx.sessionmaker() as s:
+        teacher = await s.scalar(select(User).where(User.role == Role.TEACHER).order_by(User.id))
+        owner = await s.scalar(select(User).where(User.role == Role.OWNER))
+        ali = await s.scalar(select(User).where(User.tg_id == TG[Role.STUDENT]))
+        now = utcnow()
+        pdf = Material(author_id=teacher.id, student_id=None, title="5-dars: yo'l belgilari (PDF)", kind="document",
+                       file_path="lesson5.pdf", file_name="lesson5.pdf", mime="application/pdf",
+                       size=(root / "lesson5.pdf").stat().st_size, created_at=now - timedelta(minutes=5))
+        s.add(pdf)
+        if has_video:
+            s.add(Material(author_id=teacher.id, title="Kirish videosi", kind="video", file_path="intro.mp4",
+                           file_name="intro.mp4", mime="video/mp4", size=(root / "intro.mp4").stat().st_size,
+                           created_at=now - timedelta(minutes=3)))
+        lib = Material(author_id=owner.id, title="Grammar Book (kurs kitobi)", kind="document", file_path="lesson5.pdf",
+                       file_name="grammar-book.pdf", mime="application/pdf", size=(root / "lesson5.pdf").stat().st_size,
+                       library=True, folder="Kitoblar", public=True)
+        s.add(lib)
+        await s.flush()
+        for uid, mat, ev, inl, ago in [(teacher.id, lib, "view", False, 35), (teacher.id, lib, "view", False, 180),
+                                       (teacher.id, lib, "shot", False, 178), (teacher.id, pdf, "view", True, 1500),
+                                       (ali.id, pdf, "view", True, 60), (ali.id, pdf, "shot", True, 58)]:
+            s.add(ContentView(user_id=uid, material_id=mat.id, title=mat.title, event=ev, in_lesson=inl,
+                              at=now - timedelta(minutes=ago)))
+        await s.commit()
+
+
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8090)
@@ -765,7 +828,8 @@ async def main() -> None:
     cfg = Config(bot_token=TOKEN, database_url=f"sqlite+aiosqlite:///{db}", public_base_url="https://lisan.example.com",
                  # namunaviy reklama hisobi (haqiqiy emas; preview tarmoqqa chiqmaydi)
                  meta_ads_token=None if args.no_meta else "demo", meta_ad_account_ids=[] if args.no_meta else ["act_1000000001"],
-                 meta_app_secret=None if args.no_meta else "demo", meta_page_token=None if args.no_meta else "demo")
+                 meta_app_secret=None if args.no_meta else "demo", meta_page_token=None if args.no_meta else "demo",
+                 materials_dir=str(Path(db).parent / "materials"))
     engine = make_engine(cfg.database_url)
     await create_all(engine)
     ctx = Ctx(config=cfg, sessionmaker=make_sessionmaker(engine), bot=PreviewBot(), bot_username="lisan_preview_bot")
@@ -782,6 +846,7 @@ async def main() -> None:
         await demo_crm(ctx)
     if not args.no_lms:
         await demo_lms(ctx)
+    await demo_protect(ctx)
     runner = web.AppRunner(build_app(ctx))
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", args.port).start()

@@ -98,14 +98,19 @@ async def test_app_upload_list_download_delete(client, ctx, team, tmp_path):
     r = await client.post("/app/api/materials", data=form, headers={"Authorization": "tma " + init_for(TEACHER_TG)})
     body = await r.json()
     assert r.status == 200 and body["total"] == 1 and body["delivered"] == 1, body
-    assert any(isinstance(m, SendDocument) and m.chat_id == 7501 for m in tg.calls)
+    # o'quvchiga botda himoyalangan xabar (saqlab/uzatib bo'lmaydi)
+    assert any(isinstance(m, SendDocument) and m.chat_id == 7501 and m.protect_content for m in tg.calls)
     status, lst = await call(client, 7501, "materials")
     assert lst["materials"][0]["title"] == "Grammar" and lst["materials"][0]["size"] == len(big)
+    assert lst["materials"][0]["view_only"] is True
     mid = lst["materials"][0]["id"]
+    # himoya: o'quvchi faylni yuklab ololmaydi, muallif o'qituvchi — oladi
     r = await client.get(f"/app/api/materials/{mid}/file", headers={"Authorization": "tma " + init_for(7501)})
+    assert r.status == 403
+    r = await client.get(f"/app/api/materials/{mid}/file", headers={"Authorization": "tma " + init_for(TEACHER_TG)})
     assert r.status == 200 and (await r.read()) == big and "grammar.pdf" in r.headers["Content-Disposition"]
-    status, _ = await call(client, 7501, f"materials/{mid}/send", {})
-    assert status == 200
+    status, sent = await call(client, 7501, f"materials/{mid}/send", {})
+    assert status == 200 and sent["protected"] is True
     # havola va ruxsatlar
     status, x = await call(client, TEACHER_TG, "materials", {"student_id": 0, "url": "https://drive.google.com/x",
                                                              "title": "Kitob"})

@@ -19,7 +19,7 @@ from ..domain.timeutil import STATE_TZ, month_key, tz_for_state, utcnow
 from ..models import (
     Course, Enrollment, Feedback, Lesson, Outbox, Payment, Payout, Role, StudentStatus, Task, Ticket, User,
 )
-from ..services import billing, lessons, payments, people, reports, student_ops
+from ..services import billing, lessons, payments, people, protect, reports, student_ops
 from ..services.core import REAL_ACTOR, Ctx, audit, get_policy, notify
 from ..services.tasks import ack_task, complete_task, create_task, open_tasks_for
 from . import panel_auth
@@ -93,6 +93,8 @@ def endpoint(ctx: Ctx, fn: Handler, roles: tuple[str, ...] | None = None,
             if not real_roles and roles and user.role not in roles:
                 return web.json_response({"error": "Ruxsat yo'q", "code": "forbidden"}, status=403)
             token = REAL_ACTOR.set(real if target else None)
+            # materiallar himoyasi: o'qituvchi/o'quvchi — fayl havolalari «faqat ko'rish» bo'ladi
+            gtoken = protect.GUARD.set(user.id if await protect.enabled_for(session, real) else None)
             try:
                 result = await fn(session, ctx, user, request, body)
                 await session.commit()
@@ -107,11 +109,22 @@ def endpoint(ctx: Ctx, fn: Handler, roles: tuple[str, ...] | None = None,
                 log.exception("webapp api error")
                 return web.json_response({"error": "Server xatosi", "code": "server"}, status=500)
             finally:
+                protect.GUARD.reset(gtoken)
                 REAL_ACTOR.reset(token)
         if isinstance(result, web.StreamResponse):  # fayl yuklab olish
             return result
         return web.json_response(result if result is not None else {"ok": True})
     return handler
+
+
+def view_fetch_ok(request: web.Request) -> bool:
+    """«Faqat ko'rish» havolasi: fayl ilova ichida (video/rasm/PDF o'quvchi) yuklanadi, yangi oynada ochib
+    saqlab olish yoki boshqa saytga qo'yish rad etiladi (brauzer Sec-Fetch-* sarlavhalarini yuborsa)."""
+    dest = request.headers.get("Sec-Fetch-Dest", "")
+    site = request.headers.get("Sec-Fetch-Site", "")
+    if dest in ("document", "iframe", "frame", "embed", "object") or request.query.get("dl"):
+        return False
+    return site not in ("cross-site",)
 
 
 def _int(v: Any, name: str) -> int:
@@ -183,6 +196,8 @@ async def me(session, ctx, user, request, body):
         "features": {"stripe": ctx.config.stripe_enabled},
         # CRM bo'limi (o'zimizning voronka): sotuvchida menyuda «Voronka» birinchi turadi
         "crm": {"on": True} if real.role != Role.STUDENT else None,
+        # materiallar himoyasi: ekranda ism-ID belgisi, nusxalash/yuklab olish/chop etish yo'q
+        "protect": {"on": True, "mark": protect.mark(user)} if protect.GUARD.get() else None,
         "policy": {"resched_hours": policy.student_reschedule_min_hours,
                    "resched_per_package": policy.student_reschedules_per_package,
                    "freeze_max_days": policy.freeze_max_days, "no_show_wait": policy.no_show_wait_min,
@@ -982,6 +997,8 @@ async def material_file(session, ctx, user, request, body):
     from ..services import materials
 
     m = await _material(session, user, request)
+    if protect.view_only(m):
+        raise ApiError(403, "Material himoyalangan — faqat ilovada ko'rish mumkin")
     path = materials.disk_path(ctx, m)
     if path is not None:
         resp = web.FileResponse(path)
@@ -1005,10 +1022,40 @@ async def material_send(session, ctx, user, request, body):
         raise ApiError(400, "Siz botga ulanmagansiz")
     from ..textutil import esc
 
-    ok = await materials.send_to(session, ctx, m, me.tg_id, f"{materials.ICON.get(m.kind, '📄')} <b>{esc(m.title)}</b>")
+    guard = protect.view_only(m)  # himoyada: Telegram'da saqlab/uzatib bo'lmaydigan xabar
+    ok = await materials.send_to(session, ctx, m, me.tg_id, f"{materials.ICON.get(m.kind, '📄')} <b>{esc(m.title)}</b>",
+                                 protected=guard)
     if not ok:
         raise ApiError(400, "Yuborib bo'lmadi")
-    return {"ok": True}
+    if guard:
+        await protect.log(session, user, material=m)
+    return {"ok": True, "protected": guard}
+
+
+async def protect_event(session, ctx, user, request, body):
+    """Ilovadan: skrinshot tugmasi bosildi / chop etishga urinish (faqat himoyalangan rolda yoziladi)."""
+    if not protect.GUARD.get():
+        return {"ok": True, "logged": False}
+    event = body.get("event")
+    if event not in ("shot", "print"):
+        raise ApiError(400, "Hodisa noto'g'ri")
+    m = None
+    if body.get("material_id"):
+        from ..models import Material
+
+        m = await session.get(Material, _int(body["material_id"], "material_id"))
+    lid = _int(body["lms_lesson_id"], "lms_lesson_id") if body.get("lms_lesson_id") else None
+    row = await protect.log(session, user, event=event, material=m, lms_lesson_id=lid,
+                            title=_text(body.get("title"), "title", 200, required=False))
+    return {"ok": True, "logged": row is not None}
+
+
+async def protect_journal(session, ctx, user, request, body):
+    """Rahbar: materiallar ko'rilishi jurnali (darsdan tashqari ko'rishlar, skrinshotga urinishlar)."""
+    q = request.query
+    uid = _int(q["user"], "user") if q.get("user") else None
+    return await protect.journal(session, days=_int(q.get("days") or 7, "days"), user_id=uid,
+                                 only=q.get("only") or "")
 
 
 async def material_delete(session, ctx, user, request, body):
@@ -1382,19 +1429,28 @@ def setup(app: web.Application, ctx: Ctx) -> None:
 
         mid = request.match_info["id"]
         got = verify(ctx.config.bot_token, "mat", request.query.get("k", ""))
-        if not got or got[0] != mid:
+        if not got or got[0].split(":")[0] != mid:
             return web.Response(status=403, text="Havola eskirgan — ilovadan qayta oching")
+        view = got[0].endswith(":v")  # himoyalangan: faqat ilova ichida ko'rish
+        if view and not view_fetch_ok(request):
+            return web.Response(status=403, text="Material himoyalangan — faqat Lisan Academy ilovasida ko'rish mumkin")
         async with ctx.sessionmaker() as s:
             m = await s.get(Material, int(mid))
         if m is None or m.deleted_at:
             return web.Response(status=404, text="Material topilmadi")
+        if view and materials.file_type(m) not in protect.VIEW_TYPES:
+            return web.Response(status=403, text="Material himoyalangan — botda oching")
         name = quote(m.file_name or f"material-{m.id}")
-        inline = (m.mime or "").startswith(("video/", "audio/", "image/", "application/pdf")) and not request.query.get("dl")
+        inline = view or ((m.mime or "").startswith(("video/", "audio/", "image/", "application/pdf"))
+                          and not request.query.get("dl"))
         disp = f"{'inline' if inline else 'attachment'}; filename*=UTF-8''{name}"
         path = materials.disk_path(ctx, m)
         cache = "private, max-age=3600"  # havola soatiga bir marta yangilanadi — ko'rinishlar qayta yuklanmaydi
+        # Vary: keshdagi nusxa yangi oynada (document) ochilganda qayta ishlatilmasin — server tekshiradi
+        extra = {"X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex",
+                 "Vary": "Sec-Fetch-Dest, Sec-Fetch-Site"} if view else {}
         if path is not None:
-            resp = web.FileResponse(path, headers={"Cache-Control": cache})
+            resp = web.FileResponse(path, headers={"Cache-Control": cache, **extra})
             resp.headers["Content-Disposition"] = disp
             if m.mime:
                 resp.content_type = m.mime
@@ -1403,7 +1459,7 @@ def setup(app: web.Application, ctx: Ctx) -> None:
         if got_bytes is None:
             return web.Response(status=404, text="Fayl serverda yo'q — botdan oling")
         return web.Response(body=got_bytes[0], content_type=m.mime or "application/octet-stream",
-                            headers={"Content-Disposition": disp, "Cache-Control": cache})
+                            headers={"Content-Disposition": disp, "Cache-Control": cache, **extra})
 
     r = app.router
     r.add_get("/app", redirect)
@@ -1462,6 +1518,8 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     add("GET", "materials/{id}/file", material_file)
     add("POST", "materials/{id}/send", material_send)
     add("POST", "materials/{id}/delete", material_delete, (Role.TEACHER, Role.ADMIN, Role.OWNER))
+    add("POST", "protect/event", protect_event)
+    add("GET", "protect/journal", protect_journal, (Role.OWNER, Role.ADMIN, Role.FINANCE, Role.DEVELOPER))
     add("GET", "students/{id}", student_detail, OFFICE)
     add("POST", "students/{id}/teacher", student_assign, (Role.OWNER, Role.FINANCE, Role.ADMIN))
     add("POST", "me/lang", set_lang)

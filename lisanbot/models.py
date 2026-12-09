@@ -489,6 +489,23 @@ class Material(Base):
     student: Mapped[User | None] = relationship(foreign_keys=[student_id], lazy="joined")
 
 
+class ContentView(Base):
+    """Himoyalangan materialni kim, qachon ochgani (yoki skrinshotga urinish): rahbar jurnali uchun.
+
+    in_lesson — o'sha paytda shu odamning platformada darsi bormidi (darsdan tashqari ko'rish — e'tibor uchun)."""
+    __tablename__ = "content_views"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    material_id: Mapped[int | None] = mapped_column(ForeignKey("materials.id"), index=True)
+    lms_lesson_id: Mapped[int | None] = mapped_column(Integer, index=True)
+    title: Mapped[str] = mapped_column(String(200), default="")
+    event: Mapped[str] = mapped_column(String(12), default="view")  # view | shot | print
+    in_lesson: Mapped[bool] = mapped_column(Boolean, default=False)
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+    user: Mapped[User] = relationship(lazy="joined")
+
+
 class Exercise(Base):
     """Mashq: o'qituvchi materiallar bo'yicha yaratadi. Savollar: choice/short (avtomatik), text/audio/file (qo'lda).
 

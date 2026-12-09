@@ -33,6 +33,7 @@ from ..services import lms as L
 from ..services import lms_grading as G
 from ..services import lms_stats as LS
 from ..services import materials as MS
+from ..services import protect
 from ..services.core import audit
 
 ED = L.EDITORS
@@ -74,7 +75,8 @@ async def media(session, ctx, mid) -> dict | None:
         return None
     return {"id": m.id, "title": m.title, "type": MS.file_type(m), "kind": m.kind, "name": m.file_name,
             "size": m.size, "ext": (m.file_name or "").rsplit(".", 1)[-1].upper()[:5] if "." in (m.file_name or "") else "",
-            "url": MS.file_link(ctx, m) or m.url, "text": m.text if m.kind == "text" else None}
+            "url": MS.file_link(ctx, m) or m.url, "text": m.text if m.kind == "text" else None,
+            "view_only": protect.view_only(m)}
 
 
 def course_json(c: LmsCourse) -> dict:
@@ -549,6 +551,8 @@ async def answer_file(session, ctx, user, request, body):
 async def lesson_view(session, ctx, user, request, body):
     x, c = await L.require_lesson(session, user, _id(request))
     await L.open_lesson(session, ctx.tz, user, x, c)
+    if protect.GUARD.get():  # himoyalangan rol: ko'rish jurnali (darsdan tashqari ochilgani belgilanadi)
+        await protect.log(session, user, lms_lesson_id=x.id, title=f"{c.title} · {x.title}")
     blocks = await L.lesson_blocks(session, x.id, visible_only=True)
     states = await L.block_states(session, user.id, x.id)
     out_blocks = []

@@ -104,6 +104,6 @@ async def test_student_opens_material_of_their_exercise(client, ctx, team, tmp_p
     status, lst = await call(client, 7961, "materials")
     assert pdf in {m["id"] for m in lst["materials"]}
     r = await client.get(f"/app/api/materials/{pdf}/file", headers={"Authorization": "tma " + init_for(7961)})
-    assert r.status == 200
+    assert r.status == 403  # himoya: o'quvchi faqat ilovada ko'radi, yuklab olmaydi
     status, _ = await call(client, 9999, f"materials/{pdf}")
     assert status in (401, 403)

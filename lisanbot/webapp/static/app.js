@@ -409,7 +409,7 @@ function navFor(role) {
   const board = () => tb("board", "dash", "Bosh sahifa");  // guruhsiz — menyuning eng tepasida
   const crmBase = () => [tb("crm", "kanban", "Voronka"), tb("crm_chats", "msg", "Chatlar"), tb("crm_tasks", "clock", "CRM vazifalari"), tb("crm_contacts", "contacts", "Kontaktlar")];
   switch (role) {
-    case "owner": return list(board(), grp("Ta'lim"), tb("students", "users", "O'quvchilar"), tb("today", "calendar", "Darslar"), tb("lms", "grad", "Kurslar"), tb("lms_review", "inbox", "Amaliyot tekshiruvi"), tb("lms_library", "book", "Kutubxona"), tb("verify", "shield", "Tekshiruv"), tb("study", "pen", "Mashq va materiallar"),
+    case "owner": return list(board(), grp("Ta'lim"), tb("students", "users", "O'quvchilar"), tb("today", "calendar", "Darslar"), tb("lms", "grad", "Kurslar"), tb("lms_review", "inbox", "Amaliyot tekshiruvi"), tb("lms_library", "book", "Kutubxona"), tb("verify", "shield", "Tekshiruv"), tb("study", "pen", "Mashq va materiallar"), tb("protect", "lock", "Materiallar himoyasi"),
       grp("Jamoa"), tb("tasks", "tasks", "Vazifalar"), tb("people", "user", "Xodimlar"), tb("ops", "grid", "Ish jarayonlari"), tb("complaints", "alert", "Shikoyatlar"), tb("convos", "msg", "Yozishmalar"),
       grp("CRM"), ...crmBase(), leads(), tb("crm_report", "chart", "Sotuv hisoboti"), tb("marketing", "trend", "Marketing"), tb("adcab", "wallet", "Reklama kabineti"), tb("feeds", "send", "Lid manbalari"), tb("crm_settings", "cog", "CRM sozlamalari"),
       grp("Moliya"), tb("dash", "chart", "Moliya"), tb("payments", "inbox", "To'lovlar"), tb("payroll", "coin", "Oyliklar"), tb("analytics", "trend", "LTV va reklama"),
@@ -419,7 +419,7 @@ function navFor(role) {
       grp("CRM"), ...crmBase(), leads(), tb("crm_report", "chart", "Sotuv hisoboti"), tb("marketing", "trend", "Marketing"), tb("adcab", "wallet", "Reklama kabineti"), tb("feeds", "send", "Lid manbalari"), tb("crm_settings", "cog", "CRM sozlamalari"),
       grp("Moliya"), tb("dash", "chart", "Moliya"), tb("payments", "inbox", "To'lovlar"), tb("payroll", "coin", "Oyliklar"), tb("analytics", "trend", "LTV va reklama"),
       grp("Tizim"), tb("texts", "file", "Xabar matnlari"), tb("report", "file", "Hisobot"), tb("settings", "cog", "Sozlamalar"));
-    case "admin": return list(board(), grp("Ta'lim"), tb("today", "calendar", "Darslar"), tb("verify", "shield", "Tekshiruv"), tb("students", "users", "O'quvchilar"), tb("lms", "grad", "Kurslar"), tb("lms_review", "inbox", "Amaliyot tekshiruvi"), tb("lms_library", "book", "Kutubxona"), tb("study", "pen", "Mashq va materiallar"),
+    case "admin": return list(board(), grp("Ta'lim"), tb("today", "calendar", "Darslar"), tb("verify", "shield", "Tekshiruv"), tb("students", "users", "O'quvchilar"), tb("lms", "grad", "Kurslar"), tb("lms_review", "inbox", "Amaliyot tekshiruvi"), tb("lms_library", "book", "Kutubxona"), tb("study", "pen", "Mashq va materiallar"), tb("protect", "lock", "Materiallar himoyasi"),
       grp("Jamoa"), tb("tasks", "tasks", "Vazifalar"), tb("ops", "grid", "Ish jarayonlari"), tb("people", "user", "Xodimlar"),
       grp("CRM"), tb("crm", "kanban", "Voronka"), tb("crm_chats", "msg", "Chatlar"), tb("crm_tasks", "clock", "CRM vazifalari"), leads(),
       grp("Moliya"), tb("payments", "inbox", "To'lovlar"), tb("wallet", "wallet", "Kassa"),
@@ -600,6 +600,7 @@ function openSheet(html, onMount) {
   if (first && !matchMedia("(pointer:coarse)").matches) first.focus();
 }
 function closeSheet(silent) {
+  vfsExit();
   closeViewer();
   $("#sheet-root").innerHTML = "";
   S.sheet = null;
@@ -1807,6 +1808,34 @@ SCREENS.complaints = {
   },
 };
 
+// Materiallar himoyasi jurnali (rahbar): kim qaysi materialni qachon ochgani, darsdan tashqari ko'rishlar, skrinshotga urinishlar
+SCREENS.protect = {
+  load: () => api(`protect/journal?days=${S.filter.pjDays || 7}&only=${S.filter.pjOnly || ""}`),
+  view(d) {
+    const only = S.filter.pjOnly || "", days = String(S.filter.pjDays || 7);
+    const EV = { view: ["eye", "", "ochdi"], shot: ["alert", "bad", "skrinshotga urindi"], print: ["file", "bad", "chop etishga urindi"] };
+    const chip = (k, v, n) => `<button class="chip" data-act="pj-filter" data-k="${k}" data-v="${v}" aria-pressed="${(k === "pjOnly" ? only : days) === v}">${n}</button>`;
+    const intro = `<div class="banner"><span>${icon("lock", 18)}</span><div class="grow"><b>O'qituvchi va o'quvchi materiallarni faqat ilovada ko'radi</b>
+      <div class="tiny">Yuklab olish, nusxalash va chop etish yopiq; ekranda ism, ID va vaqt belgisi turadi — Zoom/Meet'da ekran ulashilsa yoki yozib olinsa ham kim tarqatgani ko'rinadi.
+      Brauzer telefon kamerasi yoki tizim skrinshotini 100% to'sa olmaydi, shuning uchun shu jurnal: darsdan tashqari ko'rishlar va skrinshot tugmasini bosishlar shu yerda. Himoyani Sozlamalar → «Boshqa» → «Materiallar himoyasi» bilan o'chirish mumkin.</div></div></div>`;
+    const filters = `<div class="chips">${chip("pjOnly", "", "Hammasi")}${chip("pjOnly", "outside", "Darsdan tashqari")}${chip("pjOnly", "shot", "Skrinshot / chop etish")}</div>
+      <div class="chips">${chip("pjDays", "1", "Bugun")}${chip("pjDays", "7", "7 kun")}${chip("pjDays", "30", "30 kun")}</div>`;
+    const people = d.summary.length ? table(["Kim", ["Ochgan", "num"], ["Darsdan tashqari", "num"], ["Skrinshot", "num"]], d.summary.map((p) => `<tr${p.role === "student" ? ` class="click" data-act="st-open" data-id="${p.id}"` : ""}>
+      <td><b>${esc(p.name)}</b> <span class="tiny">${esc(ROLE_NAMES[p.role] || p.role)} · #${p.id}</span></td><td class="num">${p.views}</td>
+      <td class="num">${p.outside ? pill("warn", p.outside) : "0"}</td><td class="num">${p.shots ? pill("bad", p.shots) : "0"}</td></tr>`)) : "";
+    const rows = d.items.map((x) => {
+      const [ic, cls, verb] = EV[x.event] || EV.view;
+      const flag = x.event === "view" && !x.in_lesson ? "warn" : cls;
+      return `<div class="pj-row"><span class="pj-ic ${flag}">${icon(ic, 16)}</span><div class="grow"><b>${esc(x.user.name)}</b> <span class="tiny">${esc(ROLE_NAMES[x.user.role] || x.user.role)}</span>
+        <div>${esc(verb)}: ${esc(x.title || "—")}</div>
+        <div class="tiny">${esc(fmtDate(x.at, false))} ${fmtTime(x.at)} · ${x.in_lesson ? "dars vaqtida" : "darsdan tashqari"}</div></div></div>`;
+    }).join("");
+    return `${intro}${filters}${people ? `<h2 class="sec">Kim qancha</h2>${people}` : ""}
+      <h2 class="sec">Jurnal <small>${d.items.length}</small></h2>
+      ${rows ? `<div class="card">${rows}</div>` : `<div class="card">${empty("lock", "Hozircha yozuv yo'q", "O'qituvchi yoki o'quvchi himoyalangan materialni ochganda shu yerda ko'rinadi")}</div>`}`;
+  },
+};
+
 SCREENS.convos = {
   load: () => api("conversations?q=" + encodeURIComponent(S.filter.cvq || "")),
   view(d) {
@@ -2149,7 +2178,11 @@ function matActions(m) {
   const out = [];
   const url = m.file_url;
   if (m.type === "link") out.push(`<button class="btn primary sm" data-act="open-url" data-url="${esc(m.url)}">${icon("share", 16)} ${esc(t("mo_browser"))}</button>`);
-  if (m.has_file) {
+  if (m.has_file && m.view_only) {
+    // himoya: yuklab olish yo'q; brauzerda ochilmaydigan fayl (Word/Excel…) — Telegram'da himoyalangan xabar bo'lib keladi
+    if (m.bot_ok && !url) out.push(`<button class="btn primary sm" data-act="mat-send" data-id="${m.id}">${icon("send", 16)} ${esc(t("mo_tg"))}</button>`);
+    out.push(`<span class="prot-note">${icon("lock", 13)} ${esc(t(url ? "mat_prot_view" : "mat_prot_tg"))}</span>`);
+  } else if (m.has_file) {
     const officeLike = ["doc", "sheet", "slides", "archive", "file"].includes(m.type);
     if (!PANEL && m.bot_ok) out.push(`<button class="btn ${officeLike ? "primary" : "soft"} sm" data-act="mat-send" data-id="${m.id}">${icon("send", 16)} ${esc(t("mo_tg"))}</button>`);
     if (url && PANEL) out.push(`<a class="btn ${officeLike ? "primary" : "soft"} sm" href="${esc(url)}&dl=1" download="${esc(m.file_name || m.title)}">${icon("download", 16)} ${esc(t("mo_dl"))}</a>`);
@@ -2184,7 +2217,7 @@ async function matShow(id) {
   const T = matT(m);
   const meta = [m.ext && T.tag ? m.ext : t("mt_" + (m.type || "file")), fmtSize(m.size), student ? m.author : (m.student ? "→ " + m.student : "→ hamma o'quvchilar"), fmtDate(m.created_at, false)].filter(Boolean).join(" · ");
   const todo = m.exercises.filter((x) => student && x.status === "published" && (!x.mine || x.mine.status === "returned")).length;
-  openSheet(`<div class="mv">${matViewer(m, { autoplay: true })}</div>
+  openSheet(`<div class="mv" data-mat="${m.id}"${m.view_only ? " data-vo" : ""}>${matViewer(m, { autoplay: true })}</div>
     <div><h3>${esc(m.title)}</h3><div class="tiny">${esc(meta)}</div></div>
     ${m.type !== "text" ? `<div class="btns">${matActions(m)}</div>` : m.can_delete ? `<div class="btns">${matActions(m)}</div>` : ""}
     <section id="mv-ex" class="mv-ex"><h2 class="sec"><span class="sec-l">${icon("pen", 18)} ${esc(t("mat_ex"))}</span><small>${m.exercises.length}</small></h2>
@@ -2211,6 +2244,7 @@ function openViewer(title, html, onMount) {
   v.className = "viewer";
   v.setAttribute("role", "dialog");
   v.setAttribute("aria-modal", "true");
+  if (prot() && (PROT_TABS.has(S.tab) || document.querySelector("#sheet-root [data-vo]"))) v.dataset.vo = "1";
   v.innerHTML = `<div class="viewer-top"><b class="grow">${esc(title || "")}</b><button class="icon-btn" data-act="viewer-close" aria-label="Yopish">${icon("x", 20)}</button></div><div class="viewer-body">${html}</div>`;
   document.body.appendChild(v);
   try { tg?.BackButton?.show(); } catch (_) { /* */ }
@@ -2254,6 +2288,7 @@ async function pdfRender(doc, n, canvas, cssWidth) {
   canvas.height = Math.floor(vp.height);
   canvas.style.aspectRatio = `${base.width} / ${base.height}`;
   await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+  if (prot()) wmCanvas(canvas);  // belgi sahifa rasmining o'ziga ham chiziladi
 }
 // Varaqdagi PDF: birinchi bet ko'rinadi va necha betligi yoziladi
 async function pdfThumb(box) {
@@ -2288,8 +2323,8 @@ function pdfReader(url, title) {
       }), { root: v.querySelector(".viewer-body"), rootMargin: "800px 0px" });
       pages.querySelectorAll("canvas").forEach((c) => io.observe(c));
     } catch (e) {
-      pages.innerHTML = `<div class="viewer-msg">${esc(t("pdf_fail"))}<div class="btns" style="justify-content:center;margin-top:12px">
-        <button class="btn white sm" data-act="open-url" data-url="${esc(location.origin + url)}">${icon("share", 16)} ${esc(t("mo_browser"))}</button></div></div>`;
+      pages.innerHTML = `<div class="viewer-msg">${esc(t("pdf_fail"))}${prot() ? "" : `<div class="btns" style="justify-content:center;margin-top:12px">
+        <button class="btn white sm" data-act="open-url" data-url="${esc(location.origin + url)}">${icon("share", 16)} ${esc(t("mo_browser"))}</button></div>`}</div>`;
     }
   });
 }
@@ -2840,6 +2875,7 @@ async function actList() {
 }
 async function restart(tab) {
   S.me = await api("me");
+  wmSync();
   S.data = {}; S.badges = {}; S.filter = {}; S.lang = S.me.user.lang || "uz"; S.tz = S.me.user.tz || "Asia/Tashkent";
   closeSheet(true);
   const tabs = navNow().map((x) => x.id);
@@ -3225,6 +3261,11 @@ const A = {
   },
   "mat-show": (el) => matShow(+el.dataset.id),
   "mat-zoom": (el) => openViewer("", `<img class="viewer-img" src="${esc(el.dataset.src)}" alt="">`),
+  "pj-filter": (el) => { S.filter[el.dataset.k] = el.dataset.v; haptic("select"); load(S.tab); },
+  vfs: (el) => { const w = el.closest(".vwrap"); if (w) vfsSet(w, !w.classList.contains("theater")); },
+  "media-view": (el) => openViewer(el.dataset.title, el.dataset.type === "audio"
+    ? `<div class="viewer-msg"><audio controls autoplay src="${esc(el.dataset.src)}"></audio></div>`
+    : `<video class="mv-video viewer-video" controls playsinline autoplay src="${esc(el.dataset.src)}"></video>`),
   "pdf-read": (el) => pdfReader(el.dataset.src, el.dataset.title),
   "viewer-close": () => closeViewer(),
   "mat-open": (el) => {
@@ -4858,10 +4899,12 @@ function lmsFileRow(f) {
   else if (f.url) {
     if (f.type === "pdf") btns += `<button class="btn soft sm" data-act="pdf-read" data-src="${esc(f.url)}" data-title="${esc(f.title)}">${icon("book", 15)}</button>`;
     if (f.type === "image") btns += `<button class="btn soft sm" data-act="mat-zoom" data-src="${esc(f.url)}">${icon("eye", 15)}</button>`;
-    btns += PANEL ? `<a class="btn soft sm" href="${esc(f.url)}&dl=1" download="${esc(f.name || f.title)}">${icon("download", 15)}</a>`
+    if (f.view_only && (f.type === "video" || f.type === "audio")) btns += `<button class="btn soft sm" data-act="media-view" data-src="${esc(f.url)}" data-type="${f.type}" data-title="${esc(f.title || f.name)}">${icon("eye", 15)}</button>`;
+    if (f.view_only) btns += `<span class="prot-note" title="${esc(t("mat_prot_view"))}">${icon("lock", 13)}</span>`;
+    else btns += PANEL ? `<a class="btn soft sm" href="${esc(f.url)}&dl=1" download="${esc(f.name || f.title)}">${icon("download", 15)}</a>`
       : `<button class="btn soft sm" data-act="mat-open" data-url="${esc(f.url)}" data-name="${esc(f.name || f.title)}">${icon("download", 15)}</button>`;
-  }
-  return `<div class="lm-file"><span class="lm-ext">${esc(ext)}</span><div class="grow"><b>${esc(f.title || f.name)}</b><div class="tiny">${esc(fmtSize(f.size))}</div></div><div class="btns nowrap">${btns}</div></div>`;
+  } else if (f.view_only) btns = `<span class="prot-note">${icon("lock", 13)} ${esc(t("mat_prot_short"))}</span>`;
+  return `<div class="lm-file"${f.view_only ? " data-vo" : ""}><span class="lm-ext">${esc(ext)}</span><div class="grow"><b>${esc(f.title || f.name)}</b><div class="tiny">${esc(fmtSize(f.size))}</div></div><div class="btns nowrap">${btns}</div></div>`;
 }
 
 function lmsMediaHtml(kind, b) {
@@ -5013,7 +5056,7 @@ async function lmsLibStudent() {
   if (!d) return;
   openSheet(`<h3>${icon("book", 20)} ${esc(t("lms_library"))}</h3>${d.items.length ? `<div class="lm-files">${d.items.map((m) => lmsFileRow(lmsLibAsMedia(m))).join("")}</div>` : empty("book", t("lms_library"))}`);
 }
-const lmsLibAsMedia = (m) => ({ id: m.id, title: m.title, type: m.type, name: m.file_name, size: m.size, url: m.type === "link" ? m.url : m.file_url,
+const lmsLibAsMedia = (m) => ({ id: m.id, title: m.title, type: m.type, name: m.file_name, size: m.size, url: m.type === "link" ? m.url : m.file_url, view_only: m.view_only,
   ext: (m.file_name || "").includes(".") ? m.file_name.split(".").pop().toUpperCase().slice(0, 5) : "" });
 
 // ------------------------------------------------------------------ kurs: o'quvchiga mundarija, xodimga — boshqaruv
@@ -6804,6 +6847,128 @@ const lmsRenderHook = () => { if (S.tab === "lms_course" && ["students", "stats"
 document.addEventListener("contextmenu", (e) => { if (e.target.closest?.(".noselect")) e.preventDefault(); });
 document.addEventListener("copy", (e) => { if (e.target.closest?.(".noselect") || window.getSelection()?.anchorNode?.parentElement?.closest?.(".noselect")) e.preventDefault(); });
 
+// ------------------------------------------------------------------ materiallar himoyasi
+// Brauzer operatsion tizimning skrinshoti, ekran yozuvi yoki Zoom/Meet ekran ulashishini 100% to'sa olmaydi. Shuning uchun:
+// material ko'rinib turganda ekranda ism + ID + vaqt belgisi (ekran ulashilsa ham, yozib olinsa ham — kim tarqatgani ko'rinadi),
+// belgilash/nusxalash/chop etish/yuklab olish yo'q, video — o'zimizning to'liq ekranda (belgi bilan), skrinshot tugmasi —
+// ekran qorayadi va urinish rahbar jurnaliga yoziladi. Faqat o'qituvchi (boshqa odam yuklagan material) va o'quvchida.
+Object.assign(T.uz, { mat_prot_view: "Himoyalangan: faqat ilovada ko'rish", mat_prot_tg: "Himoyalangan: Telegram'da ochiladi, saqlab/uzatib bo'lmaydi", mat_prot_short: "Himoyalangan", prot_shot: "⛔ Skrinshot olish taqiqlangan — urinish jurnalga yozildi", prot_print: "⛔ Materialni chop etish va saqlash taqiqlangan", prot_fs: "To'liq ekran" });
+Object.assign(T.ru, { mat_prot_view: "Защищено: только просмотр в приложении", mat_prot_tg: "Защищено: откроется в Telegram без сохранения/пересылки", mat_prot_short: "Защищено", prot_shot: "⛔ Скриншоты запрещены — попытка записана в журнал", prot_print: "⛔ Печать и сохранение материалов запрещены", prot_fs: "Во весь экран" });
+Object.assign(T.en, { mat_prot_view: "Protected: view in the app only", mat_prot_tg: "Protected: opens in Telegram, no saving/forwarding", mat_prot_short: "Protected", prot_shot: "⛔ Screenshots are not allowed — the attempt was logged", prot_print: "⛔ Printing and saving materials is not allowed", prot_fs: "Full screen" });
+const prot = () => !!S.me?.protect?.on;
+// Kurs/kutubxona — doim; o'quvchida — hamma material; o'qituvchida — faqat boshqa odam yuklagan material ([data-vo])
+const PROT_TABS = new Set(["lms_course", "lms_lesson", "lms_attempt", "lms_library"]);
+const PROT_SEL = ".mv, .mv-pdf, .pdf-pages, .viewer, .lm-lesson, .lm-file, video";
+const xmlEsc = (x) => String(x).replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c]);
+const wmStamp = () => { const d = new Date(); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+// Kulrang yarim shaffof matn — oq sahifada ham, qora videoda ham ko'rinadi
+function wmTile() {
+  const w = 380, h = 210;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><g transform="rotate(-22 ${w / 2} ${h / 2})" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" fill="rgb(128,128,128)" fill-opacity=".26">`
+    + `<text x="${w / 2}" y="${h / 2 - 6}" font-size="15" font-weight="700">${xmlEsc(S.me.protect.mark)}</text><text x="${w / 2}" y="${h / 2 + 14}" font-size="12" font-weight="600">${xmlEsc(wmStamp())}</text></g></svg>`;
+  return `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
+}
+// PDF sahifasining o'ziga belgi (canvas'dan rasm olinsa ham ism qoladi)
+function wmCanvas(c) {
+  const g = c.getContext("2d"), k = c.width / 640, text = `${S.me.protect.mark} · ${wmStamp()}`;
+  const dx = 440 * k, dy = 150 * k, R = Math.hypot(c.width, c.height);
+  g.save();
+  g.fillStyle = "rgba(128,128,128,.24)";
+  g.font = `700 ${Math.max(10, Math.round(15 * k))}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
+  g.textAlign = "center";
+  g.translate(c.width / 2, c.height / 2);
+  g.rotate(-0.38);
+  for (let row = 0, y = -R; y < R; y += dy, row++) for (let x = -R + (row % 2) * dx / 2; x < R; x += dx) g.fillText(text, x, y);
+  g.restore();
+}
+let wmMin = "", wmRaf = 0;
+function wmSync() {
+  const html = document.documentElement, p = prot();
+  html.classList.toggle("prot", p);
+  if (!$(".vwrap.theater")) html.classList.remove("theater-on");
+  const student = S.me?.user?.role === "student";
+  const on = p && (PROT_TABS.has(S.tab) || !!document.querySelector("[data-vo]")
+    || (student && (S.tab === "study" || !!document.querySelector(PROT_SEL))));
+  html.classList.toggle("wm-on", on);
+  if (!p) return;
+  document.querySelectorAll("video:not([data-guard])").forEach(vGuard);
+  if (!on) return;
+  let el = $("#wm");
+  if (!el) { el = document.createElement("div"); el.id = "wm"; el.setAttribute("aria-hidden", "true"); document.body.appendChild(el); }
+  const st = wmStamp();
+  if (wmMin !== st) { wmMin = st; el.style.backgroundImage = wmTile(); }
+}
+new MutationObserver(() => { if (!wmRaf) wmRaf = requestAnimationFrame(() => { wmRaf = 0; wmSync(); }); }).observe(document.body, { childList: true, subtree: true });
+setInterval(() => { if (prot()) wmSync(); }, 20000);
+// Video: yuklab olish / boshqa oynaga chiqarish (PiP) / tizim to'liq ekrani yo'q — o'zimizning to'liq ekran (belgi ustida qoladi)
+function vGuard(v) {
+  v.dataset.guard = "1";
+  v.setAttribute("controlsList", "nodownload nofullscreen noremoteplayback");
+  v.setAttribute("disablepictureinpicture", "");
+  v.disablePictureInPicture = true;
+  v.addEventListener("webkitbeginfullscreen", () => { try { v.webkitExitFullscreen(); } catch (_) { /* */ } });
+  if (!v.controls || v.closest(".vwrap") || !v.parentNode) return;
+  const w = document.createElement("div");
+  w.className = "vwrap";
+  v.parentNode.insertBefore(w, v);
+  w.appendChild(v);
+  w.insertAdjacentHTML("beforeend", `<button class="vfs" data-act="vfs" title="${esc(t("prot_fs"))}" aria-label="${esc(t("prot_fs"))}">${icon("expand", 18)}</button>`);
+}
+document.addEventListener("fullscreenchange", () => { if (prot() && document.fullscreenElement?.tagName === "VIDEO") document.exitFullscreen().catch(() => {}); });
+function vfsSet(w, on) {
+  const b = w.querySelector(".vfs");
+  if (on) {
+    w._home = { parent: w.parentNode, next: w.nextSibling };  // varaq ichida «transform» bor — to'liq ekran uchun body'ga ko'chadi
+    document.body.appendChild(w);
+  } else if (w._home?.parent?.isConnected) w._home.parent.insertBefore(w, w._home.next);
+  else w.remove();
+  w.classList.toggle("theater", on);
+  document.documentElement.classList.toggle("theater-on", on);
+  if (b) b.innerHTML = icon(on ? "x" : "expand", 18);
+  try {
+    if (on) { if (tg?.isVersionAtLeast?.("8.0")) tg.requestFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
+    else if (tg?.isFullscreen) tg.exitFullscreen();
+    else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  } catch (_) { /* eski klient */ }
+}
+function vfsExit() {
+  const w = $(".vwrap.theater");
+  if (!w) return false;
+  vfsSet(w, false);
+  return true;
+}
+const protEditable = (el) => !!el?.closest?.("input, textarea, [contenteditable=''], [contenteditable='true']");
+const wmOn = () => document.documentElement.classList.contains("wm-on");
+function protRef() {
+  const mv = document.querySelector("#sheet-root .mv[data-mat]");
+  if (mv) return { material_id: +mv.dataset.mat };
+  if (S.tab === "lms_lesson" && S.lms?.p?.lesson) return { lms_lesson_id: +S.lms.p.lesson };
+  return { title: navFor(S.me.user.role).find((x) => x.id === S.tab)?.label || S.tab };
+}
+const protLog = (event) => { if (wmOn()) api("protect/event", { method: "POST", body: { event, ...protRef() } }).catch(() => {}); };
+let shotAt = 0;
+function shotGuard() {
+  const html = document.documentElement;
+  html.classList.add("shot");
+  setTimeout(() => html.classList.remove("shot"), 1600);
+  try { navigator.clipboard?.writeText?.("Lisan Academy — himoyalangan material").catch(() => {}); } catch (_) { /* */ }
+  if (Date.now() - shotAt < 3000) return;
+  shotAt = Date.now();
+  protLog("shot");
+  toast(t("prot_shot"), "bad");
+}
+document.addEventListener("keydown", (e) => {
+  if (!prot()) return;
+  const k = (e.key || "").toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && (k === "p" || k === "s")) { e.preventDefault(); toast(t("prot_print"), "bad"); if (k === "p") protLog("print"); }
+  else if (e.metaKey && e.shiftKey && ["3", "4", "5", "#", "$", "%"].includes(e.key)) shotGuard();  // macOS
+});
+document.addEventListener("keyup", (e) => { if (e.key === "PrintScreen" && prot()) shotGuard(); });
+window.addEventListener("beforeprint", () => { if (prot()) protLog("print"); });
+document.addEventListener("contextmenu", (e) => { if (wmOn() && !protEditable(e.target)) e.preventDefault(); });
+for (const ev of ["copy", "cut"]) document.addEventListener(ev, (e) => { if (wmOn() && !protEditable(e.target)) e.preventDefault(); });
+document.addEventListener("dragstart", (e) => { if (wmOn() && e.target.closest?.("img, video, canvas, a")) e.preventDefault(); });
+
 // ------------------------------------------------------------------ tezkor qidiruv (Ctrl/⌘ K): bo'limlar, amallar, o'quvchilar
 const normQ = (s) => String(s || "").toLowerCase().replace(/[ʻʼ'`‘’]/g, "").replace(/\s+/g, " ").trim();
 const CMD_KINDS = ["Bo'limlar", "O'quvchilar", "Amallar"];
@@ -7062,8 +7227,8 @@ async function boot() {
   try { tg?.ready(); tg?.expand(); if (tg?.isVersionAtLeast?.("7.7")) tg.disableVerticalSwipes(); } catch (_) { /* */ }
   applyTheme();
   tg?.onEvent?.("themeChanged", () => { applyTheme(); });
-  tg?.BackButton?.onClick(() => { if (closeViewer()) return; if (S.sheet) return closeSheet(); if (LMS_SUB.has(S.tab)) lmsBack(); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !closeViewer() && S.sheet) closeSheet(); });
+  tg?.BackButton?.onClick(() => { if (vfsExit() || closeViewer()) return; if (S.sheet) return closeSheet(); if (LMS_SUB.has(S.tab)) lmsBack(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !vfsExit() && !closeViewer() && S.sheet) closeSheet(); });
   document.documentElement.classList.toggle("panel", PANEL);
   try {
     S.me = await api("me");

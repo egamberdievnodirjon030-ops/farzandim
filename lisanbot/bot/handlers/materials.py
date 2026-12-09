@@ -152,7 +152,14 @@ async def material_get(cb: CallbackQuery, callback_data: MatCb, session: AsyncSe
     if user is None or m is None or not await materials.can_see(session, user, m):
         return await cb.answer("Topilmadi", show_alert=True)
     await cb.answer()
+    from ...services import protect
+    from ...services.core import REAL_ACTOR
+
+    guard = await protect.enabled_for(session, REAL_ACTOR.get() or user) and protect.view_only(m, user.id)
     ok = await materials.send_to(session, ctx, m, cb.message.chat.id,
-                                 f"{materials.ICON.get(m.kind, '📄')} <b>{esc(m.title)}</b> · {esc(m.author.full_name)}")
+                                 f"{materials.ICON.get(m.kind, '📄')} <b>{esc(m.title)}</b> · {esc(m.author.full_name)}",
+                                 protected=guard)
+    if guard:
+        await protect.log(session, user, material=m)
     if not ok:
         await cb.message.answer("❌ Faylni yuborib bo'lmadi — o'qituvchidan qayta yuklashni so'rang.")

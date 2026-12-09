@@ -18,7 +18,8 @@ from ..domain.timeutil import utcnow
 from ..i18n import t
 from ..models import Enrollment, Exercise, Material, Role, User
 from ..textutil import esc
-from .core import Ctx, audit
+from . import protect
+from .core import Ctx, audit, get_policy
 
 log = logging.getLogger(__name__)
 MAX_BYTES = 500 * 1024 * 1024  # standart chegara; haqiqiysi — max_bytes(ctx) (UPLOAD_MAX_MB)
@@ -145,15 +146,18 @@ def disk_path(ctx: Ctx, m: Material) -> Path | None:
     return p if p.is_file() else None
 
 
-async def send_to(session: AsyncSession, ctx: Ctx, m: Material, chat_id: int, caption: str) -> bool:
-    """Bitta chatga materialni yuboradi. Birinchi yuborishda Telegram file_id saqlab qo'yiladi."""
+async def send_to(session: AsyncSession, ctx: Ctx, m: Material, chat_id: int, caption: str,
+                  protected: bool = False) -> bool:
+    """Bitta chatga materialni yuboradi. Birinchi yuborishda Telegram file_id saqlab qo'yiladi.
+
+    ``protected`` — Telegram himoyalangan xabar: saqlab, uzatib (forward) bo'lmaydi."""
     bot = ctx.bot
     if bot is None:
         return False
     try:
         if m.kind in ("link", "text"):
             body = caption + "\n\n" + (esc(m.url) if m.kind == "link" else esc(m.text or ""))
-            await bot.send_message(chat_id, body, disable_web_page_preview=False)
+            await bot.send_message(chat_id, body, disable_web_page_preview=False, protect_content=protected)
             return True
         src = m.tg_file_id
         if not src:
@@ -166,13 +170,14 @@ async def send_to(session: AsyncSession, ctx: Ctx, m: Material, chat_id: int, ca
 
                 size_mb = path.stat().st_size / 1048576
                 await bot.send_message(chat_id, f"{caption}\n📦 {size_mb:.0f} MB — ilovada oching (Mashqlar → Materiallar).",
-                                       reply_markup=app_kb("uz", "study", label_key="open_in_app"))
+                                       reply_markup=app_kb("uz", "study", label_key="open_in_app"),
+                                       protect_content=protected)
                 return True
             src = FSInputFile(path, filename=m.file_name or path.name)
         method = {"photo": bot.send_photo, "audio": bot.send_audio, "video": bot.send_video,
                   "voice": bot.send_voice}.get(m.kind, bot.send_document)
         field = {"photo": "photo", "audio": "audio", "video": "video", "voice": "voice"}.get(m.kind, "document")
-        msg = await method(chat_id, src, caption=caption)
+        msg = await method(chat_id, src, caption=caption, protect_content=protected)
         if not m.tg_file_id:
             got = getattr(msg, field, None)
             got = got[-1] if isinstance(got, list) and got else got
@@ -186,12 +191,13 @@ async def send_to(session: AsyncSession, ctx: Ctx, m: Material, chat_id: int, ca
 async def deliver(session: AsyncSession, ctx: Ctx, m: Material) -> tuple[int, int]:
     """Yangi materialni o'quvchi(lar)ga botda yuboradi. Qaytaradi (yetkazildi, jami)."""
     people = await recipients(session, m)
+    guard = bool((await get_policy(session)).protect_materials)  # o'quvchida: saqlab/uzatib bo'lmaydi
     ok = 0
     for st in people:
         if not st.tg_id or not st.is_active:
             continue
         caption = t("material_new", st.lang, title=esc(m.title), teacher=esc(m.author.full_name))
-        ok += await send_to(session, ctx, m, st.tg_id, caption)
+        ok += await send_to(session, ctx, m, st.tg_id, caption, protected=guard)
     return ok, len(people)
 
 
@@ -228,12 +234,17 @@ def file_link(ctx: Ctx, m: Material, ttl: int = 6 * 3600) -> str | None:
     Havola bir soat davomida o'zgarmaydi — brauzer rasm va video ko'rinishini keshdan oladi."""
     if disk_path(ctx, m) is None and not (m.tg_file_id and (m.size or 0) <= BOT_DOWNLOAD_LIMIT):
         return None
+    view = protect.view_only(m)
+    if view and file_type(m) not in protect.VIEW_TYPES:
+        return None  # himoyada Word/Excel/arxiv brauzerga berilmaydi — botda himoyalangan xabar bo'lib keladi
     import time
 
     from ..webapp.room import sign
 
     hour = int(time.time()) // 3600 * 3600
-    return f"/app/m/{m.id}?k=" + sign(ctx.config.bot_token, "mat", str(m.id), ttl + 3600, now=hour)
+    # «:v» — faqat ko'rish: server yuklab olishga (dl) va to'g'ridan-to'g'ri ochishga ruxsat bermaydi
+    payload = f"{m.id}:v" if view else str(m.id)
+    return f"/app/m/{m.id}?k=" + sign(ctx.config.bot_token, "mat", payload, ttl + 3600, now=hour)
 
 
 def file_type(m: Material) -> str:
@@ -269,5 +280,6 @@ def describe(m: Material) -> dict:
             "author": m.author.full_name, "author_id": m.author_id,
             "student": m.student.full_name if m.student else None, "student_id": m.student_id,
             "created_at": m.created_at.isoformat(timespec="seconds") + "Z", "has_file": bool(m.tg_file_id or m.file_path),
-            "mime": m.mime, "bot_ok": bool(m.tg_file_id) or (m.size or 0) <= BOT_SEND_LIMIT}
+            "mime": m.mime, "bot_ok": bool(m.tg_file_id) or (m.size or 0) <= BOT_SEND_LIMIT,
+            "view_only": protect.view_only(m)}
 

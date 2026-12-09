@@ -997,6 +997,38 @@ docker compose exec bot python -m lisanbot.services.exode /app/materials/exode.j
 # --publish — darhol e'lon; --replace — qaytadan yozish; --no-media — fayllarni yuklamasdan, havolalar bilan
 ```
 
+## 5p. Materiallar himoyasi — o'qituvchi materiallarni olib, boshqa joyda dars o'tmasligi uchun
+
+**Muhim (halol):** oddiy brauzer yoki Telegram ilovasi ichidagi sahifa kompyuterning skrinshotini, ekran yozuvini yoki
+Zoom/Google Meet'dagi ekran ulashishni **100% to'sa olmaydi** — bu imkoniyat faqat operatsion tizimda. Telefon kamerasi
+bilan ekranni suratga olishni hech qanday dastur to'smaydi. Shuning uchun himoya bir necha qatlamdan iborat — maqsad:
+olib bo'lmasin, olinsa ham **kim tarqatgani ko'rinib tursin**.
+
+Kim himoyalanadi: **o'quvchi** (hamma materiallar) va **o'qituvchi** (o'zi yuklamagan materiallar: kurslar, kutubxona,
+boshqa o'qituvchi fayllari). Rahbar, administrator, moliya — himoyasiz. Rahbar «Rollar bo'yicha kirish»da o'qituvchi
+ko'rinishida bo'lsa ham himoyasiz (haqiqiy roli hisoblanadi).
+
+| Nima | Qanday ishlaydi |
+|---|---|
+| Ekranda belgi (suv belgisi) | Material ochiq turganda butun ekranda xira yozuv: **Lisan Academy · Ism · ID · sana-soat**. Sekin siljiydi, PDF betining o'ziga ham chiziladi. Zoom/Meet'da ulashilsa, yozib olinsa yoki kamera bilan suratga olinsa ham — kimniki ekani ko'rinadi |
+| Yuklab olish yo'q | «Yuklab olish» tugmasi yo'q. Fayl havolasi «faqat ko'rish»: server uni yangi oynada ochishga, `dl` bilan saqlashga, boshqa saytga qo'yishga ruxsat bermaydi. Video — yuklab olish, PiP va tizim to'liq ekrani o'chiq; to'liq ekran — o'zimizniki (belgi bilan) |
+| Word / Excel / arxiv | Brauzerga berilmaydi — «Telegram'da ochish» bosilsa, bot **himoyalangan xabar** yuboradi: Telegram uni saqlash va boshqaga uzatishni (forward) bloklaydi |
+| Botdagi materiallar | O'quvchiga botda yuboriladigan hamma materiallar ham himoyalangan xabar |
+| Nusxalash, chop etish | Matnni belgilash, nusxalash, o'ng tugma menyusi, Ctrl+P / Ctrl+S — o'chiq. Chop etilsa ham bo'sh varaq chiqadi |
+| Skrinshot tugmasi | Kompyuterda PrintScreen (Mac'da ⌘⇧3/4/5 — brauzer sezsa) bosilganda ekran qorayadi, ogohlantirish chiqadi va **urinish jurnalga yoziladi** |
+| Jurnal | Panel → **Ta'lim → Materiallar himoyasi**: kim qaysi materialni qachon ochgani; **darsdan tashqari** ochilganlar (o'sha paytda platformada darsi yo'q — shubhali) sariq, skrinshot/chop etish urinishlari qizil |
+
+**Jurnaldan qanday foydalanish:** o'qituvchi tez-tez darsdan tashqari vaqtda (masalan, kechqurun, platformada darsi
+yo'q paytda) kurs materiallarini ochsa — ehtimol boshqa joyda shu materiallar bilan dars o'tyapti. Belgi tufayli Zoom
+yozuvida yoki skrinshotda ismi va ID raqami ko'rinadi — dalil sifatida ishlatish mumkin.
+
+**O'chirish:** Sozlamalar → «Boshqa» → «Materiallar himoyasi…» (`protect_materials`, faqat rahbar). O'chirilsa — hamma odatdagidek yuklab oladi.
+
+**To'liq to'sish kerak bo'lsa:** buni faqat alohida o'rnatiladigan ilova qila oladi (Windows/Mac dasturi yoki Android
+ilovasi — ular ekran yozuvi va ekran ulashishda oynani qora qilib ko'rsatadi). Kamchiligi: platformaning o'z video
+darsida ham materialni ekran ulashib ko'rsatib bo'lmay qoladi, har bir o'qituvchi dasturni o'rnatishi kerak, iPhone'da
+faqat qisman ishlaydi. Kerak bo'lsa — alohida bosqich sifatida qilinadi.
+
 ## 5o. Reklama kabineti — Meta Ads Manager'dan balans va xarajat (qo'lda kiritilmaydi)
 
 Targetolog reklamani yoqadigan **Meta Ads Manager** (reklama hisobi) platformaga ulanadi. Shundan keyin

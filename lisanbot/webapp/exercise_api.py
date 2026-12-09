@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from ..models import Exercise, Material, Role, StudentStatus, Submission, User
 from ..services import exercises as exs
-from ..services import materials
+from ..services import materials, protect
 
 AUTHORS = (Role.TEACHER, Role.ADMIN, Role.OWNER)
 VIEW = AUTHORS + (Role.STUDENT, Role.FINANCE, Role.DEVELOPER)
@@ -86,6 +86,8 @@ async def material_detail(session, ctx, user, request, body):
     m = await session.get(Material, _int(request.match_info["id"], "id"))
     if m is None or not await materials.can_see(session, user, m):
         raise _err(404, "Material topilmadi")
+    if protect.view_only(m):  # himoyalangan rol: ko'rish jurnali
+        await protect.log(session, user, material=m)
     out = mat_json(ctx, user, m)
     linked = sorted(await exs.visible_for(session, user, material_id=m.id), key=lambda e: e.id)
     subs = await _my_subs(session, user, {ex.id for ex in linked})
