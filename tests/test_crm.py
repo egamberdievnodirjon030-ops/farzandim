@@ -542,3 +542,44 @@ async def test_settings_pipelines_stages_fields(ctx, team, client):
         assert await s.scalar(select(func.count()).select_from(CrmPipeline)) == 3
         assert (await s.get(CrmStage, sid)).color == "#87f2c0"
         assert await get_setting(s, C.OWN_ONLY_KEY, True) is True
+
+
+async def test_meta_connect_button_sets_webhooks_and_page_subscription(ctx, team, client, monkeypatch):
+    ctx.config = dataclasses.replace(ctx.config, meta_app_secret="appsecret", meta_page_token="PAGETOKEN",
+                                     public_base_url="https://lisan.example")
+    calls = []
+
+    async def fake_graph(_ctx, method, path, token, **q):
+        calls.append((method, path, token, q))
+        if path == "app":
+            return {"id": "111", "name": "Lisan Platforma"}
+        if path == "me":
+            return {"id": "222", "name": "Lisan Academy", "instagram_business_account": {"username": "lisan.academy"}}
+        if path == "111/subscriptions" and q["object"] == "instagram" and fail_ig:
+            return {"error": {"message": "Instagram product not added"}}
+        return {"success": True}
+
+    monkeypatch.setattr(I, "_graph_raw", fake_graph)
+    status, _ = await call(client, SALES_TG, "crm/settings/meta_connect", {})
+    assert status == 403  # faqat rahbariyat
+    fail_ig = False
+    status, r = await call(client, OWNER_TG, "crm/settings/meta_connect", {})
+    assert status == 200 and r["ok"] and r["page"] == "Lisan Academy" and r["instagram"] == "lisan.academy"
+    async with ctx.sessionmaker() as s:
+        verify = await I.secret(s, I.META_VERIFY_KEY)
+    subs = [(q["object"], q["fields"], tok) for m, p, tok, q in calls if p == "111/subscriptions"]
+    assert subs == [("page", "messages,message_echoes", "111|appsecret"), ("instagram", "messages", "111|appsecret")]
+    assert all(q["callback_url"] == "https://lisan.example/webhooks/meta" and q["verify_token"] == verify
+               for m, p, tok, q in calls if p == "111/subscriptions")
+    assert ("POST", "me/subscribed_apps", "PAGETOKEN") in [(m, p, tok) for m, p, tok, q in calls]
+    status, st = await call(client, OWNER_TG, "crm/settings")
+    assert st["integrations"]["meta_conn"]["ok"] and st["integrations"]["meta_conn"]["instagram"] == "lisan.academy"
+    # Instagram mahsuloti qo'shilmagan — qisman, xato matni bilan
+    fail_ig = True
+    status, r = await call(client, OWNER_TG, "crm/settings/meta_connect", {})
+    assert status == 200 and not r["ok"]
+    assert [x["ok"] for x in r["steps"]] == [True, False, True] and "Instagram product" in r["steps"][1]["error"]
+    # kalitlar yo'q — tushunarli xato
+    ctx.config = dataclasses.replace(ctx.config, meta_page_token=None)
+    status, r = await call(client, OWNER_TG, "crm/settings/meta_connect", {})
+    assert status == 400 and "META_PAGE_TOKEN" in r["error"]

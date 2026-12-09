@@ -458,6 +458,14 @@ async def set_option(session, ctx, user, request, body):
     return {"ok": True}
 
 
+async def meta_connect(session, ctx, user, request, body):
+    _need_admin(user)
+    try:
+        return await I.meta_connect(session, ctx)
+    except C.CrmError as e:
+        raise _err(400, str(e)) from e
+
+
 def register(add) -> None:
     add("GET", "crm/board", board, WORK)
     add("POST", "crm/leads", lead_create, WORK)
@@ -484,3 +492,4 @@ def register(add) -> None:
     add("POST", "crm/settings/stages/order", order_stages, ADMIN)
     add("POST", "crm/settings/field", set_field, ADMIN)
     add("POST", "crm/settings/option", set_option, ADMIN)
+    add("POST", "crm/settings/meta_connect", meta_connect, ADMIN)

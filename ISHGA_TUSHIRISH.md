@@ -767,7 +767,12 @@ yangisini yaratish shart emas).
      `cd /opt/lisan` → `bash deploy/update.sh`. Oxirgi tekshiruvda **«Instagram/Messenger chatlari: sahifa «…», ilova «…» —
      kalitlar to'g'ri»** chiqishi kerak; ❌ bo'lsa qaysi kalit noto'g'riligi (secret boshqa ilovaniki, token sahifaniki emas
      yoki muddatli) yoziladi. Panel → CRM sozlamalari → Lid manbalari → Instagram kartasida ikkalasi ✅ bo'ladi.
-4. **Webhook:** panel → CRM sozlamalari → Lid manbalari → Instagram kartasidan Callback URL va Verify token'ni nusxalang.
+4. **Webhook — avtomatik:** panel → CRM sozlamalari → Lid manbalari → Instagram kartasi → **«Avtomatik ulash»**. Server
+   kalitlar bilan Meta'ga o'zi yozadi: Messenger va Instagram webhooklari (shu server manzili + Verify token) va sahifaning
+   ilovaga obunasi. Natija oynasida har qadam ✅/❌ va Meta'ning xato matni chiqadi (odatda ❌ — ilovaga Instagram yoki
+   Messenger mahsuloti qo'shilmagan, yoki token olishda sahifa/Instagram belgilanmagan). Kartada «Meta'ga ulangan: sahifa
+   «…», Instagram @…» yozuvi qoladi. Qo'lda qilish kerak bo'lsa (tugma ishlamasa) — quyidagicha:
+   panel kartasidagi «Qo'lda ulash uchun» bo'limidan Callback URL va Verify token'ni nusxalang.
    - Messenger → **Messenger API Settings** → Webhooks → Callback URL + Verify token → **Verify and save** →
      «Add subscriptions»: akademiya sahifasi → `messages` (Meta lid formalari ham shu yo'l bilan kelsin desangiz — `leadgen`).
    - Instagram → API setup with Facebook login → **Configure webhooks** → o'sha manzil va token → `messages`.

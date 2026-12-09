@@ -438,6 +438,13 @@ async def demo_crm(ctx: Ctx) -> None:
         # yangi (saralanmagan) murojaatlar — Telegram biznes akkaunt va Instagram'dan
         await put_setting(s, I.TG_BIZ_KEY, {"id": "demo", "enabled": True, "can_reply": True, "name": "Lisan Academy",
                                             "username": "lisan_academy", "at": now.isoformat(timespec="seconds")})
+        await put_setting(s, I.TG_BIZ_ALL, {
+            "demo": {"id": "demo", "enabled": True, "can_reply": True, "name": "Lisan Academy", "user_id": 1,
+                     "username": "lisan_academy", "at": now.isoformat(timespec="seconds")},
+            "demo2": {"id": "demo2", "enabled": True, "can_reply": True, "name": "Lisan Support", "user_id": 2,
+                      "username": "lisan_support", "at": now.isoformat(timespec="seconds")}})
+        await put_setting(s, I.META_CONN_KEY, {"at": now.isoformat(timespec="seconds"), "page": "Lisan Academy",
+                                               "instagram": "lisan.academy", "app": "Lisan Platforma", "ok": True})
         for j, (ch, nm, txt) in enumerate([("tg", "Muxlisa Ergasheva", "Assalomu alaykum! Nursing kursi bormi?"),
                                            ("ig", "dilshod.ny", "Salom, narxlar qanday?"),
                                            ("tg", "Bobur Xolmatov", "Truck driverlar uchun kurs haqida bilmoqchi edim"),
@@ -757,7 +764,8 @@ async def main() -> None:
     db = args.db or str(Path(tempfile.mkdtemp()) / "preview.db")
     cfg = Config(bot_token=TOKEN, database_url=f"sqlite+aiosqlite:///{db}", public_base_url="https://lisan.example.com",
                  # namunaviy reklama hisobi (haqiqiy emas; preview tarmoqqa chiqmaydi)
-                 meta_ads_token=None if args.no_meta else "demo", meta_ad_account_ids=[] if args.no_meta else ["act_1000000001"])
+                 meta_ads_token=None if args.no_meta else "demo", meta_ad_account_ids=[] if args.no_meta else ["act_1000000001"],
+                 meta_app_secret=None if args.no_meta else "demo", meta_page_token=None if args.no_meta else "demo")
     engine = make_engine(cfg.database_url)
     await create_all(engine)
     ctx = Ctx(config=cfg, sessionmaker=make_sessionmaker(engine), bot=PreviewBot(), bot_username="lisan_preview_bot")

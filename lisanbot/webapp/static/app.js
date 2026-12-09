@@ -4451,12 +4451,13 @@ function crmSources(x) {
       <div class="src-f">${n("tg")}${x.last_msg.tg ? `<span class="tiny">oxirgi xabar ${crmAgo(x.last_msg.tg)}</span>` : ""}<span class="grow"></span><button class="btn soft sm" data-act="tab" data-tab="crm_chats">Chatlar</button></div></section>
     <section class="card"><div class="card-h"><b>${icon("image", 16)} Instagram Direct, Messenger va Meta lid formalari</b>${ok(x.meta_secret && x.meta_token)}</div>
       <div class="tiny">Instagram'ga yozgan odam — «Saralanmagan»ga, Facebook/Instagram lid formasi — Instagram bosqichiga (kampaniya, reklama va javoblar bilan). Javob paneldan Instagram'ga ketadi.</div>
-      ${x.meta_url ? `<div class="tiny" style="margin-top:6px">Meta for Developers → ilova → <b>Webhooks</b>: Callback URL va Verify token:</div>${copyRow(x.meta_url)}${copyRow(x.meta_verify)}` : ""}
-      <ol class="crm-steps"><li>developers.facebook.com → ilova yarating (Business) → <b>Instagram</b> va <b>Messenger</b> mahsulotlarini qo'shing, sahifa va Instagram akkauntni ulang.</li>
-        <li>Webhooks: <b>instagram</b> → messages; <b>page</b> → messages, leadgen. Manzil va tokenni yuqoridan nusxalang.</li>
-        <li>Serverdagi <code>.env</code>: <code>META_APP_SECRET</code> ${x.meta_secret ? "✅" : "—"} va <code>META_PAGE_TOKEN</code> ${x.meta_token ? "✅" : "—"} (sahifa tokeni) → <code>sudo bash deploy/update.sh</code>.</li>
-        <li>Boshqa odamlarning xabarlari kelishi uchun Meta ilovani tekshiruvdan o'tkazish (App Review) kerak.</li></ol>
-      <div class="src-f">${n("ig", "Instagram")}${n("fb", "Facebook")}${crmAdmin() ? `<span class="grow"></span><button class="btn ghost sm" data-act="crm-rot" data-v="rotate_meta">Tokenni yangilash</button>` : ""}</div></section>
+      ${x.meta_conn ? `<div class="tiny" style="margin-top:6px">${x.meta_conn.ok ? "✅" : "⚠️"} Meta'ga ulangan: sahifa «${esc(x.meta_conn.page || "")}»${x.meta_conn.instagram ? `, Instagram @${esc(x.meta_conn.instagram)}` : ""} · ${crmAgo(x.meta_conn.at)}</div>` : ""}
+      <ol class="crm-steps"><li>developers.facebook.com → ilova → <b>Instagram</b> va <b>Messenger</b> mahsulotlarini qo'shing.</li>
+        <li>Serverdagi <code>.env</code>: <code>META_APP_SECRET</code> ${x.meta_secret ? "✅" : "—"} va <code>META_PAGE_TOKEN</code> ${x.meta_token ? "✅" : "—"} (sahifa tokeni) → <code>bash deploy/update.sh</code>.</li>
+        <li>Pastdagi <b>«Avtomatik ulash»</b> — webhook va sahifa obunasini o'zi sozlaydi (Meta sahifalarida qo'lda qilish shart emas).</li>
+        <li>Begona odamlarning xabarlari kelishi uchun Meta ilovani tekshiruvdan o'tkazish (App Review) kerak.</li></ol>
+      ${x.meta_url && crmAdmin() ? `<details class="tiny"><summary>Qo'lda ulash uchun: Callback URL va Verify token</summary>${copyRow(x.meta_url)}${copyRow(x.meta_verify)}</details>` : ""}
+      <div class="src-f">${n("ig", "Instagram")}${n("fb", "Facebook")}${crmAdmin() ? `<span class="grow"></span><button class="btn ghost sm" data-act="crm-rot" data-v="rotate_meta">Tokenni yangilash</button>${x.meta_secret && x.meta_token ? `<button class="btn primary sm" data-act="crm-meta">Avtomatik ulash</button>` : ""}` : ""}</div></section>
     <section class="card"><div class="card-h"><b>${icon("link", 16)} Sayt formasi, Tilda, Make / Zapier</b>${ok(x.form_url && x.counts.form, "keldi", "tayyor")}</div>
       <div class="tiny">Formadagi ism, telefon, email, kurs, izoh va utm_* belgilar o'zi taniladi (JSON yoki oddiy forma). Tilda → Sayt sozlamalari → Formalar → Webhook.</div>
       ${x.form_url ? copyRow(x.form_url) : ""}
@@ -4642,6 +4643,18 @@ Object.assign(A, {
   // sozlamalar
   "crm-set": (el) => { S.filter.crmset = el.dataset.v; render(); },
   "crm-own": (el) => crmSet("crm/settings/option", { key: "own_only", on: el.checked }, "✅ Saqlandi"),
+  "crm-meta": async (el) => {
+    el.disabled = true; el.textContent = "Ulanmoqda…";
+    const r = await run(() => api("crm/settings/meta_connect", { method: "POST", body: {} }));
+    el.disabled = false; el.textContent = "Avtomatik ulash";
+    if (!r) return;
+    openSheet(`<h3>${r.ok ? "✅ Meta ulandi" : "⚠️ Meta qisman ulandi"}</h3>
+      <div class="tiny">Ilova «${esc(r.app || "")}» · sahifa «${esc(r.page || "")}»${r.instagram ? ` · Instagram @${esc(r.instagram)}` : ""}</div>
+      ${r.steps.map((x) => `<div class="tiny" style="margin-top:6px">${x.ok ? "✅" : "❌"} ${esc(x.title)}${x.ok ? "" : `<br><span class="c-bad">${esc(x.error || "Meta javob bermadi")}</span>`}</div>`).join("")}
+      <div class="tiny" style="margin-top:10px">${r.ok ? "Sinov: ilova admini akademiya sahifasiga Messenger'dan yoki Instagram'dan yozsin — xabar CRM → Chatlar'da chiqadi. Begona odamlarniki App Review'dan keyin keladi." : "❌ qatordagi xatoni o'qing: odatda ilovaga Instagram/Messenger mahsuloti qo'shilmagan yoki token olishda sahifa/Instagram belgilanmagan."}</div>
+      <div class="row" style="margin-top:12px"><button class="btn soft" data-act="close-sheet">Yopish</button></div>`);
+    load("crm_settings", true);
+  },
   "crm-rot": (el) => { if (confirm("Eski manzil/token ishlamay qoladi. Davom etilsinmi?")) crmSet("crm/settings/option", { key: el.dataset.v }, "✅ Yangilandi"); },
   "crm-pname": (el) => el.value.trim() && crmSet("crm/settings/pipeline", { id: +el.dataset.id, name: el.value.trim() }, "✅ Saqlandi"),
   "crm-pmain": (el) => crmSet("crm/settings/pipeline", { id: +el.dataset.id, main: true }, "✅ Asosiy voronka"),

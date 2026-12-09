@@ -42,6 +42,7 @@ SINCE_KEY = "crm_platform_since"
 CALLS_KEY = "crm_calls_last"
 FORM_KEY = "crm_form_secret"
 META_VERIFY_KEY = "crm_meta_verify"
+META_CONN_KEY = "crm_meta_connect"  # oxirgi «Avtomatik ulash» natijasi
 TG_BIZ_KEY = "crm_tg_business"
 TG_BIZ_ALL = "crm_tg_business_all"  # {ulanish id: akkaunt} — bitta botga bir nechta Telegram akkaunt
 PER_CYCLE = 50
@@ -591,6 +592,61 @@ async def handle_meta(session: AsyncSession, ctx: Ctx, payload: dict) -> list[di
     return out
 
 
+# ---------------------------------------------------------------- Meta webhookni avtomatik ulash (panel tugmasi)
+async def _graph_raw(ctx: Ctx, method: str, path: str, token: str, **params: str) -> dict:
+    """Graph API so'rovi; xato bo'lsa {"error": {...}} qaytaradi (istisno emas)."""
+    url = f"https://graph.facebook.com/{ctx.config.meta_graph_version}/{path.lstrip('/')}"
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=25)) as s, \
+                s.request(method, url, params={**params, "access_token": token}) as r:
+            data = await r.json(content_type=None)
+    except (aiohttp.ClientError, TimeoutError) as e:
+        return {"error": {"message": f"Meta'ga ulanib bo'lmadi: {type(e).__name__}"}}
+    return data if isinstance(data, dict) else {"data": data}
+
+
+def _gerr(d: dict) -> str:
+    return str((d.get("error") or {}).get("message") or "")[:200]
+
+
+async def meta_connect(session: AsyncSession, ctx: Ctx) -> dict:
+    """Meta ilovasiga webhook manzilini yozadi va sahifani ilovaga obuna qiladi — Meta sahifalarida qo'lda
+    «Configure webhooks / Add subscriptions» qilish shart emas. Kalitlar serverdagi .env dan olinadi."""
+    cfg = ctx.config
+    base = (cfg.public_base_url or "").rstrip("/")
+    if not (cfg.meta_app_secret and cfg.meta_page_token):
+        raise C.CrmError("Avval serverdagi .env ga META_APP_SECRET va META_PAGE_TOKEN yozing")
+    if not base.startswith("https://"):
+        raise C.CrmError("Server https manzilga ega bo'lishi kerak (DOMAIN)")
+    token = cfg.meta_page_token
+    app = await _graph_raw(ctx, "GET", "app", token)
+    if not app.get("id"):
+        raise C.CrmError(f"META_PAGE_TOKEN ishlamayapti: {_gerr(app)}")
+    page = await _graph_raw(ctx, "GET", "me", token, fields="id,name,instagram_business_account{username}")
+    if not page.get("id"):
+        raise C.CrmError(f"Sahifa topilmadi: {_gerr(page)}")
+    verify = await secret(session, META_VERIFY_KEY)
+    await session.commit()  # Meta manzilni tekshirganda (GET /webhooks/meta) shu so'z bazada bo'lishi kerak
+    app_token, callback = f"{app['id']}|{cfg.meta_app_secret}", f"{base}/webhooks/meta"
+    ig = ((page.get("instagram_business_account") or {}).get("username"))
+    steps = []
+    for title, obj, fields in (("Messenger (sahifa xabarlari)", "page", "messages,message_echoes"),
+                               ("Instagram xabarlari", "instagram", "messages")):
+        r = await _graph_raw(ctx, "POST", f"{app['id']}/subscriptions", app_token, object=obj, callback_url=callback,
+                             verify_token=verify, fields=fields, include_values="true")
+        steps.append({"title": f"Webhook: {title}", "ok": bool(r.get("success")), "error": _gerr(r)})
+    r = await _graph_raw(ctx, "POST", "me/subscribed_apps", token, subscribed_fields="messages,message_echoes")
+    steps.append({"title": f"Sahifa «{page.get('name')}» ilovaga obuna", "ok": bool(r.get("success")), "error": _gerr(r)})
+    if not ig:
+        steps.append({"title": "Instagram akkaunt", "ok": False,
+                      "error": "Sahifaga Instagram (Professional) akkaunt ulanmagan yoki token olishda belgilanmagan"})
+    await put_setting(session, META_CONN_KEY, {"at": utcnow().isoformat(timespec="seconds"), "page": page.get("name"),
+                                               "instagram": ig, "app": app.get("name"),
+                                               "ok": all(x["ok"] for x in steps)})
+    return {"ok": all(x["ok"] for x in steps), "app": app.get("name"), "page": page.get("name"), "instagram": ig,
+            "steps": steps}
+
+
 # ================================================================ ulanishlar holati (sozlamalar sahifasi)
 async def bot_secretary_mode(ctx: Ctx) -> bool | None:
     """@BotFather → Secretary Mode yoqilganmi (Telegram getMe → can_connect_to_business). None — bilib bo'lmadi."""
@@ -625,6 +681,7 @@ async def integrations(session: AsyncSession, ctx: Ctx) -> dict:
         "form_url": f"{base}/webhooks/crm/form/{form_key}" if base else None, "form_key": form_key,
         "meta_url": f"{base}/webhooks/meta" if base else None, "meta_verify": verify,
         "meta_secret": bool(ctx.config.meta_app_secret), "meta_token": bool(ctx.config.meta_page_token),
+        "meta_conn": await get_setting(session, META_CONN_KEY),
         "tg_business": {"connected": bool(live), "name": ", ".join(acc_label(v) for v in live) or None,
                         "can_reply": all(v.get("can_reply") for v in live) if live else None,
                         "accounts": [{"name": v.get("name"), "username": v.get("username"), "enabled": bool(v.get("enabled")),
