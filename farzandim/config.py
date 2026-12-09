@@ -56,6 +56,7 @@ class Config:
     admin_phone: str | None = None
     admin_password: str | None = None
     seed_demo: bool = False  # bo'sh bazaga namuna kurslar (2–6-sinflar) qo'shish
+    trust_proxy: bool = False  # ilova Caddy/nginx ortida: mijoz IP manzili X-Forwarded-For'dan olinadi
 
     @property
     def secure_cookies(self) -> bool:
@@ -89,4 +90,5 @@ class Config:
             admin_phone=g("ADMIN_PHONE"),
             admin_password=g("ADMIN_PASSWORD"),
             seed_demo=(g("SEED_DEMO", default="0") or "0").lower() in ("1", "true", "yes", "ha"),
+            trust_proxy=(g("TRUST_PROXY", default="0") or "0").lower() in ("1", "true", "yes", "ha"),
         )

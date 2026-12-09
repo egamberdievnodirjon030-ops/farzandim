@@ -1,0 +1,19 @@
+# HTTPS sertifikati (Let's Encrypt) avtomatik olinadi — DOMAIN serveringiz IP manziliga yo'naltirilgan bo'lishi kerak
+{$DOMAIN} {
+	encode zstd gzip
+
+	# video bo'laklab (8 MB) yuklanadi — bitta so'rov 20 MB dan oshmaydi
+	request_body {
+		max_size 25MB
+	}
+
+	reverse_proxy app:8080 {
+		# videoni oqim bilan (Range) uzatish uchun bufersiz
+		flush_interval -1
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}

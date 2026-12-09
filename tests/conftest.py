@@ -1,5 +1,11 @@
-"""Umumiy fiksturalar: vaqtinchalik SQLite baza, namuna kontent, aiohttp test-mijoz."""
+"""Umumiy fiksturalar: vaqtinchalik SQLite baza, namuna kontent, aiohttp test-mijoz.
+
+PostgreSQL'da sinash: ``TEST_DATABASE_URL=postgresql+asyncpg://user@host/db pytest`` — har test oldidan
+shu bazadagi jadvallar tozalab qayta yaratiladi (alohida, bo'sh test bazasini bering!).
+"""
 from __future__ import annotations
+
+import os
 
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
@@ -12,14 +18,24 @@ from farzandim.web.app import build_app
 H = {"X-Fz": "1"}
 
 
+PG_URL = os.environ.get("TEST_DATABASE_URL")
+
+
 @pytest.fixture
 def cfg(tmp_path) -> Config:
-    return Config(secret_key="test-secret", database_url=f"sqlite+aiosqlite:///{tmp_path / 'test.db'}",
+    return Config(secret_key="test-secret", database_url=PG_URL or f"sqlite+aiosqlite:///{tmp_path / 'test.db'}",
                   media_dir=str(tmp_path / "media"))
 
 
 @pytest.fixture
 async def ctx(cfg):
+    if PG_URL:
+        from farzandim.db import Base, make_engine
+        from farzandim import models  # noqa: F401
+        eng = make_engine(PG_URL)
+        async with eng.begin() as conn:
+            await conn.run_sync(Base.metadata.drop_all)
+        await eng.dispose()
     c = await make_ctx(cfg)
     yield c
     await c.sessionmaker.kw["bind"].dispose()

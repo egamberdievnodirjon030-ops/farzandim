@@ -40,6 +40,8 @@ async def bootstrap(ctx: Ctx) -> None:
             if await seed_demo(session, cfg=cfg):
                 log.info("Namuna kurslar qo'shildi (SEED_DEMO=1)")
             await session.commit()
+        log.warning("SEED_DEMO=1: demo akkauntlar (admin 900000001 / admin123 ...) ochiq parollar bilan ishlaydi. "
+                    "Haqiqiy o'quvchilar uchun SEED_DEMO=0 qiling va demo akkauntlarni o'chiring.")
     async with ctx.sessionmaker() as session:
         if not await A.has_admin(session):
             log.warning("Administrator yo'q! .env ga ADMIN_PHONE va ADMIN_PASSWORD yozing yoki: "

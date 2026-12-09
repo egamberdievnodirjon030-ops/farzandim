@@ -45,8 +45,11 @@ class Ctx:
 Handler = Callable[[AsyncSession, Ctx, User, web.Request, dict], Awaitable[Any]]
 
 
-def _client(request: web.Request) -> tuple[str, str]:
-    ip = (request.headers.get("X-Forwarded-For", request.remote or "").split(",")[0].strip()) or "?"
+def _client(request: web.Request, trust_proxy: bool = False) -> tuple[str, str]:
+    # X-Forwarded-For faqat ilova proksi (Caddy/nginx) ortida bo'lsa ishonchli — aks holda uni soxtalashtirib
+    # kirish urinishlari chegarasini aylanib o'tish mumkin
+    fwd = request.headers.get("X-Forwarded-For", "") if trust_proxy else ""
+    ip = fwd.split(",")[0].strip() or request.remote or "?"
     return ip, request.headers.get("User-Agent", "")
 
 
@@ -163,7 +166,7 @@ def build_app(ctx: Ctx) -> web.Application:
     app.on_response_prepare.append(static_headers)
 
     async def auth_register(request: web.Request) -> web.Response:
-        ip, ua = _client(request)
+        ip, ua = _client(request, ctx.config.trust_proxy)
         if limiter.blocked(ip):
             return web.json_response({"error": "Juda ko'p urinish. 10 daqiqadan keyin qayta urinib ko'ring"}, status=429)
         try:
@@ -185,7 +188,7 @@ def build_app(ctx: Ctx) -> web.Application:
         return resp
 
     async def auth_login(request: web.Request) -> web.Response:
-        ip, ua = _client(request)
+        ip, ua = _client(request, ctx.config.trust_proxy)
         if limiter.blocked(ip):
             return web.json_response({"error": "Juda ko'p urinish. 10 daqiqadan keyin qayta urinib ko'ring"}, status=429)
         try:
