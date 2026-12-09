@@ -80,13 +80,14 @@ async def child_report(session: AsyncSession, tz: str, child: User) -> dict:
 
 async def hardest_tasks(session: AsyncSession, limit: int = 8) -> list[dict]:
     rows = (await session.execute(
-        select(Task.id, Task.title, Lesson.title, Course.title, func.count(),
+        select(Task.id, Task.title, Lesson.id, Lesson.title, Course.title, func.count(),
                func.sum(OK))
         .join(Answer, Answer.task_id == Task.id).join(Lesson, Lesson.id == Task.lesson_id)
         .join(Course, Course.id == Lesson.course_id).where(Answer.locked.is_(True))
-        .group_by(Task.id, Task.title, Lesson.title, Course.title))).all()
-    items = [{"id": tid, "title": t, "lesson": ln, "course": cn, "answers": n, "wrong_rate": round(100 * (n - (ok or 0)) / n)}
-             for tid, t, ln, cn, n, ok in rows if n >= 3]
+        .group_by(Task.id, Task.title, Lesson.id, Lesson.title, Course.title))).all()
+    items = [{"id": tid, "title": t, "lesson_id": lid, "lesson": ln, "course": cn, "answers": n,
+              "wrong_rate": round(100 * (n - (ok or 0)) / n)}
+             for tid, t, lid, ln, cn, n, ok in rows if n >= 3]
     items.sort(key=lambda r: (r["wrong_rate"], r["answers"]), reverse=True)
     return items[:limit]
 
@@ -107,10 +108,12 @@ async def overview(session: AsyncSession, tz: str) -> dict:
         d = today - timedelta(days=i)
         days.append({"day": d.isoformat(), "active": await count(select(func.count()).select_from(Activity)
                                                                  .where(Activity.day == d))})
+    paid = select(Payment.child_id).where(Payment.status == "approved")
     return {
         "parents": await count(select(func.count()).select_from(User).where(User.role == Role.PARENT)),
         "students": await count(students),
-        "paying": await count(students.where(User.access_until > now)),
+        "paying": await count(students.where(User.access_until > now, User.id.in_(paid))),
+        "trial": await count(students.where(User.access_until > now, User.id.not_in(paid))),
         "active_today": await count(select(func.count()).select_from(Activity).where(Activity.day == today)),
         "active_week": await count(select(func.count(func.distinct(Activity.user_id)))
                                    .where(Activity.day >= today - timedelta(days=6))),

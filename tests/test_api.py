@@ -173,6 +173,10 @@ async def test_exam_mode(seeded, make_client):
     await api(c, "POST", f"attempts/{aid}/check/{game['tasks'][0]['id']}", json={"answer": {"text": "1"}}, status=400)
     s = await api(c, "POST", f"attempts/{aid}/submit")
     assert s["percent"] == 70 and s["passed"] and s["stars"] == 2 and s["xp"] >= 70
+    # sertifikat bali faqat mashqli darslardan: kirish (videoli) dars 0% bo'lib pasaytirmaydi
+    assert s["certificate"]
+    certs = (await api(c, "GET", "profile"))["certificates"]
+    assert [x["score"] for x in certs if x["code"] == s["certificate"]] == [70]
     review = await api(c, "GET", f"attempts/{aid}")
     assert review["tasks"][0]["result"]["solution"]
     view = await api(c, "GET", f"lessons/{exam['id']}")

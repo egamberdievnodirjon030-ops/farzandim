@@ -107,11 +107,12 @@ async def from_cookie(session: AsyncSession, value: str | None) -> tuple[WebSess
         child = await session.get(User, ws.child_id)
         if child is None or not child.is_active or child.parent_id != user.id:
             ws.child_id, child = None, None
-    if ws.last_seen_at is None or now - ws.last_seen_at > timedelta(minutes=10):
+    stale = timedelta(minutes=10)  # har so'rovda yozmaslik uchun
+    if ws.last_seen_at is None or now - ws.last_seen_at > stale:
         ws.last_seen_at = now
         user.last_seen_at = now
-        if child is not None:
-            child.last_seen_at = now
+    if child is not None and (child.last_seen_at is None or now - child.last_seen_at > stale):
+        child.last_seen_at = now
     return ws, user, child
 
 

@@ -142,6 +142,26 @@ def build_app(ctx: Ctx) -> web.Application:
     async def health(_: web.Request) -> web.Response:
         return web.json_response({"ok": True})
 
+    async def auth_info(_: web.Request) -> web.Response:
+        """Kirish sahifasi uchun: platforma nomi, aloqa, demo akkauntlar bormi."""
+        from ..models import Setting
+        from ..services import settings as SET
+
+        async with ctx.sessionmaker() as session:
+            demo = await session.get(Setting, "demo_seeded") is not None
+            school = await SET.get(session, "school_name")
+            support = await SET.get(session, "support_phone") or await SET.get(session, "support_telegram")
+        return web.json_response({"school": school, "demo": demo, "support": support or ""})
+
+    async def static_headers(request: web.Request, response: web.StreamResponse) -> None:
+        # JS/CSS har safar tekshiriladi (304 bilan tez) — yangilanish darhol ko'rinadi
+        if request.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-cache"
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "same-origin")
+
+    app.on_response_prepare.append(static_headers)
+
     async def auth_register(request: web.Request) -> web.Response:
         ip, ua = _client(request)
         if limiter.blocked(ip):
@@ -230,6 +250,7 @@ def build_app(ctx: Ctx) -> web.Application:
     r.add_get("/", index)
     r.add_get("/health", health)
     r.add_static("/static/", STATIC_DIR, append_version=False)
+    r.add_get("/auth/info", auth_info)
     r.add_post("/auth/register", auth_register)
     r.add_post("/auth/login", auth_login)
     r.add_post("/auth/logout", auth_logout)

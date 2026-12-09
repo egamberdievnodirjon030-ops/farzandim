@@ -651,8 +651,10 @@ async def neighbours(session: AsyncSession, user: User, x: Lesson) -> tuple[Less
 
 # =================================================================================== sertifikatlar
 async def course_score(session: AsyncSession, user_id: int, cid: int) -> float | None:
+    # faqat mashqi bor darslar hisoblanadi (video/matnli darslar foizni pasaytirmasin)
     rows = list(await session.scalars(select(Progress.best_percent).where(
-        Progress.user_id == user_id, Progress.course_id == cid, Progress.completed_at.is_not(None))))
+        Progress.user_id == user_id, Progress.course_id == cid, Progress.completed_at.is_not(None),
+        Progress.lesson_id.in_(select(Task.lesson_id)))))
     return round(sum(rows) / len(rows), 1) if rows else None
 
 

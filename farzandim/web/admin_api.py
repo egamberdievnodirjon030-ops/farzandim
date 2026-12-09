@@ -284,7 +284,7 @@ async def student_report(session, ctx, user, request, body):
     k = await session.get(User, _id(request))
     if k is None or k.role != Role.STUDENT:
         raise AppError("O'quvchi topilmadi", 404)
-    return {"child": user_json(k)} | await ST.child_report(session, ctx.tz, k)
+    return {"child": user_json(k) | {"active": k.is_active}} | await ST.child_report(session, ctx.tz, k)
 
 
 async def student_grant(session, ctx, user, request, body):

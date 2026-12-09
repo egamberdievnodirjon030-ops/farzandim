@@ -14,7 +14,7 @@ import shutil
 import subprocess
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Activity, Attempt, Course, LiveLesson, Module, Payment, Progress, Role, Setting, User, XpEntry
@@ -189,8 +189,10 @@ async def _backdate(session: AsyncSession, student: User, a: Attempt, days: int)
     shift = timedelta(days=days)
     a.started_at -= shift
     a.submitted_at = (a.submitted_at or utcnow()) - shift
-    await session.execute(update(XpEntry).where(XpEntry.user_id == student.id, XpEntry.created_at > utcnow()
-                                                - timedelta(minutes=5)).values(created_at=XpEntry.created_at - shift))
+    await session.flush()
+    for e in await session.scalars(select(XpEntry).where(XpEntry.user_id == student.id,
+                                                          XpEntry.created_at > utcnow() - timedelta(minutes=5))):
+        e.created_at -= shift  # (SQLite'da sana arifmetikasi yo'q — Python'da)
     p = await session.scalar(select(Progress).where(Progress.user_id == student.id, Progress.lesson_id == a.lesson_id))
     if p is not None:
         for k in ("opened_at", "read_at", "completed_at"):
@@ -232,6 +234,8 @@ async def seed_demo(session: AsyncSession, force: bool = False, cfg=None) -> boo
     aziza = kids.get("Aziza Karimova") or await A.add_child(session, parent, "Aziza Karimova", 4, "fox", "prezident")
     bobur = kids.get("Bobur Karimov") or await A.add_child(session, parent, "Bobur Karimov", 2, "lion", "ixtisos")
     aziza.access_until = utcnow() + timedelta(days=24)  # obuna faol
+    aziza.last_seen_at = utcnow() - timedelta(hours=20)
+    bobur.last_seen_at = utcnow() - timedelta(days=1, hours=3)
     session.add(Payment(parent_id=parent.id, child_id=aziza.id, plan="m1", months=1, amount=149000,
                         status="approved", note="Demo to'lov", created_at=utcnow() - timedelta(days=6),
                         decided_at=utcnow() - timedelta(days=6), decided_by=admin.id))
