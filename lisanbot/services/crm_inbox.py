@@ -43,6 +43,7 @@ CALLS_KEY = "crm_calls_last"
 FORM_KEY = "crm_form_secret"
 META_VERIFY_KEY = "crm_meta_verify"
 TG_BIZ_KEY = "crm_tg_business"
+TG_BIZ_ALL = "crm_tg_business_all"  # {ulanish id: akkaunt} — bitta botga bir nechta Telegram akkaunt
 PER_CYCLE = 50
 
 # platformadagi holat → voronka bosqichi (kod bo'yicha). Faqat oldinga suriladi.
@@ -363,9 +364,12 @@ async def reply_info(session: AsyncSession, ctx: Ctx, lead: CrmLead) -> dict:
     if last is None:
         return {"can": False}
     if last.channel == "tg":
-        biz = await get_setting(session, TG_BIZ_KEY) or {}
-        ok = bool(ctx.bot) and bool(last.conn_id or biz.get("id")) and biz.get("enabled", True) is not False
-        return {"can": ok, "channel": "tg", "why": None if ok else "Telegram biznes akkaunt ulanmagan"}
+        conn, info = pick_conn(await biz_accounts(session), last.conn_id)
+        off = info is not None and not info.get("enabled", True)
+        ok = bool(ctx.bot) and bool(conn) and not off
+        why = (f"Telegram akkaunt ({acc_label(info)}) botdan uzilgan — o'sha akkauntda Telegram Business → "
+               "Chat-botlar'da qayta ulang") if off else None if ok else "Telegram biznes akkaunt ulanmagan"
+        return {"can": ok, "channel": "tg", "why": why, "via": acc_label(info) if info else None}
     ok = bool(ctx.config.meta_page_token)
     return {"can": ok, "channel": last.channel, "why": None if ok else "META_PAGE_TOKEN sozlanmagan"}
 
@@ -382,10 +386,13 @@ async def send_reply(session: AsyncSession, ctx: Ctx, actor: User, lead: CrmLead
                    conn_id=last.conn_id, author_id=actor.id)
     try:
         if last.channel == "tg":
-            biz = await get_setting(session, TG_BIZ_KEY) or {}
-            conn = last.conn_id or biz.get("id")
+            conn, info = pick_conn(await biz_accounts(session), last.conn_id)
+            if info is not None and not info.get("enabled", True):
+                raise C.CrmError(f"Telegram akkaunt ({acc_label(info)}) botdan uzilgan — qayta ulang "
+                                 "(Telegram Business → Chat-botlar)")
             if not ctx.bot or not conn:
                 raise C.CrmError("Telegram biznes akkaunt ulanmagan (CRM sozlamalari → Ulanishlar)")
+            m.conn_id = conn
             sent = await ctx.bot.send_message(chat_id=int(last.chat_id), text=text[:4000], business_connection_id=conn)
             m.ext_id = f"{last.chat_id}:{getattr(sent, 'message_id', '')}"
         else:
@@ -405,15 +412,50 @@ async def send_reply(session: AsyncSession, ctx: Ctx, actor: User, lead: CrmLead
 
 
 # ---------------------------------------------------------------- Telegram biznes akkaunt
+async def biz_accounts(session: AsyncSession) -> dict[str, dict]:
+    """Botga ulangan Telegram akkauntlar: {ulanish id: {...}} (eski bitta-akkaunt sozlamasi ham o'qiladi)."""
+    allv = await get_setting(session, TG_BIZ_ALL)
+    if isinstance(allv, dict) and allv:
+        return allv
+    one = await get_setting(session, TG_BIZ_KEY) or {}
+    return {one["id"]: one} if one.get("id") else {}
+
+
+def pick_conn(accounts: dict[str, dict], conn_id: str | None) -> tuple[str | None, dict | None]:
+    """Javob qaysi ulanish orqali ketadi: xabar kelgan ulanish (akkaunt qayta ulangan bo'lsa — yangisi),
+    noma'lum bo'lsa — birinchi faol akkaunt."""
+    if conn_id:
+        for _ in range(5):
+            info = accounts.get(conn_id)
+            if not info or not info.get("replaced_by"):
+                return conn_id, info
+            conn_id = info["replaced_by"]
+        return conn_id, accounts.get(conn_id)
+    return next(((k, v) for k, v in accounts.items() if v.get("enabled") and not v.get("replaced_by")), (None, None))
+
+
+def acc_label(info: dict | None) -> str:
+    if not info:
+        return ""
+    return f"@{info['username']}" if info.get("username") else (info.get("name") or "akkaunt")
+
+
 async def tg_connection(session: AsyncSession, conn: Any) -> None:
-    """Akkaunt egasi botni ulab qo'ydi / uzdi (Telegram → Biznes → Chat-botlar)."""
+    """Akkaunt egasi botni ulab qo'ydi / uzdi (Telegram → Biznes → Chat-botlar). Akkauntlar bir nechta bo'lishi mumkin."""
     user = getattr(conn, "user", None)
     rights = getattr(conn, "rights", None)
     can_reply = bool(getattr(rights, "can_reply", None) if rights is not None else getattr(conn, "can_reply", False))
-    await put_setting(session, TG_BIZ_KEY, {
-        "id": conn.id, "enabled": bool(conn.is_enabled), "can_reply": can_reply,
-        "user_id": getattr(user, "id", None), "name": getattr(user, "full_name", None),
-        "username": getattr(user, "username", None), "at": utcnow().isoformat(timespec="seconds")})
+    info = {"id": conn.id, "enabled": bool(conn.is_enabled), "can_reply": can_reply,
+            "user_id": getattr(user, "id", None), "name": getattr(user, "full_name", None),
+            "username": getattr(user, "username", None), "at": utcnow().isoformat(timespec="seconds")}
+    accounts = {k: dict(v) for k, v in (await biz_accounts(session)).items()}
+    if info["user_id"] is not None and info["enabled"]:
+        for k, v in accounts.items():  # o'sha akkaunt qayta ulandi — eski ulanishdagi chatlar yangisi orqali ketadi
+            if k != conn.id and v.get("user_id") == info["user_id"]:
+                v.update(enabled=False, replaced_by=conn.id)
+    accounts[conn.id] = info
+    await put_setting(session, TG_BIZ_ALL, accounts)
+    await put_setting(session, TG_BIZ_KEY, info)  # oxirgi ulanish (eski ko'rinish uchun)
 
 
 def message_text(msg: Any) -> str:
@@ -569,7 +611,8 @@ async def integrations(session: AsyncSession, ctx: Ctx) -> dict:
     base = (ctx.config.public_base_url or "").rstrip("/")
     form_key = await secret(session, FORM_KEY)
     verify = await secret(session, META_VERIFY_KEY)
-    biz = await get_setting(session, TG_BIZ_KEY) or {}
+    accs = [v for v in (await biz_accounts(session)).values() if not v.get("replaced_by")]
+    live = [v for v in accs if v.get("enabled")]
     feeds = list(await session.scalars(select(LeadFeed).where(LeadFeed.enabled.is_(True))))
     last_msg = {ch: await session.scalar(select(CrmMessage.created_at).where(CrmMessage.channel == ch)
                                          .order_by(CrmMessage.id.desc()).limit(1)) for ch in ("tg", "ig", "fb")}
@@ -582,8 +625,10 @@ async def integrations(session: AsyncSession, ctx: Ctx) -> dict:
         "form_url": f"{base}/webhooks/crm/form/{form_key}" if base else None, "form_key": form_key,
         "meta_url": f"{base}/webhooks/meta" if base else None, "meta_verify": verify,
         "meta_secret": bool(ctx.config.meta_app_secret), "meta_token": bool(ctx.config.meta_page_token),
-        "tg_business": {"connected": bool(biz.get("id")) and biz.get("enabled", False), "name": biz.get("name"),
-                        "username": biz.get("username"), "can_reply": biz.get("can_reply"), "at": biz.get("at"),
+        "tg_business": {"connected": bool(live), "name": ", ".join(acc_label(v) for v in live) or None,
+                        "can_reply": all(v.get("can_reply") for v in live) if live else None,
+                        "accounts": [{"name": v.get("name"), "username": v.get("username"), "enabled": bool(v.get("enabled")),
+                                      "can_reply": v.get("can_reply"), "at": v.get("at")} for v in accs],
                         "secretary": await bot_secretary_mode(ctx)},
         "feeds": [{"id": f.id, "title": f.title, "source": f.source, "ok": f.last_ok_at is not None and not f.last_error,
                    "error": f.last_error} for f in feeds],

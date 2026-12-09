@@ -240,12 +240,15 @@ class FakeBot:
         self.sent.append((chat_id, text, kw))
         return SimpleNamespace(message_id=900 + len(self.sent))
 
+    async def get_me(self):
+        return SimpleNamespace(username="lisan_bot", can_connect_to_business=True)
 
-def _tg_msg(mid, text, *, chat_id=55501, from_id=None, contact=None):
-    chat = SimpleNamespace(id=chat_id, type="private", full_name="Sardor Aliyev", username="sardor_a")
+
+def _tg_msg(mid, text, *, chat_id=55501, from_id=None, contact=None, conn="BC1", name="Sardor Aliyev", username="sardor_a"):
+    chat = SimpleNamespace(id=chat_id, type="private", full_name=name, username=username)
     frm = SimpleNamespace(id=from_id or chat_id, full_name="Sardor Aliyev", language_code="uz")
     return SimpleNamespace(chat=chat, from_user=frm, text=text, caption=None, message_id=mid,
-                           business_connection_id="BC1", contact=contact)
+                           business_connection_id=conn, contact=contact)
 
 
 async def test_telegram_business_chat_and_reply(ctx, team, client):
@@ -296,6 +299,49 @@ async def test_telegram_business_chat_and_reply(ctx, team, client):
     ctx.bot = None
     status, card = await call(client, SALES_TG, f"crm/leads/{lead_id}")
     assert not card["reply"]["can"] and card["reply"]["why"]
+
+
+def _conn(cid, uid, name, *, enabled=True, can_reply=True):
+    return SimpleNamespace(id=cid, is_enabled=enabled, rights=SimpleNamespace(can_reply=can_reply),
+                           user=SimpleNamespace(id=uid, full_name=name, username=name.lower().replace(" ", "_")))
+
+
+async def test_telegram_business_two_accounts_one_bot(ctx, team, client):
+    ctx.bot = FakeBot()
+    async with ctx.sessionmaker() as s:
+        await I.tg_connection(s, _conn("BC1", 777, "Lisan Academy"))
+        await I.tg_connection(s, _conn("BC2", 888, "Lisan Support"))
+        a = await I.tg_business_message(s, ctx, _tg_msg(1, "Salom", chat_id=55501, conn="BC1"))
+        b = await I.tg_business_message(s, ctx, _tg_msg(1, "Narxi?", chat_id=55502, conn="BC2", name="Aziz Karimov",
+                                                        username="aziz_k"))
+        await s.commit()
+        info = await I.integrations(s, ctx)
+    tb = info["tg_business"]
+    assert tb["connected"] and len(tb["accounts"]) == 2 and all(x["enabled"] for x in tb["accounts"])
+    assert tb["secretary"] is True and a.lead_id != b.lead_id
+    assert "id" not in tb["accounts"][0]
+    # javob — mijoz yozgan akkaunt orqali
+    status, card = await call(client, SALES_TG, f"crm/leads/{b.lead_id}")
+    assert card["reply"]["can"] and card["reply"]["via"] == "@lisan_support"
+    await call(client, SALES_TG, f"crm/leads/{b.lead_id}/send", {"text": "Narxi $120"})
+    await call(client, SALES_TG, f"crm/leads/{a.lead_id}/send", {"text": "Va alaykum assalom"})
+    assert [(c, kw["business_connection_id"]) for c, _t, kw in ctx.bot.sent] == [(55502, "BC2"), (55501, "BC1")]
+    # ikkinchi akkaunt uzildi — birinchisi ishlayveradi
+    async with ctx.sessionmaker() as s:
+        await I.tg_connection(s, _conn("BC2", 888, "Lisan Support", enabled=False))
+        await s.commit()
+    status, card = await call(client, SALES_TG, f"crm/leads/{b.lead_id}")
+    assert not card["reply"]["can"] and "uzilgan" in card["reply"]["why"]
+    status, card = await call(client, SALES_TG, f"crm/leads/{a.lead_id}")
+    assert card["reply"]["can"]
+    # o'sha akkaunt qayta ulandi (yangi ulanish id) — eski chatga javob yangisi orqali ketadi
+    async with ctx.sessionmaker() as s:
+        await I.tg_connection(s, _conn("BC3", 888, "Lisan Support"))
+        await s.commit()
+        tb = (await I.integrations(s, ctx))["tg_business"]
+    assert [x["enabled"] for x in tb["accounts"]] == [True, True]
+    _, r = await call(client, SALES_TG, f"crm/leads/{b.lead_id}/send", {"text": "Yana yozdim"})
+    assert r["ok"] and ctx.bot.sent[-1][2]["business_connection_id"] == "BC3"
 
 
 # ================================================================ Instagram / Messenger / Meta lid formalari

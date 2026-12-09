@@ -736,6 +736,12 @@ Yangi murojaat kelganda mas'ul menejerga (yo'q bo'lsa — hamma sotuvchilarga) b
 4. Tamom: kartada «ulangan» chiqadi. Keyingi xabardan boshlab har bir yozgan odam «Saralanmagan»ga tushadi,
    telefondan berilgan javoblar ham yozishmaga qo'shiladi, menejer paneldan javob yozadi (mijozga akkaunt nomidan boradi).
 
+**Bir nechta akkaunt** (masalan, ikkita support akkaunt): har birida 3-qadamni qiling — bitta bot hammasiga xizmat
+qiladi. Kartada har bir akkaunt alohida ko'rinadi (✅ ulangan / ⛔ uzilgan), javob har doim mijoz yozgan akkaunt
+nomidan ketadi (lid kartasidagi chat sarlavhasida qaysi akkaunt ekani yozilgan). Bitta akkaunt uzilsa, qolganlari
+ishlayveradi. Akkauntdagi eski chatlar (o'qituvchi, o'quvchi, shaxsiy) CRM'ga tushmasligi uchun Chat-botlar →
+**Exclude Chats → Existing Chats** ni belgilang.
+
 Whatcrm'ni shundan keyin o'chirsa bo'ladi.
 
 ### 2. Instagram Direct, Messenger va Meta lid formalari
