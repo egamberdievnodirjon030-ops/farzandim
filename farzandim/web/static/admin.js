@@ -278,7 +278,8 @@ export async function lessonEditRoute({ id }, alive) {
   const taskOrder = d.tasks.map((t) => t.id);
   const tasksEl = h("div", d.tasks.length ? d.tasks.map((t, i) => h("div.task-row",
     h("span.n", i + 1),
-    h("div.body", h("div.tt", t.title), h("div.small.muted", meta.task_types.find((y) => y.id === t.type)?.label, " · ", h("b", { style: { color: "var(--green-d)" } }, "✓ ", solutionText(t)), t.points !== 1 ? ` · ${t.points} ball` : "", t.tags ? ` · #${t.tags}` : "")),
+    h("div.body", h("div.tt", t.title), h("div.small.muted", meta.task_types.find((y) => y.id === t.type)?.label, " · ", h("b", { style: { color: "var(--green-d)" } }, "✓ ", solutionText(t)), t.points !== 1 ? ` · ${t.points} ball` : "", t.tags ? ` · #${t.tags}` : "",
+      t.level ? ` · ${["", "🟢 oson", "🟡 o'rtacha", "🔴 qiyin"][t.level]}` : "", t.media ? " · 🖼" : "", t.hint ? " · 💡" : "")),
     h("button.mini-btn", { onclick: () => moveTask(t.id, -1) }, "↑"), h("button.mini-btn", { onclick: () => moveTask(t.id, 1) }, "↓"),
     h("button.mini-btn", { title: "Tahrirlash", onclick: () => taskForm(t, meta, reload) }, "✏️"),
     h("button.mini-btn", { title: "Nusxa", onclick: async () => { await post(`admin/tasks/${t.id}/copy`); reload(); } }, "⧉"),
@@ -360,6 +361,14 @@ function taskForm(t, meta, reload) {
   const points = h("input.input", { type: "number", min: 0.5, max: 100, step: 0.5, value: t.points });
   const expl = h("input.input", { value: t.explanation || "", placeholder: "Xato qilganda ko'rsatiladi" });
   const tags = h("input.input", { value: t.tags || "", placeholder: "Mavzu: masalan, kasrlar" });
+  const level = select([["", "Ko'rsatilmagan"], ["1", "🟢 Oson (+10 XP)"], ["2", "🟡 O'rtacha (+15 XP)"], ["3", "🔴 Qiyin (+20 XP)"]], t.level ? String(t.level) : "");
+  const hint = h("input.input", { value: t.hint || "", placeholder: "Masalan: avval kichik sonlar bilan sinab ko'ring" });
+  let mediaId = t.media_id || null;
+  const pic = h("div");
+  const showPic = (m) => clear(pic, m && m.kind === "image" ? h("div.row", { style: { gap: "10px", alignItems: "center" } },
+    h("img", { src: m.url, style: { maxHeight: "140px", maxWidth: "100%", borderRadius: "10px", background: "#fff", border: "1px solid #eee" } }),
+    h("button.link", { type: "button", onclick: () => { mediaId = null; showPic(null); } }, "Rasmni olib tashlash")) : null);
+  showPic(t.media);
   const body = h("div");
   let collect = () => d;
   const ttype = t.type;
@@ -410,10 +419,12 @@ function taskForm(t, meta, reload) {
   }
   const m = modal(meta.task_types.find((y) => y.id === ttype)?.label || "Topshiriq", h("div",
     field("Savol", title), body,
+    field("Rasm (ixtiyoriy)", h("div", uploader("image/*", "🖼 Rasm yoki chizma (PNG, JPG, SVG)", async (m) => { mediaId = m.id; showPic(m); }), pic)),
     h("div.grid.two", { style: { gap: "12px", marginTop: "12px" } }, field("Ball", points), field("Mavzu (teg)", tags)),
+    h("div.grid.two", { style: { gap: "12px" } }, field("Qiyinlik", level, "O'yinda nishon va XP shunga qarab"), field("💡 Yordam (ixtiyoriy)", hint, "Bola so'rasa ko'rsatiladi, XP yarmi beriladi")),
     field("Izoh / yechim", expl),
     h("div.modal-foot", button("Saqlash", "green", async () => {
-      await post(`admin/tasks/${t.id}`, { title: title.value, data: collect(), points: Number(points.value) || 1, explanation: expl.value, tags: tags.value });
+      await post(`admin/tasks/${t.id}`, { title: title.value, data: collect(), points: Number(points.value) || 1, explanation: expl.value, tags: tags.value, level: level.value || null, hint: hint.value, media_id: mediaId });
       m.close(); toast("Saqlandi", "ok"); reload();
     }))), { wide: true });
 }
@@ -422,7 +433,7 @@ function importForm(lid, meta, reload) {
   const text = h("textarea.input", { style: { minHeight: "260px", fontFamily: "ui-monospace, Menlo, monospace", fontSize: "14px" }, placeholder: meta.import_help });
   const out = h("div");
   const m = modal("📋 Matndan import", h("div",
-    h("p.small.muted", "Har bir savol «?» bilan boshlanadi. Belgilar: + to'g'ri variant, - noto'g'ri, = javob, ~ bo'sh joyli matn, > tartib, A = B juftlik, ! chalg'ituvchi so'zlar, * izoh, # ball, @ mavzu."),
+    h("p.small.muted", "Har bir savol «?» bilan boshlanadi. Belgilar: + to'g'ri variant, - noto'g'ri, = javob, ~ bo'sh joyli matn, > tartib, A = B juftlik, ! chalg'ituvchi so'zlar, * izoh, # ball, @ mavzu, ^ qiyinlik (oson / o'rtacha / qiyin), % yordam."),
     h("details", h("summary.link", "Namuna"), h("div.pre", meta.import_help)),
     text, out,
     h("div.modal-foot",
@@ -503,16 +514,31 @@ export async function paymentsRoute(_, alive) {
 export async function liveAdminRoute(_, alive) {
   const d = await api("live");
   if (!alive()) return;
+  const reload = () => liveAdminRoute(_, alive);
   mount(ashell("/admin/live",
-    h("div.admin-head", h("h1", "📺 Jonli darslar"), button("+ Jonli dars", "", () => liveForm(null, () => liveAdminRoute(_, alive)))),
-    h("p.muted", "Zoom, Google Meet yoki Telegram havolasini qo'shing. O'quvchilarga havola dars boshlanishiga 15 daqiqa qolganda ko'rinadi."),
+    h("div.admin-head", h("h1", "📺 Jonli darslar"), button("+ Jonli dars", "", () => liveForm(null, reload))),
+    h("p.muted", "Darslar ilova ichidagi video xonada o'tadi: o'quvchilarni ko'rasiz, doska, ekran ulashish, tezkor savollar (XP bilan) va yozib olish. "
+      + "O'quvchilar dars boshlanishiga 15 daqiqa qolganda kira oladi. Xohlasangiz, Zoom / Google Meet havolasini ham qo'yish mumkin."),
     d.items.length ? h("div.stack", d.items.map((x) => h("div.card.live-item",
       h("div.when", h("b", fmtTime(x.starts_at)), h("span.tiny", fmtDate(x.starts_at))),
-      h("div.grow", h("div.row.wrap", h("b", x.title), x.grade ? h("span.chip", `${x.grade}-sinf`) : h("span.chip", "Hamma sinflar"), x.is_free ? h("span.chip.green", "Bepul") : h("span.chip.gold", "Obuna")),
-        h("div.small.muted", `${x.duration_min} daqiqa · ${x.teacher || "—"} · ${x.url ? "havola bor" : "havola yo'q"}${x.recording_url ? " · yozuv bor" : ""}`)),
-      h("button.mini-btn", { onclick: () => liveForm(x, () => liveAdminRoute(_, alive)) }, "✏️"),
-      h("button.mini-btn.danger", { onclick: async () => { if (await confirmBox("Jonli dars o'chirilsinmi?", { ok: "O'chirish", danger: true })) { await post(`admin/live/${x.id}/delete`); liveAdminRoute(_, alive); } } }, "🗑"))))
+      h("div.grow", h("div.row.wrap", h("b", x.title), x.grade ? h("span.chip", `${x.grade}-sinf`) : h("span.chip", "Hamma sinflar"),
+        x.is_free ? h("span.chip.green", "Bepul") : h("span.chip.gold", "Obuna"),
+        x.state === "live" ? h("span.chip.red", h("span.live-dot"), " Efirda") : x.state === "ended" ? h("span.chip.grey", "Tugagan") : null,
+        x.in_room !== null && x.in_room !== undefined ? h("span.chip.green", `🎥 Xonada: ${x.in_room} o'quvchi`) : null),
+        h("div.small.muted", `${x.duration_min} daqiqa · ${x.teacher || "—"} · ${x.room ? "Farzandim video xonasi" : "tashqi havola"}${x.recording || x.recording_url ? " · yozuv bor" : ""}`),
+        h("div.row.wrap", { style: { marginTop: "8px", gap: "8px" } },
+          x.room && x.state !== "ended" ? button("🎥 Xonaga kirish", "small red", async () => { const r = await post(`live/${x.id}/room`); location.href = r.url; }) : null,
+          !x.room && x.url ? h("a.btn.small.ghost", { href: x.url, target: "_blank", rel: "noopener" }, "🔗 Havola") : null,
+          x.recording ? button("▶ Yozuv", "small ghost", () => modal(`🎞 ${x.title}`, h("video", { src: x.recording.url, controls: true, autoplay: true, playsInline: true, style: { width: "100%", borderRadius: "16px", background: "#000" } }), { wide: true })) : null,
+          x.room && x.state !== "planned" ? button("💬 Chat jurnali", "small ghost", () => chatLog(x)) : null)),
+      h("button.mini-btn", { onclick: () => liveForm(x, reload), "aria-label": "Tahrirlash" }, "✏️"),
+      h("button.mini-btn.danger", { "aria-label": "O'chirish", onclick: async () => { if (await confirmBox("Jonli dars o'chirilsinmi?", { ok: "O'chirish", danger: true })) { await post(`admin/live/${x.id}/delete`); reload(); } } }, "🗑"))))
       : emptyBox("📅", "Jonli darslar yo'q")));
+}
+async function chatLog(x) {
+  const d = await api(`admin/live/${x.id}/chat`);
+  modal(`💬 Chat: ${x.title}`, h("div.chat-log", d.items.length ? d.items.map((m) => h("div.small", { style: { padding: "6px 0", borderBottom: "1px solid var(--line)" } },
+    h("b", m.name), h("span.tiny.muted", "  " + fmtTime(m.at)), h("div", { style: { whiteSpace: "pre-wrap" } }, m.text))) : emptyBox("💬", "Chatda xabar yo'q")), { wide: true });
 }
 function liveForm(x, after) {
   const f = {
@@ -527,15 +553,25 @@ function liveForm(x, after) {
     description: h("textarea.input", { value: x?.description || "" }),
     is_free: h("input", { type: "checkbox", checked: x ? x.is_free : true }),
   };
+  const useRoom = !x || x.room;
+  const roomR = h("input", { type: "radio", name: "lv-mode", checked: useRoom });
+  const linkR = h("input", { type: "radio", name: "lv-mode", checked: !useRoom });
+  const urlBox = h("div", { hidden: useRoom }, field("Zoom / Google Meet havolasi", f.url));
+  const sync = () => { urlBox.hidden = roomR.checked; };
+  roomR.onchange = sync; linkR.onchange = sync;
   const m = modal(x ? "Jonli darsni tahrirlash" : "Yangi jonli dars", h("div",
     field("Mavzu", f.title), h("div.grid.two", { style: { gap: "12px" } }, field("Boshlanishi (Toshkent vaqti)", f.starts_at), field("Davomiyligi (daqiqa)", f.duration_min),
       field("Sinf", f.grade), field("Fan", f.subject)),
-    field("O'qituvchi", f.teacher), field("Havola", f.url), field("Yozuv havolasi", f.recording_url), field("Tavsif", f.description),
+    field("O'qituvchi", f.teacher),
+    h("div.field", h("span", "Dars qayerda o'tadi"),
+      h("label.check", roomR, h("span", h("b", "🎥 Farzandim video xonasi"), h("span.small.muted", " — tavsiya: kamera, doska, ekran, tezkor savollar, yozib olish"))),
+      h("label.check", linkR, "🔗 Tashqi havola (Zoom, Google Meet, Telegram)")),
+    urlBox, field("Yozuv havolasi (ixtiyoriy)", f.recording_url, "Video xonada yozib olingan dars avtomatik qo'shiladi"), field("Tavsif", f.description),
     h("label.check", f.is_free, "Bepul (obunasiz ham qo'shilish mumkin)"),
     h("div.modal-foot", button("Saqlash", "green", async () => {
       await post(x ? `admin/live/${x.id}` : "admin/live", { title: f.title.value, starts_at: f.starts_at.value, duration_min: Number(f.duration_min.value),
-        grade: f.grade.value || null, subject: f.subject.value || null, teacher: f.teacher.value, url: f.url.value, recording_url: f.recording_url.value,
-        description: f.description.value, is_free: f.is_free.checked });
+        grade: f.grade.value || null, subject: f.subject.value || null, teacher: f.teacher.value, room: roomR.checked, url: roomR.checked ? "" : f.url.value,
+        recording_url: f.recording_url.value, description: f.description.value, is_free: f.is_free.checked });
       m.close(); toast("Saqlandi", "ok"); after();
     }))), { wide: true });
 }

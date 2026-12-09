@@ -57,6 +57,12 @@ class Config:
     admin_password: str | None = None
     seed_demo: bool = False  # bo'sh bazaga namuna kurslar (2–6-sinflar) qo'shish
     trust_proxy: bool = False  # ilova Caddy/nginx ortida: mijoz IP manzili X-Forwarded-For'dan olinadi
+    # Video darslar (WebRTC). TURN — o'quvchi va o'qituvchi to'g'ridan-to'g'ri ulana olmasa (mobil internet)
+    turn_secret: str | None = None  # coturn --static-auth-secret (vaqtinchalik login yaratiladi)
+    turn_urls: tuple[str, ...] = ()  # turn:server:3478?transport=udp ... (bo'sh — PUBLIC_BASE_URL dan)
+    turn_username: str | None = None  # doimiy login/parol (boshqa TURN xizmati)
+    turn_password: str | None = None
+    room_max: int = 25  # bitta video darsdagi o'quvchilar soni (peer-to-peer: ko'proq bo'lsa sifat tushadi)
 
     @property
     def secure_cookies(self) -> bool:
@@ -91,4 +97,9 @@ class Config:
             admin_password=g("ADMIN_PASSWORD"),
             seed_demo=(g("SEED_DEMO", default="0") or "0").lower() in ("1", "true", "yes", "ha"),
             trust_proxy=(g("TRUST_PROXY", default="0") or "0").lower() in ("1", "true", "yes", "ha"),
+            turn_secret=g("TURN_SECRET"),
+            turn_urls=tuple(u.strip() for u in (g("TURN_URLS", default="") or "").split(",") if u.strip()),
+            turn_username=g("TURN_USERNAME"),
+            turn_password=g("TURN_PASSWORD"),
+            room_max=max(2, _int(g("ROOM_MAX"), 25)),
         )

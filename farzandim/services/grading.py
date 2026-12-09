@@ -33,9 +33,26 @@ TASK_TYPES = {
     "word_order": {"label": "Tartibga sol", "icon": "order"},
 }
 
+# Qiyinlik darajasi (Kenguru tizimidagidek): o'yinda nishon va XP shunga qarab
+LEVELS = {1: "oson", 2: "o'rtacha", 3: "qiyin"}
+LEVEL_XP = {1: 10, 2: 15, 3: 20}
+
 _APOS = str.maketrans({"ʻ": "'", "ʼ": "'", "’": "'", "‘": "'", "`": "'", "´": "'", "‛": "'"})
 GAP_RE = re.compile(r"\[([^\[\]]+)\]")
 NUM_RE = re.compile(r"^[+-]?(\d+([.,]\d+)?|[.,]\d+)$")
+
+
+def level_of(value) -> int | None:
+    """«qiyin», «2», 3 → 1..3; tushunarsiz bo'lsa None."""
+    if value in (None, ""):
+        return None
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return int(value) if int(value) in LEVELS else None
+    v = norm(value).replace("ʻ", "'")
+    for k, name in LEVELS.items():
+        if v in (str(k), name, name.replace("'", "")):
+            return k
+    return {"easy": 1, "medium": 2, "hard": 3}.get(v)
 
 
 def norm(text, case_sensitive: bool = False) -> str:
@@ -211,7 +228,8 @@ def public_task(task: dict, rng: random.Random | None = None, shuffle_options: b
     rng = rng or random.Random()
     t, data = task["type"], task["data"]
     out = {"id": task["id"], "type": t, "title": task.get("title") or "", "points": task.get("points", 1),
-           "media": task.get("media"), "label": TASK_TYPES[t]["label"]}
+           "media": task.get("media"), "label": TASK_TYPES[t]["label"], "level": task.get("level"),
+           "has_hint": bool(task.get("hint"))}
 
     def shuffled(items):
         items = list(items)
@@ -415,7 +433,12 @@ IMPORT_HELP = """? 48 : 6 = ?
 1 soat = 60 daqiqa
 1 daqiqa = 60 soniya
 1 sutka = 24 soat
-# 2"""
+# 2
+
+? Qurbaqa 3 tadan, chigirtka 5 tadan sakraydi. Ikkalasi ham tushadigan eng kichik son?
+= 15
+^ o'rtacha
+% Qurbaqaning sonlarini yozing: 3, 6, 9, 12, ... Ulardan qaysi biri 5 ga bo'linadi?"""
 
 
 def _split_blocks(text: str) -> list[list[str]]:
@@ -438,12 +461,13 @@ def parse_tasks(text: str) -> tuple[list[dict], list[str]]:
 
     ``+`` to'g'ri variant, ``-`` noto'g'ri variant, ``=`` javob (yoki to'g'ri/noto'g'ri), ``~`` bo'sh joyli matn,
     ``>`` to'g'ri tartib, ``A = B`` juftlik, ``*`` izoh, ``#`` ball, ``@`` mavzu (teg),
-    ``!`` chalg'ituvchi so'zlar (vergul bilan: bo'sh joy, tartiblash va juftlik topshiriqlari uchun)."""
+    ``!`` chalg'ituvchi so'zlar (vergul bilan: bo'sh joy, tartiblash va juftlik topshiriqlari uchun),
+    ``^`` qiyinlik (oson / o'rtacha / qiyin), ``%`` yordam (o'yinda «💡 Yordam» bosilsa ko'rinadi)."""
     tasks, errors = [], []
     for n, lines in enumerate(_split_blocks(text), start=1):
         title = lines[0].lstrip("?").strip()
-        plus, minus, eq, tilde, order, pairs, explain, tags, extras = [], [], [], [], [], [], [], [], []
-        points = 1.0
+        plus, minus, eq, tilde, order, pairs, explain, tags, extras, hints = [], [], [], [], [], [], [], [], [], []
+        points, level = 1.0, None
         for line in lines[1:]:
             tag, body = line[:1], line[1:].strip()
             if tag in "+-=~>!" and not body:
@@ -462,6 +486,12 @@ def parse_tasks(text: str) -> tuple[list[dict], list[str]]:
                 explain.append(body)
             elif tag == "@":
                 tags.append(body)
+            elif tag == "%" and body:
+                hints.append(body)
+            elif tag == "^" and body:
+                level = level_of(body)
+                if level is None:
+                    errors.append(f"{n}-topshiriq: qiyinlik «oson», «o'rtacha» yoki «qiyin» bo'lishi kerak: {line}")
             elif tag == "!":
                 extras += [w.strip() for w in body.split(",") if w.strip()]
             elif tag == "#":
@@ -477,7 +507,8 @@ def parse_tasks(text: str) -> tuple[list[dict], list[str]]:
         if not title:
             errors.append(f"{n}-topshiriq: savol matni yo'q")
             continue
-        task = {"title": title, "points": points, "explanation": " ".join(explain), "tags": ", ".join(tags)}
+        task = {"title": title, "points": points, "explanation": " ".join(explain), "tags": ", ".join(tags),
+                "level": level, "hint": " ".join(hints)}
         if plus or minus:
             if not plus:
                 errors.append(f"{n}-topshiriq: to'g'ri javob (+) belgilanmagan")

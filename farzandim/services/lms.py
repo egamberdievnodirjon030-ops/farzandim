@@ -118,7 +118,8 @@ async def get_task(session, tid) -> Task:
 def task_dict(t: Task) -> dict:
     return {"id": t.id, "type": t.type, "title": t.title or "", "data": t.data or {}, "points": float(t.points or 1),
             "explanation": t.explanation or "", "media_id": t.media_id, "tags": t.tags or "",
-            "label": G.TASK_TYPES.get(t.type, {}).get("label", t.type), "position": t.position}
+            "label": G.TASK_TYPES.get(t.type, {}).get("label", t.type), "position": t.position,
+            "level": t.level, "hint": t.hint or ""}
 
 
 # =================================================================================== kurslar
@@ -301,7 +302,8 @@ async def duplicate_lesson(session: AsyncSession, actor: User, src: Lesson) -> L
         session.add(Block(lesson_id=x.id, type=b.type, position=b.position, data=dict(b.data or {}), visible=b.visible))
     for t in await lesson_tasks(session, src.id):
         session.add(Task(lesson_id=x.id, type=t.type, position=t.position, title=t.title, data=dict(t.data or {}),
-                         points=t.points, explanation=t.explanation, media_id=t.media_id, tags=t.tags))
+                         points=t.points, explanation=t.explanation, media_id=t.media_id, tags=t.tags,
+                         level=t.level, hint=t.hint))
     await session.flush()
     return x
 
@@ -432,7 +434,8 @@ async def lesson_tasks(session: AsyncSession, lid: int) -> list[Task]:
 
 
 async def create_task(session: AsyncSession, actor: User, x: Lesson, ttype: str, *, title: str | None = None,
-                      data: dict | None = None, points=1, explanation: str = "", tags: str = "") -> Task:
+                      data: dict | None = None, points=1, explanation: str = "", tags: str = "",
+                      level=None, hint: str = "", media_id: int | None = None) -> Task:
     need_editor(actor)
     if ttype not in G.TASK_TYPES:
         raise AppError("Noma'lum topshiriq turi")
@@ -441,7 +444,7 @@ async def create_task(session: AsyncSession, actor: User, x: Lesson, ttype: str,
     t = Task(lesson_id=x.id, type=ttype, position=pos + 1, title=_s(title, 5000) if title is not None else dt,
              data=G.normalize_data(ttype, data) if data is not None else dd,
              points=float(min(100.0, max(0.5, float(points or 1)))), explanation=_s(explanation, 3000) or None,
-             tags=_s(tags, 300) or None)
+             tags=_s(tags, 300) or None, level=G.level_of(level), hint=_s(hint, 1000) or None, media_id=media_id)
     session.add(t)
     x.updated_at = utcnow()
     await session.flush()
@@ -464,6 +467,10 @@ async def update_task(session: AsyncSession, actor: User, t: Task, fields: dict)
         t.explanation = _s(f["explanation"], 3000) or None
     if "tags" in f:
         t.tags = _s(f["tags"], 300) or None
+    if "level" in f:
+        t.level = G.level_of(f["level"])
+    if "hint" in f:
+        t.hint = _s(f["hint"], 1000) or None
     if "media_id" in f:
         t.media_id = G.clamp_int(f["media_id"], 1, None, None) if f["media_id"] else None
     t.updated_at = utcnow()
@@ -478,10 +485,9 @@ async def delete_task(session: AsyncSession, actor: User, t: Task) -> None:
 async def copy_task(session: AsyncSession, actor: User, t: Task) -> Task:
     need_editor(actor)
     x = await get_lesson(session, t.lesson_id)
-    c = await create_task(session, actor, x, t.type, title=t.title, data=t.data, points=t.points,
-                          explanation=t.explanation or "", tags=t.tags or "")
-    c.media_id = t.media_id
-    return c
+    return await create_task(session, actor, x, t.type, title=t.title, data=t.data, points=t.points,
+                             explanation=t.explanation or "", tags=t.tags or "", level=t.level, hint=t.hint or "",
+                             media_id=t.media_id)
 
 
 async def reorder_tasks(session: AsyncSession, actor: User, x: Lesson, ids: list) -> None:
@@ -500,7 +506,8 @@ async def import_tasks(session: AsyncSession, actor: User, x: Lesson, text: str,
         return {"tasks": parsed, "errors": errors, "created": 0}
     for p in parsed:
         await create_task(session, actor, x, p["type"], title=p["title"], data=p["data"], points=p["points"],
-                          explanation=p.get("explanation", ""), tags=p.get("tags", ""))
+                          explanation=p.get("explanation", ""), tags=p.get("tags", ""), level=p.get("level"),
+                          hint=p.get("hint", ""))
     return {"tasks": parsed, "errors": [], "created": len(parsed)}
 
 

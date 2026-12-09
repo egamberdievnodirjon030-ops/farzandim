@@ -27,6 +27,7 @@ services:
       WEB_PORT: "8080"
       TRUST_PROXY: "1"
       PUBLIC_BASE_URL: https://${DOMAIN:?DOMAIN ni .env da kiriting}
+      TURN_SECRET: ${TURN_SECRET:-}  # pastdagi turn xizmati bilan bir xil sir (video darslar)
     volumes:
       - media:/data/media
     depends_on:
@@ -47,6 +48,32 @@ services:
       - caddy_config:/config
     depends_on:
       - app
+
+  # Video darslar uchun TURN (ixtiyoriy): o'quvchi va o'qituvchi to'g'ridan-to'g'ri ulana olmasa (mobil internet,
+  # qattiq NAT), video shu server orqali o'tadi. Yoqish: .env da TURN_SECRET, so'ng  docker compose --profile turn up -d
+  # Portlar: 3478 (udp/tcp) va 49160-49800/udp (har bir TURN orqali ulangan ishtirokchi bitta port band qiladi).
+  turn:
+    image: coturn/coturn:4.6
+    profiles: ["turn"]
+    network_mode: host
+    restart: unless-stopped
+    command:
+      - -n
+      - --log-file=stdout
+      - --no-cli
+      - --fingerprint
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49800
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET:-}
+      - --realm=${DOMAIN}
+      - --external-ip=$$(detect-external-ip)
+      - --no-multicast-peers
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
 
 volumes:
   pgdata:

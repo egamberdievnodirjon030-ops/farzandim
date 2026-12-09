@@ -336,7 +336,16 @@ async def live_save(session, ctx, user, request, body):
         if x is None:
             raise AppError("Jonli dars topilmadi", 404)
     x = await LV.save(session, ctx.tz, user, body, x)
-    return {"item": LV.live_json(x, user, staff=True)}
+    return {"item": (await LV.live_items(session, ctx.config, [x], user, staff=True))[0]}
+
+
+async def live_chat(session, ctx, user, request, body):
+    """Video dars chati jurnali (bolalar xavfsizligi: administrator va o'qituvchi ko'radi)."""
+    from ..models import LiveChat
+
+    rows = await session.scalars(select(LiveChat).where(LiveChat.live_id == _id(request))
+                                 .order_by(LiveChat.id).limit(2000))
+    return {"items": [{"name": c.name, "text": c.text, "at": iso(c.created_at)} for c in rows]}
 
 
 async def live_delete(session, ctx, user, request, body):
@@ -444,6 +453,7 @@ def register(add) -> None:
     add("POST", "admin/live", live_save, STAFF)
     add("POST", "admin/live/{id}", live_save, STAFF)
     add("POST", "admin/live/{id}/delete", live_delete, STAFF)
+    add("GET", "admin/live/{id}/chat", live_chat, STAFF)
     add("GET", "admin/staff", staff_list, ADMIN)
     add("POST", "admin/staff", staff_create, ADMIN)
     add("POST", "admin/staff/{id}", staff_update, ADMIN)

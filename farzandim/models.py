@@ -177,6 +177,8 @@ class Task(Base):
     explanation: Mapped[str | None] = mapped_column(Text)
     media_id: Mapped[int | None] = mapped_column(ForeignKey("media.id", ondelete="SET NULL"))
     tags: Mapped[str | None] = mapped_column(String(300))  # mavzu: «kasrlar», «perimetr» — zaif joylar tahlili uchun
+    level: Mapped[int | None] = mapped_column(Integer)  # qiyinlik: 1 oson · 2 o'rtacha · 3 qiyin (XP shunga qarab)
+    hint: Mapped[str | None] = mapped_column(Text)  # «💡 Yordam» — o'yinda so'ralsa ko'rsatiladi, XP yarmi beriladi
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
@@ -216,6 +218,7 @@ class Answer(Base):
     locked: Mapped[bool] = mapped_column(Boolean, default=False)
     score: Mapped[float] = mapped_column(Float, default=0.0)
     is_correct: Mapped[bool | None] = mapped_column(Boolean)
+    hinted: Mapped[bool] = mapped_column(Boolean, default=False)  # yordam olingan — XP yarmi
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
@@ -241,7 +244,7 @@ class XpEntry(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     course_id: Mapped[int | None] = mapped_column(ForeignKey("courses.id", ondelete="SET NULL"), index=True)
     amount: Mapped[int] = mapped_column(Integer)
-    reason: Mapped[str] = mapped_column(String(10))  # game | exam | lesson | bonus
+    reason: Mapped[str] = mapped_column(String(10))  # game | exam | lesson | bonus | live (video darsdagi viktorina)
     ref_id: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
@@ -287,7 +290,7 @@ class Payment(Base):
 
 # ================================================================== jonli darslar
 class LiveLesson(Base):
-    """Jonli dars (Zoom / Google Meet / Telegram efir havolasi): sinf bo'yicha jadval, keyin yozuvi."""
+    """Jonli dars: ilova ichidagi video xona (``url`` bo'sh) yoki tashqi havola (Zoom / Meet); keyin yozuvi."""
     __tablename__ = "live_lessons"
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(200))
@@ -301,4 +304,19 @@ class LiveLesson(Base):
     recording_url: Mapped[str | None] = mapped_column(String(500))
     is_free: Mapped[bool] = mapped_column(Boolean, default=False)
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # Ilova ichidagi video xona (``url`` bo'sh bo'lsa): o'qituvchi boshlagan / yakunlagan vaqt va dars yozuvi
+    started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime)
+    recording_media_id: Mapped[int | None] = mapped_column(ForeignKey("media.id", ondelete="SET NULL"))
+
+
+class LiveChat(Base):
+    """Video dars chati — jurnal (administrator keyin ko'ra oladi: bolalar xavfsizligi)."""
+    __tablename__ = "live_chat"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    live_id: Mapped[int] = mapped_column(ForeignKey("live_lessons.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    name: Mapped[str] = mapped_column(String(120), default="")
+    text: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

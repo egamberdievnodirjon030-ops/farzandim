@@ -3,6 +3,7 @@
     python -m farzandim                      # serverni ishga tushirish
     python -m farzandim admin <tel> <parol>  # administrator yaratish / parolini tiklash
     python -m farzandim demo                 # namuna kurslar va demo akkauntlarni qo'shish
+    python -m farzandim olimpiada            # olimpiada masalalari kurslarini (2–6-sinf) qo'shish
 """
 from __future__ import annotations
 
@@ -39,6 +40,8 @@ async def bootstrap(ctx: Ctx) -> None:
         async with ctx.sessionmaker() as session:
             if await seed_demo(session, cfg=cfg):
                 log.info("Namuna kurslar qo'shildi (SEED_DEMO=1)")
+            elif added := await _olympiad(session, cfg):  # eski demo bazaga yangi kurslar
+                log.info("Olimpiada masalalari qo'shildi: %s ta savol", added)
             await session.commit()
         log.warning("SEED_DEMO=1: demo akkauntlar (admin 900000001 / admin123 ...) ochiq parollar bilan ishlaydi. "
                     "Haqiqiy o'quvchilar uchun SEED_DEMO=0 qiling va demo akkauntlarni o'chiring.")
@@ -80,6 +83,25 @@ async def cli_admin(cfg: Config, phone: str, password: str) -> None:
         await session.commit()
 
 
+async def _olympiad(session, cfg: Config) -> int:
+    from sqlalchemy import select
+
+    from .models import Media
+    from .services.olympiad import seed_olympiad
+
+    video = await session.scalar(select(Media.id).where(Media.file_path == "demo/namuna-video.mp4"))
+    return await seed_olympiad(session, cfg, video_id=video)
+
+
+async def cli_olympiad(cfg: Config) -> None:
+    ctx = await make_ctx(cfg)
+    async with ctx.sessionmaker() as session:
+        added = await _olympiad(session, cfg)
+        await session.commit()
+    print(f"Olimpiada masalalari qo'shildi: {added} ta savol (5 ta kurs)." if added
+          else "Olimpiada masalalari allaqachon qo'shilgan.")
+
+
 async def cli_demo(cfg: Config) -> None:
     from .services.seed import seed_demo
 
@@ -102,6 +124,8 @@ def run(argv: list[str] | None = None) -> None:
         asyncio.run(cli_admin(cfg, argv[1], argv[2]))
     elif argv[:1] == ["demo"]:
         asyncio.run(cli_demo(cfg))
+    elif argv[:1] in (["olimpiada"], ["olympiad"]):
+        asyncio.run(cli_olympiad(cfg))
     else:
         try:
             asyncio.run(serve(cfg))

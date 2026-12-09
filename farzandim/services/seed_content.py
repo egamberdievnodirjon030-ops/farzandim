@@ -1155,6 +1155,10 @@ Sonning foizini topish: 200 ning 15% i = 200 : 100 × 15 = 30.""",
 
 
 LIVE: list[dict] = [
+    # «in_min» — demo baza yaratilgandan shuncha daqiqa keyin (video xonani darhol sinab ko'rish uchun)
+    {"title": "Fikrlash testi: rasmli masalalarni birga yechamiz", "grade": 4, "subject": "logic",
+     "teacher": "Dilshod Karimov", "in_min": 10, "duration": 60, "free": True,
+     "description": "Video dars: doskada yechamiz, tezkor savollarga javob berib XP yig'amiz. Kamera va mikrofonni tayyorlab qo'ying!"},
     {"title": "Prezident maktabi: mantiqiy masalalar tahlili", "grade": 4, "subject": "logic",
      "teacher": "Dilshod Karimov", "days": 1, "hour": 18, "minute": 0, "duration": 60, "free": True,
      "description": "Imtihonda eng ko'p uchraydigan mantiqiy masalalarni birga yechamiz. Savollaringizni tayyorlab keling!"},

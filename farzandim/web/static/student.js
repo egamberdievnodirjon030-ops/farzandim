@@ -82,7 +82,8 @@ export function badgeEl(b) {
 function liveMini(x) {
   return h("div.live-item", { style: { marginTop: "10px" } },
     h("div.when", h("b", fmtTime(x.starts_at)), h("span.tiny", fmtDate(x.starts_at))),
-    h("div.grow", h("b", x.title), h("div.small.muted", x.teacher), x.state === "live" ? h("div.small", h("span.live-dot"), " Hozir efirda") : null));
+    h("div.grow", h("b", x.title), h("div.small.muted", x.teacher), x.state === "live" ? h("div.small", h("span.live-dot"), " Hozir efirda") : null),
+    x.room && x.allowed && (x.state === "soon" || x.state === "live") ? h("button.btn.small.red", { onclick: () => joinRoom(x) }, "🎥 Kirish") : null);
 }
 
 // ------------------------------------------------------------------ kurs xaritasi
@@ -260,7 +261,7 @@ export async function liveRoute(_, alive) {
   const past = d.items.filter((x) => x.state === "ended");
   mount(shell("/live",
     h("h1", "📺 Jonli darslar"),
-    h("p.muted", "Ustoz bilan onlayn dars: savol berish, birga masala yechish. Havola dars boshlanishiga 15 daqiqa qolganda chiqadi."),
+    h("p.muted", "Ustoz bilan onlayn video dars: savol berish, doskada birga masala yechish va tezkor savollar o'yini. «Darsga kirish» tugmasi dars boshlanishiga 15 daqiqa qolganda chiqadi."),
     upcoming.length ? h("div.stack", upcoming.map(liveCard)) : emptyBox("📅", "Yaqin kunlarda jonli dars rejalashtirilmagan"),
     past.length ? [h("h2", { style: { marginTop: "26px" } }, "🎞 O'tgan darslar"), h("div.stack", past.map(liveCard))] : null));
 }
@@ -268,12 +269,27 @@ export function liveCard(x) {
   const chip = { planned: h("span.chip", "Rejada"), soon: h("span.chip.gold", "Tez orada"), live: h("span.chip.red", h("span.live-dot"), " Efirda"), ended: h("span.chip.grey", "Tugagan") }[x.state];
   let action = null;
   if (!x.allowed) action = h("button.btn.small.ghost", { onclick: premiumModal }, "👑 Obuna kerak");
+  else if (x.room && (x.state === "soon" || x.state === "live")) action = h("button.btn.red", { onclick: () => joinRoom(x) }, "🎥 Darsga kirish");
   else if (x.url && x.state !== "ended") action = h("a.btn.red", { href: x.url, target: "_blank", rel: "noopener" }, "🎥 Qo'shilish");
+  else if (x.recording) action = h("button.btn.small.ghost", { onclick: () => watchRecording(x) }, "▶ Yozuvni ko'rish");
   else if (x.recording_url) action = h("a.btn.small.ghost", { href: x.recording_url, target: "_blank", rel: "noopener" }, "▶ Yozuvni ko'rish");
   return h("div.card.live-item",
     h("div.when", h("b", fmtTime(x.starts_at)), h("span.tiny", fmtDate(x.starts_at))),
     h("div.grow", h("div.row.wrap", h("b", x.title), chip, x.is_free ? h("span.chip.green", "Bepul") : null),
-      h("div.small.muted", `${weekday(x.starts_at)} · ${x.duration_min} daqiqa${x.teacher ? " · " + x.teacher : ""}${x.grade ? ` · ${x.grade}-sinf` : ""}`),
+      h("div.small.muted", `${weekday(x.starts_at)} · ${x.duration_min} daqiqa${x.teacher ? " · " + x.teacher : ""}${x.grade ? ` · ${x.grade}-sinf` : ""}${x.room ? " · Farzandim video xonasi" : ""}`),
       x.description ? h("div.small", x.description) : null),
     action);
+}
+// Ilova ichidagi video dars: imzolangan havola olinadi va xona sahifasi ochiladi
+export async function joinRoom(x) {
+  try {
+    const r = await post(`live/${x.id}/room`);
+    location.href = r.url;
+  } catch (e) { errToast(e); }
+}
+export function watchRecording(x) {
+  modal(`🎞 ${x.title}`, h("div",
+    h("video", { src: x.recording.url, controls: true, autoplay: true, playsInline: true, preload: "metadata", controlsList: "nodownload",
+      style: { width: "100%", borderRadius: "16px", background: "#000", maxHeight: "70vh" } }),
+    h("p.small.muted", { style: { marginTop: "10px" } }, `${fmtDate(x.starts_at)} · ${x.teacher || ""}`)), { wide: true });
 }

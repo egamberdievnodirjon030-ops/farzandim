@@ -238,12 +238,18 @@ export function describeAnswer(task, a) {
   }
 }
 
-function questionView(task, inputEl) {
+const LEVEL = { 1: ["🟢", "Oson", 10], 2: ["🟡", "O'rtacha", 15], 3: ["🔴", "Qiyin", 20] };
+
+function questionView(task, inputEl, tools = null, withXp = false) {
+  const lv = LEVEL[task.level];
   return h("div",
-    h("div.q-label", task.label),
-    h("div.q-title", task.title),
-    task.media?.kind === "image" ? h("div.q-media", h("img", { src: task.media.url, alt: "" })) : null,
+    h("div.q-head", h("div.q-label", task.label),
+      lv ? h(`span.lvl.l${task.level}`, { title: "Qiyinlik" }, `${lv[0]} ${lv[1]}`, withXp ? h("small", ` · +${task.hint ? Math.floor(lv[2] / 2) : lv[2]} XP`) : null) : null,
+      h("div.grow"), tools),
+    h("div.q-title" + ((task.title || "").length > 110 ? ".long" : ""), task.title),
+    task.media?.kind === "image" ? h("div.q-media", h("img", { src: task.media.url, alt: "Savol rasmi" })) : null,
     task.media?.kind === "audio" ? h("audio", { src: task.media.url, controls: true, style: { width: "100%", marginBottom: "16px" } }) : null,
+    task.hint ? h("div.hint-box", h("b", "💡 Yordam: "), task.hint) : null,
     inputEl);
 }
 
@@ -293,11 +299,24 @@ function runGame(data) {
     phase = "answer";
     const t = tasks[idx];
     input = taskInput(t, { answer: t.answer, onChange: () => { mainBtn.disabled = !input.answered(); }, onSubmit: () => mainBtn.click() });
-    clear(body, questionView(t, input.el));
+    const hintBtn = t.has_hint && !t.hint && !t.locked
+      ? h("button.hint-btn", { type: "button", onclick: () => askHint(t) }, "💡 Yordam") : null;
+    clear(body, questionView(t, input.el, hintBtn, true));
     foot.className = "game-foot";
     clear(fb, h("div.muted.small", `${idx + 1} / ${tasks.length}-savol`));
     mainBtn.textContent = "Tekshirish"; mainBtn.className = "btn big green"; mainBtn.disabled = !input.answered();
     paintTop();
+  }
+  async function askHint(t) {
+    const full = LEVEL[t.level]?.[2] || 10;
+    if (!(await confirmBox(`Yordam olsangiz, bu savol uchun ${Math.floor(full / 2)} XP beriladi (${full} o'rniga). Yordam kerakmi?`, { ok: "💡 Ha, yordam" }))) return;
+    try {
+      const out = await post(`attempts/${a.id}/hint/${t.id}`);
+      const keep = input.answer();
+      t.hint = out.hint; t.answer = input.answered() ? keep : t.answer;
+      sound.tap();
+      showQuestion();
+    } catch (e) { errToast(e); }
   }
   async function check() {
     if (busyCheck || !input.answered()) return;

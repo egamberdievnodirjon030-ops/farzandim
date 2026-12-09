@@ -176,6 +176,10 @@ async def attempt_get(session, ctx, user, request, body):
     return await GA.payload(session, ctx.config, user, a, ctx.tz)
 
 
+async def attempt_hint(session, ctx, user, request, body):
+    return await GA.hint(session, user, _id(request), _id(request, "tid"))
+
+
 async def attempt_check(session, ctx, user, request, body):
     return await GA.check(session, ctx.config, ctx.tz, user, _id(request), _id(request, "tid"), body.get("answer"))
 
@@ -212,7 +216,26 @@ async def profile_save(session, ctx, user, request, body):
 
 async def live_list(session, ctx, user, request, body):
     rows = await LV.upcoming(session, user.grade if user.role == Role.STUDENT else None)
-    return {"items": [LV.live_json(x, user, staff=user.is_staff) for x in rows], "access": L.has_access(user)}
+    items = await LV.live_items(session, ctx.config, rows, user, staff=user.is_staff)
+    if user.is_staff:  # hozir xonada nechta o'quvchi bor
+        from .room import stats as room_stats
+
+        live = {r["live_id"]: r for r in room_stats(request.app)}
+        for it in items:
+            it["in_room"] = live.get(it["id"], {}).get("students", 0) if it["id"] in live else None
+    return {"items": items, "access": L.has_access(user)}
+
+
+async def live_room(session, ctx, user, request, body):
+    """Video xonaga kirish havolasi (imzolangan, 6 soat). O'quvchi — obuna, sinf va vaqt tekshiriladi."""
+    from ..models import LiveLesson
+    from .room import room_token
+
+    x = await session.get(LiveLesson, _id(request))
+    if x is None:
+        raise AppError("Dars topilmadi", 404)
+    role = LV.room_role(user, x)
+    return {"url": "/room/?t=" + room_token(ctx.config.secret_key, x.id, user.id), "role": role}
 
 
 # =================================================================================== ota-ona
@@ -334,12 +357,14 @@ def register(add) -> None:
     add("POST", "lessons/{id}/start", lesson_start, VIEW)
     add("GET", "attempts/{id}", attempt_get)
     add("POST", "attempts/{id}/check/{tid}", attempt_check, ST_)
+    add("POST", "attempts/{id}/hint/{tid}", attempt_hint, ST_)
     add("POST", "attempts/{id}/answer/{tid}", attempt_answer, ST_)
     add("POST", "attempts/{id}/submit", attempt_submit, ST_)
     add("GET", "rating", rating, ST_)
     add("GET", "profile", profile, ST_)
     add("POST", "profile", profile_save, ST_)
     add("GET", "live", live_list)
+    add("POST", "live/{id}/room", live_room, VIEW)
     add("GET", "parent/home", parent_home, account_roles=PARENT)
     add("GET", "parent/children/{id}", child_report, account_roles=PARENT)
     add("POST", "parent/children", child_add, account_roles=PARENT)

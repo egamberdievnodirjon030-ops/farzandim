@@ -27,10 +27,16 @@ from . import lms as L
 from . import media as MD
 from .errors import AppError
 
-XP_CORRECT = 10
+XP_CORRECT = 10  # qiyinlik ko'rsatilmagan savol; oson 10 · o'rtacha 15 · qiyin 20 (``G.LEVEL_XP``)
 XP_COMBO = 5
 XP_PERFECT = 15
 GRACE_SECONDS = 20
+
+
+def xp_for(task: Task, hinted: bool = False) -> int:
+    """To'g'ri javob uchun XP: qiyinlikka qarab; yordam olingan bo'lsa — yarmi."""
+    xp = G.LEVEL_XP.get(task.level or 0, XP_CORRECT)
+    return xp // 2 if hinted else xp
 
 
 async def _done_attempts(session: AsyncSession, user_id: int, lid: int) -> int:
@@ -151,8 +157,10 @@ async def payload(session: AsyncSession, cfg, user: User, a: Attempt, tz: str = 
         td["media"] = MD.describe(cfg, await session.get(Media, task.media_id)) if task.media_id else None
         pub = G.public_task(td, random.Random(f"{a.id}:{tid}"), bool(x.p_shuffle_options))
         ans = answers.get(tid)
-        pub["answer"] = ans.answer if ans else None
+        pub["answer"] = (ans.answer or None) if ans else None
         pub["locked"] = bool(ans and ans.locked) or finished
+        if ans is not None and ans.hinted:
+            pub["hint"] = task.hint or ""
         if ans is not None and (ans.locked and a.mode == "game" or finished):
             pub["result"] = _result(task, ans)
         elif finished:
@@ -221,7 +229,7 @@ async def check(session: AsyncSession, cfg, tz: str, user: User, aid, tid, answe
         a.combo = (a.combo or 0) + 1
         a.best_combo = max(a.best_combo or 0, a.combo)
         a.correct = (a.correct or 0) + 1
-        gain = XP_CORRECT + (XP_COMBO if a.combo >= 3 else 0)
+        gain = xp_for(task, bool(ans.hinted)) + (XP_COMBO if a.combo >= 3 else 0)
         if await _lesson_done(session, user.id, a.lesson_id):
             gain = max(1, gain // 2)  # takrorlash — yarim XP
         a.xp = (a.xp or 0) + gain
@@ -241,6 +249,21 @@ async def check(session: AsyncSession, cfg, tz: str, user: User, aid, tid, answe
     elif all(t in locked for t in a.task_ids or []):
         out.update(finished=True, summary=await finish(session, tz, user, a, ended="finished"))
     return out
+
+
+async def hint(session: AsyncSession, user: User, aid, tid) -> dict:
+    """«💡 Yordam»: faqat o'yinda, javob berilmagan savolga; shu savol uchun XP yarmi beriladi."""
+    a, task, ans = await _editable(session, user, aid, tid)
+    if a.mode != "game":
+        raise AppError("Imtihonda yordam yo'q")
+    if not task.hint:
+        raise AppError("Bu savolga yordam yo'q", 404)
+    if ans is None:
+        ans = Answer(attempt_id=a.id, task_id=task.id, answer={})
+        session.add(ans)
+    ans.hinted, ans.updated_at = True, utcnow()
+    await session.flush()
+    return {"hint": task.hint, "xp": xp_for(task, True)}
 
 
 async def submit(session: AsyncSession, tz: str, user: User, aid) -> dict:
@@ -297,7 +320,8 @@ async def finish(session: AsyncSession, tz: str, user: User, a: Attempt, ended: 
     a.passed = ended not in ("no_hearts", "abandoned") and a.percent >= (x.p_pass or 0)
     a.stars = GM.stars_for(a.percent) if ended not in ("no_hearts", "abandoned") else 0
     if a.mode == "exam":
-        a.xp = correct * XP_CORRECT // (2 if replay else 1)
+        a.xp = sum(xp_for(tasks[t]) for t in a.task_ids or [] if t in tasks and answers.get(t) is not None
+                   and answers[t].is_correct) // (2 if replay else 1)
     bonus = XP_PERFECT if a.percent >= 100 and ended == "finished" and not replay else 0
     await session.flush()
 

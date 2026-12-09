@@ -234,6 +234,9 @@ def build_app(ctx: Ctx) -> web.Application:
                                                "X-Content-Type-Options": "nosniff"})
         if m.mime:
             resp.content_type = m.mime
+        if m.kind == "image" or "svg" in (m.mime or ""):
+            # SVG ichidagi skript to'g'ridan-to'g'ri ochilganda ham ishlamasin
+            resp.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; img-src data:"
         return resp
 
     async def cert_page(request: web.Request) -> web.Response:
@@ -268,6 +271,10 @@ def build_app(ctx: Ctx) -> web.Application:
 
     register_api(add)
     register_admin(add)
+
+    from .room import setup as setup_room
+
+    setup_room(app, ctx)  # ilova ichidagi video dars: /room/
 
     async def spa_fallback(request: web.Request) -> web.StreamResponse:
         raise web.HTTPFound("/")

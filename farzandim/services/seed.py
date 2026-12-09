@@ -24,6 +24,7 @@ from . import game as GAME
 from . import grading as G
 from . import lms as L
 from . import media as MEDIA
+from .olympiad import seed_olympiad
 from .seed_content import COURSES, LIVE
 
 log = logging.getLogger(__name__)
@@ -228,6 +229,7 @@ async def seed_demo(session: AsyncSession, force: bool = False, cfg=None) -> boo
         video_id = (await MEDIA.register(session, teacher, rel, "namuna-video.mp4", "video/mp4", size,
                                          title="Namuna video")).id
     courses = await _build_courses(session, teacher, video_id)
+    await seed_olympiad(session, cfg, teacher, video_id)  # olimpiada darajasidagi rasmli masalalar (2–6-sinf)
 
     # --- farzandlar
     kids = {k.full_name: k for k in await A.children(session, parent)}
@@ -275,8 +277,11 @@ async def seed_demo(session: AsyncSession, force: bool = False, cfg=None) -> boo
 
     # --- jonli darslar
     for lv in LIVE:
-        day = local_day(TZ) + timedelta(days=lv["days"])
-        starts = from_local(datetime(day.year, day.month, day.day, lv["hour"], lv["minute"]), TZ)
+        if "in_min" in lv:
+            starts = (utcnow() + timedelta(minutes=lv["in_min"])).replace(second=0, microsecond=0)
+        else:
+            day = local_day(TZ) + timedelta(days=lv["days"])
+            starts = from_local(datetime(day.year, day.month, day.day, lv["hour"], lv["minute"]), TZ)
         session.add(LiveLesson(title=lv["title"], description=lv["description"], grade=lv["grade"],
                                subject=lv["subject"], teacher=lv["teacher"], starts_at=starts,
                                duration_min=lv["duration"], is_free=lv["free"], created_by=teacher.id))
