@@ -1,0 +1,363 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import { ADHAN_LINES, ADHAN_SOURCE, AFTER_ADHAN, CUSTOM_ID, MUEZZINS, muezzinById } from "../data/adhan";
+import { dkey, today } from "../lib/dates";
+import {
+  ADHAN_PRAYERS,
+  adhanState,
+  closeAdhan,
+  isSaved,
+  pauseAdhan,
+  playAdhan,
+  removeCustom,
+  resumeAdhan,
+  saveCustom,
+  setAdhanVolume,
+  stopAdhan,
+  useAdhan,
+  type AdhanPrayer,
+} from "../lib/adhan";
+import { PRAYER_TOD, timesFor, todNow } from "../lib/planner";
+import { fmt, PRAYER_NAMES } from "../lib/prayer";
+import { sunnahHref } from "../lib/router";
+import { getState, isDone, setState, useStore } from "../lib/store";
+import { Scene } from "../scenes";
+import { Icon } from "./icons";
+import { Seg, Sheet, toast, Toggle } from "./kit";
+import { markDone } from "./timeline";
+
+const muezzinName = (id: string) => (id === CUSTOM_ID ? "O'z azoningiz" : muezzinById[id]?.name || "Azon");
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+/** Azon vaqtidagi to'liq ekran oynasi: azon, unga javob va azondan keyingi duo */
+export function AdhanOverlay() {
+  const A = useAdhan();
+  const st = useStore((s) => s);
+  const p = A.prayer;
+  const dk = dkey(today());
+  const key = p ? `p:${p}:azonga-javob` : "";
+  const answered = useStore((s) => (key ? isDone(s, dk, key) : false));
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!A.open) return;
+    box.current?.focus();
+    const k = (e: KeyboardEvent) => e.key === "Escape" && closeAdhan();
+    window.addEventListener("keydown", k);
+    document.documentElement.classList.add("no-scroll");
+    return () => {
+      window.removeEventListener("keydown", k);
+      document.documentElement.classList.remove("no-scroll");
+    };
+  }, [A.open]);
+  if (!A.open) return null;
+  const tod = p ? PRAYER_TOD[p] : todNow(st);
+  const at = p ? fmt(timesFor(new Date(), st)[p]) : "";
+  const lines = ADHAN_LINES.filter((l) => !l.fajr || p === "fajr");
+  const playing = A.status === "playing";
+  const pct = A.dur ? Math.min(100, (A.t / A.dur) * 100) : 0;
+  const toggle = () => {
+    if (A.status === "loading") return;
+    if (playing) pauseAdhan();
+    else if (A.status === "error" || A.status === "idle") void playAdhan(p, { muezzin: A.muezzin });
+    else resumeAdhan();
+  };
+  return (
+    <div class="adhan" role="dialog" aria-modal="true" aria-label={p ? `${PRAYER_NAMES[p]} azoni` : "Azon"} tabIndex={-1} ref={box}>
+      <div class="adhan-hero">
+        <Scene id="masjid" tod={tod} top={40} />
+        <div class="adhan-shade" />
+        <button class="icon-btn glass adhan-x" onClick={closeAdhan} aria-label="Yopish">
+          <Icon n="x" s={20} />
+        </button>
+        <div class="adhan-title">
+          <span class="caps">{p ? `Namoz vaqti kirdi · ${at}` : "Azon"}</span>
+          <h2 class="display">{p ? `${PRAYER_NAMES[p]} azoni` : "Azon"}</h2>
+          <p>{muezzinName(A.muezzin)}</p>
+        </div>
+      </div>
+
+      <div class="adhan-player">
+        <button class={`adhan-play ${playing ? "on" : ""}`} onClick={toggle} aria-label={playing ? "To'xtatib turish" : "Eshitish"}>
+          {A.status === "loading" ? <span class="spin" /> : <Icon n={playing ? "pause" : "play"} s={26} fill={!playing} />}
+        </button>
+        <div class="grow">
+          <div class="adhan-bar">
+            <i style={`width:${pct}%`} />
+          </div>
+          <div class="row small faint" style="justify-content:space-between;margin-top:6px">
+            <span>
+              {A.status === "loading"
+                ? "Azon yuklanmoqda…"
+                : A.status === "blocked"
+                  ? "Eshitish uchun tugmani bosing"
+                  : A.status === "error"
+                    ? "Yuklab bo'lmadi — internetni tekshiring"
+                    : A.status === "ended"
+                      ? "Azon tugadi — endi duo qiling"
+                      : mmss(A.t)}
+            </span>
+            <span>{A.dur ? mmss(A.dur) : ""}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="adhan-body">
+        <div class="info" style="margin-bottom:14px">
+          <div class="li-ic">
+            <Icon n="mosque" s={20} />
+          </div>
+          <p class="small">
+            Muazzin aytganini takrorlang, «Hayya 'alas-solah» va «Hayya 'alal-falah»da esa «Laa havla va laa quvvata illaa billah» deng. <b>— Muslim, 385</b>
+          </p>
+        </div>
+        {lines.map((l, i) => (
+          <div class="adhan-line" key={i}>
+            <div class="row" style="align-items:flex-start;gap:10px">
+              <div class="grow">
+                <p class="ar" lang="ar">
+                  {l.ar}
+                </p>
+                <p class="tr">{l.tr}</p>
+                <p class="small muted">{l.uz}</p>
+              </div>
+              <span class="tag">×{l.n}</span>
+            </div>
+            {l.reply ? (
+              <div class="adhan-reply">
+                <span class="caps">Javob</span>
+                <p class="ar" lang="ar">
+                  {l.reply.ar}
+                </p>
+                <p class="tr">{l.reply.tr}</p>
+                <p class="tiny faint">{l.reply.uz}</p>
+              </div>
+            ) : (
+              <p class="adhan-same">
+                <Icon n="repeat" s={14} /> Javob: xuddi shunday takrorlanadi
+              </p>
+            )}
+          </div>
+        ))}
+
+        <h3 style="margin:22px 0 10px">Azondan so'ng</h3>
+        {AFTER_ADHAN.map((d) => (
+          <div class="adhan-line" key={d.title}>
+            <span class="caps" style="color:var(--primary)">
+              {d.title}
+            </span>
+            <p class="ar" lang="ar" style="margin-top:6px">
+              {d.ar}
+            </p>
+            <p class="tr">{d.tr}</p>
+            <p class="small muted">{d.uz}</p>
+            <p class="tiny faint" style="margin-top:6px">
+              {d.ref}
+            </p>
+          </div>
+        ))}
+
+        <div class="row" style="margin-top:16px;gap:10px">
+          {key && (
+            <button
+              class={`btn grow ${answered ? "line" : ""}`}
+              onClick={() => {
+                if (answered) return closeAdhan();
+                markDone(dk, key, "azonga-javob");
+                toast("Azonga javob belgilandi — Alloh qabul qilsin");
+              }}
+            >
+              <Icon n="check" s={18} /> {answered ? "Javob berildi · Yopish" : "Javob berdim"}
+            </button>
+          )}
+          <a class="btn line grow" href={sunnahHref("azonga-javob", tod)} onClick={() => closeAdhan()}>
+            Batafsil
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Muazzin tanlash (oldindan eshitib ko'rish bilan) */
+function MuezzinSheet({ fajr, onClose }: { fajr?: boolean; onClose: () => void }) {
+  const A = useAdhan();
+  const se = useStore((s) => s.settings);
+  const cur = fajr ? se.fajrMuezzin : se.muezzin;
+  const [saved, setSaved] = useState<Record<string, boolean>>({});
+  const [hasCustom, setHasCustom] = useState(false);
+  useEffect(() => {
+    let live = true;
+    Promise.all(MUEZZINS.map(async (m) => [m.id, await isSaved(m.id)] as const)).then((r) => live && setSaved(Object.fromEntries(r)));
+    isSaved(CUSTOM_ID).then((v) => live && setHasCustom(v));
+    return () => {
+      live = false;
+    };
+  }, [A.status]);
+  // Varaq yopilganda oldindan eshitish to'xtaydi (azon oynasi ochiq bo'lmasa)
+  useEffect(() => () => void (adhanState().open || stopAdhan()), []);
+  // Bomdod azoni («As-solatu xoyrum minan-navm» bilan) boshqa namozlarga qo'yilmaydi
+  const list = fajr ? [...MUEZZINS.filter((m) => m.fajr), ...MUEZZINS.filter((m) => !m.fajr)] : MUEZZINS.filter((m) => !m.fajr);
+  const pick = (id: string) =>
+    setState((s) => {
+      if (fajr) s.settings.fajrMuezzin = id;
+      else s.settings.muezzin = id;
+    });
+  const items = [...list.map((m) => ({ id: m.id, name: m.name, note: m.note })), ...(hasCustom ? [{ id: CUSTOM_ID, name: "O'z azoningiz", note: "Qurilmangizdan qo'shilgan" }] : [])];
+  return (
+    <Sheet title={fajr ? "Bomdod azoni" : "Muazzin"} icon="mosque" onClose={onClose}>
+      <div>
+        {fajr && <p class="small muted" style="margin-bottom:8px">Bomdod azonida «As-solatu xoyrum minan-navm» (Namoz uyqudan yaxshiroq) kalimasi bor.</p>}
+        {items.map((m) => {
+          const previewing = !A.open && A.muezzin === m.id && (A.status === "playing" || A.status === "loading");
+          return (
+            <div class={`mz-row ${cur === m.id ? "on" : ""}`} key={m.id}>
+              <button
+                class={`icon-btn ${previewing ? "on-play" : ""}`}
+                aria-label={previewing ? "To'xtatish" : `${m.name} — eshitib ko'rish`}
+                onClick={() => (previewing ? stopAdhan() : void playAdhan(fajr ? "fajr" : null, { muezzin: m.id, overlay: false }))}
+              >
+                {previewing && A.status === "loading" ? <span class="spin" /> : <Icon n={previewing ? "stop" : "play"} s={18} fill={!previewing} />}
+              </button>
+              <button class="grow mz-name" onClick={() => pick(m.id)} aria-pressed={cur === m.id}>
+                <b>{m.name}</b>
+                <small>
+                  {m.note || ""}
+                  {saved[m.id] ? `${m.note ? " · " : ""}oflayn saqlangan` : ""}
+                </small>
+              </button>
+              <span class="mz-radio" aria-hidden="true">
+                {cur === m.id && <Icon n="check" s={16} w={2.6} />}
+              </span>
+            </div>
+          );
+        })}
+        {A.status === "error" && !A.open && <p class="small" style="color:#c0392b;margin-top:10px">Yuklab bo'lmadi. Internet aloqasini tekshiring.</p>}
+        <p class="tiny faint" style="margin-top:12px;line-height:1.5">
+          Yozuvlar ilova ichiga joylanmagan — ochiq to'plamdan ({ADHAN_SOURCE}) eshittiriladi va bir marta eshitilgach qurilmada saqlanib, internetsiz ham yangraydi. Muazzin ismlari fayl nomlaridan olingan.
+        </p>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Sozlamalardagi "Azon" bo'limi */
+export function AdhanSettings() {
+  const se = useStore((s) => s.settings);
+  const [sheet, setSheet] = useState<"" | "main" | "fajr">("");
+  const [hasCustom, setHasCustom] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    isSaved(CUSTOM_ID).then(setHasCustom);
+  }, []);
+  // Diqqat: setState qaytarilgan qiymatni yangi holat deb oladi — shuning uchun hech narsa qaytarmaymiz
+  const upd = (f: (s: typeof se) => unknown) =>
+    setState((s) => {
+      f(s.settings);
+    });
+  const onFile = async (e: Event) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    if (!f.type.startsWith("audio/") && !/\.(mp3|m4a|aac|ogg|wav|opus)$/i.test(f.name)) return toast("Bu audio fayl emas");
+    if (f.size > 25 * 1024 * 1024) return toast("Fayl juda katta (25 MB dan oshmasin)");
+    await saveCustom(f);
+    setHasCustom(true);
+    upd((s) => (s.muezzin = CUSTOM_ID));
+    toast("Azoningiz qo'shildi va tanlandi");
+    (e.target as HTMLInputElement).value = "";
+  };
+  return (
+    <>
+      <div class="set-row">
+        <div class="grow">
+          <b>Namoz vaqtida azon</b>
+          <small>Ilova ochiq turganda vaqt kirishi bilan yangraydi</small>
+        </div>
+        <Toggle on={se.adhan} label="Namoz vaqtida azon" onChange={(v) => upd((s) => (s.adhan = v))} />
+      </div>
+      {se.adhan && (
+        <div class="set-row" style="flex-wrap:wrap;gap:8px">
+          {ADHAN_PRAYERS.map((k) => {
+            const on = se.adhanPrayers?.[k] !== false;
+            return (
+              <button key={k} class={`tod-chip ${on ? "on" : ""}`} aria-pressed={on} onClick={() => upd((s) => (s.adhanPrayers = { ...s.adhanPrayers, [k]: !on }))}>
+                {PRAYER_NAMES[k]}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <button class="set-row" onClick={() => setSheet("main")}>
+        <div class="grow">
+          <b>Muazzin</b>
+          <small>{muezzinName(se.muezzin)}</small>
+        </div>
+        <Icon n="chevron-right" s={18} class="faint" />
+      </button>
+      <button class="set-row" onClick={() => setSheet("fajr")}>
+        <div class="grow">
+          <b>Bomdod azoni</b>
+          <small>{muezzinName(se.fajrMuezzin)}</small>
+        </div>
+        <Icon n="chevron-right" s={18} class="faint" />
+      </button>
+      <div class="set-row">
+        <div class="grow">
+          <b>Azon balandligi</b>
+        </div>
+        <div style="width:58%">
+          <Seg
+            value={se.adhanVol < 0.6 ? 0.45 : se.adhanVol < 0.88 ? 0.75 : 1}
+            options={[
+              [0.45, "Past"],
+              [0.75, "O'rta"],
+              [1, "Baland"],
+            ]}
+            onChange={(v) => {
+              setAdhanVolume(v);
+              upd((s) => (s.adhanVol = v));
+            }}
+          />
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="grow">
+          <b>O'z azoningiz</b>
+          <small>{hasCustom ? "Qo'shilgan — muazzinlar ro'yxatida" : "Sevimli azoningiz faylini qo'shing (mp3, m4a)"}</small>
+        </div>
+        {hasCustom && (
+          <button
+            class="icon-btn"
+            aria-label="O'z azoningizni o'chirish"
+            onClick={async () => {
+              await removeCustom();
+              setHasCustom(false);
+              upd((s) => {
+                if (s.muezzin === CUSTOM_ID) s.muezzin = "alafasy";
+                if (s.fajrMuezzin === CUSTOM_ID) s.fajrMuezzin = "fajr-chebae";
+              });
+            }}
+          >
+            <Icon n="trash" s={18} />
+          </button>
+        )}
+        <button class="btn sm line" onClick={() => file.current?.click()}>
+          <Icon n="upload" s={16} /> Fayl
+        </button>
+        <input ref={file} type="file" accept="audio/*" hidden onChange={onFile} />
+      </div>
+      <button class="set-row" onClick={() => void playAdhan(nextAdhanPrayer(), { overlay: true })}>
+        <div class="grow">
+          <b>Azonni hozir eshitish</b>
+          <small>Javob va duolar bilan</small>
+        </div>
+        <Icon n="play" s={18} fill class="faint" />
+      </button>
+      {sheet && <MuezzinSheet fajr={sheet === "fajr"} onClose={() => setSheet("")} />}
+    </>
+  );
+}
+
+/** Hozirgi vaqtga mos azonli namoz */
+function nextAdhanPrayer(): AdhanPrayer {
+  const k = { fajr: "fajr", morning: "dhuhr", noon: "dhuhr", asr: "asr", maghrib: "maghrib", isha: "isha" } as const;
+  return k[todNow(getState())];
+}

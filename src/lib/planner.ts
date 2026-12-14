@@ -45,7 +45,7 @@ const PRAYER_SCENE: Record<PrayerKey, SceneId> = {
   maghrib: "masjid",
   isha: "masjid",
 };
-const PRAYER_TOD: Record<PrayerKey, Tod> = {
+export const PRAYER_TOD: Record<PrayerKey, Tod> = {
   fajr: "fajr",
   sunrise: "morning",
   dhuhr: "noon",

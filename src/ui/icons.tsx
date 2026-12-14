@@ -98,6 +98,8 @@ export const ICONS: Record<string, string> = {
   contrast: `${c(12, 12, 8.5)}M12 3.5v17`,
   volume: "M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11",
   play: "M8 5.5v13l10-6.5z",
+  pause: "M8.5 5.5v13M15.5 5.5v13",
+  stop: "M7 7h10v10H7z",
   location: `${c(12, 12, 3)}M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3${c(12, 12, 7)}`,
   repeat: "M17 2.5l3 3-3 3M4 11.5v-1a5 5 0 015-5h11M7 21.5l-3-3 3-3M20 12.5v1a5 5 0 01-5 5H4",
   feather: "M20 4c-7 0-12 5-13 12l-3 4M7 16c5 0 9-3 10-8M10 13h5",

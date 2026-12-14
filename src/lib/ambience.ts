@@ -879,7 +879,7 @@ class Engine {
     void ctx.resume();
     this.on = true;
     this.master!.gain.cancelScheduledValues(ctx.currentTime);
-    this.master!.gain.setTargetAtTime(this.vol * MASTER, ctx.currentTime, 0.8);
+    this.master!.gain.setTargetAtTime(this.level(), ctx.currentTime, 0.8);
     this.apply();
     if (!this.timer) this.timer = window.setInterval(() => this.tick(), 120);
     this.tick();
@@ -901,7 +901,18 @@ class Engine {
 
   setVolume(v: number) {
     this.vol = v;
-    if (this.ctx && this.on) this.master!.gain.setTargetAtTime(v * MASTER, this.ctx.currentTime, 0.3);
+    if (this.ctx && this.on) this.master!.gain.setTargetAtTime(this.level(), this.ctx.currentTime, 0.3);
+  }
+
+  /** Azon yangraganda tabiat ovozlari pasayadi */
+  ducked = false;
+  level() {
+    return this.vol * MASTER * (this.ducked ? 0.1 : 1);
+  }
+  duck(on: boolean) {
+    if (this.ducked === on) return;
+    this.ducked = on;
+    if (this.ctx && this.on) this.master!.gain.setTargetAtTime(this.level(), this.ctx.currentTime, on ? 0.35 : 1.4);
   }
 
   setMix(m: Mix) {
@@ -986,5 +997,6 @@ export const startSound = () => {
 };
 export const stopSound = () => engine.stop();
 export const setSoundVolume = (v: number) => engine.setVolume(v);
+export const setDuck = (on: boolean) => engine.duck(on);
 export const soundPlaying = () => engine.on;
 export const nowPlaying = () => describe(mixFor(current().scene, current().tod));

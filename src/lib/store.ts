@@ -39,6 +39,12 @@ export interface Settings {
   /** sahnaga mos tabiat ovozlari */
   sound: boolean;
   soundVol: number;
+  /** namoz vaqtida azon (ilova ochiq turganda) */
+  adhan: boolean;
+  adhanPrayers: Partial<Record<PrayerKey, boolean>>;
+  muezzin: string;
+  fajrMuezzin: string;
+  adhanVol: number;
 }
 
 export interface State {
@@ -84,6 +90,11 @@ export const defaultState = (): State => ({
     motion: true,
     sound: false,
     soundVol: 0.65,
+    adhan: true,
+    adhanPrayers: {},
+    muezzin: "alafasy",
+    fajrMuezzin: "fajr-chebae",
+    adhanVol: 1,
   },
   plans: {},
   done: {},

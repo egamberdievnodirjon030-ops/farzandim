@@ -10,6 +10,8 @@ import { defaultState, getState, replaceState, setState, useStore, type State } 
 import { Icon } from "../ui/icons";
 import { Seg, Sheet, toast, Toggle } from "../ui/kit";
 import { toggleSound } from "../ui/sound";
+import { AdhanSettings } from "../ui/adhan";
+import { ADHAN_SOURCE } from "../data/adhan";
 
 export function locate(onDone?: () => void) {
   if (!navigator.geolocation) return toast("Joylashuvni aniqlab bo'lmadi");
@@ -268,6 +270,18 @@ export function Settings() {
         </div>
         <p class="tiny faint" style="margin:8px 4px 0">
           Vaqtlar astronomik hisoblanadi va taxminiydir. Masjidingiz yoki rasmiy taqvim bilan solishtirib, kerak bo'lsa daqiqa tuzatishini kiriting.
+        </p>
+      </section>
+
+      <section class="section" id="azon">
+        <div class="caps faint" style="margin-bottom:8px">
+          Azon
+        </div>
+        <div class="card" style="padding:4px 16px">
+          <AdhanSettings />
+        </div>
+        <p class="tiny faint" style="margin:8px 4px 0">
+          Azon ilova ochiq (yoki fonda yonib) turganda namoz vaqti kirishi bilan yangraydi. Yozuvlar ochiq to'plamdan ({ADHAN_SOURCE}) eshittiriladi va bir marta eshitilgach qurilmada saqlanadi.
         </p>
       </section>
 

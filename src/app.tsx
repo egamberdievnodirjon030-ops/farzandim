@@ -5,6 +5,8 @@ import { setAmbienceBase, setSoundVolume, soundPlaying, startSound, stopSound } 
 import { sceneForNow } from "./lib/planner";
 import { Icon, Logo } from "./ui/icons";
 import { Celebration, Counter, Toasts } from "./ui/kit";
+import { AdhanOverlay } from "./ui/adhan";
+import { useAdhanClock } from "./lib/adhan";
 import { Eras } from "./screens/Eras";
 import { AppHadiths, Book, HadithHome } from "./screens/Hadith";
 import { Library } from "./screens/Library";
@@ -118,6 +120,7 @@ export function App() {
   const onboarded = useStore((s) => s.profile.onboarded);
   useAppearance();
   useSoundscape();
+  useAdhanClock();
   const hash = location.hash || "#bugun";
   const last = useRef(hash);
 
@@ -160,6 +163,7 @@ export function App() {
       <Toasts />
       <Celebration />
       <Counter />
+      <AdhanOverlay />
     </div>
   );
 }

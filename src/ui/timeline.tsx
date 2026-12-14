@@ -7,6 +7,7 @@ import { fmt } from "../lib/prayer";
 import { getState, isDone, toggleDone, useStore } from "../lib/store";
 import { parseKey } from "../lib/dates";
 import { sunnahHref } from "../lib/router";
+import { playAdhan, type AdhanPrayer } from "../lib/adhan";
 import { isDarkScene, Scene, TOD_NAMES, todAware } from "../scenes";
 import { Icon } from "./icons";
 import { celebrate, Check, toast } from "./kit";
@@ -92,6 +93,11 @@ export function TimelineItem({
         {open && (
           <div style="margin-top:6px">
             {banner && <EntryScene e={e} />}
+            {e.kind === "prayer" && e.prayer && e.prayer !== "sunrise" && (
+              <button class="btn line sm" style="margin:2px 0 8px" onClick={() => void playAdhan(e.prayer as AdhanPrayer)}>
+                <Icon n="play" s={15} fill /> Azonni tinglash
+              </button>
+            )}
             {show.map((s) => (
               <SunnahRow key={s} sid={s} dk={dk} k={e.prefix + s} tod={e.tod} />
             ))}
