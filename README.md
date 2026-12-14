@@ -1,1 +1,64 @@
-# farzandim
+# Ihyo — sunnatni tiriltir
+
+Payg'ambarimiz Muhammad (s.a.v.) sunnatlarini kundalik hayotga olib kirish uchun ilova.
+Kuningizni rejalaysiz, ilova esa har bir ishingizga mos sunnatni topib, uni bajarishning eng oddiy yo'lini ko'rsatadi.
+
+Ilova o'rnatiladigan veb-ilova (PWA): telefon yoki kompyuterga o'rnatiladi va internetsiz ishlaydi.
+
+## Imkoniyatlar
+
+- **Kunlik reja → sunnat.** 33 ta faoliyat (uyg'onish, tahorat, nonushta, ish, savdo, safar, uyqu…). Har biriga mos sunnatlar avtomatik bog'lanadi. «Namunaviy kun» uyg'onish/uxlash vaqtingiz va turmush tarzingizga qarab bir bosishda tuziladi.
+- **Namoz vaqtlari** (internetsiz, astronomik hisob, O'zbekiston usuli va Hanafiy asr standart) kun yo'l xaritasiga qo'shiladi. Har namozga uning sunnatlari bog'langan.
+- **Alohida kunlar:** dushanba/payshanba ro'zasi, juma, Oq kunlar (13–15), yangi oy hiloli, Ramazon, Shavvol, Zulhijja, Ashuro. Hijriy taqvim Ummul-Quro bo'yicha, ±2 kun tuzatish bilan.
+- **136 ta amaliy sunnat**, 18 bo'limda. Har birida qadamma-qadam bajarish yo'li, duo (arabcha, lotincha o'qilishi, ma'nosi), dalil hadis (manba raqami va darajasi bilan), fazilati, siyratdan lavha va «oson yo'li» maslahati bor.
+- **Davr lavhalari:** Payg'ambarimiz (s.a.v.) davridagi Madinaning 25 ta jonli SVG sahnasi: Uhud tog'i, xurmozorlar, loy-g'isht uylar, xurmo tanasidan ustunli ilk Masjidi Nabaviy, karvon, bozor, quduq, chiroq. Har sunnat o'z sahnasida ko'rsatiladi. Odam tasvirlari ishlatilmagan.
+- **Zikr hisoblagichi:** bosqichli (masalan, 33-33-33-1), tebranish bilan.
+- **Hadislar kutubxonasi:**
+  - ilovadagi 180 dan ortiq o'zbekcha hadis (oflayn);
+  - 9 ta to'plamning to'liq matni (Buxoriy, Muslim, Abu Dovud, Termiziy, Nasoiy, Ibn Moja, Muvatto, Navaviy 40 hadisi, Qudsiy), jami 36 000 dan ortiq hadis. Arabcha asl matn rus yoki ingliz tarjimasi bilan beriladi. Buxoriy va Muslim bo'lim nomlari o'zbekcha.
+- **Natijalar:** ketma-ket kunlar («chiroq»), haftalik va 12 haftalik faollik, bo'limlar bo'yicha statistika, 12 ta nishon.
+- Kunduzgi va tungi rejim, arabcha matn o'lchami, transliteratsiya, animatsiyani o'chirish. Ma'lumotlarni JSON zaxira faylga saqlash va tiklash mumkin. Barcha ma'lumot faqat qurilmada saqlanadi.
+
+## Dizayn
+
+Asosiy ranglar oq va to'q yashil. «Oq kiyimlaringizni kiyinglar, ular kiyimlaringizning eng yaxshisidir» (Termiziy, 994; Abu Dovud, 4061). Abu Rimsa (r.a.): «Rasulullohni ikki yashil burdada ko'rdim» (Abu Dovud, 4065).
+Oltin rang faqat «nur» (chiroq, yutuq) uchun ishlatiladi.
+
+## Manbalar va tekshiruv
+
+- Hadis raqamlari: Buxoriy va sunanlar uchun sunnah.com raqamlashi, Muslim uchun Muhammad Fuod Abdulboqiy raqamlashi.
+- Ilovadagi har bir hadisning arabcha matni ochiq [hadith-api](https://github.com/fawazahmed0/hadith-api) bazasidagi ko'rsatilgan raqam bilan avtomatik solishtirilgan:
+
+  ```bash
+  npm run verify:hadith   # .hadith-cache papkasiga bazani yuklab, har bir iqtibosni tekshiradi
+  ```
+
+  Mos kelmagan holatlar qo'lda ko'rib chiqilgan. Ular asosan bir hadisning boshqa lafzli rivoyati yoki nashrlar orasidagi raqam farqi.
+- To'liq to'plamlar ilovaga o'rnatilmagan. Ular kerak bo'lganda shu bazadan (jsDelivr CDN, zaxira — GitHub) yuklanadi va qurilmada saqlanadi. To'liq to'plamlarning o'zbekcha tarjimasi hozircha yo'q.
+- Namoz vaqtlari hisoblab topiladi va taxminiydir. Sozlamalarda mahalliy taqvimga daqiqa tuzatishi kiritish mumkin.
+- Shariy masalalarda o'z mazhabingiz olimlariga murojaat qiling.
+
+## Ishga tushirish
+
+```bash
+npm install
+npm run dev          # ishlab chiqish
+npm run build        # dist/ — PWA (service worker bilan)
+npm run build:single # bitta fayl, service worker'siz (ko'rib chiqish uchun)
+npm run typecheck
+```
+
+`main` tarmog'iga push qilinganda `.github/workflows/deploy.yml` ilovani GitHub Pages'ga joylaydi. Buning uchun repozitoriy sozlamalarida Pages → Source: «GitHub Actions» tanlanishi kerak.
+
+## Tuzilishi
+
+```
+src/data/      sunnatlar (sunnah-1..4.ts), faoliyatlar, bo'limlar, sahnalar, shaharlar, hadis kitoblari indeksi
+src/lib/       namoz vaqti, hijriy sana, reja → sunnat moslashtirish, statistika, saqlash, marshrut
+src/scenes/    Madina sahnalari (SVG + CSS animatsiya)
+src/screens/   Bugun, Reja, Sunnatlar, Sunnat, Davr lavhalari, Hadislar, Natijalar, Sozlamalar, Tanishuv
+src/ui/        ikonkalar, komponentlar (varaq, hisoblagich, bayram), vaqt chizig'i
+```
+
+Texnologiyalar: Preact, TypeScript, Vite, vite-plugin-pwa. Ikonkalar va sahnalar qo'lda chizilgan, tashqi grafik kutubxonalar yo'q.
+O'zbek imlosi yig'ish paytida avtomatik to'g'rilanadi: manbadagi `o'`, `g'` belgilari `oʻ`, `gʻ` ga, tutuq belgisi esa `ʼ` ga aylantiriladi.

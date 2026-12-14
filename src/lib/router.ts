@@ -1,0 +1,84 @@
+import { useEffect, useState } from "preact/hooks";
+
+export type Route =
+  | { name: "bugun" }
+  | { name: "reja"; date?: string }
+  | { name: "sunnatlar"; cat?: string }
+  | { name: "sunnat"; id: string }
+  | { name: "hadislar" }
+  | { name: "ilova" }
+  | { name: "kitob"; book: string; sec?: number; h?: number }
+  | { name: "natija" }
+  | { name: "sozlamalar" }
+  | { name: "boshlash" }
+  | { name: "lavhalar"; id?: string };
+
+export function parse(hash: string): Route {
+  const h = decodeURIComponent(hash.replace(/^#/, ""));
+  let m: RegExpMatchArray | null;
+  if (!h || h === "bugun") return { name: "bugun" };
+  if (h === "reja") return { name: "reja" };
+  if ((m = h.match(/^reja-(\d{4}-\d{2}-\d{2})$/))) return { name: "reja", date: m[1] };
+  if (h === "sunnatlar") return { name: "sunnatlar" };
+  if ((m = h.match(/^sunnatlar-([a-z]+)$/))) return { name: "sunnatlar", cat: m[1] };
+  if ((m = h.match(/^sunnat-([a-z0-9-]+)$/))) return { name: "sunnat", id: m[1] };
+  if (h === "hadislar") return { name: "hadislar" };
+  if (h === "hadislar-ilova") return { name: "ilova" };
+  if ((m = h.match(/^kitob-([a-z]+)(?:-(\d+))?(?:-h(\d+))?$/)))
+    return { name: "kitob", book: m[1], sec: m[2] ? +m[2] : undefined, h: m[3] ? +m[3] : undefined };
+  if (h === "natija") return { name: "natija" };
+  if (h === "sozlamalar") return { name: "sozlamalar" };
+  if (h === "boshlash") return { name: "boshlash" };
+  if (h === "lavhalar") return { name: "lavhalar" };
+  if ((m = h.match(/^lavha-([a-z]+)$/))) return { name: "lavhalar", id: m[1] };
+  return { name: "bugun" };
+}
+
+export const go = (hash: string) => {
+  const target = "#" + hash.replace(/^#/, "");
+  if (location.hash === target) window.dispatchEvent(new HashChangeEvent("hashchange"));
+  else location.hash = target;
+};
+
+let navigated = false;
+
+/** Ilova ichida yurilgan bo'lsa — orqaga, aks holda (to'g'ridan-to'g'ri havola) — asosiy sahifaga */
+export const back = (fallback = "bugun") => {
+  if (navigated && history.length > 1) history.back();
+  else go(fallback);
+};
+
+export function useRoute() {
+  const [r, setR] = useState(() => parse(location.hash));
+  useEffect(() => {
+    const f = () => {
+      navigated = true;
+      setR(parse(location.hash));
+    };
+    window.addEventListener("hashchange", f);
+    return () => window.removeEventListener("hashchange", f);
+  }, []);
+  return r;
+}
+
+/** Tab (pastki menyu) qaysi marshrutga tegishli */
+export function tabOf(r: Route) {
+  switch (r.name) {
+    case "bugun":
+      return "bugun";
+    case "reja":
+      return "reja";
+    case "sunnatlar":
+    case "sunnat":
+    case "lavhalar":
+      return "sunnatlar";
+    case "hadislar":
+    case "ilova":
+    case "kitob":
+      return "hadislar";
+    case "natija":
+      return "natija";
+    default:
+      return "";
+  }
+}
