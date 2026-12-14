@@ -955,11 +955,23 @@ o'sha tartibda, dars ichidagi bloklar, amaliyot mashqlari (to'g'ri javoblari bil
 | Video: YouTube / Vimeo / Kinescope havolasi | «Video» bloki (havola) |
 | Video / Audio: Exode'ga yuklangan fayl | «Video» / «Audio» bloki — fayl serverga yuklab olinadi |
 | TaskQuestion (dars ichidagi savol) | «Tezkor savol» (bitta / bir nechta javob, izohlari bilan) |
-| Checklist, Button, Checkpoint, ChatMessage | Chek-list, Tugma, Bo'lim ajratgich, O'qituvchi xabari |
+| Checklist, Button, Checkpoint, Divider, ChatMessage | Chek-list, Tugma, Bo'lim ajratgich, O'qituvchi xabari |
+| Image / Pdf / File bloki | «Rasm» / «Fayllar» bloki — fayl Kutubxonaga yuklab olinadi |
+| Darsga biriktirilgan fayllar (medias) | Darsning «Biriktirilgan fayllar» ro'yxati |
 | Iframe, Notion sahifasi | «Embed» bloki |
 | Amaliyot: sozlamalar (o'tish bali, urinishlar, vaqt, muddat, rejim, variantlar) | Dars amaliyoti — o'sha sozlamalar |
-| Amaliyot savollari: bitta / bir nechta javob, qisqa javob, moslashtirish, erkin javob, fayl, ovozli | Shu turdagi topshiriqlar |
+| Single / Multiple | Bitta javob / Bir nechta javob |
+| Boolean | To'g'ri-noto'g'ri (variantlari boshqa so'zlar bo'lsa — bitta javob) |
+| Short | Qisqa javob (katta-kichik harf sozlamasi bilan; «istalgan javob» — o'qituvchi tekshiruvi) |
+| FillSpaces | Bo'sh joyni to'ldirish (ochiladigan ro'yxatli bo'sh joy — so'zlar banki, variantlari o'sha) |
+| Arrange | Bo'sh joyni to'ldirish, so'zlar banki bilan (chalg'ituvchi so'zlar ham) |
+| Mapping | Moslashtirish (juftsiz variantlar — chalg'ituvchi) |
+| Detailed | Yozma javob (Exode'da rasm/fayl ruxsat bo'lsa — fayl biriktirish ham) |
+| Audio / Voice | Ovozli javob |
+| Savol izohi (explanation), savol ichidagi rasm/audio | Izoh va topshiriq fayli |
+| Faqat faol variantlar, savollar tartibi | O'sha variantlar va tartib |
 | Modul / dars holati (Published / Draft) | E'lon / Qoralama |
+| Dars uchun yulduzlar, ball uchun yulduzlar | Kurs gamifikatsiyasi — o'sha miqdorlar |
 
 Fayllar Kutubxonadagi **«Exode / kurs nomi»** papkasiga tushadi — Exode o'chirilsa ham darslar ishlayveradi.
 Fayl yuklab olinmasa (masalan, Exode himoyalangan pleyerda bo'lsa), blokda Exode havolasi qoladi va natijada
@@ -982,6 +994,11 @@ savollarini bermaydi, shuning uchun kontent Exode'ning rasmiy **AI ulagichi** (M
 
 Muqobil: Exode qo'llab-quvvatlash xizmatidan kurslar eksportini (JSON: kurs → modul → dars → bloklar,
 amaliyot) so'rang — importer shu tuzilmani o'qiydi.
+
+**Exode kurs eksporti (`exode-course-export`, masalan `lisan_exode_export.json`) ham to'g'ridan-to'g'ri
+o'qiladi** — unda tuzilma `items` ro'yxatida (modul → dars, `order` bo'yicha), dars kontenti `lessons`,
+mashqlar `practices` ichida. Modulning o'zida matn yoki amaliyot bo'lsa — u modulning birinchi darsi bo'ladi
+(Exode'dagi kabi). Shu faylni 2-qadamdagidek tanlang — boshqa skript kerak emas.
 
 **2-qadam — ko'chirish.** Kurslar → «Exode'dan ko'chirish» → faylni tanlang → ro'yxatda kurslar (nechta
 modul, dars, blok, mashq, fayl) chiqadi → keraklilarini belgilang → «Ko'chirishni boshlash». Ish fonda ketadi

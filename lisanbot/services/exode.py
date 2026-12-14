@@ -15,6 +15,19 @@ Bloklar Exode hujjatidagi shaklda (``EditorJsBlock``, ``TaskQuestion``, ``Checkl
 ``name``, ``blocks``/``contentElements`` …) o'qiladi. Rasm, audio, video va fayllar serverga yuklab olinib, Ta'lim
 kutubxonasiga (``Exode / <kurs>`` papkasi) qo'shiladi; yuklab bo'lmasa — asl havola saqlanadi va hisobotda ko'rsatiladi.
 
+Exode'ning kurs eksporti (``exode-course-export``) ham o'qiladi — unda tuzilma tekis ro'yxatda keladi:
+
+    {"format": "exode-course-export", "course": {"id": 3380, "name": "…", "description": "…"},
+     "items": [{"id": 1, "name": "…", "order": 1, "parentId": null, "isPublished": true,
+                "withContent": false, "withPractice": false}, …],          # parentId yo'q — modul, bor — dars
+     "lessons": {"<id>": {"description": "…", "blocks": […], "medias": [{"name": "…", "storage": {"location": …}}],
+                          "settings": {"starsForCompletion": 10}}},
+     "practices": {"<id>": {"variants": [{"active": true, "order": 1, "tasks": [{"order": 1, "task": {…}}]}],
+                            "questionMode": "List", "resultMode": "ShowCorrect", "passThreshold": …}}}
+
+Modul va darslar Exode'dagi tartibda yoziladi; modulning o'zida kontent yoki amaliyot bo'lsa — u modulning birinchi
+darsi bo'ladi. Darsga biriktirilgan fayllar (``medias``) — darsning «Biriktirilgan fayllar» ro'yxatiga.
+
 Bir kurs ikki marta ko'chirilmaydi (``LmsCourse.source = "exode:<id>"``): qayta ko'chirish faqat ``replace`` bilan —
 eski nusxa (o'quvchilar natijalari bilan) o'chirilib, yangidan yoziladi.
 """
@@ -27,12 +40,13 @@ import logging
 import mimetypes
 import re
 import socket
+from collections import Counter
 from collections.abc import Awaitable, Callable
 from html import escape
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, ClassVar
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit, urlunsplit
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,6 +60,7 @@ from .core import audit
 
 log = logging.getLogger(__name__)
 FORMAT = "exode-export"
+COURSE_EXPORT = "exode-course-export"
 STATE_KEY = "exode_import"
 MAX_WARNINGS = 300
 
@@ -283,12 +298,13 @@ def editorjs_specs(doc: Any, title: str, report: Report) -> list[dict]:
             if url:
                 cap = plain(d.get("caption"), 1000)
                 out.append({"type": "image", "data": {"caption": cap, "url": url},
-                            "fetch": {"url": url, "name": _name_from(url, "rasm"), "kind": "image"}})
+                            "fetch": {"url": url, "name": _orig_name(d) or _name_from(url, "rasm"), "kind": "image"}})
         elif tl in ("attaches", "attachment", "file", "files"):
             url = _file_url(d)
             if url:
                 f = d.get("file") if isinstance(d.get("file"), dict) else {}
-                name = str(_g(f, "name", "title", default="") or _g(d, "title", default="")) or _name_from(url, "fayl")
+                name = (_orig_name(d) or str(_g(f, "name", "title", default="") or _g(d, "title", default=""))
+                        or _name_from(url, "fayl"))
                 out.append(_file_spec(url, name, plain(d.get("title"), 300)))
         elif tl == "embed":
             out.extend(_embed_specs(str(_g(d, "source", "embed", "url", default="")), plain(d.get("caption"), 300)))
@@ -314,6 +330,18 @@ def editorjs_specs(doc: Any, title: str, report: Report) -> list[dict]:
 def _name_from(url: str, fallback: str) -> str:
     name = unquote(Path(urlsplit(url).path).name)
     return name[:200] if name else fallback
+
+
+def _orig_name(d: Any) -> str:
+    """Exode fayl obyektidagi asl nom: ``{"file": {"meta": {"originalName": …}}}`` yoki ``{"meta": {…}}``."""
+    if not isinstance(d, dict):
+        return ""
+    for src in (d.get("file"), d.get("storage"), d):
+        meta = src.get("meta") if isinstance(src, dict) and isinstance(src.get("meta"), dict) else {}
+        name = str(meta.get("originalName") or "").strip()
+        if name:
+            return name[:200]
+    return ""
 
 
 def _file_spec(url: str, name: str, title: str = "") -> dict:
@@ -374,7 +402,13 @@ def _convert(btype: str, title: str, c: dict, block: dict, report: Report) -> li
     if btype == "checklist":
         items = [plain(_g(x, "text", "title", default="") if isinstance(x, dict) else x, 500)
                  for x in _list(c, "items", "list")]
-        return [{"type": "checklist", "data": {"title": title, "items": [x for x in items if x]}}]
+        items = [x for x in items if x]
+        if not items and not title:
+            report.warn("bo'sh chek-list (matnsiz) o'tkazib yuborildi")
+            return []
+        return [{"type": "checklist", "data": {"title": title, "items": items}}]
+    if btype in ("divider", "delimiter", "separator"):
+        return [{"type": "divider", "data": {"title": title}}]
     if btype in ("button", "buttons"):
         out = []
         for x in _list(c, "buttons", "items") or [c]:
@@ -415,13 +449,14 @@ def _convert(btype: str, title: str, c: dict, block: dict, report: Report) -> li
     if btype in ("image", "picture", "photo"):
         url = str(_g(c, "location", "url", "src", default="") or "")
         return [{"type": "image", "data": {"title": title, "caption": plain(c.get("caption"), 1000), "url": url},
-                 "fetch": {"url": url, "name": _name_from(url, "rasm"), "kind": "image"}}] if url else []
-    if btype in ("file", "files", "attachment", "attachments", "document"):
+                 "fetch": {"url": url, "name": _orig_name(c) or _name_from(url, "rasm"), "kind": "image"}}] if url else []
+    if btype in ("file", "files", "attachment", "attachments", "document", "pdf"):
         out = []
         for f in _list(c, "files", "items") or [c]:
             url = str(_g(f, "location", "url", "src", default="") or "")
             if url:
-                name = str(_g(f, "originalName", "name", "title", default="") or _name_from(url, "fayl"))
+                name = str(_g(f, "originalName", "name", "title", default="") or _orig_name(f)
+                           or _name_from(url, "fayl"))
                 out.append(_file_spec(url, name, title if not out else ""))
         return out
     if btype in ("iframe", "embed"):
@@ -453,7 +488,9 @@ def _quiz_specs(c: dict, title: str, report: Report) -> list[dict]:
         report.warn(f"dars ichidagi savol «{conv['title'][:40]}» tezkor savol bo'la olmaydi — matn sifatida olindi")
         return [{"type": "text", "data": {"title": title, "html": _paras(conv["title"])}}]
     msgs = c.get("messages") if isinstance(c.get("messages"), dict) else {}
-    expl = conv.get("explanation") or "\n".join(plain(msgs.get(k), 1000) for k in ("correct", "incorrect") if msgs.get(k))
+    ok, bad = plain(msgs.get("correct"), 1000), plain(msgs.get("incorrect"), 1000)
+    expl = conv.get("explanation") or (ok if ok and (not bad or bad == ok) else
+                                       f"To'g'ri bo'lsa: {ok}\nNoto'g'ri bo'lsa: {bad}" if ok else bad)
     data = {"task": {"type": conv["type"], "title": conv["title"] or title, "data": conv["data"], "explanation": expl}}
     return [{"type": "quiz", "data": data}]
 
@@ -470,11 +507,17 @@ ANSWER_TYPES = {
     "file": "file", "upload": "file", "attachment": "file", "document": "file", "files": "file",
     "audio": "speaking", "voice": "speaking", "record": "speaking", "speaking": "speaking", "video": "speaking",
     "matching": "matching", "match": "matching", "pairs": "matching", "relation": "matching", "compare": "matching",
+    "mapping": "matching",
     "order": "word_order", "ordering": "word_order", "sequence": "word_order", "sort": "word_order",
     "wordorder": "word_order",
     "fillgaps": "fill_gaps", "gaps": "fill_gaps", "cloze": "fill_gaps", "fill": "fill_gaps", "blanks": "fill_gaps",
-    "fillblanks": "fill_gaps", "fillinblanks": "fill_gaps",
+    "fillblanks": "fill_gaps", "fillinblanks": "fill_gaps", "fillspaces": "fill_gaps", "fillspace": "fill_gaps",
+    "arrange": "fill_gaps",
 }
+# Exode bo'sh joy belgisi: matn ichida |_[skip:<uuid>]_|, javoblari question.skips[] da
+SKIP_RE = re.compile(r"\|_\[skip:([^\]]*)\]_\|")
+TF_TRUE = G.TRUE_WORDS | {"правда", "верно"}
+TF_FALSE = G.FALSE_WORDS | {"ложь", "неверно"}
 
 
 def _variants(task: dict) -> list:
@@ -486,10 +529,75 @@ def _is_correct(v: Any) -> bool:
     return isinstance(v, dict) and (_g(v, "correct", "isCorrect", "right", "isRight", default=False) is True)
 
 
+def _vtext(v: Any, limit: int = 1000) -> str:
+    return plain(_g(v, "text", "title", "value", default="") if isinstance(v, dict) else v, limit)
+
+
+def _tf_pair(variants: list) -> bool:
+    """Ikki variant — «To'g'ri / Noto'g'ri» (yoki True/False, Ha/Yo'q …) bo'lsa, haqiqiy to'g'ri-noto'g'ri savol."""
+    words = TF_TRUE | TF_FALSE
+    return len(variants) == 2 and all(_vtext(v, 100).casefold() in words for v in variants)
+
+
+def _gap_text(src: str, skips: list, answers: Callable[[dict], list[str]], report: Report, title: str) -> str:
+    """Exode ``|_[skip:…]_|`` belgilari → bizning ``[javob|muqobil]`` bo'sh joylari (matndagi [ ] → ( ))."""
+    by: dict[str, dict] = {}
+    for s in skips:
+        for k in (s.get("uuid"), s.get("id")):
+            if k:
+                by[str(k)] = s
+
+    def lit(x: str) -> str:
+        return x.replace("[", "(").replace("]", ")")
+
+    out, pos, missing = [], 0, 0
+    for i, m in enumerate(SKIP_RE.finditer(src)):
+        out.append(lit(src[pos:m.start()]))
+        skip = by.get(m.group(0)) or by.get(m.group(1)) or by.get(f"skip:{m.group(1)}") or (
+            skips[i] if i < len(skips) else None)
+        alts = [lit(a.replace("|", "/")).strip() for a in (answers(skip) if skip else []) if str(a or "").strip()]
+        missing += not alts
+        out.append("[" + "|".join(dict.fromkeys(alts or ["?"])) + "]")
+        pos = m.end()
+    out.append(lit(src[pos:]))
+    if missing:
+        report.warn(f"bo'sh joyli savol «{title[:40]}»: {missing} ta bo'sh joyning javobi topilmadi («?» qo'yildi)")
+    text = "".join(out)
+    if re.search(r"<[a-zA-Z/][^>]*>|&#?\w+;", text):
+        text = plain(text, 10000)
+    return text.strip()
+
+
+def _task_extras(task: dict) -> tuple[str, list[dict]]:
+    """Savol ichidagi bloklar (Exode ``task.blocks``): matni va media fayllari (rasm/audio/video)."""
+    texts: list[str] = []
+    media: list[dict] = []
+    for b in _ordered([x for x in _list(task, "blocks", "contentBlocks") if isinstance(x, dict)]):
+        bt = _key(_g(b, "type", default=""))
+        c = _json(_g(b, "content", "data", default={}))
+        c = c if isinstance(c, dict) else {}
+        if bt in ("editorjsblock", "editorjs", "text", "html"):
+            texts.append(plain(c if "blocks" in c else _g(c, "html", "text", default=""), 3000))
+            for eb in c.get("blocks") if isinstance(c.get("blocks"), list) else []:
+                d = eb.get("data") if isinstance(eb, dict) and isinstance(eb.get("data"), dict) else {}
+                url = _file_url(d) if str(eb.get("type", "")).lower() in ("image", "simpleimage") else ""
+                if url:
+                    media.append({"url": url, "name": _orig_name(d) or _name_from(url, "rasm"), "kind": "image"})
+        elif bt in ("image", "audio", "video"):
+            url = str(_g(c, "location", "url", "src", default="") or "")
+            if url and not (bt == "video" and _is_hosted(url)):
+                media.append({"url": url, "name": _orig_name(c) or _name_from(url, bt), "kind": bt})
+            elif url:
+                texts.append(url)
+    return "\n".join(t for t in texts if t), media
+
+
 def convert_task(task: dict, report: Report) -> dict | None:
     """Exode savoli → {type, title, data, points, explanation, fetch?}."""
     if not isinstance(task, dict):
         return None
+    if not _g(task, "answerType", "type", "taskType", "kind") and isinstance(task.get("task"), dict):
+        task = task["task"]  # amaliyot variantidagi o'ram: {"order": 1, "task": {…}}
     raw_type = _g(task, "answerType", "type", "taskType", "kind", default="")
     ttype = ANSWER_TYPES.get(_key(raw_type))
     q = task.get("question") if isinstance(task.get("question"), dict) else {}
@@ -502,27 +610,39 @@ def convert_task(task: dict, report: Report) -> dict | None:
     extra = plain(bj, 3000) if body is not None and (not isinstance(bj, dict) or "blocks" in bj) else ""
     if extra and extra not in title:
         title = f"{title}\n\n{extra}".strip()
+    btext, bmedia = _task_extras(task)
+    if btext and btext not in title:
+        title = f"{title}\n\n{btext}".strip()
     fetch = None
     for src in (title_src, body):
         img = _first_image(src)
         if img:
             fetch = {"url": img, "name": _name_from(img, "rasm"), "kind": "image"}
             break
+    if fetch is None and bmedia:
+        fetch = bmedia[0]
+    if len(bmedia) > 1:
+        report.warn(f"savol «{title[:40]}» ichida {len(bmedia)} ta fayl bor — birinchisi olindi")
     variants = _variants(task)
     if ttype is None:
         ttype = "multiple" if sum(_is_correct(v) for v in variants) > 1 else "single" if variants else "essay"
         if raw_type:
             report.warn(f"«{raw_type}» turidagi savol «{title[:40]}» — {G.TASK_TYPES[ttype]['label']} sifatida olindi")
+    if ttype == "true_false" and variants and not _tf_pair(variants):
+        ttype = "single"  # Exode «Boolean»: variantlari boshqa so'zlar bo'lsa — bitta javobli savol
     explanation = plain(_g(task, "explanation", "comment", "hint", "solution", default=""), 3000)
+    if not explanation:
+        parts = [plain(_g(b, "content", "data", default=""), 3000) for b in _list(task, "explanationBlocks")
+                 if isinstance(b, dict)]
+        explanation = "\n".join(p for p in parts if p)[:3000]
     points = _g(task, "maxPoint", "points", "point", "score", default=1)
 
     data: dict
     if ttype in ("single", "multiple"):
         options, correct = [], []
         for i, v in enumerate(variants):
-            text = plain(_g(v, "text", "title", "value", default="") if isinstance(v, dict) else v, 1000)
             oid = f"o{i + 1}"
-            options.append({"id": oid, "text": text})
+            options.append({"id": oid, "text": _vtext(v)})
             if _is_correct(v):
                 correct.append(oid)
         if len(options) < 2:
@@ -539,53 +659,107 @@ def convert_task(task: dict, report: Report) -> dict | None:
         val = _g(task, "correct", "answer", default=None)
         if val is None and variants:
             right = next((v for v in variants if _is_correct(v)), None)
-            val = plain(_g(right, "text", default="")).lower() in G.TRUE_WORDS if right else True
-        data = {"correct": bool(val) if not isinstance(val, str) else val.strip().lower() in G.TRUE_WORDS}
+            if right is None:
+                report.warn(f"to'g'ri/noto'g'ri savol «{title[:40]}» javobi belgilanmagan — «To'g'ri» qo'yildi, tekshiring")
+            val = _vtext(right, 100).casefold() in TF_TRUE if right else True
+        data = {"correct": bool(val) if not isinstance(val, str) else val.strip().casefold() in TF_TRUE}
     elif ttype == "short":
-        accepted = [plain(_g(v, "text", "value", default="") if isinstance(v, dict) else v, 300)
-                    for v in variants if not isinstance(v, dict) or _is_correct(v) or "correct" not in v]
+        accepted = [_vtext(v, 300) for v in variants if not isinstance(v, dict) or _is_correct(v) or "correct" not in v]
         accepted += [plain(a, 300) for a in _list(task, "correctAnswers", "accepted", "answersList")]
         single = _g(task, "correctAnswer", "answer", default=None)
         if isinstance(single, str):
             accepted.append(plain(single, 300))
         accepted = [a for a in dict.fromkeys(accepted) if a]
-        if accepted:
+        checking = q.get("checking") if isinstance(q.get("checking"), dict) else None
+        any_answer = bool(checking and checking.get("correctAnyUserAnswer"))
+        if any_answer:
+            report.warn(f"qisqa javobli savol «{title[:40]}»: Exode'da istalgan javob qabul qilinardi — "
+                        "mos kelmagan javoblar o'qituvchi tekshiruviga tushadi")
+        if accepted and checking is not None:
+            data = {"accepted": accepted, "case_sensitive": bool(checking.get("caseSensitive")) and not any_answer,
+                    "manual_if_wrong": any_answer}
+        elif accepted:
             data = {"accepted": accepted, "manual_if_wrong": True}
         else:
             ttype, data = "essay", {}
     elif ttype == "matching":
-        pairs = []
+        pairs, distractors = [], []
         for v in _list(task, "pairs") or variants:
-            if isinstance(v, dict):
+            if not isinstance(v, dict):
+                continue
+            if isinstance(v.get("first"), (dict, str)) or isinstance(v.get("second"), (dict, str)):
+                left, right = _vtext(v.get("first"), 500), _vtext(v.get("second"), 500)  # Exode «Mapping»
+            else:
                 left = plain(_g(v, "left", "text", "question", "key", default=""), 500)
                 right = plain(_g(v, "right", "match", "answer", "value", default=""), 500)
-                if left or right:
-                    pairs.append({"left": left, "right": right})
-        data = {"pairs": pairs} if len(pairs) >= 2 else {}
+            if left and right:
+                pairs.append({"left": left, "right": right})
+            elif right:
+                distractors.append(right)  # juftsiz o'ng tomon — chalg'ituvchi variant
+            elif left:
+                pairs.append({"left": left, "right": ""})
+        data = {"pairs": pairs, "distractors": distractors} if len(pairs) >= 2 else {}
         if not data:
             report.warn(f"moslashtirish savoli «{title[:40]}» juftlari o'qilmadi — yozma javobga aylantirildi")
             ttype = "essay"
     elif ttype == "word_order":
-        items = [plain(_g(v, "text", "value", default="") if isinstance(v, dict) else v, 300) for v in variants]
-        items = [x for x in items if x]
+        items = [x for x in (_vtext(v, 300) for v in variants) if x]
         if items:
             data = {"accepted": [" ".join(items)]}
         else:
             ttype, data = "essay", {}
     elif ttype == "fill_gaps":
-        text = plain(_g(task, "gapsText", "template", "textWithGaps", default="") or title_src, 10000)
-        if G.GAP_RE.search(text):
-            data, title = {"text": text, "mode": "input"}, plain(_g(task, "instruction", default="") or "Bo'sh joylarni to'ldiring", 2000)
+        tws = _g(q, "textWithSkips", default=None) or _g(task, "textWithSkips", default=None)
+        if isinstance(tws, str):
+            ttype, data, title = _exode_gaps(task, q, tws, _key(raw_type) == "arrange", title, report)
         else:
-            report.warn(f"bo'sh joyli savol «{title[:40]}» formati tanilmadi — yozma javobga aylantirildi")
-            ttype, data = "essay", {}
+            text = plain(_g(task, "gapsText", "template", "textWithGaps", default="") or title_src, 10000)
+            if G.GAP_RE.search(text):
+                data, title = {"text": text, "mode": "input"}, plain(_g(task, "instruction", default="") or "Bo'sh joylarni to'ldiring", 2000)
+            else:
+                report.warn(f"bo'sh joyli savol «{title[:40]}» formati tanilmadi — yozma javobga aylantirildi")
+                ttype, data = "essay", {}
     elif ttype == "file":
         ttype, data = "essay", {"allow_file": True}
     elif ttype == "speaking":
         data = {"max_seconds": 180}
+    elif ttype == "essay":
+        kinds = {_key(x) for x in _list(task, "contentTypes")}
+        data = {"allow_file": True} if kinds - {"text", ""} else {}  # Exode «Detailed»: rasm/fayl/audio ham mumkin
     else:
         data = {}
     return {"type": ttype, "title": title, "data": data, "points": points, "explanation": explanation, "fetch": fetch}
+
+
+def _exode_gaps(task: dict, q: dict, tws: str, arrange: bool, title: str, report: Report) -> tuple[str, dict, str]:
+    """Exode «FillSpaces» (yozib yoki ro'yxatdan tanlab to'ldirish) va «Arrange» (so'zlarni joyiga qo'yish)."""
+    skips = [s for s in _list(q, "skips") or _list(task, "skips") if isinstance(s, dict)]
+    extra: list[str] = []
+    bank = arrange
+
+    def answers(skip: dict) -> list[str]:
+        nonlocal bank
+        words = [w for w in _list(skip, "words", "variants", "options") if isinstance(w, dict)]
+        good = [_vtext(w, 100) for w in words if _is_correct(w)]
+        bad = [_vtext(w, 100) for w in words if not _is_correct(w)]
+        if not arrange and (_key(skip.get("type")) == "select" or any(bad)):
+            bank = True  # ochiladigan ro'yxat → so'zlar banki: to'g'ri javob va noto'g'ri variantlar o'sha-o'sha
+            extra.extend(b for b in bad if b)
+        text = plain(skip.get("text"), 100)
+        return ([text] if arrange and text else []) or [x for x in good if x] or ([text] if text else [])
+
+    text = _gap_text(tws, skips, answers, report, title)
+    if arrange:
+        extra += [_vtext(f, 100) for f in _list(q, "fakeSkips") or _list(task, "fakeSkips")]
+    extra = [x for x in dict.fromkeys(extra) if x]
+    if G.GAP_RE.search(text):
+        default = "So'zlarni joyiga qo'ying" if arrange else "Bo'sh joylarni to'ldiring"
+        return "fill_gaps", {"text": text, "mode": "bank" if bank else "input", "extra_words": extra}, title or default
+    words = [plain(s.get("text"), 100) for s in skips if plain(s.get("text"), 100)]
+    if arrange and words:
+        return "word_order", {"accepted": [" ".join(words)], "distractors": extra}, title or "So'zlarni tartib bilan qo'ying"
+    report.warn(f"bo'sh joyli savol «{title[:40]}» matnida bo'sh joy topilmadi — yozma javobga aylantirildi")
+    return "essay", {}, title
 
 
 def _first_image(src: Any) -> str | None:
@@ -610,7 +784,7 @@ def convert_practice(p: Any, report: Report) -> tuple[dict, list[dict]]:
     if not isinstance(p, dict):
         return {"p_enabled": False}, []
     groups: list[tuple[int, list]] = []
-    variants = _list(p, "variants")
+    variants = [v for v in _list(p, "variants") if not (isinstance(v, dict) and v.get("active") is False)]
     if variants and all(isinstance(v, dict) and isinstance(_json(_g(v, "tasks", "questions")), list) for v in variants):
         groups = [(i + 1, _list(v, "tasks", "questions")) for i, v in enumerate(_ordered(variants))]
     else:
@@ -633,7 +807,7 @@ def convert_practice(p: Any, report: Report) -> tuple[dict, list[dict]]:
     fields = {
         "p_enabled": bool(out),
         "p_mode": RESULT_MODES.get(_key(p.get("resultMode")), "learning"),
-        "p_display": "sequential" if _key(p.get("questionMode")) == "sequence" else "list",
+        "p_display": "list" if _key(p.get("questionMode")) in ("", "list", "all", "page") else "sequential",
         "p_description": desc,
         "p_pass": p.get("passThreshold") or None,
         "p_attempts": p.get("maxAttempts") or None,
@@ -666,8 +840,15 @@ def convert_lesson(lesson: dict, report: Report) -> dict:
     if practice is None and isinstance(_g(lesson, "tasks", "questions"), list):
         practice = {"tasks": _list(lesson, "tasks", "questions")}
     fields, tasks = convert_practice(practice, report)
+    pinned = []
+    for m in _list(lesson, "medias", "attachments", "pinned"):
+        st = m.get("storage") if isinstance(m, dict) and isinstance(m.get("storage"), dict) else m
+        url = str(_g(st, "location", "url", "src", default="") or "") if isinstance(st, dict) else ""
+        if url:
+            name = _orig_name(st) or str(_g(m, "originalName", "name", "title", default="") or "") or _name_from(url, "fayl")
+            pinned.append({"url": url, "name": name[:200], "kind": "document"})
     return {"title": title, "status": _status(_g(lesson, "status", default="")), "blocks": specs,
-            "practice": fields, "tasks": tasks, "id": _g(lesson, "id", "lessonId", default=None)}
+            "practice": fields, "tasks": tasks, "pinned": pinned, "id": _g(lesson, "id", "lessonId", default=None)}
 
 
 def convert_course(course: dict, report: Report) -> dict:
@@ -692,8 +873,82 @@ def convert_course(course: dict, report: Report) -> dict:
         modules.append({"title": "Darslar", "status": "published",
                         "lessons": [convert_lesson(x, report) for x in _ordered(loose)]})
     report.where = ""
+    stars = {k: G.clamp_int(course.get(src), 0, hi, None) for k, src, hi in
+             (("stars_per_lesson", "starsPerLesson", 1000), ("stars_per_point", "starsPerPoint", 100))}
+    stars = {k: v for k, v in stars.items() if v is not None}
     return {"source": f"exode:{cid}" if cid is not None else None, "id": cid, "title": title,
-            "short": desc[:500], "description": _paras(desc), "modules": modules}
+            "short": desc[:500], "description": _paras(desc), "modules": modules, "stars": stars}
+
+
+def _most(values: list) -> Any:
+    vals = [v for v in values if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    return Counter(vals).most_common(1)[0][0] if vals else None
+
+
+def from_course_export(p: dict) -> dict:
+    """``exode-course-export`` → ``exode-export`` kursi (modullar → darslar → bloklar, amaliyot).
+
+    Tuzilma ``items`` ro'yxatida: ``parentId`` yo'q — modul, bor — shu modulning darsi (``order`` bo'yicha). Modulning
+    o'zida kontent yoki amaliyot bo'lsa (``withContent``/``withPractice``) — u modulning birinchi darsi ham bo'ladi.
+    Chuqurroq ichma-ich darslar yuqoridagi modulga, moduli topilmaganlari «Boshqa darslar» moduliga tushadi."""
+    course = p.get("course") if isinstance(p.get("course"), dict) else {}
+    contents = _json(p.get("lessons"))
+    contents = contents if isinstance(contents, dict) else {}
+    practices = _json(p.get("practices"))
+    practices = practices if isinstance(practices, dict) else {}
+    items = [x for x in _list(p, "items") if isinstance(x, dict)]
+    items.sort(key=lambda x: (not isinstance(x.get("order"), (int, float)), x.get("order") or 0))
+    by_id = {str(x.get("id")): x for x in items}
+
+    def pub(it: dict) -> str:
+        return "Published" if it.get("isPublished", True) is not False else "Draft"
+
+    def lesson(it: dict) -> dict:
+        key = str(it.get("id"))
+        c = contents.get(key) if isinstance(contents.get(key), dict) else {}
+        out = {"id": it.get("id"), "name": it.get("name") or c.get("name") or "", "status": pub(it),
+               "description": c.get("description") or "", "blocks": _list(c, "blocks"), "medias": _list(c, "medias")}
+        if isinstance(practices.get(key), dict):
+            out["practice"] = practices[key]
+        return out
+
+    def has_content(it: dict) -> bool:
+        if it.get("withContent") or it.get("withPractice"):
+            return True
+        c = contents.get(str(it.get("id")))
+        return isinstance(c, dict) and bool(_list(c, "blocks") or _list(c, "medias") or plain(c.get("description")))
+
+    def root(it: dict) -> str | None:
+        seen: set[str] = set()
+        while it.get("parentId") is not None:
+            pid = str(it["parentId"])
+            if pid in seen or pid not in by_id:
+                return None
+            seen.add(pid)
+            it = by_id[pid]
+        return str(it.get("id"))
+
+    modules: list[dict] = []
+    mods: dict[str, dict] = {}
+    for it in items:
+        if it.get("parentId") is None:
+            m = {"id": it.get("id"), "name": it.get("name") or "", "status": pub(it), "lessons": []}
+            if has_content(it):
+                m["lessons"].append(lesson(it))
+            modules.append(m)
+            mods[str(it.get("id"))] = m
+    orphans = []
+    for it in items:
+        if it.get("parentId") is not None:
+            m = mods.get(root(it) or "")
+            (m["lessons"] if m is not None else orphans).append(lesson(it))
+    if orphans:
+        modules.append({"id": None, "name": "Boshqa darslar", "status": "Published", "lessons": orphans})
+    stars_lesson = _most([_g(c.get("settings"), "starsForCompletion") for c in contents.values() if isinstance(c, dict)])
+    stars_point = _most([pr.get("starsPerTaskPoint") for pr in practices.values() if isinstance(pr, dict)])
+    return {"id": _g(course, "id", "courseId", default=None), "name": course.get("name") or "",
+            "description": course.get("description") or "", "modules": modules,
+            "starsPerLesson": stars_lesson, "starsPerPoint": stars_point}
 
 
 def courses_from_payload(payload: Any) -> list[dict]:
@@ -705,6 +960,9 @@ def courses_from_payload(payload: Any) -> list[dict]:
         raise L.LmsError("Fayl JSON emas yoki bo'sh")
     if isinstance(payload.get("courses"), list):
         return [c for c in payload["courses"] if isinstance(c, dict)]
+    if payload.get("format") == COURSE_EXPORT or (isinstance(payload.get("items"), list)
+                                                  and isinstance(payload.get("lessons"), dict)):
+        return [from_course_export(payload)]
     if isinstance(payload.get("course"), dict):
         c = dict(payload["course"])
         c.setdefault("modules", payload.get("modules") or payload.get("tree") or [])
@@ -725,7 +983,8 @@ def summary(courses: list[dict]) -> list[dict]:
                     "lessons": len(lessons), "blocks": sum(len(x["blocks"]) for x in lessons),
                     "tasks": sum(len(x["tasks"]) for x in lessons),
                     "media": sum(1 for x in lessons for b in x["blocks"] if b.get("fetch"))
-                    + sum(1 for x in lessons for t in x["tasks"] if t.get("fetch")),
+                    + sum(1 for x in lessons for t in x["tasks"] if t.get("fetch"))
+                    + sum(len(x.get("pinned") or []) for x in lessons),
                     "warnings": len(rep.warnings)})
     return out
 
@@ -771,9 +1030,10 @@ async def write_course(session: AsyncSession, actor: User, conv: dict, report: R
                 return None
             await audit(session, actor, "lms.course.delete", "lms_course", old.id, {"title": old.title, "exode": True})
             await L._delete_course_rows(session, old.id)
-    c = await L.create_course(session, actor, conv["title"], {
-        "short": conv.get("short") or "", "description": conv.get("description") or "",
-        "status": "published" if publish else "draft"})
+    stars = conv.get("stars") or {}
+    c = await L.create_course(session, actor, conv["title"], dict(
+        stars, short=conv.get("short") or "", description=conv.get("description") or "",
+        status="published" if publish else "draft", gamification=any(v > 0 for v in stars.values())))
     c.source = conv.get("source")
     for m in list(await session.scalars(select(LmsModule).where(LmsModule.course_id == c.id))):
         await session.delete(m)
@@ -806,11 +1066,32 @@ async def write_course(session: AsyncSession, actor: User, conv: dict, report: R
                 b.visible = bool(r["visible"])
                 prev = b
                 report.counts["blocks"] += 1
+            pins = []
+            for f in ld.get("pinned") or []:
+                mid = await fetch(session, f["url"], f["name"], f["kind"]) if fetch is not None else None
+                if mid:
+                    report.counts["media_ok"] += 1
+                    pins.append(mid)
+                    continue
+                if fetch is not None:
+                    report.counts["media_failed"] += 1
+                    report.warn(f"biriktirilgan fayl yuklab olinmadi, havolasi qoldi: {f['url'][:160]}")
+                try:  # yuklab bo'lmasa — dars oxirida Exode havolasi bilan tugma
+                    await L.create_block(session, actor, x, "button", data={
+                        "text": f"📎 {f['name']}"[:120], "url": f["url"], "style": "outline"})
+                    report.counts["blocks"] += 1
+                except L.LmsError as e:
+                    report.warn(f"biriktirilgan fayl havolasi yozilmadi: {e}")
+            if pins:
+                await L.update_lesson(session, actor, x, {"pinned": pins})
             for td in ld["tasks"]:
                 media_id = None
                 if td.get("fetch") and fetch is not None:
-                    media_id = await fetch(session, td["fetch"]["url"], td["fetch"]["name"], "image")
+                    media_id = await fetch(session, td["fetch"]["url"], td["fetch"]["name"],
+                                           td["fetch"].get("kind") or "image")
                     report.counts["media_ok" if media_id else "media_failed"] += 1
+                    if not media_id:
+                        report.warn(f"savol fayli yuklab olinmadi: {td['fetch']['url'][:160]}")
                 await L.create_task(session, actor, x, td["type"], variant=td.get("variant", 1), title=td["title"],
                                     data=td["data"], points=td.get("points") or 1,
                                     explanation=td.get("explanation") or "", media_id=media_id)
@@ -835,6 +1116,10 @@ async def import_payload(session: AsyncSession, actor: User, payload: Any, *, fe
 
 
 # =================================================================================== fayllarni yuklab olish
+class _Retry(Exception):
+    """Server vaqtincha javob bermadi (429/5xx) — qayta urinib ko'riladi."""
+
+
 class MediaFetcher:
     """Exode'dagi rasm/audio/video/fayllarni serverga yuklab, Ta'lim kutubxonasiga qo'shadi.
 
@@ -847,6 +1132,7 @@ class MediaFetcher:
         self.base_url = base_url
         self.allow_private = allow_private
         self.timeout = timeout
+        self.attempts, self.backoff = 3, 1.5
         self.cache: dict[str, int | None] = {}
         self.root = Path(ctx.config.materials_dir)
         self.limit = MS.max_bytes(ctx)
@@ -863,6 +1149,10 @@ class MediaFetcher:
             url = "https:" + url
         if not re.match(r"^https?://", url, re.IGNORECASE) and self.base_url:
             url = urljoin(self.base_url.rstrip("/") + "/", url.lstrip("/"))
+        if re.match(r"^https?://", url, re.IGNORECASE):  # Exode fayl nomlarida bo'sh joy va kirill harflar bo'ladi
+            p = urlsplit(url)
+            url = urlunsplit((p.scheme, p.netloc, quote(unquote(p.path), safe="/:@!$&'()*+,;=-._~"),
+                              quote(p.query, safe="=&%/:+,;@!$'()*-._~?"), ""))
         return url
 
     @staticmethod
@@ -898,11 +1188,20 @@ class MediaFetcher:
         if old:
             self.cache[key] = old
             return old
+        import aiohttp
+
         mid = None
-        try:
-            mid = await self._download(session, url, key, name, kind)
-        except Exception as e:  # noqa: BLE001 — tarmoq xatosi kursni to'xtatmasin
-            log.warning("Exode fayli yuklanmadi %s: %s", url[:200], e)
+        for attempt in range(self.attempts):
+            try:
+                mid = await self._download(session, url, key, name, kind)
+                break
+            except (TimeoutError, _Retry, OSError, aiohttp.ClientError) as e:  # tarmoq uzilishi, 5xx — biroz kutib qayta urinish
+                log.warning("Exode fayli yuklanmadi (%s-urinish) %s: %s", attempt + 1, url[:200], e)
+                if attempt + 1 < self.attempts:
+                    await asyncio.sleep(self.backoff * (attempt + 1))
+            except Exception as e:  # noqa: BLE001 — boshqa xato kursni to'xtatmasin
+                log.warning("Exode fayli yuklanmadi %s: %s", url[:200], e)
+                break
         self.cache[key] = mid
         return mid
 
@@ -913,8 +1212,11 @@ class MediaFetcher:
             log.warning("Exode fayli: ichki manzil rad etildi %s", url[:200])
             return None
         if self._http is None:
-            self._http = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=self.timeout, sock_read=180))
+            self._http = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=self.timeout, sock_read=180),
+                                               headers={"User-Agent": "Mozilla/5.0 (compatible; LisanImport/1.0)"})
         async with self._http.get(url, allow_redirects=True, max_redirects=5) as resp:
+            if resp.status in (429, 500, 502, 503, 504):
+                raise _Retry(f"HTTP {resp.status}")
             if resp.status != 200:
                 return None
             if not await self._public_host(resp.url.host or ""):
