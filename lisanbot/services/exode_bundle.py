@@ -14,6 +14,7 @@ import asyncio
 import gzip
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -32,21 +33,29 @@ BUNDLES: dict[str, dict] = {
     "english_for_us_citizenship.json.gz": {"platform_course": "citizenship"},
 }
 
-# Exode'dagi kontent xatolari tuzatmasi: savol matni → to'g'ri variant matni
+# Exode'dagi kontent xatolari tuzatmasi: savol matni → to'g'ri variant matni (Exode'da to'g'ri javob belgilanmagan)
 FIXES: dict[str, str] = {
-    "Who has the power to print money": "Only the U.S. government",  # Exode'da to'g'ri javob belgilanmagan
+    "Who has the power to print money": "Only the U.S. government",  # ENGLISH FOR U.S CITIZENSHIP
+    "Information question about destination": "Where are you going",  # Boshlang'ich Speaking, «Texting on the run»
 }
+
+
+def _norm(text: Any) -> str:
+    return " ".join(re.sub(r"[^\w']+", " ", str(text or "")).lower().split())
+
+
+_FIXES = {_norm(k): _norm(v) for k, v in FIXES.items()}
 
 
 def _fix_task(task: Any) -> None:
     if not isinstance(task, dict):
         return
-    right = FIXES.get(str(task.get("title") or "").strip())
+    right = _FIXES.get(_norm(task.get("title")))
     q = task.get("question") if isinstance(task.get("question"), dict) else {}
-    if right and isinstance(q.get("variants"), list):
-        for v in q["variants"]:
-            if isinstance(v, dict):
-                v["correct"] = str(v.get("text") or "").strip() == right
+    variants = [v for v in q.get("variants") or [] if isinstance(v, dict)]
+    if right and any(_norm(v.get("text")) == right for v in variants):  # variant topilmasa — tegmaymiz
+        for v in variants:
+            v["correct"] = _norm(v.get("text")) == right
 
 
 def apply_fixes(payload: dict) -> dict:

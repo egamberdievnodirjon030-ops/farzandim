@@ -328,3 +328,40 @@ async def test_fetcher_spaces_and_retry(ctx, team, flaky_server):
             assert (await s.get(Material, mid)).file_name == "100 civics.pdf"
         finally:
             await f.close()
+
+
+def test_lesson_question_moves_to_practice_and_review_rule():
+    """Dars ichidagi moslashtirish savoli amaliyotning har bir varianti oxiriga o'tadi; turi yo'q savol tashlanadi."""
+    mapping = {"answerType": "Mapping", "title": "Match the words", "question": {"variants": [
+        {"first": {"text": "cat"}, "second": {"text": "mushuk"}},
+        {"first": {"text": "dog"}, "second": {"text": "it"}}, {"second": {"text": "ot"}}]}}
+    lesson = {"name": "Texting on the run", "blocks": [
+        {"type": "TaskQuestion", "order": 1, "title": "", "content": {"task": mapping,
+                                                                      "messages": {"correct": "Barakalla"}}},
+        {"type": "TaskQuestion", "order": 2, "title": "Savol", "content": {"task": {"title": "", "question": {}}}},
+        {"type": "ChatMessage", "order": 3, "content": {"senderName": "Lisan Academy",
+                                                        "messages": [{"text": "Salom!"}]}},
+    ], "practice": {"questionMode": "List", "variants": [
+        {"active": True, "order": 1, "tasks": [wrap(1, {"answerType": "Detailed", "title": "Write a text",
+                                                        "reviewInstruction": "Kamida 5 gap, xatosiz",
+                                                        "contentTypes": ["Text"]})]},
+        {"active": True, "order": 2, "tasks": [wrap(1, {"answerType": "Detailed", "title": "Write a story"})]}]}}
+    rep = X.Report()
+    les = X.convert_lesson(lesson, rep)
+    assert [(b["type"], b["data"]["tone"]) for b in les["blocks"]] == [("message", "info")]
+    assert [(t["variant"], t["type"], t["title"]) for t in les["tasks"]] == [
+        (1, "essay", "Write a text"), (2, "essay", "Write a story"),
+        (1, "matching", "Match the words"), (2, "matching", "Match the words")]
+    essay, _, moved, _ = les["tasks"]
+    assert essay["explanation"] == "Baholash mezoni: Kamida 5 gap, xatosiz"
+    assert moved["data"]["distractors"] == ["ot"] and moved["explanation"] == "Barakalla"
+    norm = G.normalize_data("matching", moved["data"])
+    assert G.grade({"type": "matching", "data": norm, "points": 1}, {"pairs": {"p1": "p1", "p2": "p2"}})["correct"]
+    assert any("amaliyot oxiriga" in w for w in rep.warnings)
+    assert any("bo'sh savol bloki «Savol»" in w for w in rep.warnings)
+
+    # amaliyoti yo'q dars — savol uchun amaliyot ochiladi
+    rep = X.Report()
+    les = X.convert_lesson({"name": "Dars", "blocks": lesson["blocks"][:1]}, rep)
+    assert les["blocks"] == [] and les["practice"]["p_enabled"] is True and les["practice"]["p_display"] == "list"
+    assert [(t["variant"], t["type"]) for t in les["tasks"]] == [(1, "matching")]

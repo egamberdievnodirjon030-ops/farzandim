@@ -954,7 +954,7 @@ o'sha tartibda, dars ichidagi bloklar, amaliyot mashqlari (to'g'ri javoblari bil
 | Matn ichidagi fayl (PDF, Word…) | «Fayllar» bloki — fayl Kutubxonaga yuklab olinadi |
 | Video: YouTube / Vimeo / Kinescope havolasi | «Video» bloki (havola) |
 | Video / Audio: Exode'ga yuklangan fayl | «Video» / «Audio» bloki — fayl serverga yuklab olinadi |
-| TaskQuestion (dars ichidagi savol) | «Tezkor savol» (bitta / bir nechta javob, izohlari bilan) |
+| TaskQuestion (dars ichidagi savol) | «Tezkor savol» (bitta / bir nechta javob, izohlari bilan); moslashtirish kabi dars ichida bo'lmaydigan turlari — dars amaliyotining oxiriga (har bir variantga), turi yo'q bo'sh savol tashlanadi |
 | Checklist, Button, Checkpoint, Divider, ChatMessage | Chek-list, Tugma, Bo'lim ajratgich, O'qituvchi xabari |
 | Image / Pdf / File bloki | «Rasm» / «Fayllar» bloki — fayl Kutubxonaga yuklab olinadi |
 | Darsga biriktirilgan fayllar (medias) | Darsning «Biriktirilgan fayllar» ro'yxati |
@@ -1003,8 +1003,10 @@ mashqlar `practices` ichida. Modulning o'zida matn yoki amaliyot bo'lsa — u mo
 dan keyin bot ishga tushganda u **o'zi bir marta** Ta'lim bo'limiga qo'shiladi — rasm, audio va PDF'lar Exode
 serveridan yuklab olinadi (bir necha daqiqa; holati Kurslar → «Exode'dan ko'chirish»da ko'rinadi). Kurs e'lon
 qilingan bo'ladi, lekin faqat **«English for US citizenship»** yo'nalishidagi o'quvchilarga ko'rinadi. Kursni
-o'chirsangiz — qaytadan qo'shilmaydi. Exode'dagi bitta xato tuzatilgan: «Who has the power to print money»
-savolining to'g'ri javobi — «Only the U.S. government».
+o'chirsangiz — qaytadan qo'shilmaydi. Exode'da to'g'ri javobi belgilanmagan savollar tuzatiladi: «Who has the
+power to print money» — «Only the U.S. government»; «Information question about destination» (Boshlang'ich
+Speaking, «Texting on the run») — «Where are you going». Yozma topshiriqdagi o'qituvchi uchun baholash mezoni
+(`reviewInstruction`) topshiriq izohiga «Baholash mezoni: …» deb yoziladi.
 
 Exode'da modul sahifasi o'chirilgan bo'lsa (`withContent: false`), undagi yashirin kontent ham ko'chirilmaydi
 (ogohlantirishda yoziladi); to'ldirilmagan bo'sh savollar va bo'sh audio bloklar tashlanadi; javob variantlari

@@ -91,3 +91,18 @@ async def test_bundle_waits_for_owner(ctx, tmp_path):
     assert await B.run(ctx, folder, media=False) == []
     async with ctx.sessionmaker() as s:
         assert await s.get(Setting, B.STATE_KEY) is None
+
+
+def test_known_fix_marks_destination_answer():
+    def task(*texts):
+        return {"answerType": "Single", "title": "Information question about destination?",
+                "question": {"variants": [{"text": t, "correct": False} for t in texts]}}
+
+    payload = {"practices": {"1": {"variants": [{"tasks": [{"order": 1, "task": task("Where you go?",
+                                                                                      "Where are you going?")}]}]}},
+               "lessons": {"1": {"blocks": [{"type": "TaskQuestion", "content": {"task": task("Go where", "Who")}}]}}}
+    B.apply_fixes(payload)
+    fixed = payload["practices"]["1"]["variants"][0]["tasks"][0]["task"]["question"]["variants"]
+    assert [v["correct"] for v in fixed] == [False, True]
+    untouched = payload["lessons"]["1"]["blocks"][0]["content"]["task"]["question"]["variants"]
+    assert [v["correct"] for v in untouched] == [False, False]  # to'g'ri variant topilmadi — tegilmaydi

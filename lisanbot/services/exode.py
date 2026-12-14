@@ -393,6 +393,9 @@ def _embed_specs(url: str, title: str) -> list[dict]:
 
 
 # =================================================================================== Exode bloklari
+MOVED_TASK = "_practice_task"  # dars ichida bo'lmaydigan savol: convert_lesson uni amaliyotga o'tkazadi
+
+
 def convert_block(block: dict, report: Report) -> list[dict]:
     btype = _key(_g(block, "type", "elementType", "contentElementType", default=""))
     title = plain(_g(block, "title", "name", default=""), 300)
@@ -442,7 +445,7 @@ def _convert(btype: str, title: str, c: dict, block: dict, report: Report) -> li
         msgs = _list(c, "messages", "items") or [c]
         html = "".join(_rich(_g(m, "text", "html", "content", default="") if isinstance(m, dict) else m) for m in msgs)
         author = plain(_g(c, "senderName", "author", "name", default=""), 100)
-        return [{"type": "message", "data": {"author": author, "html": html, "tone": "tip"}}] if html else []
+        return [{"type": "message", "data": {"author": author, "html": html, "tone": "info"}}] if html else []
     if btype == "video":
         url = str(_g(c, "location", "url", "src", "link", default="") or "")
         if not url:
@@ -499,16 +502,21 @@ def _convert(btype: str, title: str, c: dict, block: dict, report: Report) -> li
 
 def _quiz_specs(c: dict, title: str, report: Report) -> list[dict]:
     task = c.get("task") if isinstance(c.get("task"), dict) else c
+    if task is not c and not _g(task, "answerType", "type", "taskType", "kind"):
+        report.warn(f"dars ichidagi bo'sh savol bloki «{title or 'nomsiz'}» (turi yo'q) o'tkazib yuborildi")
+        return []
     conv = convert_task(task, report)
     if conv is None:
         return []
-    if conv["type"] not in G.QUIZ_TYPES:
-        report.warn(f"dars ichidagi savol «{conv['title'][:40]}» tezkor savol bo'la olmaydi — matn sifatida olindi")
-        return [{"type": "text", "data": {"title": title, "html": _paras(conv["title"])}}]
     msgs = c.get("messages") if isinstance(c.get("messages"), dict) else {}
     ok, bad = plain(msgs.get("correct"), 1000), plain(msgs.get("incorrect"), 1000)
     expl = conv.get("explanation") or (ok if ok and (not bad or bad == ok) else
                                        f"To'g'ri bo'lsa: {ok}\nNoto'g'ri bo'lsa: {bad}" if ok else bad)
+    if conv["type"] not in G.QUIZ_TYPES:
+        # dars ichida bu tur yo'q (masalan, moslashtirish) — savol dars amaliyotining oxiriga o'tadi
+        report.warn(f"dars ichidagi savol «{conv['title'][:40]}» ({G.TASK_TYPES[conv['type']]['label']}) "
+                    "amaliyot oxiriga qo'shildi")
+        return [{"type": MOVED_TASK, "task": dict(conv, title=conv["title"] or title, explanation=expl)}]
     data = {"task": {"type": conv["type"], "title": conv["title"] or title, "data": conv["data"], "explanation": expl}}
     return [{"type": "quiz", "data": data}]
 
@@ -653,7 +661,10 @@ def convert_task(task: dict, report: Report) -> dict | None:
         parts = [plain(_g(b, "content", "data", default=""), 3000) for b in _list(task, "explanationBlocks")
                  if isinstance(b, dict)]
         explanation = "\n".join(p for p in parts if p)[:3000]
-    points = _g(task, "maxPoint", "points", "point", "score", default=1)
+    review = plain(_g(task, "reviewInstruction", default=""), 3000)  # o'qituvchi uchun baholash mezoni
+    if review and review not in explanation:
+        explanation = "\n".join(x for x in (explanation, f"Baholash mezoni: {review}") if x)[:3000]
+    points =_g(task, "maxPoint", "points", "point", "score", default=1)
 
     data: dict
     if ttype in ("single", "multiple"):
@@ -862,6 +873,14 @@ def convert_lesson(lesson: dict, report: Report) -> dict:
     if practice is None and isinstance(_g(lesson, "tasks", "questions"), list):
         practice = {"tasks": _list(lesson, "tasks", "questions")}
     fields, tasks = convert_practice(practice, report)
+    moved = [s["task"] for s in specs if s.get("type") == MOVED_TASK]
+    if moved:
+        specs = [s for s in specs if s.get("type") != MOVED_TASK]
+        if "p_mode" not in fields:
+            fields, _ = convert_practice({}, report)
+        fields["p_enabled"] = True
+        for v in sorted({t.get("variant", 1) for t in tasks} or {1}):  # har bir variant oxiriga
+            tasks.extend(dict(t, variant=v) for t in moved)
     pinned = []
     for m in _list(lesson, "medias", "attachments", "pinned"):
         st = m.get("storage") if isinstance(m, dict) and isinstance(m.get("storage"), dict) else m
