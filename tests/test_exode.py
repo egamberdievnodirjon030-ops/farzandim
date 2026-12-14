@@ -168,7 +168,8 @@ def test_convert_blocks_and_practice():
     p = les["practice"]
     assert p == {"p_enabled": True, "p_mode": "test", "p_display": "sequential",
                  "p_description": "Uy vazifasi\n\nHammasini bajaring", "p_pass": 70, "p_attempts": 3,
-                 "p_time_min": None, "p_deadline_days": 7, "p_shuffle_tasks": False}
+                 "p_time_min": None, "p_deadline_days": 7, "p_shuffle_tasks": False,
+                 "p_shuffle_options": False}
     tasks = les["tasks"]
     assert [(t["type"], t["variant"]) for t in tasks] == [
         ("single", 1), ("multiple", 1), ("essay", 1), ("essay", 1), ("short", 1), ("matching", 1), ("single", 1),

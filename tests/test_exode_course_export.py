@@ -93,7 +93,9 @@ EXPORT = {
          "withContent": True, "withPractice": False},
         {"id": 21, "name": "Lesson 2.1: Colonial period", "order": 6, "parentId": 20, "isPublished": True},
         {"id": 22, "name": "Lesson 2.1.a: Deep", "order": 7, "parentId": 21, "isPublished": True},
-        {"id": 30, "name": "Module 3: Empty", "order": 8, "parentId": None, "isPublished": False},
+        # modul sahifasi Exode'da o'chirilgan (withContent: false) — ichidagi kontent o'quvchiga ko'rinmaydi
+        {"id": 30, "name": "Module 3: Empty", "order": 8, "parentId": None, "isPublished": False,
+         "withContent": False, "withPractice": False},
         {"id": 99, "name": "Lost lesson", "order": 9, "parentId": 777, "isPublished": True},
     ],
     "lessons": {
@@ -118,7 +120,16 @@ EXPORT = {
                     "content": {"location": "https://cdn.exode.biz/f/handout.pdf"}},
                ]},
         "12": {"description": "", "settings": {"starsForCompletion": 10},
-               "blocks": [{"type": "EditorJsBlock", "order": 1, "content": ej("Draft text")}]},
+               "blocks": [{"type": "EditorJsBlock", "order": 1, "content": ej("Draft text")},
+                          # sarlavhali blok rasm bilan boshlanadi — sarlavha rasmga o'tadi
+                          {"type": "EditorJsBlock", "order": 2, "title": "Vocabulary", "content": {"blocks": [
+                              {"type": "image", "data": {"file": {"url": "https://cdn.exode.biz/u/v.png"}}},
+                              {"type": "paragraph", "data": {"text": "Words"}}]}},
+                          # ichi bo'sh, faqat sarlavha — bo'lim ajratgich
+                          {"type": "EditorJsBlock", "order": 3, "title": "Work zone",
+                           "content": {"time": 0, "blocks": [], "version": "2.29.1"}},
+                          {"type": "Audio", "order": 4, "title": "", "content": {}}]},
+        "30": {"blocks": [{"type": "EditorJsBlock", "order": 1, "content": ej("Hidden")}]},
         "20": {"description": "", "settings": {"starsForCompletion": 5},
                "blocks": [{"type": "EditorJsBlock", "order": 1, "content": ej("History intro")}]},
         "21": {"description": "", "settings": {"starsForCompletion": 10},
@@ -127,6 +138,9 @@ EXPORT = {
         "99": {"blocks": [{"type": "EditorJsBlock", "order": 1, "content": ej("Lost")}]},
     },
     "practices": {
+        "12": {"questionMode": "List", "resultMode": "ShowCorrect", "variants": [{"active": True, "order": 1, "tasks": [
+            wrap(1, {"answerType": "Single", "title": "Enter the question title",
+                     "question": {"variants": [{"text": "", "correct": True}, {"text": "", "correct": False}]}})]}]},
         "11": {"questionMode": "List", "resultMode": "ShowCorrect", "description": "Answer all questions",
                "passThreshold": 80, "maxAttempts": None, "timeLimitInMinutes": None, "deadlineInDays": None,
                "starsPerTaskPoint": 2,
@@ -174,8 +188,15 @@ def test_course_export_structure_in_exode_order():
         {"url": "https://cdn.exode.biz/m/old.doc", "name": "old.doc", "kind": "document"}]
     p = les["practice"]
     assert p["p_enabled"] and p["p_mode"] == "learning" and p["p_display"] == "list" and p["p_pass"] == 80
-    assert p["p_description"] == "Answer all questions"
+    assert p["p_description"] == "Answer all questions" and p["p_shuffle_options"] is False
     assert any("chek-list" in w for w in rep.warnings)
+    assert any("Module 3: Empty" in w and "yashirilgan" in w for w in rep.warnings)
+    draft = conv["modules"][0]["lessons"][1]
+    assert [(b["type"], b["data"].get("title", "")) for b in draft["blocks"]] == [
+        ("text", ""), ("image", "Vocabulary"), ("text", ""), ("divider", "Work zone")]
+    # to'ldirilmagan savol (variantlari bo'sh) — o'tkazib yuborildi, amaliyot o'chiq
+    assert draft["tasks"] == [] and draft["practice"]["p_enabled"] is False
+    assert any("to'ldirilmagan" in w for w in rep.warnings) and any("audio bloki" in w for w in rep.warnings)
 
 
 def test_course_export_task_types():
@@ -239,8 +260,8 @@ def test_course_export_task_types():
 def test_course_export_summary():
     [s] = X.summary(X.courses_from_payload(copy.deepcopy(EXPORT)))
     assert (s["modules"], s["lessons"], s["tasks"]) == (4, 6, 12)
-    # rasm + audio + pdf blok + 2 biriktirilgan + savoldagi rasm
-    assert s["media"] == 6
+    # 2 rasm + audio + pdf blok + 2 biriktirilgan + savoldagi rasm
+    assert s["media"] == 7
 
 
 # =================================================================================== yozish

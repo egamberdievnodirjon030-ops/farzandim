@@ -999,6 +999,9 @@ amaliyot) so'rang — importer shu tuzilmani o'qiydi.
 o'qiladi** — unda tuzilma `items` ro'yxatida (modul → dars, `order` bo'yicha), dars kontenti `lessons`,
 mashqlar `practices` ichida. Modulning o'zida matn yoki amaliyot bo'lsa — u modulning birinchi darsi bo'ladi
 (Exode'dagi kabi). Shu faylni 2-qadamdagidek tanlang — boshqa skript kerak emas.
+Exode'da modul sahifasi o'chirilgan bo'lsa (`withContent: false`), undagi yashirin kontent ham ko'chirilmaydi
+(ogohlantirishda yoziladi); to'ldirilmagan bo'sh savollar va bo'sh audio bloklar tashlanadi; javob variantlari
+Exode'dagi tartibda qoladi (aralashtirish o'chiq — kerak bo'lsa amaliyot sozlamasida yoqiladi).
 
 **2-qadam — ko'chirish.** Kurslar → «Exode'dan ko'chirish» → faylni tanlang → ro'yxatda kurslar (nechta
 modul, dars, blok, mashq, fayl) chiqadi → keraklilarini belgilang → «Ko'chirishni boshlash». Ish fonda ketadi

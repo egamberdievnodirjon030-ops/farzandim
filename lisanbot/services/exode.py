@@ -275,12 +275,27 @@ def editorjs_specs(doc: Any, title: str, report: Report) -> list[dict]:
         return [{"type": "text", "data": {"title": title, "html": _paras(text)}}] if text or title else []
     out: list[dict] = []
     buf: list[str] = []
+    pending = title  # blok sarlavhasi — birinchi chiqadigan elementga (matn, rasm, fayl …)
+
+    def take() -> str:
+        nonlocal pending
+        t, pending = pending, ""
+        return t
 
     def flush() -> None:
         html = "".join(buf).strip()
         buf.clear()
         if html:
-            out.append({"type": "text", "data": {"title": title if not out else "", "html": html}})
+            out.append({"type": "text", "data": {"title": take(), "html": html}})
+
+    def add(spec: dict) -> None:
+        if pending:
+            d = spec.setdefault("data", {})
+            if spec["type"] in ("image", "files", "video", "audio", "embed") and not d.get("title"):
+                d["title"] = take()
+            else:
+                out.append({"type": "text", "data": {"title": take(), "html": ""}})
+        out.append(spec)
 
     for b in blocks:
         if not isinstance(b, dict):
@@ -297,33 +312,36 @@ def editorjs_specs(doc: Any, title: str, report: Report) -> list[dict]:
             url = _file_url(d)
             if url:
                 cap = plain(d.get("caption"), 1000)
-                out.append({"type": "image", "data": {"caption": cap, "url": url},
-                            "fetch": {"url": url, "name": _orig_name(d) or _name_from(url, "rasm"), "kind": "image"}})
+                add({"type": "image", "data": {"caption": cap, "url": url},
+                     "fetch": {"url": url, "name": _orig_name(d) or _name_from(url, "rasm"), "kind": "image"}})
         elif tl in ("attaches", "attachment", "file", "files"):
             url = _file_url(d)
             if url:
                 f = d.get("file") if isinstance(d.get("file"), dict) else {}
                 name = (_orig_name(d) or str(_g(f, "name", "title", default="") or _g(d, "title", default=""))
                         or _name_from(url, "fayl"))
-                out.append(_file_spec(url, name, plain(d.get("title"), 300)))
+                add(_file_spec(url, name, plain(d.get("title"), 300)))
         elif tl == "embed":
-            out.extend(_embed_specs(str(_g(d, "source", "embed", "url", default="")), plain(d.get("caption"), 300)))
+            for spec in _embed_specs(str(_g(d, "source", "embed", "url", default="")), plain(d.get("caption"), 300)):
+                add(spec)
         elif tl in ("code", "codebox"):
-            out.append({"type": "code", "data": {"language": str(d.get("language") or ""), "code": str(d.get("code") or "")}})
+            add({"type": "code", "data": {"language": str(d.get("language") or ""), "code": str(d.get("code") or "")}})
         elif tl in ("warning", "alert", "callout", "note"):
             body = _rich(_g(d, "message", "text", default=""))
             head = plain(d.get("title"), 200)
-            out.append({"type": "message", "data": {"author": head, "html": body, "tone": "warning"}})
+            add({"type": "message", "data": {"author": head, "html": body, "tone": "warning"}})
         elif tl in ("video", "audio"):
             url = _file_url(d)
             if url:
-                out.append(_media_spec(tl, url, plain(d.get("caption"), 300), ""))
+                add(_media_spec(tl, url, plain(d.get("caption"), 300), ""))
         else:
             text = _ej_plain(b)
             if text:
                 buf.append(_paras(text))
             report.warn(f"matndagi «{t}» elementi oddiy matn sifatida olindi" if text else f"matndagi «{t}» elementi bo'sh — tashlandi")
     flush()
+    if pending and not out:  # ichi bo'sh, faqat sarlavhali blok — bo'lim sarlavhasi bo'lib qoladi
+        out.append({"type": "divider", "data": {"title": take()}})
     return out
 
 
@@ -428,7 +446,7 @@ def _convert(btype: str, title: str, c: dict, block: dict, report: Report) -> li
     if btype == "video":
         url = str(_g(c, "location", "url", "src", "link", default="") or "")
         if not url:
-            report.warn(f"video «{title or 'nomsiz'}» havolasi yo'q — tashlandi")
+            report.warn(f"video bloki «{title or 'nomsiz'}» ichida havola yo'q (Exode'da ham bo'sh) — tashlandi")
             return []
         desc = plain(_g(c, "description", default=""), 5000)
         if _key(c.get("type")) == "thirdparty" or _is_hosted(url):
@@ -440,7 +458,7 @@ def _convert(btype: str, title: str, c: dict, block: dict, report: Report) -> li
     if btype == "audio":
         url = str(_g(c, "location", "url", "src", default="") or "")
         if not url:
-            report.warn(f"audio «{title or 'nomsiz'}» havolasi yo'q — tashlandi")
+            report.warn(f"audio bloki «{title or 'nomsiz'}» ichida fayl yo'q (Exode'da ham bo'sh) — tashlandi")
             return []
         meta = c.get("meta") if isinstance(c.get("meta"), dict) else {}
         spec = _media_spec("audio", url, title, plain(c.get("description"), 5000))
@@ -645,6 +663,9 @@ def convert_task(task: dict, report: Report) -> dict | None:
             options.append({"id": oid, "text": _vtext(v)})
             if _is_correct(v):
                 correct.append(oid)
+        if options and not any(o["text"] for o in options) and not fetch:
+            report.warn(f"savol «{title[:40]}» to'ldirilmagan (variantlari bo'sh) — o'tkazib yuborildi")
+            return None
         if len(options) < 2:
             report.warn(f"savol «{title[:40]}» variantlari yetarli emas — yozma javobga aylantirildi")
             ttype, data = "essay", {}
@@ -814,6 +835,7 @@ def convert_practice(p: Any, report: Report) -> tuple[dict, list[dict]]:
         "p_time_min": p.get("timeLimitInMinutes") or None,
         "p_deadline_days": p.get("deadlineInDays") or None,
         "p_shuffle_tasks": _key(p.get("variantMode")) == "random" and len(groups) <= 1,
+        "p_shuffle_options": _g(p, "shuffleOptions", "shuffleVariants", default=False) is True,  # Exode tartibi
     }
     return fields, out
 
@@ -872,6 +894,9 @@ def convert_course(course: dict, report: Report) -> dict:
         report.where = title
         modules.append({"title": "Darslar", "status": "published",
                         "lessons": [convert_lesson(x, report) for x in _ordered(loose)]})
+    report.where = title
+    for note in _list(course, "importNotes"):
+        report.warn(str(note))
     report.where = ""
     stars = {k: G.clamp_int(course.get(src), 0, hi, None) for k, src, hi in
              (("stars_per_lesson", "starsPerLesson", 1000), ("stars_per_point", "starsPerPoint", 100))}
@@ -912,11 +937,18 @@ def from_course_export(p: dict) -> dict:
             out["practice"] = practices[key]
         return out
 
+    notes: list[str] = []
+
     def has_content(it: dict) -> bool:
-        if it.get("withContent") or it.get("withPractice"):
-            return True
         c = contents.get(str(it.get("id")))
-        return isinstance(c, dict) and bool(_list(c, "blocks") or _list(c, "medias") or plain(c.get("description")))
+        filled = isinstance(c, dict) and bool(_list(c, "blocks") or _list(c, "medias") or plain(c.get("description")))
+        if "withContent" not in it and "withPractice" not in it:
+            return filled
+        on = bool(it.get("withContent") or it.get("withPractice"))
+        if filled and not on:  # Exode'da modul sahifasi o'chirilgan — o'quvchi bu kontentni ko'rmaydi
+            notes.append(f"«{it.get('name') or 'modul'}» modulida Exode'da yashirilgan kontent bor "
+                         f"({len(_list(c, 'blocks'))} blok) — Exode'dagi kabi ko'chirilmadi")
+        return on
 
     def root(it: dict) -> str | None:
         seen: set[str] = set()
@@ -948,7 +980,7 @@ def from_course_export(p: dict) -> dict:
     stars_point = _most([pr.get("starsPerTaskPoint") for pr in practices.values() if isinstance(pr, dict)])
     return {"id": _g(course, "id", "courseId", default=None), "name": course.get("name") or "",
             "description": course.get("description") or "", "modules": modules,
-            "starsPerLesson": stars_lesson, "starsPerPoint": stars_point}
+            "starsPerLesson": stars_lesson, "starsPerPoint": stars_point, "importNotes": notes}
 
 
 def courses_from_payload(payload: Any) -> list[dict]:
