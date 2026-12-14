@@ -12,6 +12,7 @@ Ilova o'rnatiladigan veb-ilova (PWA): telefon yoki kompyuterga o'rnatiladi va in
 - **Alohida kunlar:** dushanba/payshanba ro'zasi, juma, Oq kunlar (13–15), yangi oy hiloli, Ramazon, Shavvol, Zulhijja, Ashuro. Hijriy taqvim Ummul-Quro bo'yicha, ±2 kun tuzatish bilan.
 - **136 ta amaliy sunnat**, 18 bo'limda. Har birida qadamma-qadam bajarish yo'li, duo (arabcha, lotincha o'qilishi, ma'nosi), dalil hadis (manba raqami va darajasi bilan), fazilati, siyratdan lavha va «oson yo'li» maslahati bor.
 - **Davr lavhalari:** Payg'ambarimiz (s.a.v.) davridagi Madinaning 25 ta jonli SVG sahnasi: Uhud tog'i, xurmozorlar, loy-g'isht uylar, xurmo tanasidan ustunli ilk Masjidi Nabaviy, karvon, bozor, quduq, chiroq. Har sunnat o'z sahnasida ko'rsatiladi. Odam tasvirlari ishlatilmagan.
+- **Vaqtga qarab o'zgaradigan sahnalar:** namoz va taom sahnalari o'z vaqtida ko'rinadi. Bomdodda tong otishidan oldingi qorong'i osmon, tong yulduzi va masjiddagi moy chiroqlar; peshinda tikkada quyosh; asrda oltinrang past quyosh; shomda botayotgan quyosh; xuftonda oy, yulduzlar va yoqilgan derazalar. Saharlik, nonushta, tushlik, iftor va kechki ovqat ham shunday. Kun xaritasidagi har bir reja shahringizning namoz vaqtlariga qarab o'z sahnasini oladi; sunnat sahifasida esa vaqtni tugmalar bilan almashtirib ko'rish mumkin.
 - **Zikr hisoblagichi:** bosqichli (masalan, 33-33-33-1), tebranish bilan.
 - **Hadislar kutubxonasi:**
   - ilovadagi 180 dan ortiq o'zbekcha hadis (oflayn);

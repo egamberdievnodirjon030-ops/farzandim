@@ -1,15 +1,18 @@
 import { SUNNAHS } from "../data/index";
 import { SCENES } from "../data/meta";
-import type { SceneId } from "../data/types";
+import type { SceneId, Tod } from "../data/types";
 import { go } from "../lib/router";
 import { useStore } from "../lib/store";
-import { Scene } from "../scenes";
+import { useState } from "preact/hooks";
+import { isDarkScene, Scene, TOD_NAMES, TOD_ORDER, todAware } from "../scenes";
 import { Icon } from "../ui/icons";
+import { ChipRow } from "../ui/kit";
 import { SunnahCard } from "./Library";
 
 /** Payg'ambarimiz (s.a.v.) davri lavhalari — har bir sahna, tarixiy izoh va unga oid sunnatlar */
 export function Eras({ id }: { id?: string }) {
   const g = useStore((s) => s.profile.gender);
+  const [tod, setTod] = useState<Tod | undefined>(undefined);
   const ids = Object.keys(SCENES) as SceneId[];
   if (id && SCENES[id as SceneId]) {
     const sid = id as SceneId;
@@ -18,17 +21,25 @@ export function Eras({ id }: { id?: string }) {
     const i = ids.indexOf(sid);
     return (
       <div class="page flush">
-        <header class="hero" style="height:340px">
-          <Scene id={sid} top={40} label={m.name} />
+        <header class={`hero ${isDarkScene(sid, tod) ? "dark" : ""}`} style="height:340px">
+          <Scene id={sid} tod={tod} top={40} label={tod ? `${m.name} — ${TOD_NAMES[tod]}` : m.name} />
           <div class="hero-in">
             <div class="row">
-              <button class="icon-btn glass" onClick={() => go("lavhalar")} aria-label="Orqaga">
+              <button class="icon-btn glass" onClick={() => (setTod(undefined), go("lavhalar"))} aria-label="Orqaga">
                 <Icon n="chevron-left" s={21} />
               </button>
             </div>
           </div>
         </header>
         <div class="pad">
+          {todAware(sid) && (
+            <ChipRow<Tod | undefined>
+              value={tod}
+              options={[[undefined, "Asl"], ...TOD_ORDER.map((k): [Tod, string] => [k, TOD_NAMES[k]])]}
+              onChange={setTod}
+              label="Kun vaqti"
+            />
+          )}
           <div class="title-block">
             <span class="caps faint">
               Lavha {i + 1} / {ids.length}

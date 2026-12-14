@@ -1,15 +1,16 @@
 import { useEffect, useState } from "preact/hooks";
+import { PRAYER_SUNNAHS } from "../data/activities";
 import { byId, GRADE_HINT, GRADE_NAMES, LIBRARY_BOOKS, refLabel, SUNNAHS } from "../data/index";
 import { catById, SCENES } from "../data/meta";
-import type { Hadith, Ref } from "../data/types";
+import type { Hadith, Ref, SceneId, Sunnah, Tod } from "../data/types";
 import { addDays, dkey, fmtDate, today, WEEKDAYS_SHORT } from "../lib/dates";
 import { sectionOf } from "../lib/hadith-api";
-import { sidOf } from "../lib/planner";
+import { sidOf, todNow } from "../lib/planner";
 import { back } from "../lib/router";
-import { getState, savePlan, toggleDone, toggleFav, uid, useStore } from "../lib/store";
-import { isDarkScene, Scene } from "../scenes";
+import { getState, savePlan, toggleDone, toggleFav, uid, useStore, type State } from "../lib/store";
+import { isDarkScene, Scene, TOD_NAMES, todAware } from "../scenes";
 import { Icon } from "../ui/icons";
-import { celebrate, copyText, Empty, openCounter, shareText, Sheet, toast } from "../ui/kit";
+import { celebrate, ChipRow, copyText, Empty, openCounter, shareText, Sheet, toast } from "../ui/kit";
 import { SunnahCard } from "./Library";
 
 export function refLink([b, n]: Ref) {
@@ -57,15 +58,65 @@ export function HadithBlock({ h, title }: { h: Hadith; title?: string }) {
   );
 }
 
-export function SunnahView({ id }: { id: string }) {
+type Chip = [Tod, string, string];
+/** Namoz sunnatlari sahnasini har namoz vaqtida ko'rish */
+const PRAYER_CHIPS: Chip[] = [
+  ["fajr", "Bomdod", "sunrise"],
+  ["noon", "Peshin", "sun"],
+  ["asr", "Asr", "sun-low"],
+  ["maghrib", "Shom", "sunset"],
+  ["isha", "Xufton", "moon"],
+];
+/** Taom sunnatlari sahnasini har ovqat vaqtida ko'rish */
+const MEAL_CHIPS: Chip[] = [
+  ["fajr", "Saharlik", "stars"],
+  ["morning", "Nonushta", "sunrise"],
+  ["noon", "Tushlik", "sun"],
+  ["maghrib", "Iftor", "sunset"],
+  ["isha", "Kechki ovqat", "moon"],
+];
+/** O'z vaqti aniq sunnatlar */
+const SUNNAH_TOD: Record<string, Tod> = {
+  "zuho-namozi": "morning",
+  "tahlil-100": "morning",
+  qaylula: "noon",
+  "iftor-berish": "maghrib",
+};
+const PRAYER_SET = new Set(Object.values(PRAYER_SUNNAHS).flat());
+const MEAL_SCENES = new Set<SceneId>(["meal", "drink"]);
+
+function chipsFor(s: Sunnah): Chip[] | null {
+  if (!todAware(s.scene) || SUNNAH_TOD[s.id]) return null;
+  if (s.scene === "masjid" || PRAYER_SET.has(s.id)) return PRAYER_CHIPS;
+  if (MEAL_SCENES.has(s.scene) || s.cat === "taom") return MEAL_CHIPS;
+  return null;
+}
+
+/** Sahifa ochilgandagi vaqt: havoladan, sunnatning o'z vaqtidan yoki hozirgi vaqtdan */
+function startTod(s: Sunnah | undefined, tod: Tod | undefined, st: State): Tod | undefined {
+  if (!s) return undefined;
+  if (tod) return tod;
+  if (SUNNAH_TOD[s.id]) return SUNNAH_TOD[s.id];
+  const chips = chipsFor(s);
+  if (!chips) return undefined;
+  const now = todNow(st);
+  if (chips.some((c) => c[0] === now)) return now;
+  return chips === PRAYER_CHIPS ? "noon" : now === "asr" ? "noon" : "morning";
+}
+
+export function SunnahView({ id, tod: tod0 }: { id: string; tod?: Tod }) {
   const s = byId[id];
   const st = useStore((x) => x);
   const [steps, setSteps] = useState<number[]>([]);
   const [planOpen, setPlanOpen] = useState(false);
+  const [tod, setTod] = useState<Tod | undefined>(() => startTod(s, tod0, st));
   useEffect(() => {
     setSteps([]);
     window.scrollTo(0, 0);
   }, [id]);
+  useEffect(() => {
+    if (tod0) setTod(tod0);
+  }, [tod0]);
   if (!s) {
     return (
       <div class="page">
@@ -82,7 +133,9 @@ export function SunnahView({ id }: { id: string }) {
   const doneToday = Object.keys(day).some((k) => sidOf(k) === id);
   const fav = st.favs.includes(id);
   const m = SCENES[s.scene];
-  const dark = isDarkScene(s.scene);
+  const dark = isDarkScene(s.scene, tod);
+  const chips = chipsFor(s);
+  const todLabel = tod && todAware(s.scene) ? chips?.find((c) => c[0] === tod)?.[1] || TOD_NAMES[tod] : "";
   const c = catById[s.cat];
   const related = SUNNAHS.filter((x) => x.cat === s.cat && x.id !== id && (!x.who || x.who === st.profile.gender)).slice(0, 4);
   const tasbih = st.tasbih[id] || 0;
@@ -108,8 +161,8 @@ export function SunnahView({ id }: { id: string }) {
 
   return (
     <div class="page flush">
-      <header class="hero" style="height:300px">
-        <Scene id={s.scene} top={20} label={m.name} />
+      <header class={`hero ${dark ? "dark" : ""}`} style="height:300px">
+        <Scene id={s.scene} tod={tod} top={20} label={todLabel ? `${m.name} — ${todLabel}` : m.name} />
         <div class="hero-in">
           <div class="row">
             <button class="icon-btn glass" onClick={() => back("sunnatlar")} aria-label="Orqaga">
@@ -123,13 +176,17 @@ export function SunnahView({ id }: { id: string }) {
               <Icon n="share" s={20} />
             </button>
           </div>
-          <span class={`tag ${dark ? "" : "glass"}`} style={`margin-top:auto;align-self:flex-start;${dark ? "background:rgba(255,255,255,.14);color:#fff" : ""}`}>
-            <Icon n="palm" s={13} /> {m.name}
-          </span>
+          <div style="margin-top:auto">
+            <span class={`tag ${dark ? "" : "glass"}`} style={dark ? "background:rgba(255,255,255,.16);color:#fff;backdrop-filter:blur(8px)" : ""}>
+              <Icon n="palm" s={13} /> {m.name}
+              {todLabel && !chips ? ` · ${todLabel}` : ""}
+            </span>
+          </div>
         </div>
       </header>
 
       <div class="pad">
+        {chips && <ChipRow value={tod} options={chips} onChange={setTod} label="Sahnani qaysi vaqtda ko'rish" />}
         <div class="title-block">
           <div class="row" style="gap:6px;flex-wrap:wrap">
             <a class="tag" href={`#sunnatlar-${s.cat}`}>

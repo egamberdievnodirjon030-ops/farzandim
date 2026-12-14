@@ -3,9 +3,10 @@
  * ilk Masjidi Nabaviy (xurmo tanasidan ustunlar, xurmo shoxidan tom), loy-g'isht uylar.
  * Odam tasvirlari ishlatilmaydi — faqat muhit, buyumlar va hayvonlar.
  */
-import type { JSX } from "preact";
+import { h, type JSX } from "preact";
+import { useMemo } from "preact/hooks";
 import { SCENES } from "../data/meta";
-import type { SceneId } from "../data/types";
+import type { SceneId, Tod } from "../data/types";
 
 interface Pal {
   far: string;
@@ -274,7 +275,7 @@ function House({ x, y, w, h, P, lit, door = true }: { x: number; y: number; w: n
       <rect x="-2" y={-h - 2.5} width={w + 4} height="4" rx="1" fill={P.house2} />
       {beams}
       {door && <path d={`M${w * 0.24} 0V${-h * 0.52}a${w * 0.09} ${w * 0.09} 0 0 1 ${w * 0.18} 0V0Z`} fill={P.door} />}
-      <rect x={w * 0.56} y={-h * 0.72} width={w * 0.12} height={h * 0.17} rx="1" fill={lit ? P.win : P.door} />
+      <rect x={w * 0.56} y={-h * 0.72} width={w * 0.12} height={h * 0.17} rx="1" fill={lit ? P.win : P.door} class={lit ? "lit" : undefined} />
     </g>
   );
 }
@@ -311,6 +312,19 @@ function Lamp({ x, y, s = 1, glow = 1 }: { x: number; y: number; s?: number; glo
       <path d="M-9 -1h17v2.6h-17z" fill="#9d6534" />
       <path class="a-flicker" d="M-21 -12q-4-6 .5-14q2.4 7 4.4 9q1.2 4.6-4.9 5z" fill="#ffbf47" />
       <path class="a-flicker" d="M-20 -13q-1.5-3 .5-6.5q1 3.2 1.8 4q.4 2.4-2.3 2.5z" fill="#fff4c8" />
+    </g>
+  );
+}
+
+/** Tom ostiga osilgan moy chiroq (kechki va tonggi namozlar uchun) */
+function HangLamp({ x, y, len = 12, d = 0 }: { x: number; y: number; len?: number; d?: number }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <circle cx="0" cy={len + 4} r="16" fill="#ffcf73" opacity=".16" class="a-glow" style={`animation-delay:${d}s`} />
+      <circle cx="0" cy={len + 4} r="7" fill="#ffd98c" opacity=".3" class="a-glow" style={`animation-delay:${d}s`} />
+      <path d={`M0 0V${len}`} stroke="#6e4c2e" stroke-width=".9" />
+      <path d={`M-5 ${len + 5}q5 4 10 0l-1.6-3h-6.8z`} fill="#b97a45" />
+      <path class="a-flicker" style={`animation-delay:${d}s`} d={`M0 ${len + 2}q-2.4-3.4 0-7q2.4 3.6 0 7z`} fill="#ffbf47" />
     </g>
   );
 }
@@ -759,7 +773,7 @@ const BUILD: Record<SceneId, (P: Pal) => El> = {
         {[8, 22, 36, 50, 64, 78, 92, 106, 120].map((b) => (
           <rect key={b} x={b} y="-69" width="4" height="4" rx=".6" fill={P.shade} />
         ))}
-        <rect x="46" y="-50" width="36" height="50" rx="2" fill="#f4d79a" opacity=".55" />
+        <rect x="46" y="-50" width="36" height="50" rx="2" fill="#f4d79a" opacity=".55" class="lit" />
         <path d="M46 0V-50h18V0Z" fill={P.door} />
         <path d="M64 0V-50l12 4V2Z" fill="#8f6640" />
         <circle cx="60" cy="-24" r="1.6" fill="#c9a24d" />
@@ -1047,19 +1061,207 @@ const BUILD: Record<SceneId, (P: Pal) => El> = {
   ),
 };
 
-export const isDarkScene = (id: SceneId) => SCENES[id].dark;
+/* ─────────────── Kun vaqti (namoz va taom vaqtlari) ─────────────── */
+
+export const TOD_ORDER: Tod[] = ["fajr", "morning", "noon", "asr", "maghrib", "isha"];
+export const TOD_NAMES: Record<Tod, string> = {
+  fajr: "Bomdod",
+  morning: "Tong",
+  noon: "Peshin",
+  asr: "Asr",
+  maghrib: "Shom",
+  isha: "Xufton",
+};
+
+/** O'z vaqti qat'iy bo'lgan sahnalar (tong, shom, tun, Qur'on, hilol, uyqu, yomg'ir, juma) — vaqtga qarab o'zgarmaydi */
+const FIXED = new Set<SceneId>(["dawn", "dusk", "night", "quran", "moon", "sleep", "rain", "friday"]);
+export const todAware = (id: SceneId) => !FIXED.has(id);
+
+const nightish = (t?: Tod) => t === "fajr" || t === "maghrib" || t === "isha";
+
+/** Osmon rangi (yo'q bo'lsa — sahnaning o'z osmoni) */
+const TOD_SKY: Record<Tod, string | null> = {
+  fajr: "linear-gradient(180deg,#0a2430 0%,#1d4454 52%,#8f7f80 84%,#c9997e 100%)",
+  morning: "linear-gradient(180deg,#d8ebe4,#fdf4e2)",
+  noon: null,
+  asr: "linear-gradient(180deg,#f0d6a6,#fcf1de)",
+  maghrib: "linear-gradient(180deg,#463a62 0%,#a5607a 42%,#ef9a68 76%,#f7c894 100%)",
+  isha: "linear-gradient(180deg,#021c15,#0b3d2f)",
+};
 
 /**
- * Sahna. `top` — yuqoridan qo'shimcha osmon (baland bloklar uchun).
- * `still` — animatsiyasiz (ro'yxatdagi kichik rasmlar uchun).
+ * Yorug'lik: rang × ko'paytuvchi + qo'shimcha (RGB).
+ * Shu bilan yer, uylar, xurmolar va buyumlar o'sha vaqt nurida ko'rinadi;
+ * chiroq alangasi, yoqilgan derazalar, quyosh, oy va yulduzlar o'zgarmaydi.
  */
-export function Scene({ id, top = 0, still, class: cls = "", label }: { id: SceneId; top?: number; still?: boolean; class?: string; label?: string }) {
+const LIGHT: Record<Tod, number[] | null> = {
+  fajr: [0.3, 0.4, 0.48, 8, 16, 24],
+  morning: [1, 0.98, 0.93, 0, 0, 0],
+  noon: null,
+  asr: [1, 0.91, 0.78, 0, 0, 0],
+  maghrib: [0.88, 0.66, 0.6, 16, 6, 10],
+  isha: [0.16, 0.3, 0.26, 4, 12, 10],
+};
+
+const tintCache = new Map<string, string>();
+function tinter(tod?: Tod): (c: string) => string {
+  const L = tod && LIGHT[tod];
+  if (!L) return (c) => c;
+  return (c) => {
+    const k = tod + c;
+    const hit = tintCache.get(k);
+    if (hit) return hit;
+    let x = c.trim();
+    if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(x)) return c;
+    if (x.length === 4) x = "#" + x[1] + x[1] + x[2] + x[2] + x[3] + x[3];
+    const n = parseInt(x.slice(1), 16);
+    const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v, i) => Math.max(0, Math.min(255, Math.round(v * L[i] + L[i + 3]))));
+    const out = "#" + ch.map((v) => v.toString(16).padStart(2, "0")).join("");
+    tintCache.set(k, out);
+    return out;
+  };
+}
+
+/** Har vaqtning osmon qatlami: quyosh, oy, yulduzlar, bulutlar */
+function SkyLayer({ tod }: { tod: Tod }) {
+  switch (tod) {
+    case "fajr":
+      return (
+        <>
+          <ellipse cx="200" cy="200" rx="280" ry="84" fill="#f0b48c" opacity=".3" />
+          <ellipse cx="200" cy="204" rx="160" ry="46" fill="#f7cf9f" opacity=".32" />
+          <Stars seed={5} n={30} color="#e6f1ee" />
+          <Sparkle x={116} y={96} s={1.15} c="#fff3c4" />
+        </>
+      );
+    case "morning":
+      return (
+        <>
+          <Sun x={158} y={104} r={14} c="#f7d27a" rays />
+          <Cloud y={78} s={0.9} delay={-20} />
+        </>
+      );
+    case "noon":
+      return (
+        <>
+          <Sun x={304} y={70} r={14} c="#f7d27a" rays />
+          <Cloud y={66} s={1.05} delay={-14} />
+          <Cloud y={100} s={0.7} delay={-34} slow />
+        </>
+      );
+    case "asr":
+      return (
+        <>
+          <ellipse cx="260" cy="150" rx="210" ry="72" fill="#f6c27a" opacity=".22" />
+          <Sun x={254} y={108} r={16} c="#f3b25a" />
+          <Cloud y={86} s={0.85} c="#fbe6c6" delay={-24} slow />
+        </>
+      );
+    case "maghrib":
+      return (
+        <>
+          <ellipse cx="200" cy="170" rx="260" ry="70" fill="#f7a66b" opacity=".35" />
+          <Sun x={200} y={142} r={22} c="#f28c4e" />
+          <Cloud y={90} s={1.1} c="#f1a08a" delay={-10} slow />
+          <Cloud y={66} s={0.7} c="#e48f8e" delay={-30} />
+        </>
+      );
+    case "isha":
+      return (
+        <>
+          <Stars />
+          <Moon x={300} y={82} r={15} />
+        </>
+      );
+  }
+}
+
+/** Kechki va tonggi vaqtlarda qo'shiladigan chiroqlar */
+const NIGHT_EXTRA: Partial<Record<SceneId, () => El>> = {
+  masjid: () => (
+    <>
+      <HangLamp x={148} y={162} />
+      <HangLamp x={204} y={162} len={9} d={-0.6} />
+      <HangLamp x={260} y={162} d={-1.2} />
+    </>
+  ),
+  meal: () => <Lamp x={306} y={220} s={0.74} glow={1.8} />,
+  drink: () => <Lamp x={276} y={218} s={0.62} glow={1.3} />,
+  water: () => <Lamp x={292} y={216} s={0.6} glow={1.2} />,
+  clothing: () => <Lamp x={330} y={214} s={0.55} glow={1.1} />,
+  market: () => <Lamp x={156} y={186} s={0.5} glow={1.1} />,
+  health: () => <Lamp x={124} y={218} s={0.6} glow={1.3} />,
+};
+
+type Opt = { t: (c: string) => string; drop: Set<unknown>; lit: boolean };
+const LIGHTS = new Set<unknown>([Sun, Moon, Stars, Sparkle]);
+const KEEP = /\b(a-glow|a-flicker|a-twinkle|lit)\b/;
+
+/**
+ * Sahna daraxtini "pishirish": komponentlarni ochib, har bir rangni vaqt nuriga moslash.
+ * Osmondagi eski quyosh/oy/bulutlar olib tashlanadi — ularning o'rniga vaqt qatlami chiziladi.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function bake(n: any, o: Opt): any {
+  if (n == null || typeof n !== "object") return n;
+  if (Array.isArray(n)) return n.map((c) => bake(c, o));
+  const type = n.type;
+  if (typeof type === "function") {
+    if (o.drop.has(type)) return null;
+    if (LIGHTS.has(type)) return n;
+    const props = type === House && o.lit ? { ...n.props, lit: true } : n.props;
+    const out = bake(type(props), o);
+    return n.key != null && out && typeof out === "object" && !Array.isArray(out) ? h(out.type, { ...out.props, key: n.key }) : out;
+  }
+  const p = n.props || {};
+  const np: Record<string, unknown> = { ...p };
+  if (!(typeof p.class === "string" && KEEP.test(p.class))) {
+    if (typeof p.fill === "string") np.fill = o.t(p.fill);
+    if (typeof p.stroke === "string") np.stroke = o.t(p.stroke);
+  }
+  if (p.children !== undefined) np.children = bake(p.children, o);
+  if (n.key != null) np.key = n.key;
+  return h(type, np);
+}
+
+/** Qorong'i sahna (matn oq bo'ladi) */
+export const isDarkScene = (id: SceneId, tod?: Tod) => (tod && todAware(id) ? tod === "fajr" || tod === "isha" : SCENES[id].dark);
+
+/**
+ * Sahna. `top` — yuqoridan qo'shimcha osmon (baland bloklar uchun; manfiy bo'lsa — osmon qisqaradi).
+ * `still` — animatsiyasiz (ro'yxatdagi kichik rasmlar uchun).
+ * `tod` — kun vaqti: namoz yoki taom vaqtiga qarab osmon, yorug'lik va chiroqlar o'zgaradi.
+ */
+export function Scene({ id, top = 0, still, tod, class: cls = "", label }: { id: SceneId; top?: number; still?: boolean; tod?: Tod; class?: string; label?: string }) {
   const m = SCENES[id] || SCENES.day;
-  const P = PAL[id] || FRESH;
+  const T = tod && todAware(id) ? tod : undefined;
+  const content = useMemo(() => {
+    const P0 = PAL[id] || FRESH;
+    const build = BUILD[id] || BUILD.day;
+    if (!T) return build(P0);
+    const night = nightish(T);
+    const P = night ? { ...P0, win: "#f3c76a" } : P0;
+    const drop = new Set<unknown>([Sun, Moon, Stars, Cloud]);
+    if (T === "fajr" || T === "isha") drop.add(Birds);
+    const extra = night ? NIGHT_EXTRA[id] : undefined;
+    return (
+      <>
+        <SkyLayer tod={T} />
+        {bake(
+          <>
+            {build(P)}
+            {extra && extra()}
+          </>,
+          { t: tinter(T), drop, lit: night },
+        )}
+      </>
+    );
+  }, [id, T]);
+  const sky = (T && TOD_SKY[T]) || `linear-gradient(180deg,${m.sky[0]},${m.sky[1]})`;
   return (
-    <div class={`scene ${still ? "still" : ""} ${cls}`} style={`background:linear-gradient(180deg,${m.sky[0]},${m.sky[1]})`} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : "true"}>
+    <div class={`scene ${still ? "still" : ""} ${cls}`} style={`background:${sky}`} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : "true"}>
       <svg viewBox={still ? "90 64 220 176" : `0 ${-top} 400 ${240 + top}`} preserveAspectRatio={still ? "xMidYMid slice" : "xMidYMax slice"}>
-        {(BUILD[id] || BUILD.day)(P)}
+        {content}
       </svg>
     </div>
   );

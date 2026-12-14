@@ -45,6 +45,9 @@ export type SceneId =
   | "sport"
   | "animals";
 
+/** Kun vaqti — sahna osmoni, yorug'ligi va chiroqlari shunga qarab o'zgaradi */
+export type Tod = "fajr" | "morning" | "noon" | "asr" | "maghrib" | "isha";
+
 /** Hadis manbasi kitoblari */
 export type Book =
   | "bukhari"

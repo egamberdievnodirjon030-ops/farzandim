@@ -30,7 +30,7 @@ function screen(r: Route) {
     case "sunnatlar":
       return <Library cat={r.cat} />;
     case "sunnat":
-      return <SunnahView id={r.id} />;
+      return <SunnahView key={r.id} id={r.id} tod={r.tod} />;
     case "hadislar":
       return <HadithHome />;
     case "ilova":

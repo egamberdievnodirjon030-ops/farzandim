@@ -93,6 +93,30 @@ export function Seg<T extends string | number>({ value, options, onChange }: { v
   );
 }
 
+/** Gorizontal tanlov tugmalari (sahna vaqti kabi); tanlangani doim ko'rinib turadi */
+export function ChipRow<T extends string | undefined>({ value, options, onChange, label }: { value: T; options: [T, string, string?][]; onChange: (v: T) => void; label: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const first = useRef(true);
+  useEffect(() => {
+    const box = ref.current;
+    const on = box?.querySelector<HTMLElement>(".on");
+    if (!box || !on) return;
+    const left = Math.max(0, on.offsetLeft - box.offsetLeft - (box.clientWidth - on.offsetWidth) / 2);
+    if (first.current) box.scrollLeft = left;
+    else box.scrollTo({ left, behavior: "smooth" });
+    first.current = false;
+  }, [value]);
+  return (
+    <div class="tod-chips" role="group" aria-label={label} ref={ref}>
+      {options.map(([v, l, ic]) => (
+        <button key={String(v)} class={`tod-chip ${v === value ? "on" : ""}`} aria-pressed={v === value} onClick={() => onChange(v)}>
+          {ic && <Icon n={ic} s={14} />} {l}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /* ─────────── Pastki varaq ─────────── */
 
 export function Sheet({ title, onClose, children, icon }: { title: string; onClose: () => void; children: ComponentChildren; icon?: string }) {

@@ -625,6 +625,58 @@ p {
 .scene.r {
   border-radius: var(--r-l);
 }
+.entry-scene {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--r-m, 14px);
+  margin: 4px 0 8px;
+}
+.entry-scene .scene {
+  position: absolute;
+  inset: 0;
+}
+.entry-scene .scene-tag {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 1;
+}
+.tod-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 14px -18px 0;
+  padding: 2px 18px;
+}
+.tod-chips::-webkit-scrollbar {
+  display: none;
+}
+.tod-chip {
+  flex: none;
+  border: 1px solid var(--line);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-2);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.15s;
+}
+.tod-chip:active {
+  transform: scale(0.96);
+}
+.tod-chip.on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
 
 .hero {
   position: relative;

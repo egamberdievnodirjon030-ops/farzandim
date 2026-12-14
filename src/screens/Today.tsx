@@ -5,10 +5,10 @@ import { dkey, fmtHijri, fmtLong, hijri, today } from "../lib/dates";
 import { fmtLeft, useNow } from "../lib/hooks";
 import { allDay, dayEntries, dayProgress, nextPrayer, nowMin, sceneForNow, specials, templateDay, type Entry } from "../lib/planner";
 import { PRAYER_NAMES } from "../lib/prayer";
-import { go } from "../lib/router";
+import { go, sunnahHref } from "../lib/router";
 import { streak, suggestion } from "../lib/stats";
 import { savePlan, useStore, type State } from "../lib/store";
-import { isDarkScene, Scene } from "../scenes";
+import { isDarkScene, Scene, TOD_NAMES, todAware } from "../scenes";
 import { Icon, Logo } from "../ui/icons";
 import { Ring, toast } from "../ui/kit";
 import { SunnahRow, TimelineItem } from "../ui/timeline";
@@ -50,8 +50,8 @@ export function Today() {
   const d = today();
   const dk = dkey(d);
   const h = hijri(d, st.settings.hijriAdjust);
-  const scene = sceneForNow(st, now);
-  const dark = isDarkScene(scene);
+  const { scene, tod } = sceneForNow(st, now);
+  const dark = isDarkScene(scene, tod);
   const entries = dayEntries(d, st);
   const nm = nowMin(st, now);
   const states = entryStates(entries, nm);
@@ -78,7 +78,7 @@ export function Today() {
   return (
     <div class="page flush">
       <header class={`hero with-card ${dark ? "dark" : ""}`} style="height:372px">
-        <Scene id={scene} top={60} label={SCENES[scene].name} />
+        <Scene id={scene} tod={tod} top={60} label={SCENES[scene].name} />
         <div class="hero-in">
           <div class="row">
             <Logo s={30} />
@@ -184,15 +184,19 @@ export function Today() {
               <span class="small faint">{nowE.title}</span>
             </div>
             <div class="card" style="padding:0;overflow:hidden">
-              <a href={`#sunnat-${nowE.sunnahs[0]}`} style="display:block;height:120px;position:relative">
-                <Scene id={nowE.scene} label={SCENES[nowE.scene].name} />
-                <span class="tag glass" style="position:absolute;left:12px;bottom:12px">
+              <a href={sunnahHref(nowE.sunnahs[0], nowE.tod)} style="display:block;height:150px;position:relative">
+                <Scene id={nowE.scene} tod={nowE.tod} top={-50} label={`${SCENES[nowE.scene].name} — ${TOD_NAMES[nowE.tod]}`} />
+                <span
+                  class={`tag ${isDarkScene(nowE.scene, nowE.tod) ? "" : "glass"}`}
+                  style={`position:absolute;left:12px;bottom:12px;${isDarkScene(nowE.scene, nowE.tod) ? "background:rgba(255,255,255,.16);color:#fff;backdrop-filter:blur(8px)" : ""}`}
+                >
                   <Icon n={nowE.icon} s={13} /> {SCENES[nowE.scene].name}
+                  {todAware(nowE.scene) ? ` · ${TOD_NAMES[nowE.tod]}` : ""}
                 </span>
               </a>
               <div style="padding:6px 16px 10px">
                 {nowE.sunnahs.slice(0, 4).map((s) => (
-                  <SunnahRow key={s} sid={s} dk={dk} k={nowE.prefix + s} />
+                  <SunnahRow key={s} sid={s} dk={dk} k={nowE.prefix + s} tod={nowE.tod} />
                 ))}
               </div>
             </div>
@@ -209,7 +213,7 @@ export function Today() {
             </div>
             <div class="tl">
               {entries.map((e, i) => (
-                <TimelineItem key={e.key} e={e} dk={dk} state={states[i]} open={states[i] === "now"} />
+                <TimelineItem key={e.key} e={e} dk={dk} state={states[i]} open={states[i] === "now"} banner={!(i === nowIdx && e.sunnahs.length > 0)} />
               ))}
             </div>
           </section>

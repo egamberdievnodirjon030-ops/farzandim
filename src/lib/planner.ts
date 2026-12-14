@@ -1,7 +1,7 @@
 import { actById, ALL_DAY, PRAYER_SUNNAHS } from "../data/activities";
 import { byId, forGender } from "../data/index";
 import { catById } from "../data/meta";
-import type { SceneId } from "../data/types";
+import type { SceneId, Tod } from "../data/types";
 import { addDays, dkey, hijri, type Hijri } from "./dates";
 import { fmt, PRAYER_NAMES, prayerTimes, toMin, type PrayerKey } from "./prayer";
 import { uid, type PlanItem, type State } from "./store";
@@ -13,6 +13,8 @@ export interface Entry {
   title: string;
   icon: string;
   scene: SceneId;
+  /** kun vaqti — sahna shunga qarab o'zgaradi */
+  tod: Tod;
   sunnahs: string[];
   /** bajarilganlik kaliti prefiksi: `${prefix}${sunnatId}` */
   prefix: string;
@@ -34,14 +36,34 @@ const PRAYER_ICON: Record<PrayerKey, string> = {
   maghrib: "sunset",
   isha: "moon",
 };
+/** Namozlar Masjidi Nabaviyda — osmoni esa har namozning o'z vaqtida */
 const PRAYER_SCENE: Record<PrayerKey, SceneId> = {
-  fajr: "dawn",
-  sunrise: "day",
+  fajr: "masjid",
+  sunrise: "dawn",
   dhuhr: "masjid",
-  asr: "day",
-  maghrib: "dusk",
-  isha: "night",
+  asr: "masjid",
+  maghrib: "masjid",
+  isha: "masjid",
 };
+const PRAYER_TOD: Record<PrayerKey, Tod> = {
+  fajr: "fajr",
+  sunrise: "morning",
+  dhuhr: "noon",
+  asr: "asr",
+  maghrib: "maghrib",
+  isha: "isha",
+};
+
+/** Daqiqaga (00:00 dan) va o'sha kunning namoz vaqtlariga qarab kun vaqti */
+export function todOf(m: number, t: Record<PrayerKey, number>): Tod {
+  if (m < t.fajr) return t.fajr - m <= 45 ? "fajr" : "isha";
+  if (m < t.sunrise) return "fajr";
+  if (m < t.sunrise + 150) return "morning";
+  if (m < t.asr) return "noon";
+  if (m < t.maghrib - 15) return "asr";
+  if (m < t.isha) return "maghrib";
+  return "isha";
+}
 
 export function timesFor(date: Date, st: State) {
   const p = st.profile;
@@ -93,6 +115,7 @@ export function tomorrowHint(date: Date, st: State): string | null {
 export function dayEntries(date: Date, st: State): Entry[] {
   const g = st.profile.gender;
   const items = st.plans[dkey(date)] || [];
+  const t = timesFor(date, st);
   const entries: Entry[] = items.map((it) => {
     const a = actById[it.act];
     const one = !a && it.sunnahs.length ? byId[it.sunnahs[0]] : undefined;
@@ -103,6 +126,7 @@ export function dayEntries(date: Date, st: State): Entry[] {
       title: it.note?.trim() || a?.title || one?.title || "Reja",
       icon: a?.icon || (one ? catById[one.cat].icon : "star"),
       scene: a?.scene || one?.scene || "day",
+      tod: todOf(toMin(it.time), t),
       sunnahs: forGender(it.sunnahs, g),
       prefix: `${it.id}:`,
       note: it.note && a ? a.title : undefined,
@@ -110,7 +134,6 @@ export function dayEntries(date: Date, st: State): Entry[] {
     };
   });
   if (st.settings.showPrayers) {
-    const t = timesFor(date, st);
     (Object.keys(t) as PrayerKey[]).forEach((k) => {
       entries.push({
         key: `p:${k}`,
@@ -119,6 +142,7 @@ export function dayEntries(date: Date, st: State): Entry[] {
         title: k === "sunrise" ? "Quyosh chiqishi · Zuho" : `${PRAYER_NAMES[k]} namozi`,
         icon: PRAYER_ICON[k],
         scene: PRAYER_SCENE[k],
+        tod: PRAYER_TOD[k],
         sunnahs: forGender(PRAYER_SUNNAHS[k] || [], g),
         prefix: `p:${k}:`,
         prayer: k,
@@ -178,16 +202,19 @@ export function templateDay(st: State): PlanItem[] {
   return list.sort((a, b) => a.time.localeCompare(b.time));
 }
 
-/** Kun vaqtiga qarab sahna */
-export function sceneForNow(st: State, now = new Date()): SceneId {
+/** Kun vaqtiga qarab bosh sahifa sahnasi: bomdodda qorong'i tong, quyosh chiqishida tong lavhasi, shomda botayotgan quyosh, xuftonda tun */
+export function sceneForNow(st: State, now = new Date()): { scene: SceneId; tod?: Tod } {
   const t = timesFor(now, st);
   const m = nowMin(st, now);
-  if (m < t.fajr - 10 || m >= t.isha) return "night";
-  if (m < t.sunrise + 50) return "dawn";
-  if (m < t.asr) return "day";
-  if (m < t.maghrib + 25) return "dusk";
-  return "night";
+  const tod = todOf(m, t);
+  if (tod === "isha") return { scene: "night" };
+  if (tod === "maghrib") return { scene: "dusk" };
+  if (tod === "morning" && m < t.sunrise + 50) return { scene: "dawn" };
+  return { scene: "day", tod };
 }
+
+/** Hozirgi kun vaqti (shahar namoz vaqtlariga ko'ra) */
+export const todNow = (st: State, now = new Date()) => todOf(nowMin(st, now), timesFor(now, st));
 
 /** Shahar vaqt mintaqasidagi joriy daqiqa */
 export function nowMin(st: State, now = new Date()) {

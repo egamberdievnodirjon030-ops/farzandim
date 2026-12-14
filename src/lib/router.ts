@@ -1,10 +1,13 @@
 import { useEffect, useState } from "preact/hooks";
+import type { Tod } from "../data/types";
+
+const TODS: Tod[] = ["fajr", "morning", "noon", "asr", "maghrib", "isha"];
 
 export type Route =
   | { name: "bugun" }
   | { name: "reja"; date?: string }
   | { name: "sunnatlar"; cat?: string }
-  | { name: "sunnat"; id: string }
+  | { name: "sunnat"; id: string; tod?: Tod }
   | { name: "hadislar" }
   | { name: "ilova" }
   | { name: "kitob"; book: string; sec?: number; h?: number }
@@ -21,7 +24,8 @@ export function parse(hash: string): Route {
   if ((m = h.match(/^reja-(\d{4}-\d{2}-\d{2})$/))) return { name: "reja", date: m[1] };
   if (h === "sunnatlar") return { name: "sunnatlar" };
   if ((m = h.match(/^sunnatlar-([a-z]+)$/))) return { name: "sunnatlar", cat: m[1] };
-  if ((m = h.match(/^sunnat-([a-z0-9-]+)$/))) return { name: "sunnat", id: m[1] };
+  if ((m = h.match(/^sunnat-([a-z0-9-]+?)(?:--([a-z]+))?$/)))
+    return { name: "sunnat", id: m[1], tod: TODS.includes(m[2] as Tod) ? (m[2] as Tod) : undefined };
   if (h === "hadislar") return { name: "hadislar" };
   if (h === "hadislar-ilova") return { name: "ilova" };
   if ((m = h.match(/^kitob-([a-z]+)(?:-(\d+))?(?:-h(\d+))?$/)))
@@ -33,6 +37,9 @@ export function parse(hash: string): Route {
   if ((m = h.match(/^lavha-([a-z]+)$/))) return { name: "lavhalar", id: m[1] };
   return { name: "bugun" };
 }
+
+/** Sunnat sahifasi havolasi; `tod` bo'lsa — sahna o'sha vaqtda ko'rinadi */
+export const sunnahHref = (id: string, tod?: Tod) => `#sunnat-${id}${tod ? `--${tod}` : ""}`;
 
 export const go = (hash: string) => {
   const target = "#" + hash.replace(/^#/, "");
