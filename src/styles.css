@@ -546,6 +546,36 @@ p {
 .icon-btn.on {
   color: #d0453b;
 }
+.icon-btn.snd {
+  position: relative;
+}
+.icon-btn.snd.on {
+  color: #0f5c45;
+}
+.icon-btn.snd.on::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  border: 2px solid rgba(224, 189, 106, 0.85);
+  animation: snd-ring 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes snd-ring {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+[data-motion="off"] .icon-btn.snd.on::after {
+  animation: none;
+  opacity: 0.8;
+}
 
 /* ─────────── Chiplar ─────────── */
 .chips {

@@ -5,12 +5,14 @@ import { catById, SCENES } from "../data/meta";
 import type { Hadith, Ref, SceneId, Sunnah, Tod } from "../data/types";
 import { addDays, dkey, fmtDate, today, WEEKDAYS_SHORT } from "../lib/dates";
 import { sectionOf } from "../lib/hadith-api";
+import { useAmbience } from "../lib/ambience";
 import { sidOf, todNow } from "../lib/planner";
 import { back } from "../lib/router";
 import { getState, savePlan, toggleDone, toggleFav, uid, useStore, type State } from "../lib/store";
 import { isDarkScene, Scene, TOD_NAMES, todAware } from "../scenes";
 import { Icon } from "../ui/icons";
 import { celebrate, ChipRow, copyText, Empty, openCounter, shareText, Sheet, toast } from "../ui/kit";
+import { SoundButton } from "../ui/sound";
 import { SunnahCard } from "./Library";
 
 export function refLink([b, n]: Ref) {
@@ -117,6 +119,7 @@ export function SunnahView({ id, tod: tod0 }: { id: string; tod?: Tod }) {
   useEffect(() => {
     if (tod0) setTod(tod0);
   }, [tod0]);
+  useAmbience(s ? s.scene : null, tod);
   if (!s) {
     return (
       <div class="page">
@@ -169,6 +172,7 @@ export function SunnahView({ id, tod: tod0 }: { id: string; tod?: Tod }) {
               <Icon n="chevron-left" s={21} />
             </button>
             <span class="grow" />
+            <SoundButton />
             <button class={`icon-btn glass ${fav ? "on" : ""}`} onClick={() => (toggleFav(id), toast(fav ? "Sevimlilardan olindi" : "Sevimlilarga qo'shildi"))} aria-pressed={fav} aria-label="Sevimli">
               <Icon n="heart" s={20} fill={fav} />
             </button>

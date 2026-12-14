@@ -11,6 +11,7 @@ import { savePlan, useStore, type State } from "../lib/store";
 import { isDarkScene, Scene, TOD_NAMES, todAware } from "../scenes";
 import { Icon, Logo } from "../ui/icons";
 import { Ring, toast } from "../ui/kit";
+import { SoundButton } from "../ui/sound";
 import { SunnahRow, TimelineItem } from "../ui/timeline";
 
 export function entryStates(entries: Entry[], nm: number) {
@@ -83,6 +84,7 @@ export function Today() {
           <div class="row">
             <Logo s={30} />
             <b class="display" style="font-size:22px;flex:1">Ihyo</b>
+            <SoundButton />
             <a class="icon-btn glass" href="#sozlamalar" aria-label="Sozlamalar">
               <Icon n="sliders" s={20} />
             </a>

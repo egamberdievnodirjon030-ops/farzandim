@@ -36,6 +36,9 @@ export interface Settings {
   hijriAdjust: number;
   hadithLang: "rus" | "eng";
   motion: boolean;
+  /** sahnaga mos tabiat ovozlari */
+  sound: boolean;
+  soundVol: number;
 }
 
 export interface State {
@@ -79,6 +82,8 @@ export const defaultState = (): State => ({
     hijriAdjust: 0,
     hadithLang: "rus",
     motion: true,
+    sound: false,
+    soundVol: 0.65,
   },
   plans: {},
   done: {},

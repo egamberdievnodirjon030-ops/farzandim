@@ -9,6 +9,7 @@ import { back } from "../lib/router";
 import { defaultState, getState, replaceState, setState, useStore, type State } from "../lib/store";
 import { Icon } from "../ui/icons";
 import { Seg, Sheet, toast, Toggle } from "../ui/kit";
+import { toggleSound } from "../ui/sound";
 
 export function locate(onDone?: () => void) {
   if (!navigator.geolocation) return toast("Joylashuvni aniqlab bo'lmadi");
@@ -386,6 +387,38 @@ export function Settings() {
               }
             />
           </div>
+          <div class="set-row">
+            <div class="grow">
+              <b>Tabiat ovozlari</b>
+              <small>Sahnaga va vaqtga mos: shabada, qushlar, musichalar, tungi chigirtkalar, ariq suvi</small>
+            </div>
+            <Toggle on={se.sound} label="Tabiat ovozlari" onChange={(v) => toggleSound(v)} />
+          </div>
+          {se.sound && (
+            <div class="set-row">
+              <div class="grow">
+                <b>Ovoz balandligi</b>
+              </div>
+              <div style="width:58%">
+                <Seg
+                  value={se.soundVol <= 0.4 ? 0.35 : se.soundVol >= 0.9 ? 1 : 0.65}
+                  options={[
+                    [0.35, "Past"],
+                    [0.65, "O'rta"],
+                    [1, "Baland"],
+                  ]}
+                  onChange={(v) =>
+                    set((s) => {
+                      s.settings.soundVol = v;
+                    })
+                  }
+                />
+              </div>
+            </div>
+          )}
+          <p class="tiny faint" style="padding:2px 0 12px;line-height:1.5;border-bottom:1px solid var(--line)">
+            Ovozlar qurilmaning o'zida hosil qilinadi, internet kerak emas. Musiqa va qo'ng'iroq ovozlari qo'shilmagan: «Qo'ng'iroq — shaytonning sozidir» (Muslim, 2114).
+          </p>
           <div class="set-row">
             <div class="grow">
               <b>Hadis tarjimasi</b>

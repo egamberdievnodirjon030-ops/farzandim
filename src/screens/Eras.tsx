@@ -7,6 +7,8 @@ import { useState } from "preact/hooks";
 import { isDarkScene, Scene, TOD_NAMES, TOD_ORDER, todAware } from "../scenes";
 import { Icon } from "../ui/icons";
 import { ChipRow } from "../ui/kit";
+import { SoundButton } from "../ui/sound";
+import { useAmbience } from "../lib/ambience";
 import { SunnahCard } from "./Library";
 
 /** Payg'ambarimiz (s.a.v.) davri lavhalari — har bir sahna, tarixiy izoh va unga oid sunnatlar */
@@ -14,6 +16,7 @@ export function Eras({ id }: { id?: string }) {
   const g = useStore((s) => s.profile.gender);
   const [tod, setTod] = useState<Tod | undefined>(undefined);
   const ids = Object.keys(SCENES) as SceneId[];
+  useAmbience(id && SCENES[id as SceneId] ? (id as SceneId) : null, tod);
   if (id && SCENES[id as SceneId]) {
     const sid = id as SceneId;
     const m = SCENES[sid];
@@ -28,6 +31,8 @@ export function Eras({ id }: { id?: string }) {
               <button class="icon-btn glass" onClick={() => (setTod(undefined), go("lavhalar"))} aria-label="Orqaga">
                 <Icon n="chevron-left" s={21} />
               </button>
+              <span class="grow" />
+              <SoundButton />
             </div>
           </div>
         </header>

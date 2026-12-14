@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "preact/hooks";
 import { tabOf, useRoute, type Route } from "./lib/router";
-import { useStore } from "./lib/store";
+import { getState, useStore } from "./lib/store";
+import { setAmbienceBase, setSoundVolume, soundPlaying, startSound, stopSound } from "./lib/ambience";
+import { sceneForNow } from "./lib/planner";
 import { Icon, Logo } from "./ui/icons";
 import { Celebration, Counter, Toasts } from "./ui/kit";
 import { Eras } from "./screens/Eras";
@@ -72,6 +74,41 @@ function useAppearance() {
   }, [ar]);
 }
 
+/** Tabiat ovozlari: sahnasiz sahifalarda hozirgi vaqt muhiti; yoqilgan bo'lsa — birinchi bosishda boshlanadi */
+function useSoundscape() {
+  const sound = useStore((s) => s.settings.sound);
+  const vol = useStore((s) => s.settings.soundVol);
+  useEffect(() => {
+    setSoundVolume(vol);
+  }, [vol]);
+  useEffect(() => {
+    const upd = () => {
+      const { scene, tod } = sceneForNow(getState());
+      setAmbienceBase(scene, tod);
+    };
+    upd();
+    const t = setInterval(upd, 60000);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
+    if (!sound) {
+      stopSound();
+      return;
+    }
+    if (soundPlaying()) return;
+    // brauzerlar ovozni faqat foydalanuvchi harakatidan keyin ruxsat etadi
+    const go = () => {
+      rm();
+      if (getState().settings.sound) startSound();
+    };
+    // (touchend/click/keydown — brauzer "foydalanuvchi faolligi" deb hisoblaydigan hodisalar)
+    const EV = ["click", "touchend", "keydown"] as const;
+    const rm = () => EV.forEach((e) => window.removeEventListener(e, go, true));
+    EV.forEach((e) => window.addEventListener(e, go, true));
+    return rm;
+  }, [sound]);
+}
+
 /** Tab sahifalariga qaytganda aylantirish joyini tiklash */
 const scrollMem = new Map<string, number>();
 const RESTORE = /^#?(bugun|reja.*|sunnatlar.*|hadislar.*|kitob-[a-z]+|natija|lavhalar|)$/;
@@ -80,6 +117,7 @@ export function App() {
   const r = useRoute();
   const onboarded = useStore((s) => s.profile.onboarded);
   useAppearance();
+  useSoundscape();
   const hash = location.hash || "#bugun";
   const last = useRef(hash);
 
