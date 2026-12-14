@@ -999,6 +999,13 @@ amaliyot) so'rang — importer shu tuzilmani o'qiydi.
 o'qiladi** — unda tuzilma `items` ro'yxatida (modul → dars, `order` bo'yicha), dars kontenti `lessons`,
 mashqlar `practices` ichida. Modulning o'zida matn yoki amaliyot bo'lsa — u modulning birinchi darsi bo'ladi
 (Exode'dagi kabi). Shu faylni 2-qadamdagidek tanlang — boshqa skript kerak emas.
+**ENGLISH FOR U.S CITIZENSHIP kursi kod bilan birga keladi** (`lisanbot/data/exode/`): `bash deploy/update.sh`
+dan keyin bot ishga tushganda u **o'zi bir marta** Ta'lim bo'limiga qo'shiladi — rasm, audio va PDF'lar Exode
+serveridan yuklab olinadi (bir necha daqiqa; holati Kurslar → «Exode'dan ko'chirish»da ko'rinadi). Kurs e'lon
+qilingan bo'ladi, lekin faqat **«English for US citizenship»** yo'nalishidagi o'quvchilarga ko'rinadi. Kursni
+o'chirsangiz — qaytadan qo'shilmaydi. Exode'dagi bitta xato tuzatilgan: «Who has the power to print money»
+savolining to'g'ri javobi — «Only the U.S. government».
+
 Exode'da modul sahifasi o'chirilgan bo'lsa (`withContent: false`), undagi yashirin kontent ham ko'chirilmaydi
 (ogohlantirishda yoziladi); to'ldirilmagan bo'sh savollar va bo'sh audio bloklar tashlanadi; javob variantlari
 Exode'dagi tartibda qoladi (aralashtirish o'chiq — kerak bo'lsa amaliyot sozlamasida yoqiladi).

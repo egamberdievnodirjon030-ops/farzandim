@@ -1052,7 +1052,8 @@ async def _resolve(session: AsyncSession, spec: dict, fetch: Fetcher | None, rep
 
 
 async def write_course(session: AsyncSession, actor: User, conv: dict, report: Report, *,
-                       fetch: Fetcher | None = None, replace: bool = False, publish: bool = False) -> LmsCourse | None:
+                       fetch: Fetcher | None = None, replace: bool = False, publish: bool = False,
+                       course_fields: dict | None = None) -> LmsCourse | None:
     L.need_editor(actor)
     if conv.get("source"):
         old = await session.scalar(select(LmsCourse).where(LmsCourse.source == conv["source"]))
@@ -1065,7 +1066,8 @@ async def write_course(session: AsyncSession, actor: User, conv: dict, report: R
     stars = conv.get("stars") or {}
     c = await L.create_course(session, actor, conv["title"], dict(
         stars, short=conv.get("short") or "", description=conv.get("description") or "",
-        status="published" if publish else "draft", gamification=any(v > 0 for v in stars.values())))
+        status="published" if publish else "draft", gamification=any(v > 0 for v in stars.values()),
+        **(course_fields or {})))
     c.source = conv.get("source")
     for m in list(await session.scalars(select(LmsModule).where(LmsModule.course_id == c.id))):
         await session.delete(m)
@@ -1326,7 +1328,7 @@ def is_running(ctx) -> bool:
 
 
 async def run_job(ctx, actor_id: int, payload: Any, *, replace: bool = False, publish: bool = False,
-                  media: bool = True, only: set[str] | None = None) -> dict:
+                  media: bool = True, only: set[str] | None = None, course_fields: dict | None = None) -> dict:
     """Har kurs alohida tranzaksiyada yoziladi: biri xato bo'lsa, qolganlari ko'chaveradi."""
     courses = courses_from_payload(payload)
     if only is not None:
@@ -1356,7 +1358,8 @@ async def run_job(ctx, actor_id: int, payload: Any, *, replace: bool = False, pu
                     fetcher.folder = f"Exode / {conv['title']}"[:120]
                     fetcher.cache.clear()
                 try:
-                    await write_course(session, actor, conv, report, fetch=fetcher, replace=replace, publish=publish)
+                    await write_course(session, actor, conv, report, fetch=fetcher, replace=replace, publish=publish,
+                                       course_fields=course_fields)
                     await session.commit()
                 except Exception as e:
                     await session.rollback()

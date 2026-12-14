@@ -129,6 +129,9 @@ async def _serve(ctx: Ctx, bot: Bot, config: Config) -> None:
             pass
 
     sched_task = asyncio.create_task(scheduler.run())
+    from .services import exode_bundle
+
+    exode_bundle.start(ctx)  # kod bilan kelgan Exode kurslari — bir marta, fonda ko'chiriladi
     try:
         if config.telegram_webhook:
             await stop.wait()
