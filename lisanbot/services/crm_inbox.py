@@ -16,7 +16,7 @@ import hashlib
 import hmac
 import logging
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 import aiohttp
@@ -203,7 +203,10 @@ async def log_calls(session: AsyncSession, ctx: Ctx, sc: C.Schema) -> int:
         return 0
     calls = list(await session.scalars(select(PhoneCall).where(PhoneCall.id > last).order_by(PhoneCall.id).limit(100)))
     n = 0
+    hold = utcnow() - timedelta(hours=2)
     for call in calls:
+        if call.quo_id.startswith("tw:") and call.completed_at is None and call.started_at > hold:
+            break  # Twilio qo'ng'iroq'i hali davom etyapti — tugagach yoziladi (natija va davomiyligi bilan)
         last = call.id
         if not call.client_number:
             continue

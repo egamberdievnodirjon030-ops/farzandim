@@ -21,6 +21,7 @@ import hmac
 import logging
 import time
 from collections import defaultdict
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -309,24 +310,27 @@ def _iso(dt: datetime | None) -> str | None:
     return dt.isoformat(timespec="seconds") + "Z" if dt else None
 
 
-def call_json(c: PhoneCall, names: dict[int, str], quo_names: dict[str, str]) -> dict:
+def call_json(c: PhoneCall, names: dict[int, str], quo_names: dict[str, str],
+              link: Callable[[PhoneCall], str | None] | None = None) -> dict:
     return {"id": c.id, "direction": c.direction, "status": c.status, "missed": is_missed(c),
             "number": c.client_number, "at": _iso(c.started_at), "duration": c.duration_s,
             "staff": names.get(c.staff_id) or quo_names.get(c.quo_user_id or "") or None,
-            "recording": c.recording_url, "summary": c.summary, "transcript": c.transcript, "student_id": c.student_id}
+            "recording": link(c) if link else c.recording_url, "summary": c.summary, "transcript": c.transcript,
+            "student_id": c.student_id, "via": "twilio" if c.quo_id.startswith("tw:") else "quo"}
 
 
 async def quo_names(session: AsyncSession) -> dict[str, str]:
     return {k: v.get("name") for k, v in (await get_setting(session, USERS_KEY, {}) or {}).items() if v.get("name")}
 
 
-async def student_calls(session: AsyncSession, student_id: int, limit: int = 30) -> list[dict]:
+async def student_calls(session: AsyncSession, student_id: int, limit: int = 30,
+                        link: Callable[[PhoneCall], str | None] | None = None) -> list[dict]:
     rows = list(await session.scalars(select(PhoneCall).where(PhoneCall.student_id == student_id)
                                       .order_by(PhoneCall.started_at.desc()).limit(limit)))
     ids = {c.staff_id for c in rows if c.staff_id}
     names = {u.id: u.full_name for u in await session.scalars(select(User).where(User.id.in_(ids or {-1})))}
     qn = await quo_names(session)
-    return [call_json(c, names, qn) for c in rows]
+    return [call_json(c, names, qn, link) for c in rows]
 
 
 async def call_stats(session: AsyncSession, start: datetime, end: datetime, tz: str) -> dict:

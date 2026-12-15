@@ -150,6 +150,8 @@ async def run() -> int:
         ("Stripe (karta to'lovi)", cfg.stripe_enabled, "STRIPE_SECRET_KEY va STRIPE_WEBHOOK_SECRET"),
         ("Zoom (yozuv va kechikish)", cfg.zoom_enabled, "ZOOM_WEBHOOK_SECRET"),
         ("Quo (IP telefoniya: qo'ng'iroqlar)", bool(cfg.quo_webhook_secret), "QUO_WEBHOOK_SECRET (va QUO_API_KEY)"),
+        ("Twilio (panel ichidan qo'ng'iroq)", cfg.twilio_enabled,
+         "TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_API_KEY, TWILIO_API_SECRET, TWILIO_NUMBER"),
         ("Claude (sinov darsi tahlili)", cfg.ai_enabled, "ANTHROPIC_API_KEY"),
         ("Tashqi monitoring", bool(cfg.healthcheck_url), "HEALTHCHECK_URL (healthchecks.io)"),
     ]:
@@ -160,6 +162,13 @@ async def run() -> int:
     if cfg.quo_api_key and not cfg.quo_webhook_secret:
         r.line(WARN, "Quo: QUO_WEBHOOK_SECRET yo'q — qo'ng'iroqlar botga kelmaydi",
                "Quo → Settings → Webhooks → https://<domen>/webhooks/quo → «Signing secret» ni .env ga yozing")
+
+    tw_keys = (cfg.twilio_account_sid, cfg.twilio_auth_token, cfg.twilio_api_key, cfg.twilio_api_secret, cfg.twilio_number)
+    if any(tw_keys) and not cfg.twilio_enabled:
+        r.line(WARN, "Twilio: kalitlarning bir qismi yozilmagan — qo'ng'iroqlar ishlamaydi",
+               "Beshtasi kerak: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_API_KEY, TWILIO_API_SECRET, TWILIO_NUMBER")
+    if cfg.twilio_enabled and not (cfg.public_base_url or "").startswith("https://"):
+        r.line(WARN, "Twilio: PUBLIC_BASE_URL https:// emas — Twilio webhooklari kelmaydi")
 
     await check_meta(r, cfg)
 

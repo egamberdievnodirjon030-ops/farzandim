@@ -89,6 +89,14 @@ def _int(raw: str | None) -> int | None:
     return int(m.group(0)) if m else None
 
 
+def _e164(raw: str | None) -> str | None:
+    """«+1 (929) 555-0101» → «+19295550101»; 10 xonali AQSh raqami — +1 qo'shiladi."""
+    d = re.sub(r"\D", "", raw or "")
+    if not d:
+        return None
+    return "+" + ("1" + d if len(d) == 10 and not (raw or "").strip().startswith("+") else d)
+
+
 def _ad_accounts(raw: str | None) -> list[str]:
     """«act_123, 456» yoki Ads Manager havolasidagi «act=123» → ["act_123", "act_456"]."""
     out: list[str] = []
@@ -132,6 +140,15 @@ class Config:
     quo_api_key: str | None = None  # Quo → Settings → API → API key (qo'ng'iroq tafsilotlari, xulosa, matn)
     quo_webhook_secret: str | None = None  # Quo → Settings → Webhooks → webhook → «Signing secret»
     quo_api_url: str = "https://api.openphone.com"
+    # Twilio — panel ichidan brauzer orqali qo'ng'iroq (kiruvchi ham panelda jiringlaydi), yozuv lid kartasida
+    twilio_account_sid: str | None = None  # Console → Account Info → Account SID (AC…)
+    twilio_auth_token: str | None = None  # Console → Account Info → Auth Token (webhook imzosi ham shu bilan)
+    twilio_api_key: str | None = None  # Console → API keys & tokens → API key SID (SK…)
+    twilio_api_secret: str | None = None  # o'sha API key ning Secret i (faqat yaratilganda ko'rinadi)
+    twilio_number: str | None = None  # sotib olingan raqam, +1… (chiquvchi qo'ng'iroqlarda ko'rinadi)
+    twilio_twiml_app_sid: str | None = None  # ixtiyoriy: qo'lda yaratilgan TwiML App (AP…); bo'lmasa panel yaratadi
+    twilio_record: bool = True  # qo'ng'iroqlarni yozish (mijoz boshida «may be recorded» eshitadi)
+    twilio_api_url: str = "https://api.twilio.com"
     # CRM: Instagram/Messenger (Meta) — lidlar va chatlar (ixtiyoriy). Kalitlar faqat serverdagi .env da
     meta_app_secret: str | None = None  # Meta ilova → Settings → Basic → App secret (webhook imzosi)
     meta_page_token: str | None = None  # Facebook sahifa tokeni (lid formalari va Instagram javoblari)
@@ -189,6 +206,11 @@ class Config:
         return bool(self.quo_webhook_secret or self.quo_api_key)
 
     @property
+    def twilio_enabled(self) -> bool:
+        return bool(self.twilio_account_sid and self.twilio_auth_token and self.twilio_api_key
+                    and self.twilio_api_secret and self.twilio_number)
+
+    @property
     def meta_ads_enabled(self) -> bool:
         return bool(self.meta_ads_token and self.meta_ad_account_ids)
 
@@ -234,6 +256,14 @@ class Config:
             quo_api_key=g("QUO_API_KEY", "OPENPHONE_API_KEY"),
             quo_webhook_secret=g("QUO_WEBHOOK_SECRET", "OPENPHONE_WEBHOOK_SECRET"),
             quo_api_url=(g("QUO_API_URL", default="https://api.openphone.com") or "").rstrip("/"),
+            twilio_account_sid=g("TWILIO_ACCOUNT_SID"),
+            twilio_auth_token=g("TWILIO_AUTH_TOKEN"),
+            twilio_api_key=g("TWILIO_API_KEY", "TWILIO_API_KEY_SID"),
+            twilio_api_secret=g("TWILIO_API_SECRET", "TWILIO_API_KEY_SECRET"),
+            twilio_number=_e164(g("TWILIO_NUMBER", "TWILIO_PHONE_NUMBER", "TWILIO_CALLER_ID")),
+            twilio_twiml_app_sid=g("TWILIO_TWIML_APP_SID"),
+            twilio_record=(g("TWILIO_RECORD", default="1") or "1").lower() not in ("0", "false", "no", "off"),
+            twilio_api_url=(g("TWILIO_API_URL", default="https://api.twilio.com") or "").rstrip("/"),
             meta_app_secret=g("META_APP_SECRET"),
             meta_page_token=g("META_PAGE_TOKEN"),
             meta_graph_version=g("META_GRAPH_VERSION", default="v26.0") or "v26.0",

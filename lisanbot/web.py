@@ -85,6 +85,49 @@ def build_app(ctx: Ctx) -> web.Application:
         log.info("quo %s -> %s", event.get("type"), res)
         return web.json_response({"ok": True, "result": res})
 
+    async def twilio_hook(request: web.Request) -> web.Response:
+        # Twilio (IP telefoniya): TwiML so'rovlari va qo'ng'iroq holati — imzo Auth Token bilan tekshiriladi
+        from .services import twilio_voice as tw
+
+        cfg = ctx.config
+        if not cfg.twilio_enabled:
+            return web.Response(status=404)
+        form = await request.post()
+        params = [(k, str(v)) for k, v in form.items()]
+        proto = request.headers.get("X-Forwarded-Proto", request.scheme).split(",")[0].strip()
+        host = request.headers.get("X-Forwarded-Host", request.host).split(",")[0].strip()
+        candidates = [tw.base_url(ctx) + request.path_qs, f"{proto}://{host}{request.path_qs}"]
+        if not tw.signature_ok(cfg.twilio_auth_token, candidates, params, request.headers.get("X-Twilio-Signature")):
+            log.warning("twilio: imzo mos kelmadi (%s)", request.path)
+            return web.Response(status=403)
+        p = {k: v for k, v in params}
+        kind = request.match_info["kind"]
+        xml = {"voice": tw.on_voice, "incoming": tw.on_incoming}.get(kind)
+        async with ctx.sessionmaker() as s:
+            if xml is not None:
+                out = await xml(s, ctx, p)
+            elif kind == "dial":
+                out = await tw.on_dial(s, ctx, p, step=int(request.query.get("step", "0") or 0))
+            elif kind == "answered":
+                await tw.on_answered(s, ctx, p)
+                out = None
+            elif kind == "recording":
+                await tw.on_recording(s, ctx, p)
+                out = None
+            elif kind == "status":
+                await tw.on_status(s, ctx, p)
+                out = None
+            elif kind == "notice":
+                out = tw.twiml_notice()
+            elif kind == "hangup":
+                out = tw.hangup()
+            else:
+                return web.Response(status=404)
+            await s.commit()
+        if out is None:
+            return web.Response(status=204)
+        return web.Response(text=out, content_type="text/xml")
+
     async def crm_form(request: web.Request) -> web.Response:
         # Sayt formasi / Tilda / Make / Zapier → CRM lid (kalit panelda: CRM sozlamalari → Ulanishlar)
         from .services import crm_inbox
@@ -170,6 +213,7 @@ def build_app(ctx: Ctx) -> web.Application:
     app.router.add_post("/webhooks/stripe", stripe_hook)
     app.router.add_post("/webhooks/zoom", zoom_hook)
     app.router.add_post("/webhooks/quo", quo_hook)
+    app.router.add_post("/webhooks/twilio/{kind}", twilio_hook)
     app.router.add_post("/webhooks/crm/form/{secret}", crm_form)
     app.router.add_get("/webhooks/meta", meta_verify)
     app.router.add_post("/webhooks/meta", meta_hook)

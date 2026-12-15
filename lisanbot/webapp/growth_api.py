@@ -1,5 +1,7 @@
-"""Marketing va telefoniya API: lidlar jadvali (Google Sheets), marketing statistikasi, Quo qo'ng'iroqlari."""
+"""Marketing va telefoniya API: lidlar jadvali (Google Sheets), marketing statistikasi, Quo va Twilio qo'ng'iroqlari."""
 from __future__ import annotations
+
+import aiohttp
 
 from ..models import LeadFeed, Role, User
 from ..services import leadfeed, quo
@@ -176,8 +178,51 @@ async def student_contact(session, ctx, user, request, body):
         raise _err(404, "O'quvchi topilmadi")
     if user.role == Role.SALES and st.sales_id not in (None, user.id):
         raise _err(403, "Bu lid boshqa menejerda")
-    return {"calls": await quo.student_calls(session, st.id), "origin": await leadfeed.lead_origin(session, st.id),
-            "quo": ctx.config.quo_enabled}
+    from ..services import twilio_voice as tw
+
+    return {"calls": await quo.student_calls(session, st.id, link=lambda c: tw.link_for(ctx, c)),
+            "origin": await leadfeed.lead_origin(session, st.id),
+            "quo": ctx.config.quo_enabled, "twilio": ctx.config.twilio_enabled}
+
+
+# ================================================================ Twilio (panel ichidan qo'ng'iroq)
+async def twilio_token(session, ctx, user, request, body):
+    from ..services import twilio_voice as tw
+
+    return await tw.token_for(session, ctx, user)
+
+
+async def twilio_status(session, ctx, user, request, body):
+    from ..services import twilio_voice as tw
+
+    return await tw.status(session, ctx)
+
+
+async def _twilio(fn, session, ctx):
+    from ..services import twilio_voice as tw
+
+    if not ctx.config.twilio_enabled:
+        raise _err(400, "Avval serverdagi .env ga TWILIO_* kalitlarini yozing")
+    try:
+        return await fn(session, ctx)
+    except tw.TwilioError as e:
+        raise _err(400, str(e)) from e
+    except (aiohttp.ClientError, TimeoutError) as e:
+        raise _err(502, "Twilio bilan aloqa yo'q — keyinroq urinib ko'ring") from e
+
+
+async def twilio_setup(session, ctx, user, request, body):
+    from ..services import twilio_voice as tw
+
+    res = await _twilio(tw.setup, session, ctx)
+    return {"ok": True, **res, "status": await tw.status(session, ctx)}
+
+
+async def twilio_check(session, ctx, user, request, body):
+    from ..services import twilio_voice as tw
+
+    res = await _twilio(tw.check, session, ctx)
+    return {"ok": True, **res, "status": await tw.status(session, ctx)}
 
 
 def register(add) -> None:
@@ -198,3 +243,7 @@ def register(add) -> None:
     add("POST", "quo/check", quo_check, TECH)
     add("POST", "quo/users", quo_map, TOP)
     add("GET", "students/{id}/contact", student_contact, SALESY)
+    add("GET", "twilio/token", twilio_token, Role.CONTACT_VIEWERS)
+    add("GET", "twilio/status", twilio_status, TECH)
+    add("POST", "twilio/setup", twilio_setup, TECH)
+    add("POST", "twilio/check", twilio_check, TECH)

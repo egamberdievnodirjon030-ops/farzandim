@@ -1461,8 +1461,30 @@ def setup(app: web.Application, ctx: Ctx) -> None:
         return web.Response(body=got_bytes[0], content_type=m.mime or "application/octet-stream",
                             headers={"Content-Disposition": disp, "Cache-Control": cache, **extra})
 
+    async def call_recording(request: web.Request) -> web.Response:
+        # Twilio yozuvi: imzoli (1 soatlik) havola — lid kartasidagi pleyer uchun; fayl Twilio'dan olinadi
+        from ..models import PhoneCall
+        from ..services import twilio_voice as tw
+        from .room import verify
+
+        cid = request.match_info["id"]
+        got = verify(ctx.config.bot_token, "callrec", request.query.get("k", ""))
+        if not got or got[0] != cid or not cid.isdigit():
+            return web.Response(status=403, text="Havola eskirgan — lid kartasini qayta oching")
+        async with ctx.sessionmaker() as s:
+            call = await s.get(PhoneCall, int(cid))
+        url = call.recording_url if call else None
+        if not url or not url.startswith(ctx.config.twilio_api_url + "/") or not ctx.config.twilio_enabled:
+            return web.Response(status=404, text="Yozuv topilmadi")
+        data = await tw.fetch_recording(ctx, url)
+        if data is None:
+            return web.Response(status=502, text="Yozuv Twilio'dan olinmadi")
+        return web.Response(body=data, content_type="audio/mpeg",
+                            headers={"Cache-Control": "private, max-age=3600", "X-Robots-Tag": "noindex"})
+
     r = app.router
     r.add_get("/app", redirect)
+    r.add_get("/app/callrec/{id}", call_recording)
     r.add_get("/app/", index)
     r.add_get("/app/m/{id}", material_link)
     r.add_get("/panel", panel_redirect)
