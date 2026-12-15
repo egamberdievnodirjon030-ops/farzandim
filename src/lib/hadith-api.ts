@@ -42,10 +42,16 @@ async function fromCache(path: string): Promise<ApiHadith[] | null> {
     const r = await (await caches.open(CACHE)).match(cacheKey(path));
     if (!r) return null;
     const j = await r.json();
-    return (j.hadiths || []) as ApiHadith[];
+    return tidy((j.hadiths || []) as ApiHadith[]);
   } catch {
     return null;
   }
+}
+
+/** Manbadagi ba'zi tarjimalarda qator ko'chishi «\\n» matn ko'rinishida qolgan — haqiqiy qatorga aylantiramiz */
+function tidy(list: ApiHadith[]): ApiHadith[] {
+  for (const h of list) if (typeof h.text === "string" && h.text.includes("\\")) h.text = h.text.replace(/(?:\\r)?\\n/g, "\n").replace(/\\"/g, "\"");
+  return list;
 }
 
 async function get(path: string): Promise<ApiHadith[]> {
@@ -63,7 +69,7 @@ async function get(path: string): Promise<ApiHadith[]> {
           .open(CACHE)
           .then((c) => c.put(cacheKey(path), new Response(text, { headers: { "content-type": "application/json" } })))
           .catch(() => undefined);
-      return (j.hadiths || []) as ApiHadith[];
+      return tidy((j.hadiths || []) as ApiHadith[]);
     } catch (e) {
       last = e;
     }

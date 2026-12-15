@@ -2062,6 +2062,7 @@ select.input {
   font-size: 15px;
   color: var(--text);
   line-height: 1.6;
+  white-space: pre-line;
 }
 .num-badge {
   display: inline-grid;
