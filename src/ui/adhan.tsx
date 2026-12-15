@@ -16,6 +16,7 @@ import {
   useAdhan,
   type AdhanPrayer,
 } from "../lib/adhan";
+import { APP_URL, NET_TEXT, probeNet, useBlocked } from "../lib/net";
 import { PRAYER_TOD, timesFor, todNow } from "../lib/planner";
 import { fmt, PRAYER_NAMES } from "../lib/prayer";
 import { sunnahHref } from "../lib/router";
@@ -26,6 +27,70 @@ import { Seg, Sheet, toast, Toggle } from "./kit";
 import { markDone } from "./timeline";
 
 const muezzinName = (id: string) => (id === CUSTOM_ID ? "O'z azoningiz" : muezzinById[id]?.name || "Azon");
+/** Yuklab bo'lmaganda qisqa holat matni */
+const failText = (why: string | null) =>
+  why === "blocked"
+    ? "Bu oynada azon ovozi ochilmaydi"
+    : why === "offline"
+      ? "Internet yo'q — azon yuklanmadi"
+      : why === "custom"
+        ? "Faylingiz topilmadi — qaytadan qo'shing"
+        : "Manba javob bermadi — qayta bosing";
+
+/** O'z azon faylingizni tekshirib saqlash va tanlash */
+async function addCustomAdhan(f: File, fajr?: boolean) {
+  if (!f.type.startsWith("audio/") && !/\.(mp3|m4a|aac|ogg|wav|opus)$/i.test(f.name)) {
+    toast("Bu audio fayl emas");
+    return false;
+  }
+  if (f.size > 25 * 1024 * 1024) {
+    toast("Fayl juda katta (25 MB dan oshmasin)");
+    return false;
+  }
+  await saveCustom(f);
+  setState((s) => {
+    if (fajr) s.settings.fajrMuezzin = CUSTOM_ID;
+    else s.settings.muezzin = CUSTOM_ID;
+  });
+  return true;
+}
+
+/** Tashqi ulanish yopiq oynada: o'z azoningizni qo'shib, shu yerning o'zida eshitish */
+function BlockedAdhan({ prayer, play }: { prayer: AdhanPrayer | null; play: boolean }) {
+  const file = useRef<HTMLInputElement>(null);
+  const onFile = async (e: Event) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    (e.target as HTMLInputElement).value = "";
+    if (!f || !(await addCustomAdhan(f, prayer === "fajr"))) return;
+    toast("Azoningiz qo'shildi");
+    if (play) void playAdhan(prayer, { muezzin: CUSTOM_ID });
+  };
+  return (
+    <div class="info" style="margin-bottom:14px">
+      <div class="li-ic">
+        <Icon n="info" s={20} />
+      </div>
+      <div>
+        <b>Azon yozuvlari bu oynada ochilmaydi</b>
+        <p class="small">
+          {NET_TEXT.blockedWhere} Ilovaning o'z saytida yoki telefonga o'rnatilgan ilovada azon o'zi yangraydi. Hozir eshitish uchun telefoningizdagi sevimli azon faylini qo'shing — u shu yerda ham yangraydi.
+        </p>
+        <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="btn sm" onClick={() => file.current?.click()}>
+            <Icon n="upload" s={16} /> Azon faylini tanlash
+          </button>
+          {APP_URL && (
+            <a class="btn sm line" href={APP_URL} target="_blank" rel="noopener">
+              <Icon n="arrow-up-right" s={16} /> Ilovani ochish
+            </a>
+          )}
+        </div>
+        <input ref={file} type="file" accept="audio/*" hidden onChange={onFile} />
+      </div>
+    </div>
+  );
+}
+
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 /** Azon vaqtidagi to'liq ekran oynasi: azon, unga javob va azondan keyingi duo */
@@ -90,7 +155,7 @@ export function AdhanOverlay() {
                 : A.status === "blocked"
                   ? "Eshitish uchun tugmani bosing"
                   : A.status === "error"
-                    ? "Yuklab bo'lmadi — internetni tekshiring"
+                    ? failText(A.why)
                     : A.status === "ended"
                       ? "Azon tugadi — endi duo qiling"
                       : mmss(A.t)}
@@ -101,6 +166,7 @@ export function AdhanOverlay() {
       </div>
 
       <div class="adhan-body">
+        {A.status === "error" && A.why === "blocked" && <BlockedAdhan prayer={p} play />}
         <div class="info" style="margin-bottom:14px">
           <div class="li-ic">
             <Icon n="mosque" s={20} />
@@ -230,7 +296,7 @@ function MuezzinSheet({ fajr, onClose }: { fajr?: boolean; onClose: () => void }
             </div>
           );
         })}
-        {A.status === "error" && !A.open && <p class="small" style="color:#c0392b;margin-top:10px">Yuklab bo'lmadi. Internet aloqasini tekshiring.</p>}
+        {A.status === "error" && !A.open && (A.why === "blocked" ? <div style="margin-top:12px"><BlockedAdhan prayer={fajr ? "fajr" : null} play={false} /></div> : <p class="small" style="color:#c0392b;margin-top:10px">{failText(A.why)}</p>)}
         <p class="tiny faint" style="margin-top:12px;line-height:1.5">
           Yozuvlar ilova ichiga joylanmagan — ochiq to'plamdan ({ADHAN_SOURCE}) eshittiriladi va bir marta eshitilgach qurilmada saqlanib, internetsiz ham yangraydi. Muazzin ismlari fayl nomlaridan olingan.
         </p>
@@ -245,8 +311,10 @@ export function AdhanSettings() {
   const [sheet, setSheet] = useState<"" | "main" | "fajr">("");
   const [hasCustom, setHasCustom] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  const blocked = useBlocked();
   useEffect(() => {
     isSaved(CUSTOM_ID).then(setHasCustom);
+    probeNet();
   }, []);
   // Diqqat: setState qaytarilgan qiymatni yangi holat deb oladi — shuning uchun hech narsa qaytarmaymiz
   const upd = (f: (s: typeof se) => unknown) =>
@@ -255,14 +323,10 @@ export function AdhanSettings() {
     });
   const onFile = async (e: Event) => {
     const f = (e.target as HTMLInputElement).files?.[0];
-    if (!f) return;
-    if (!f.type.startsWith("audio/") && !/\.(mp3|m4a|aac|ogg|wav|opus)$/i.test(f.name)) return toast("Bu audio fayl emas");
-    if (f.size > 25 * 1024 * 1024) return toast("Fayl juda katta (25 MB dan oshmasin)");
-    await saveCustom(f);
-    setHasCustom(true);
-    upd((s) => (s.muezzin = CUSTOM_ID));
-    toast("Azoningiz qo'shildi va tanlandi");
     (e.target as HTMLInputElement).value = "";
+    if (!f || !(await addCustomAdhan(f))) return;
+    setHasCustom(true);
+    toast("Azoningiz qo'shildi va tanlandi");
   };
   return (
     <>
@@ -321,7 +385,10 @@ export function AdhanSettings() {
       <div class="set-row">
         <div class="grow">
           <b>O'z azoningiz</b>
-          <small>{hasCustom ? "Qo'shilgan — muazzinlar ro'yxatida" : "Sevimli azoningiz faylini qo'shing (mp3, m4a)"}</small>
+          <small>
+            {hasCustom ? "Qo'shilgan — muazzinlar ro'yxatida" : "Sevimli azoningiz faylini qo'shing (mp3, m4a)"}
+            {blocked && " · bu oynada azon faqat shu usulda yangraydi"}
+          </small>
         </div>
         {hasCustom && (
           <button

@@ -56,6 +56,8 @@ npm run typecheck
 
 `main` tarmog'iga push qilinganda `.github/workflows/deploy.yml` ilovani GitHub Pages'ga joylaydi. Buning uchun repozitoriy sozlamalarida Pages → Source: «GitHub Actions» tanlanishi kerak.
 
+To'liq hadis to'plamlari va azon yozuvlari ochiq manbalardan internet orqali yuklanadi. Tashqi saytlarga ulanishni yopadigan oynalarda (masalan, Claude'dagi ko'rinish oynasida) ilova buni aniqlab, sababini to'g'ri aytadi: o'zbekcha hadislar, lavhalar va boshqa hammasi ishlayveradi, azonni esa o'z faylingizdan qo'yish mumkin. Ilova saytga joylangach, `src/lib/net.ts` dagi `APP_URL` ga uning manzilini yozsangiz, bunday oynalarda «Ilovani ochish» tugmasi ham chiqadi.
+
 ## Tuzilishi
 
 ```

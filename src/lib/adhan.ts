@@ -8,6 +8,7 @@ import { useEffect, useState } from "preact/hooks";
 import { CUSTOM_ID, muezzinById } from "../data/adhan";
 import { dkey, today } from "./dates";
 import { setDuck } from "./ambience";
+import { whyFailed, type NetFail } from "./net";
 import { nowMin, timesFor } from "./planner";
 import type { PrayerKey } from "./prayer";
 import { getState } from "./store";
@@ -42,15 +43,21 @@ const idbGet = (k: string) => idb<Blob | undefined>("readonly", (s) => s.get(k))
 const idbPut = (k: string, v: Blob) => idb("readwrite", (s) => s.put(v, k)).catch(() => undefined);
 const idbDel = (k: string) => idb("readwrite", (s) => s.delete(k)).catch(() => undefined);
 
-export const isSaved = async (id: string) => !!(await idbGet(id === CUSTOM_ID ? CUSTOM_ID : "m:" + id));
+/** Qurilma xotirasi (IndexedDB) yopiq oynalarda o'z azoningiz shu sessiya davomida xotirada turadi */
+let memCustom: Blob | null = null;
+export const isSaved = async (id: string) => (id === CUSTOM_ID && !!memCustom) || !!(await idbGet(id === CUSTOM_ID ? CUSTOM_ID : "m:" + id));
 export async function saveCustom(f: Blob) {
+  memCustom = f;
   await idbPut(CUSTOM_ID, f);
 }
-export const removeCustom = () => idbDel(CUSTOM_ID);
+export const removeCustom = () => {
+  memCustom = null;
+  return idbDel(CUSTOM_ID);
+};
 
 async function getBlob(id: string): Promise<Blob> {
   if (id === CUSTOM_ID) {
-    const b = await idbGet(CUSTOM_ID);
+    const b = memCustom || (await idbGet(CUSTOM_ID));
     if (b) return b;
     throw new Error("custom");
   }
@@ -81,10 +88,12 @@ export interface AdhanState {
   prayer: AdhanPrayer | null;
   muezzin: string;
   status: "idle" | "loading" | "playing" | "paused" | "ended" | "blocked" | "error";
+  /** yuklab bo'lmaganda — sababi ("custom": o'z faylingiz topilmadi) */
+  why: NetFail | "custom" | null;
   t: number;
   dur: number;
 }
-let S: AdhanState = { open: false, prayer: null, muezzin: "alafasy", status: "idle", t: 0, dur: 0 };
+let S: AdhanState = { open: false, prayer: null, muezzin: "alafasy", status: "idle", why: null, t: 0, dur: 0 };
 const subs = new Set<() => void>();
 const set = (p: Partial<AdhanState>) => {
   S = { ...S, ...p };
@@ -194,12 +203,13 @@ export async function playAdhan(prayer: AdhanPrayer | null, opts: { muezzin?: st
   const my = ++token;
   const a = audio();
   a.pause();
-  set({ open: (opts.overlay ?? true) || S.open, prayer, muezzin: id, status: "loading", t: 0, dur: 0 });
+  set({ open: (opts.overlay ?? true) || S.open, prayer, muezzin: id, status: "loading", why: null, t: 0, dur: 0 });
   let blob: Blob;
   try {
     blob = await getBlob(id);
   } catch {
-    if (my === token) set({ status: "error" });
+    const why = id === CUSTOM_ID ? "custom" : await whyFailed();
+    if (my === token) set({ status: "error", why });
     return;
   }
   if (my !== token) return;

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { APP_HADITHS, byId, GRADE_NAMES, SUNNAHS } from "../data/index";
 import type { Grade } from "../data/types";
 import { BOOKS, bookInfo, gradeUz, loadSection, normAr, sectionOf, type ApiHadith } from "../lib/hadith-api";
+import { APP_URL, NET_TEXT, probeNet, useBlocked, whyFailed, type NetFail } from "../lib/net";
 import { go } from "../lib/router";
 import { setState, toggleBookmark, useStore } from "../lib/store";
 import { Icon } from "../ui/icons";
@@ -14,6 +15,8 @@ const fmtN = (n: number) => n.toLocaleString("uz-UZ").replace(/,/g, " ");
 export function HadithHome() {
   const bm = useStore((s) => s.bookmarks);
   const total = BOOKS.reduce((a, b) => a + b.total, 0);
+  const blocked = useBlocked();
+  useEffect(probeNet, []);
   return (
     <div class="page">
       <div class="topbar">
@@ -57,6 +60,7 @@ export function HadithHome() {
         <p class="small muted" style="margin:-4px 0 12px">
           Asl arabcha matn va tarjima (rus / ingliz) bilan. Ochiq manbadan internet orqali yuklanadi va o'qilgan bo'limlar qurilmada saqlanadi.
         </p>
+        {blocked && <BlockedNote what="To'liq to'plamlar bu oynada ochilmaydi" />}
         <div class="list stagger">
           {BOOKS.map((b) => (
             <a key={b.id} href={`#kitob-${b.id}`} class="li tap">
@@ -231,7 +235,7 @@ function Reader({ book, sec, hl }: { book: string; sec: number; hl?: number }) {
   const bm = useStore((s) => s.bookmarks);
   const tr = b.langs.includes(lang) ? lang : "eng";
   const [data, setData] = useState<{ ar: ApiHadith[]; tr: ApiHadith[] } | null>(null);
-  const [err, setErr] = useState(false);
+  const [err, setErr] = useState<NetFail | null>(null);
   const [limit, setLimit] = useState(30);
   const [retry, setRetry] = useState(0);
   const s = b.sections.find((x) => x[0] === sec);
@@ -240,10 +244,13 @@ function Reader({ book, sec, hl }: { book: string; sec: number; hl?: number }) {
   useEffect(() => {
     let alive = true;
     setData(null);
-    setErr(false);
+    setErr(null);
     Promise.all([loadSection("ara", book, sec), loadSection(tr, book, sec).catch(() => [] as ApiHadith[])])
       .then(([ar, t]) => alive && setData({ ar, tr: t }))
-      .catch(() => alive && setErr(true));
+      .catch(async () => {
+        const w = await whyFailed();
+        if (alive) setErr(w);
+      });
     return () => {
       alive = false;
     };
@@ -294,11 +301,29 @@ function Reader({ book, sec, hl }: { book: string; sec: number; hl?: number }) {
       )}
       {err && (
         <div class="card" style="margin-top:16px">
-          <Empty icon="globe" title="Internetga ulaning" text="To'liq to'plamlar ochiq manbadan yuklanadi. Bir marta ochilgan bo'limlar keyin internetsiz ham o'qiladi. Ilovadagi o'zbekcha hadislar esa doim oflayn mavjud.">
-            <div class="row" style="justify-content:center">
-              <button class="btn sm" onClick={() => setRetry(retry + 1)}>
-                <Icon n="refresh" s={16} /> Qayta urinish
-              </button>
+          <Empty
+            icon={err === "blocked" ? "info" : "globe"}
+            title={err === "blocked" ? "Bu oynada to'liq to'plamlar ochilmaydi" : err === "offline" ? "Internetga ulaning" : "Manba hozir javob bermadi"}
+            text={
+              err === "blocked"
+                ? `${NET_TEXT.blockedWhere} To'liq to'plamlar ilovaning o'z saytida yoki telefonga o'rnatilgan ilovada ochiladi. Ilovadagi o'zbekcha hadislar esa shu yerda ham to'liq.`
+                : err === "offline"
+                  ? "To'liq to'plamlar ochiq manbadan yuklanadi. Bir marta ochilgan bo'limlar keyin internetsiz ham o'qiladi. Ilovadagi o'zbekcha hadislar esa doim oflayn mavjud."
+                  : "Internet bor, lekin to'plamlar joylashgan ochiq manba javob bermadi. Birozdan so'ng qayta urinib ko'ring. Ilovadagi o'zbekcha hadislar esa doim mavjud."
+            }
+          >
+            <div class="row" style="justify-content:center;flex-wrap:wrap">
+              {err === "blocked" ? (
+                APP_URL && (
+                  <a class="btn sm" href={APP_URL} target="_blank" rel="noopener">
+                    <Icon n="arrow-up-right" s={16} /> Ilovani ochish
+                  </a>
+                )
+              ) : (
+                <button class="btn sm" onClick={() => setRetry(retry + 1)}>
+                  <Icon n="refresh" s={16} /> Qayta urinish
+                </button>
+              )}
               <a class="btn sm line" href="#hadislar-ilova">
                 O'zbekcha hadislar
               </a>
@@ -399,6 +424,31 @@ export function ArtGallery() {
             <p class="small muted art-q">{x.h.uz}</p>
           </a>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/** Tashqi ulanish yopiq oynada ochilganda ko'rsatiladigan izoh */
+export function BlockedNote({ what }: { what: string }) {
+  return (
+    <div class="info" style="margin-bottom:12px">
+      <div class="li-ic">
+        <Icon n="info" s={20} />
+      </div>
+      <div>
+        <b>{what}</b>
+        <p class="small">
+          {NET_TEXT.blockedWhere} Ilovaning o'z saytida yoki telefonga o'rnatilgan ilovada hammasi ishlaydi.
+          {APP_URL && (
+            <>
+              {" "}
+              <a href={APP_URL} target="_blank" rel="noopener" style="font-weight:700;text-decoration:underline">
+                Ilovani ochish
+              </a>
+            </>
+          )}
+        </p>
       </div>
     </div>
   );
