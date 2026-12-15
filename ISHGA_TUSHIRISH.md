@@ -1203,6 +1203,26 @@ Boshqa qulayliklar (kompyuter paneli):
 - **Qorong'i / yorug' mavzu** — chap pastdagi oy/quyosh tugmasi (Telegram ichida Telegram mavzusi ishlaydi).
 - **Moliya** sahifasida kunlik tushum grafigi (karta / Zelle / so'm) va o'tgan oy bilan solishtirish.
 
+### Darslar — Google Kalendar ko'rinishi
+
+**Ta'lim → Darslar** endi uzun ro'yxat emas, **kalendar**: chapda soatlar, tepada kunlar, har bir dars
+o'z vaqtida turadi va balandligi davomiyligiga teng (1 soatlik dars — 1 katak).
+
+| Nima | Qanday |
+|---|---|
+| Ko'rinish | **Kun / 3 kun / Hafta / Ro'yxat** tugmalari. Kompyuterda — Hafta, telefonda — Kun (tanlov eslab qolinadi). «Ro'yxat» — eski ko'rinish |
+| Sanalar | **Bugun** — bugungi kunga qaytadi; **‹ ›** — oldingi/keyingi kun (hafta). Hafta **dushanbadan** boshlanadi. Kun sarlavhasi (masalan «SE 15») bosilsa — o'sha kun ochiladi, ostida shu kundagi darslar soni |
+| Hozirgi vaqt | Qizil chiziq; ochilganda kalendar o'zi hozirgi soatga aylanadi |
+| Ranglar | Ko'k — rejada, yashil — ketmoqda, kulrang + yashil chiziq — o'tildi, qizil — kelmadi, o'chirilgan — bekor, binafsha — sinov darsi. Izoh kalendar tepasida |
+| Bir vaqtdagi darslar | Yonma-yon turadi (Google'dagidek); ustiga sichqoncha olib borilsa — to'liq ma'lumot |
+| Dars bosilsa | Dars oynasi ochiladi: boshlash, tugatish, «O'quvchi kelmadi», Zoom/xona, administrator amallari |
+| O'qituvchi tanlash | Rahbar va administrator: «Hamma o'qituvchilar» ro'yxatidan bittasini tanlab, faqat uning jadvalini ko'radi. O'qituvchi faqat o'z darslarini ko'radi |
+| Vaqt zonasi | Hamma vaqt foydalanuvchining zonasida (odatda Toshkent) — pastda yozib qo'yilgan |
+
+Tepada faqat ikkita ixcham blok qoladi: **sinovdan keyingi qarorlar** (bitta kartada, har o'quvchi bir qatorda:
+«Rozi» / «Rozi emas») va **keyingi dars** qatori (vaqtgacha sanoq va tugmalar; vaqt o'tib ketgan bo'lsa — sariq,
+«Boshlanish vaqti o'tdi»).
+
 ## 7. Kundalik ishlar
 
 | Nima | Buyruq (serverda, `/opt/lisan` ichida) |

@@ -547,6 +547,7 @@ function render() {
   const key = S.tab + (data === undefined ? ":load" : ":data");
   const fade = key !== S.fadeKey ? " fade-in" : "";
   S.fadeKey = key;
+  const calPrev = document.querySelector(".cal"), calTop = calPrev?.querySelector(".cal-body")?.scrollTop, calKey = calPrev?.dataset.cal;
   $("#app").innerHTML = S.wide
     ? `${sidebar()}<main class="page${fade}">${bar}${head}${body}</main>${fab}`
     : `<main class="page${fade}">${bar}${head}${body}</main>${fab}${tabbar()}`;
@@ -554,6 +555,7 @@ function render() {
   tick();
   if (!S.sheet) try { LMS_SUB.has(S.tab) ? tg?.BackButton?.show() : tg?.BackButton?.hide(); } catch (_) { /* */ }
   lmsRenderHook();
+  calRenderHook(calTop, calKey);
 }
 
 // Rahbar boshqa odam sifatida ishlayotganini doim ko'rsatib turadi
@@ -633,6 +635,9 @@ function tick() {
   document.querySelectorAll("[data-since]").forEach((el) => {
     const s = Math.max(0, Math.floor((now - new Date(el.dataset.since).getTime()) / 1000));
     el.textContent = `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
+  });
+  document.querySelectorAll("[data-nowline]").forEach((el) => {
+    el.style.top = (calMin(new Date(now).toISOString()) - +el.dataset.nowline * 60) * +el.dataset.px + "px";
   });
   document.querySelectorAll("[data-cd]").forEach((el) => {
     let s = Math.max(0, Math.floor((new Date(el.dataset.cd).getTime() - now) / 1000));
@@ -831,35 +836,159 @@ SCREENS.profile = {
   },
 };
 
-// ================================================================== O'QITUVCHI
+// ================================================================== O'QITUVCHI — DARSLAR (Google Kalendar ko'rinishi)
+// Kun / 3 kun / Hafta — soatlar bo'yicha to'r, dars o'z vaqtida va davomiyligiga teng balandlikda; «Ro'yxat» — eski ko'rinish.
+const WD_SHORT = ["Ya", "Du", "Se", "Ch", "Pa", "Ju", "Sh"];
+const CAL_VIEWS = [["day", "Kun"], ["3day", "3 kun"], ["week", "Hafta"], ["list", "Ro'yxat"]];
+const CAL_ST = { scheduled: "Rejada", in_progress: "Ketmoqda", done: "O'tildi", no_show_student: "O'quvchi kelmadi", no_show_teacher: "O'qituvchi kelmadi", cancelled: "Bekor qilindi" };
+const calView = () => S.filter.calV || LS.get("calV", null) || (S.wide ? "week" : "day");
+const calToday = () => dayKey(new Date().toISOString());
+const kAdd = (k, n) => { const [y, m, d] = k.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+const kWd = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
+function calRange() {
+  const v = calView(), at = S.filter.calD || calToday();
+  if (v === "week") return [kAdd(at, -((kWd(at) + 6) % 7)), 7];  // dushanbadan
+  return [at, v === "3day" ? 3 : 1];
+}
+function calTitle(from, n) {
+  const M = LOC.uz.months, p = (k) => k.split("-").map(Number);
+  const [y1, m1, d1] = p(from), [y2, m2, d2] = p(kAdd(from, n - 1));
+  if (n === 1) return `${d1}-${M[m1 - 1]}, ${LOC.uz.wd[kWd(from)].toLowerCase()}`;
+  if (m1 === m2) return `${d1}–${d2}-${M[m1 - 1]}, ${y1}`;
+  return `${d1}-${M[m1 - 1]}${y1 !== y2 ? " " + y1 : ""} – ${d2}-${M[m2 - 1]}, ${y2}`;
+}
+const calMin = (iso) => { const p = dparts(iso); return +p.hh * 60 + +p.mm; };
+
+// Bir vaqtga to'g'ri kelgan darslar yonma-yon (Google'dagidek): har guruhda ustunlar soni
+function calLanes(evs) {
+  const out = [];
+  let group = [], end = -1;
+  const flush = () => {
+    const lanes = [];
+    for (const e of group) {
+      let i = lanes.findIndex((x) => x <= e.s);
+      if (i < 0) { i = lanes.length; lanes.push(0); }
+      lanes[i] = e.e; e.lane = i;
+    }
+    group.forEach((e) => { e.cols = lanes.length; out.push(e); });
+    group = []; end = -1;
+  };
+  for (const e of [...evs].sort((a, b) => a.s - b.s || b.e - a.e)) {
+    if (group.length && e.s >= end) flush();
+    group.push(e); end = Math.max(end, e.e);
+  }
+  if (group.length) flush();
+  return out;
+}
+
+function calGrid(d, from, n) {
+  const days = Array.from({ length: n }, (_, i) => kAdd(from, i));
+  const today = calToday();
+  const staff = S.me.user.role !== "teacher";
+  const evs = d.lessons.map((l) => { const s = calMin(l.starts_at); return { l, k: dayKey(l.starts_at), s, e: Math.min(s + (l.duration || 60), 24 * 60) }; })
+    .filter((x) => days.includes(x.k));
+  let h0 = 8, h1 = 21;
+  evs.forEach((x) => { h0 = Math.min(h0, Math.floor(x.s / 60)); h1 = Math.max(h1, Math.ceil(x.e / 60)); });
+  if (days.includes(today)) { const m = calMin(new Date().toISOString()); h0 = Math.min(h0, Math.floor(m / 60)); h1 = Math.max(h1, Math.ceil((m + 1) / 60)); }
+  h0 = Math.max(0, h0); h1 = Math.min(24, Math.max(h1, h0 + 1));
+  const H = S.wide ? 56 : 52, px = H / 60;
+  const hours = Array.from({ length: h1 - h0 }, (_, i) => h0 + i);
+  const cols = days.map((k) => {
+    const mine = calLanes(evs.filter((x) => x.k === k));
+    const blocks = mine.map((x) => {
+      const l = x.l, top = (x.s - h0 * 60) * px, h = Math.max((x.e - x.s) * px - 2, 20);
+      const w = 100 / x.cols, end = `${pad(Math.floor(x.e / 60) % 24)}:${pad(x.e % 60)}`;
+      const when = x.cols * n > 6 ? fmtTime(l.starts_at) : `${fmtTime(l.starts_at)}–${end}`;  // tor ustunda — faqat boshlanishi
+      const sub = [staff ? l.teacher : l.level, l.kind === "trial" ? "Sinov" : l.kind === "makeup" ? "Qayta dars" : ""].filter(Boolean).join(" · ");
+      return `<button class="cal-ev st-${esc(l.status)}${l.kind === "trial" ? " trial" : ""}${h < 34 ? " tight" : ""}" style="top:${top}px;height:${h}px;left:calc(${x.lane * w}% + 1px);width:calc(${w}% - 3px)"
+        data-act="tc-lesson" data-id="${l.id}" title="${esc(`${fmtTime(l.starts_at)}–${end} · ${l.student}${sub ? " · " + sub : ""} · ${CAL_ST[l.status] || l.status}`)}">
+        <b>${l.status === "in_progress" ? '<i class="live"></i>' : ""}${esc(l.student)}</b><span class="t">${when}</span>${sub ? `<span class="s">${esc(sub)}</span>` : ""}</button>`;
+    }).join("");
+    const now = k === today ? `<div class="cal-now" data-nowline="${h0}" data-px="${px}" style="top:${(calMin(new Date().toISOString()) - h0 * 60) * px}px"></div>` : "";
+    return `<div class="cal-col${k === today ? " today" : ""}${kWd(k) % 6 === 0 ? " wkend" : ""}" style="height:${hours.length * H}px">${now}${blocks}</div>`;
+  }).join("");
+  const head = days.map((k) => {
+    const c = evs.filter((x) => x.k === k).length;
+    return `<button class="cal-dh${k === today ? " today" : ""}" data-act="cal-day" data-v="${k}" title="Shu kunni ochish"><span class="wd">${WD_SHORT[kWd(k)]}</span><span class="dn">${+k.slice(8)}</span>${c ? `<span class="cnt">${c} dars</span>` : `<span class="cnt muted">—</span>`}</button>`;
+  }).join("");
+  return `<div class="cal" style="--cal-n:${n};--cal-h:${H}px" data-cal="${from}:${n}" data-scroll="${evs.length ? Math.min(...evs.map((x) => x.s)) : 0}" data-h0="${h0}">
+    <div class="cal-head"><div class="cal-gut"></div>${head}</div>
+    <div class="cal-body"><div class="cal-gut">${hours.map((h) => `<div class="cal-hr" style="height:${H}px"><span>${pad(h)}:00</span></div>`).join("")}</div>
+      <div class="cal-cols" style="background-size:100% ${H}px">${cols}</div></div></div>`;
+}
+
+function calFocus(d) {
+  const now = Date.now();
+  const live = d.lessons.find((l) => l.status === "in_progress");
+  const next = d.lessons.find((l) => l.status === "scheduled" && new Date(l.starts_at).getTime() > now - 60 * 60000);
+  const f = live || next;
+  if (!f) return "";
+  const late = !live && new Date(f.starts_at).getTime() < now;
+  return `<div class="cal-focus${live ? " live" : late ? " late" : ""}"><div class="grow"><div class="tiny">${live ? '<i class="live"></i> Dars ketmoqda' : late ? "Boshlanish vaqti o'tdi" : "Keyingi dars"}</div>
+    <b>${esc(f.student)}</b> <span class="muted">· ${esc(relDay(f.starts_at))}, ${fmtTime(f.starts_at)}${S.me.user.role !== "teacher" ? " · " + esc(f.teacher) : ""}</span>
+    ${live ? ` <span class="pill ok num" data-since="${live.starts_at}">00:00:00</span>` : late ? ` <span class="pill gold num" data-since="${f.starts_at}">00:00</span>` : ` <span class="pill brand num" data-until="${f.starts_at}">--:--</span>`}</div>
+    ${teacherActions(f)}</div>`;
+}
+
 SCREENS.today = {
-  load: () => api("teacher/lessons"),
+  load: () => {
+    const v = calView(), tq = S.filter.calT ? `teacher_id=${S.filter.calT}` : "";
+    if (v === "list") return api("teacher/lessons" + (tq ? "?" + tq : ""));
+    const [from, n] = calRange();
+    return api(`teacher/lessons?from=${from}&days=${n}${tq ? "&" + tq : ""}`);
+  },
   top: () => topbar(fmtDate(new Date().toISOString())),
   view(d) {
-    const now = Date.now();
-    const todayKey = dayKey(new Date().toISOString());
+    const v = calView();
+    const pending = d.lessons.filter((l) => l.outcome_needed);
+    // Sinovdan keyingi qarorlar — bitta ixcham kartada (ro'yxat uzun bo'lib ketmasin)
+    const decide = pending.length ? `<div class="card cal-decide"><div class="between"><div class="tiny">Sinov tugadi — o'quvchi darslarda davom etishga rozimi?</div>${pill("gold", `${pending.length} ta qaror`)}</div>
+      ${pending.map((l) => `<div class="cal-dec"><b class="grow">${esc(l.student)}</b><button class="btn ok sm" data-act="trial-out" data-id="${l.student_id}" data-v="1">${icon("check", 16)} Rozi</button><button class="btn bad sm" data-act="trial-out" data-id="${l.student_id}" data-v="0">Rozi emas</button></div>`).join("")}</div>` : "";
+    const [from, n] = calRange();
+    const nav = v === "list" ? "" : `<button class="btn soft sm" data-act="cal-go" data-v="0">Bugun</button>
+      <button class="btn ghost sm icon-only" data-act="cal-go" data-v="-1" aria-label="Oldingi">${icon("chevL", 18)}</button>
+      <button class="btn ghost sm icon-only" data-act="cal-go" data-v="1" aria-label="Keyingi">${icon("chevR", 18)}</button>
+      <b class="cal-title">${esc(calTitle(from, n))}</b>`;
+    const tsel = d.teachers ? `<select class="input sm cal-tsel" data-change="cal-t" aria-label="O'qituvchi"><option value="">Hamma o'qituvchilar</option>${d.teachers.map((x) => `<option value="${x.id}" ${String(S.filter.calT || "") === String(x.id) ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>` : "";
+    const bar = `<div class="cal-bar">${nav}<span class="grow"></span>${tsel}
+      <div class="seg cal-seg">${CAL_VIEWS.map(([k, name]) => `<button data-act="cal-view" data-v="${k}" aria-pressed="${v === k}">${name}</button>`).join("")}</div>
+      ${S.me.user.role === "teacher" ? `<button class="btn plain sm" data-act="avail-open">${icon("clock", 16)} Bo'sh vaqtim</button>` : ""}</div>`;
+    if (v !== "list") {
+      const inRange = d.lessons.length;
+      const legend = `<div class="cal-legend tiny">${[["scheduled", "Rejada"], ["in_progress", "Ketmoqda"], ["done", "O'tildi"], ["no_show_student", "Kelmadi"], ["cancelled", "Bekor"], ["trial", "Sinov darsi"]]
+        .map(([k, name]) => `<span><i class="cal-sw ${k === "trial" ? "st-scheduled trial" : "st-" + k}"></i>${name}</span>`).join("")}
+        <span class="grow"></span><span>${inRange ? `${inRange} dars` : "Bu oraliqda dars yo'q"} · vaqt: ${esc(S.tz)}</span></div>`;
+      return `${decide}${calFocus(d)}${bar}${legend}${calGrid(d, from, n)}`;
+    }
+    // Ro'yxat (eski ko'rinish): bugun va keyingi 7 kun
+    const todayKey = calToday();
     const today = d.lessons.filter((l) => dayKey(l.starts_at) === todayKey);
     const doneN = today.filter((l) => l.status === "done").length;
-    const live = d.lessons.find((l) => l.status === "in_progress");
-    const next = d.lessons.find((l) => l.status === "scheduled" && new Date(l.starts_at).getTime() > now - 60 * 60000);
-    const focus = live || next;
-    const hero = focus ? `<section class="hero">
-      <div class="label">${live ? '<i class="live"></i> Dars ketmoqda' : icon("clock", 16) + " Keyingi dars"}</div>
-      <div class="when">${esc(focus.student)}</div>
-      <div class="meta"><span class="glass">${esc(relDay(focus.starts_at))}, ${fmtTime(focus.starts_at)}</span>${focus.kind === "trial" ? '<span class="glass">Sinov darsi</span>' : ""}${focus.level ? `<span class="glass">${esc(focus.level)}</span>` : ""}</div>
-      ${live ? `<div class="countdown"><div style="min-width:140px"><b class="num" data-since="${live.starts_at}">00:00:00</b><span>o'tdi</span></div></div>` : `<div class="countdown" data-cd="${focus.starts_at}"><div><b>00</b><span>kun</span></div><div><b>00</b><span>soat</span></div><div><b>00</b><span>daq</span></div><div><b>00</b><span>son</span></div></div>`}
-      ${teacherActions(focus, true)}</section>` : `<section class="hero"><div class="label">${icon("calendar", 16)} Darslar</div><div class="when">Bugun dars yo'q</div></section>`;
     const groups = groupByDay(d.lessons);
-    const pending = d.lessons.filter((l) => l.outcome_needed);
-    const decide = pending.map((l) => `<div class="card"><div class="between"><div><b>${esc(l.student)}</b><div class="tiny">Sinov tugadi — o'quvchi darslarda davom etishga rozimi?</div></div>${pill("gold", "qaror")}</div>
-      <div class="btns"><button class="btn ok sm" data-act="trial-out" data-id="${l.student_id}" data-v="1">${icon("check", 16)} Rozi — davom etadi</button><button class="btn bad sm" data-act="trial-out" data-id="${l.student_id}" data-v="0">Rozi emas</button></div></div>`).join("");
-    return `${decide}<div class="cols"><div class="col">${hero}
+    return `${decide}${calFocus(d)}${bar}<div class="cols"><div class="col">
       <div class="grid2"><div class="card stat"><span class="k">Bugun</span><span class="v">${today.length}<small> dars</small></span></div>
-      <div class="card stat"><span class="k">O'tildi</span><span class="v">${doneN}<small> / ${today.length}</small></span></div></div>
-      ${S.me.user.role === "teacher" ? `<button class="btn plain block" data-act="avail-open">${icon("clock", 18)} Haftalik bo'sh vaqtim</button>` : ""}</div><div class="col">
+      <div class="card stat"><span class="k">O'tildi</span><span class="v">${doneN}<small> / ${today.length}</small></span></div></div></div><div class="col">
       ${groups.map((g) => `<div class="day"><div class="day-h">${esc(relDay(g.iso))}</div>${g.items.map((l) => lessonSlot(l, { teacher: true })).join("")}</div>`).join("") || `<div class="card">${empty("calendar", "7 kun ichida dars yo'q")}</div>`}</div></div>`;
   },
 };
+
+// Kalendar: birinchi ochilishda — hozirgi vaqtga (yoki birinchi darsga) aylantiriladi; qayta chizilganda joyi saqlanadi
+function calRenderHook(prevTop, prevKey) {
+  const cal = document.querySelector(".cal");
+  const body = cal?.querySelector(".cal-body");
+  if (!body) return;
+  // Ekranga sig'adi: kalendar pastki chetigacha (telefonda — pastki menyu ustigacha)
+  const nav = document.querySelector(".tabbar");
+  const top = body.getBoundingClientRect().top + window.scrollY;
+  const avail = window.innerHeight - top - (nav && getComputedStyle(nav).display !== "none" ? nav.offsetHeight : 0) - 16;
+  body.style.maxHeight = Math.max(S.wide ? 440 : 360, avail) + "px";
+  const key = cal.dataset.cal;
+  if (prevKey === key && prevTop != null) { body.scrollTop = prevTop; return; }
+  const H = parseFloat(getComputedStyle(cal).getPropertyValue("--cal-h")) || 56, h0 = +cal.dataset.h0;
+  const nowEl = cal.querySelector(".cal-now");
+  const target = nowEl ? parseFloat(nowEl.style.top) - H * 1.5 : (+cal.dataset.scroll - h0 * 60) * (H / 60) - H / 2;
+  body.scrollTop = Math.max(0, target);
+}
 
 function teacherActions(l, onHero = false) {
   const mins = minsUntil(l.starts_at);
@@ -3464,6 +3593,15 @@ const A = {
   "close-app": () => { try { tg?.close(); } catch (_) { closeSheet(); } },
 
   // ---- o'qituvchi
+  "cal-view": (el) => { S.filter.calV = el.dataset.v; LS.set("calV", el.dataset.v); load("today"); },
+  "cal-go": (el) => {
+    const v = +el.dataset.v;
+    if (!v) S.filter.calD = calToday();
+    else { const [from, n] = calRange(); S.filter.calD = kAdd(from, v * n); }
+    load("today");
+  },
+  "cal-day": (el) => { S.filter.calD = el.dataset.v; S.filter.calV = "day"; load("today"); },
+  "cal-t": (el) => { S.filter.calT = el.value; load("today"); },
   "tc-lesson": (el) => {
     const l = (S.data.today?.lessons || []).find((x) => x.id === +el.dataset.id);
     if (!l) return;

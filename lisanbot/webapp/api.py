@@ -456,14 +456,40 @@ async def student_feedback(session, ctx, user, request, body):
 
 # ================================================================ o'qituvchi
 async def teacher_lessons(session, ctx, user, request, body):
+    """Darslar. Parametrsiz — oxirgi 6 soat + 7 kun (ro'yxat). ``from=YYYY-MM-DD&days=N`` — kalendar (kun/hafta)
+    foydalanuvchi zonasidagi kunlar bo'yicha; ``teacher_id`` — rahbariyat bitta o'qituvchini ko'radi."""
+    from datetime import date as _date
+    from datetime import time as _time
+
+    from ..domain.timeutil import local_to_utc
+
     now = utcnow()
-    q = select(Lesson).where(Lesson.starts_at >= now - timedelta(hours=6), Lesson.starts_at <= now + timedelta(days=7))
+    tz = user.tz or "Asia/Tashkent"
+    raw_from = request.query.get("from", "")
+    out: dict = {}
+    if raw_from:
+        try:
+            d0 = _date.fromisoformat(raw_from[:10])
+        except ValueError:
+            raise ApiError(400, "Sana noto'g'ri (YYYY-MM-DD)") from None
+        days = max(1, min(_int(request.query.get("days") or 7, "days"), 14))
+        lo, hi = local_to_utc(d0, _time(0), tz), local_to_utc(d0 + timedelta(days=days), _time(0), tz)
+        q = select(Lesson).where(Lesson.starts_at >= lo, Lesson.starts_at < hi)
+        out["range"] = {"from": d0.isoformat(), "days": days}
+    else:
+        q = select(Lesson).where(Lesson.starts_at >= now - timedelta(hours=6), Lesson.starts_at <= now + timedelta(days=7))
     if user.role == Role.TEACHER:
         q = q.where(Lesson.teacher_id == user.id)
-    rows = list(await session.scalars(q.order_by(Lesson.starts_at).limit(120)))
+    else:
+        tid = request.query.get("teacher_id")
+        if tid:
+            q = q.where(Lesson.teacher_id == _int(tid, "teacher_id"))
+        out["teachers"] = [{"id": t.id, "name": t.full_name} for t in await session.scalars(
+            select(User).where(User.role == Role.TEACHER, User.is_active.is_(True)).order_by(User.full_name))]
+    rows = list(await session.scalars(q.order_by(Lesson.starts_at).limit(800 if raw_from else 120)))
     policy = await get_policy(session)
     return {"lessons": [lesson_json(x, user, now, policy.video_join_before_min) for x in rows], "now": iso(now),
-            "no_show_wait": policy.no_show_wait_min, "late_grace": policy.late_grace_min}
+            "no_show_wait": policy.no_show_wait_min, "late_grace": policy.late_grace_min, **out}
 
 
 async def _teacher_lesson(session, user, lesson_id: int) -> Lesson:

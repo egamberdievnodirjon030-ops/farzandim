@@ -1366,3 +1366,69 @@ html.shot body::after{content:"Lisan Academy · himoyalangan material";position:
 .pj-ic.bad{background:var(--bad-soft);color:var(--bad)}
 .pj-ic.warn{background:var(--warn-soft);color:var(--warn)}
 .lm-legacy{margin-top:18px;padding-top:12px;border-top:1px dashed var(--line);color:var(--ink-3)}
+
+/* ---------------------------------------------------------------- Darslar: kalendar (kun / 3 kun / hafta) */
+.cal-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 0 8px}
+.cal-bar .icon-only{padding:6px;min-width:34px;justify-content:center}
+.cal-title{font-size:1.05rem;margin-left:4px;white-space:nowrap}
+.cal-seg{min-width:260px}
+.cal-tsel{width:auto;max-width:230px}
+.cal-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 8px;color:var(--ink-2)}
+.cal-legend span{display:inline-flex;align-items:center;gap:6px}
+.cal-sw{display:inline-block;width:12px;height:12px;border-radius:3px;border-left:3px solid var(--brand);background:var(--brand-soft)}
+.cal{border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);overflow:hidden}
+.cal-head{display:grid;grid-template-columns:52px repeat(var(--cal-n),1fr);border-bottom:1px solid var(--line);background:var(--surface)}
+.cal-dh{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 2px 6px;border:0;border-left:1px solid var(--line);background:transparent;color:var(--ink-2);cursor:pointer;min-width:0}
+.cal-dh:hover{background:var(--surface-2)}
+.cal-dh .wd{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.cal-dh .dn{font-size:1.35rem;font-weight:600;color:var(--ink);width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.cal-dh .cnt{font-size:.7rem}
+.cal-dh.today .wd{color:var(--brand)}
+.cal-dh.today .dn{background:var(--brand);color:var(--brand-ink)}
+.cal-body{display:grid;grid-template-columns:52px 1fr;max-height:calc(100vh - 160px);min-height:360px;overflow-y:auto;position:relative;overscroll-behavior:contain}
+.cal-gut{position:relative}
+.cal-hr{position:relative;border-top:1px solid transparent}
+.cal-hr span{position:absolute;top:-8px;right:8px;font-size:.7rem;color:var(--ink-3);font-variant-numeric:tabular-nums;background:var(--surface);padding:0 2px}
+.cal-hr:first-child span{top:2px}
+.cal-cols{display:grid;grid-template-columns:repeat(var(--cal-n),1fr);background-image:linear-gradient(to bottom,var(--line) 1px,transparent 1px)}
+.cal-col{position:relative;border-left:1px solid var(--line);min-width:0}
+.cal-col.wkend{background:color-mix(in srgb,var(--surface-2) 45%,transparent)}
+.cal-col.today{background:color-mix(in srgb,var(--brand-soft) 45%,transparent)}
+.cal-now{position:absolute;left:-1px;right:0;height:2px;background:var(--bad);z-index:3;pointer-events:none}
+.cal-now::before{content:"";position:absolute;left:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--bad)}
+.cal-ev{position:absolute;z-index:2;display:flex;flex-direction:column;align-items:flex-start;gap:0;overflow:hidden;text-align:left;cursor:pointer;
+  padding:3px 6px 3px 7px;border:0;border-left:3px solid var(--brand);border-radius:6px;background:var(--brand-soft);color:var(--ink);font:inherit;font-size:.78rem;line-height:1.25;
+  box-shadow:0 0 0 1px var(--surface)}
+.cal-ev:hover{filter:brightness(.97);box-shadow:0 0 0 1px var(--surface),0 2px 8px rgba(0,0,0,.12);z-index:4}
+.cal-ev:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.cal-ev b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.cal-ev .t{color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.cal-ev .s{color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.cal-ev.tight{flex-direction:row;align-items:center;gap:6px;padding-top:1px;padding-bottom:1px}
+.cal-ev.tight .s{display:none}
+.st-scheduled{border-left-color:var(--brand);background:var(--brand-soft)}
+.st-scheduled.trial,.cal-sw.trial{border-left-color:var(--violet);background:var(--violet-soft)}
+.st-in_progress{border-left-color:var(--ok);background:var(--ok-soft)}
+.st-done{border-left-color:var(--ok);background:var(--surface-2)}
+.cal-ev.st-done b{color:var(--ink-2)}
+.st-no_show_student,.st-no_show_teacher{border-left-color:var(--bad);background:var(--bad-soft)}
+.st-cancelled{border-left-color:var(--ink-3);background:var(--surface-2)}
+.cal-ev.st-cancelled{opacity:.7}.cal-ev.st-cancelled b{text-decoration:line-through}
+.cal-focus{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 14px;margin:0 0 10px;border:1px solid var(--line);border-left:3px solid var(--brand);border-radius:var(--r-md);background:var(--surface)}
+.cal-focus.live{border-left-color:var(--ok)}
+.cal-focus.late{border-left-color:var(--gold)}
+.cal-decide{display:flex;flex-direction:column;gap:8px;padding:12px 14px}
+.cal-dec{display:flex;align-items:center;gap:8px;padding-top:8px;border-top:1px solid var(--line)}
+.cal-dec .btn{flex:0 0 auto}
+.cal-focus .btns{margin:0}
+@media (max-width:899px){
+  .cal-seg{min-width:0;flex:1 1 100%}
+  .cal-tsel{flex:1 1 100%;max-width:none}
+  .cal-head,.cal-body{grid-template-columns:42px repeat(var(--cal-n),1fr)}
+  .cal-body{grid-template-columns:42px 1fr}
+  .cal-legend{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:none;padding-bottom:2px}
+  .cal-legend .grow{display:none}
+  .cal-hr span{right:4px;font-size:.66rem}
+  .cal-dh .dn{width:32px;height:32px;font-size:1.1rem}
+  .cal-ev{font-size:.74rem;padding:2px 4px 2px 5px}
+}
