@@ -171,6 +171,7 @@ async def run() -> int:
         r.line(WARN, "Twilio: PUBLIC_BASE_URL https:// emas — Twilio webhooklari kelmaydi")
 
     await check_meta(r, cfg)
+    await check_meta_ads(r, cfg)
 
     print("\n" + ("❌ Muammolar bor — yuqoridagi ❌ qatorlarni tuzating." if r.failed else "✅ Asosiy tekshiruvlar o'tdi."),
           flush=True)
@@ -203,8 +204,16 @@ async def check_meta(r: Report, cfg: Config) -> None:
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as http:
             app = await _graph(http, base, "app", access_token=cfg.meta_page_token)
             if not app.get("id"):
-                r.line(FAIL, "META_PAGE_TOKEN ishlamayapti",
-                       f"Tokenni qayta oling (Graph API Explorer → me/accounts). Meta: {_err(app)}")
+                if "expired" in _err(app):
+                    r.line(FAIL, "META_PAGE_TOKEN muddati tugagan — Instagram/Facebook xabarlari CRM chatlariga kelmayapti",
+                           "Muddatsiz sahifa tokenini oling (ISHGA_TUSHIRISH.md, 5m, «Sahifa tokeni (muddatsiz)»). "
+                           f"Meta: {_err(app)}")
+                elif "blocked" in _err(app).lower():
+                    r.line(FAIL, "Meta ilovani bloklagan (API access blocked) — Instagram/Facebook chatlari ishlamaydi",
+                           "developers.facebook.com → ilova → tepadagi ogohlantirishlar (Alerts) va Confirm account")
+                else:
+                    r.line(FAIL, "META_PAGE_TOKEN ishlamayapti",
+                           f"Tokenni qayta oling (Graph API Explorer → me/accounts). Meta: {_err(app)}")
                 return
             dbg = await _graph(http, base, "debug_token", input_token=cfg.meta_page_token,
                                access_token=f"{app['id']}|{cfg.meta_app_secret}")
@@ -227,6 +236,33 @@ async def check_meta(r: Report, cfg: Config) -> None:
                "Avval Debugger'da Extend Access Token, keyin me/accounts orqali sahifa tokenini qayta oling")
     else:
         r.line(OK, f"{title}: sahifa «{me.get('name')}», ilova «{app.get('name')}» — kalitlar to'g'ri")
+
+
+async def check_meta_ads(r: Report, cfg: Config) -> None:
+    """Reklama kabineti: META_ADS_TOKEN Meta'da ishlaydimi (to'liq tahlil — panelda «Sababini tekshirish»)."""
+    title = "Reklama kabineti (Meta Ads)"
+    if not cfg.meta_ads_token:
+        r.line(WARN, f"{title}: {OFF_TXT}", "Yoqish uchun: META_ADS_TOKEN va META_AD_ACCOUNT_IDS (ISHGA_TUSHIRISH.md, 5o)")
+        return
+    if not cfg.meta_ad_account_ids:
+        r.line(FAIL, f"{title}: META_AD_ACCOUNT_IDS yo'q", "Ads Manager havolasidagi act=... raqamlarini vergul bilan yozing")
+        return
+    base = f"https://graph.facebook.com/{cfg.meta_graph_version}"
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as http:
+            me = await _graph(http, base, "me", fields="name", access_token=cfg.meta_ads_token)
+    except (aiohttp.ClientError, TimeoutError) as e:
+        r.line(WARN, f"{title}: Meta'ga ulanib bo'lmadi", f"{type(e).__name__}: {str(e)[:120]}")
+        return
+    if me.get("name") or me.get("id"):
+        r.line(OK, f"{title}: token «{me.get('name') or me.get('id')}», hisoblar: {len(cfg.meta_ad_account_ids)}",
+               "Hisoblar bo'yicha tekshiruv — panel → Reklama kabineti → «Sababini tekshirish»")
+    elif "blocked" in _err(me).lower():
+        r.line(FAIL, f"{title}: Meta ilovani bloklagan (API access blocked) — yangi token yordam bermaydi",
+               "developers.facebook.com → ilova → tepadagi ogohlantirishlar (Alerts) va Confirm account; "
+               "panel → Reklama kabineti → «Sababini tekshirish»")
+    else:
+        r.line(FAIL, f"{title}: META_ADS_TOKEN ishlamayapti", f"Meta: {_err(me)}")
 
 
 def main() -> None:

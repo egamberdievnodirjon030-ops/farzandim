@@ -325,9 +325,9 @@ async def test_diagnose_blocked_token_gives_steps(client, meta_ctx, team, monkey
     monkeypatch.setattr(meta_ads, "_get", get)
     status, d = await call(client, 1001, "marketing/ads-cabinet/check")
     assert status == 200 and not d["token"]["ok"]
-    assert "tokenning" in d["token"]["verdict"] and "Sababini tekshirish" not in d["token"]["verdict"]
+    assert "butunlay bloklagan" in d["token"]["verdict"] and "Sababini tekshirish" not in d["token"]["verdict"]
     steps = " ".join(d["token"]["steps"])
-    assert "tools/explorer" in steps and "debug/accesstoken" in steps and "Account Quality" in steps
-    assert "Generate new token" in d["token"]["steps"][-1]
+    assert "Alerts" in steps and "Confirm account" in steps and "Account Quality" in steps
+    assert "Create app" in d["token"]["steps"][-1]
     assert d["accounts"][0]["verdict"].startswith("Tokenning o'zi")
     assert "TEST-TOKEN" not in str(d)

@@ -448,16 +448,17 @@ STEPS_TOKEN_NEW = ("Yangi token: business.facebook.com/settings → System users
                    "ilova «{app}», muddati «Never», ruxsatlar ads_read, ads_management, business_management → tokenni "
                    "serverdagi .env ga META_ADS_TOKEN= qatoriga yozing → bash deploy/update.sh")
 STEPS_TOKEN_BLOCKED = [
-    ("Meta'ning o'z sahifasida sinang: developers.facebook.com/tools/explorer → o'ngdagi «Access Token» maydoniga "
-     ".env dagi tokenni qo'ying → so'rov: me?fields=id,name → «Submit». Ism chiqsa — token sog', muammo serverda "
-     "(bizga yozing). Yana «API access blocked» chiqsa — keyingi qadamlar"),
-    ("developers.facebook.com/tools/debug/accesstoken → tokenni qo'ying → «Debug»: App (qaysi ilova), Valid (True bo'lishi "
-     "kerak), Scopes (ads_read, ads_management). Ilova boshqa yoki Valid: False bo'lsa — oxirgi qadam (yangi token)"),
-    ("developers.facebook.com/apps → ilova «{app}» → Dashboard: qizil yoki sariq ogohlantirish (App restricted, "
-     "Data Use Checkup, Verification) bo'lsa — o'sha yerda ko'rsatilgan amalni bajaring"),
+    ("developers.facebook.com → ilovani yaratgan (admin) profil bilan kiring → My Apps → «{app}» → tepadagi qizil yoki "
+     "sariq yozuv va qo'ng'iroqcha (Alerts): «Confirm account», «App restricted», «Data Use Checkup», «Verification» — "
+     "ko'rsatilgan amalni bajaring"),
+    ("O'sha profilda dasturchi hisobini tasdiqlash (Confirm account — telefon yoki karta) so'ralsa — bajaring: "
+     "boshqa dasturchilar «API access blocked» (subcode 5258005) sababi sifatida shuni ham ko'rsatgan"),
     ("business.facebook.com → «Account Quality» (Качество аккаунта): biznes portfeli, ilova yoki profilingizda cheklov "
      "bo'lsa — «Request review». Reklama hisobini tasdiqlash (verification) so'ralgan bo'lsa — uni ham bajaring"),
-    STEPS_TOKEN_NEW,
+    "Bajarilgach bir necha soat kuting va «Sababini tekshirish» ni qayta bosing. Yangi token kerak emas — blok ilovada",
+    ("1–2 kunda ochilmasa: yangi ilova — developers.facebook.com → Create app → turi «Business» → portfel «Lisan Online "
+     "Academy» → Business settings → Apps: reklama hisoblarini ulang → System users: «{who}» ga ilovani biriktiring → "
+     "shu ilova bilan yangi token → .env dagi META_ADS_TOKEN → bash deploy/update.sh"),
 ]
 
 
@@ -465,13 +466,14 @@ def _token_verdict(err: MetaAdsError, who: str, app: str) -> tuple[str, list[str
     """Tokenning o'zi ishlamasa (me so'rovi xato): sababi va nima qilish kerak — tekshiruv oynasi uchun."""
     fmt = {"who": who, "app": app}
     if _has(err.meta_msg, BLOCKED):
-        text = ("Meta bu token bilan API'ga kirishni yopgan («API access blocked»). Bu reklama hisobi emas — tokenning "
-                "o'zi: uni yaratgan ilova, biznes portfeli yoki profil cheklangan bo'lishi mumkin.")
+        text = (f"Meta «{app}» ilovasini butunlay bloklagan («API access blocked»): ilova orqali birorta so'rov o'tmayapti, "
+                "hatto tokenning o'zini tekshirish ham. Bu reklama hisobi ham, token ham emas — yangi token yordam bermaydi; "
+                "ilovaning egasi (dasturchi hisobi) yoki biznes Meta talabini bajarishi kerak.")
         return text, [x.format(**fmt) for x in STEPS_TOKEN_BLOCKED]
     if err.code == 190:
         return ("Token eskirgan, bekor qilingan yoki noto'g'ri nusxalangan (bo'sh joy, qo'shtirnoq).",
                 [STEPS_TOKEN_NEW.format(**fmt)])
-    return ("Meta tokenni qabul qilmadi.", [x.format(**fmt) for x in STEPS_TOKEN_BLOCKED[:2]] + [STEPS_TOKEN_NEW.format(**fmt)])
+    return ("Meta tokenni qabul qilmadi.", [STEPS_TOKEN_BLOCKED[0].format(**fmt), STEPS_TOKEN_NEW.format(**fmt)])
 
 
 async def _try(ctx: Ctx, path: str, params: dict | None = None) -> tuple[dict | None, MetaAdsError | None]:
