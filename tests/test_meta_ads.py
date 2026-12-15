@@ -311,3 +311,23 @@ async def test_diagnose_explains_each_account(client, meta_ctx, team, monkeypatc
     assert acc[good]["ok"] and not acc[good]["steps"]
     assert "TEST-TOKEN" not in str(d)
     assert (await call(client, 2002, "marketing/ads-cabinet/check"))[0] == 403  # sotuvchiga yopiq
+
+
+async def test_diagnose_blocked_token_gives_steps(client, meta_ctx, team, monkeypatch):  # noqa: F811
+    """«API access blocked» tokenning o'zida (me so'rovida) — tekshiruv oynasi aniq qadamlarni beradi."""
+    ctx = meta_ctx
+    ctx.config = dataclasses.replace(ctx.config, meta_ad_account_ids=["act_111"])
+
+    async def get(_ctx, path, params=None):
+        msg = "API access blocked."
+        raise meta_ads.MetaAdsError(meta_ads._explain({"code": 200, "message": msg}, 403), 200, msg)
+
+    monkeypatch.setattr(meta_ads, "_get", get)
+    status, d = await call(client, 1001, "marketing/ads-cabinet/check")
+    assert status == 200 and not d["token"]["ok"]
+    assert "tokenning" in d["token"]["verdict"] and "Sababini tekshirish" not in d["token"]["verdict"]
+    steps = " ".join(d["token"]["steps"])
+    assert "tools/explorer" in steps and "debug/accesstoken" in steps and "Account Quality" in steps
+    assert "Generate new token" in d["token"]["steps"][-1]
+    assert d["accounts"][0]["verdict"].startswith("Tokenning o'zi")
+    assert "TEST-TOKEN" not in str(d)

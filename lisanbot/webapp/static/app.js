@@ -3824,7 +3824,10 @@ const A = {
     const vis = d.visible;
     openSheet(`<h3>${icon("search", 20)} Meta ulanishini tekshirish</h3>
       <div class="card flat">
-        <div class="between"><span class="muted">Token</span><b>${ok(tk.ok)} ${esc(tk.ok ? (tk.name || "ishlaydi") : (tk.error?.text || "ishlamayapti"))}</b></div>
+        <div class="between"><span class="muted">Token</span><b>${ok(tk.ok)} ${esc(tk.ok ? (tk.name || "ishlaydi") : "ishlamayapti")}</b></div>
+        ${tk.ok ? "" : `<div style="margin-top:6px">${esc(tk.verdict || tk.error?.text || "")}</div>
+          ${tk.error?.meta ? `<div class="tiny" style="margin-top:4px">Meta javobi: ${esc(tk.error.meta)}</div>` : ""}
+          ${(tk.steps || []).length ? `<div class="tiny" style="margin:8px 0 2px">Nima qilish kerak (tartib bilan):</div><ol class="tiny" style="margin:0 0 0 18px;padding:0">${tk.steps.map((x) => `<li style="margin:4px 0">${esc(x)}</li>`).join("")}</ol>` : ""}`}
         ${d.app ? `<div class="between"><span class="muted">Ilova</span><b>${esc(d.app.name || d.app.id)}</b></div>` : ""}
         ${perms.granted ? `<div class="between"><span class="muted">Ruxsatlar</span><b>${ok(perms.ads_read)} ${esc(perms.granted.join(", ") || "—")}</b></div>` : ""}
       </div>

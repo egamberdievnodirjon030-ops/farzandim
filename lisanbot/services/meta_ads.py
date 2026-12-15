@@ -444,6 +444,35 @@ STEPS_BLOCKED = [
     "yoki hisobni o'z biznesingizga ulash (Request access)"),
 ]
 
+STEPS_TOKEN_NEW = ("Yangi token: business.facebook.com/settings → System users → «{who}» → «Generate new token» → "
+                   "ilova «{app}», muddati «Never», ruxsatlar ads_read, ads_management, business_management → tokenni "
+                   "serverdagi .env ga META_ADS_TOKEN= qatoriga yozing → bash deploy/update.sh")
+STEPS_TOKEN_BLOCKED = [
+    ("Meta'ning o'z sahifasida sinang: developers.facebook.com/tools/explorer → o'ngdagi «Access Token» maydoniga "
+     ".env dagi tokenni qo'ying → so'rov: me?fields=id,name → «Submit». Ism chiqsa — token sog', muammo serverda "
+     "(bizga yozing). Yana «API access blocked» chiqsa — keyingi qadamlar"),
+    ("developers.facebook.com/tools/debug/accesstoken → tokenni qo'ying → «Debug»: App (qaysi ilova), Valid (True bo'lishi "
+     "kerak), Scopes (ads_read, ads_management). Ilova boshqa yoki Valid: False bo'lsa — oxirgi qadam (yangi token)"),
+    ("developers.facebook.com/apps → ilova «{app}» → Dashboard: qizil yoki sariq ogohlantirish (App restricted, "
+     "Data Use Checkup, Verification) bo'lsa — o'sha yerda ko'rsatilgan amalni bajaring"),
+    ("business.facebook.com → «Account Quality» (Качество аккаунта): biznes portfeli, ilova yoki profilingizda cheklov "
+     "bo'lsa — «Request review». Reklama hisobini tasdiqlash (verification) so'ralgan bo'lsa — uni ham bajaring"),
+    STEPS_TOKEN_NEW,
+]
+
+
+def _token_verdict(err: MetaAdsError, who: str, app: str) -> tuple[str, list[str]]:
+    """Tokenning o'zi ishlamasa (me so'rovi xato): sababi va nima qilish kerak — tekshiruv oynasi uchun."""
+    fmt = {"who": who, "app": app}
+    if _has(err.meta_msg, BLOCKED):
+        text = ("Meta bu token bilan API'ga kirishni yopgan («API access blocked»). Bu reklama hisobi emas — tokenning "
+                "o'zi: uni yaratgan ilova, biznes portfeli yoki profil cheklangan bo'lishi mumkin.")
+        return text, [x.format(**fmt) for x in STEPS_TOKEN_BLOCKED]
+    if err.code == 190:
+        return ("Token eskirgan, bekor qilingan yoki noto'g'ri nusxalangan (bo'sh joy, qo'shtirnoq).",
+                [STEPS_TOKEN_NEW.format(**fmt)])
+    return ("Meta tokenni qabul qilmadi.", [x.format(**fmt) for x in STEPS_TOKEN_BLOCKED[:2]] + [STEPS_TOKEN_NEW.format(**fmt)])
+
 
 async def _try(ctx: Ctx, path: str, params: dict | None = None) -> tuple[dict | None, MetaAdsError | None]:
     try:
@@ -466,6 +495,8 @@ async def diagnose(ctx: Ctx) -> dict:
     out["app"] = {"id": app.get("id"), "name": app.get("name")} if app else None
     who = (me or {}).get("name") or "Lisan platforma"
     app_name = (app or {}).get("name") or "Lisan platforma"
+    if err is not None:
+        out["token"]["verdict"], out["token"]["steps"] = _token_verdict(err, who, app_name)
     if err is None:
         perms, perr = await _try(ctx, "me/permissions")
         if perms is not None:
