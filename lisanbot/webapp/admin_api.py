@@ -128,8 +128,23 @@ async def _a_unlink(session, ctx, user, p: User, body):
 
 
 async def _a_deactivate(session, ctx, user, p: User, body):
-    if p.id == (REAL_ACTOR.get() or user).id or p.role == Role.OWNER:
-        raise ValueError("Rahbarni o'chirib bo'lmaydi")
+    actor = REAL_ACTOR.get() or user
+    if p.id == actor.id:
+        raise ValueError("O'zingizni o'chirib bo'lmaydi")
+    if p.role == Role.OWNER:
+        # Rahbarni almashtirish: faqat boshqa rahbar, .env dan olib tashlangandan keyin, kamida bitta rahbar qoladi
+        if actor.role != Role.OWNER:
+            raise PermissionError("Rahbarni faqat boshqa rahbar o'chira oladi")
+        if p.tg_id and p.tg_id in ctx.config.owner_tg_ids:
+            raise ValueError(f"Avval serverdagi .env faylida OWNER_TG_IDS qatoridan {p.full_name} ning ID sini olib tashlang "
+                             "va bash deploy/update.sh ni ishga tushiring — aks holda botga yozishi bilan yana Rahbar bo'ladi")
+        others = await session.scalar(select(func.count(User.id)).where(
+            User.role == Role.OWNER, User.is_active.is_(True), User.tg_id.is_not(None), User.id != p.id))
+        if not others:
+            raise ValueError("Bu yagona rahbar — avval yangi rahbarni qo'shing (OWNER_TG_IDS) va u botga /start yozsin")
+        p.is_active = False
+        await audit(session, actor, "user.deactivate_owner", "user", p.id)
+        return {"message": f"⛔️ {p.full_name} rahbarlikdan olindi (panel va botga kira olmaydi)"}
     if p.role == Role.STUDENT:
         r = await people.set_student_active(session, user, p, False)
         extra = f" Kelgusi {r['lessons']} ta darsi bekor qilindi." if r["lessons"] else ""
@@ -376,8 +391,8 @@ def allowed_actions(user: User, p: User) -> list[str]:
             continue
         if name == "maxday" and p.role != Role.TEACHER:
             continue
-        if p.role == Role.OWNER and name in ("deactivate", "activate", "unlink"):
-            continue  # rahbar .env orqali boshqariladi
+        if p.role == Role.OWNER and (name == "unlink" or p.id == user.id):
+            continue  # rahbar .env orqali qo'shiladi; boshqa rahbarni o'chirish/qaytarish — faqat rahbar (pastda)
         if name in ("deactivate", "activate") and p.role != Role.STUDENT and user.role != Role.OWNER:
             continue  # xodimni faqat Axmadali o'chiradi; o'quvchini — Umida ham
         if p.role != Role.STUDENT and user.role not in TOP and name in ("reinvite", "unlink", "edit") \

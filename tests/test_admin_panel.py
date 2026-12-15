@@ -135,3 +135,30 @@ async def test_settings_export_report_lesson_admin(client, ctx, team):
     assert status == 400
     status, _ = await call(client, SALES, f"admin/lessons/{lid}/verify", {})
     assert status == 403
+
+
+async def test_owner_can_replace_another_owner(client, ctx, team):
+    """Rahbarni almashtirish: yangi rahbar .env orqali, eskisini boshqa rahbar panelda o'chiradi (.env dan olingach)."""
+    from .conftest import make_staff
+
+    async with ctx.sessionmaker() as s:
+        old = await make_staff(s, Role.OWNER, "Eski Rahbar", 2099)
+        await s.commit()
+        old_id = old.id
+    # boshqa rahbarni ko'radi va o'chira oladi; o'zini — yo'q
+    status, d = await call(client, OWNER, f"people/{old_id}")
+    assert status == 200 and "deactivate" in d["actions"]
+    status, d = await call(client, OWNER, f"people/{team['owner']}")
+    assert "deactivate" not in d["actions"]
+    assert (await call(client, OWNER, f"people/{team['owner']}/deactivate", {}))[0] == 403
+    # moliya rahbarni o'chira olmaydi
+    assert (await call(client, FIN, f"people/{old_id}/deactivate", {}))[0] == 403
+    # .env da turgan rahbarni — avval .env dan olib tashlash kerak
+    status, r = await call(client, 2099, f"people/{team['owner']}/deactivate", {})
+    assert status == 400 and "OWNER_TG_IDS" in r["error"]
+    # .env da yo'q eski rahbar — o'chiriladi va botga kira olmaydi
+    status, r = await call(client, OWNER, f"people/{old_id}/deactivate", {})
+    assert status == 200 and "rahbarlikdan olindi" in r["message"]
+    async with ctx.sessionmaker() as s:
+        assert not (await s.get(User, old_id)).is_active
+    assert (await call(client, 2099, "me"))[0] in (401, 403)

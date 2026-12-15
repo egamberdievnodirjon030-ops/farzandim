@@ -1223,6 +1223,19 @@ Tepada faqat ikkita ixcham blok qoladi: **sinovdan keyingi qarorlar** (bitta kar
 «Rozi» / «Rozi emas») va **keyingi dars** qatori (vaqtgacha sanoq va tugmalar; vaqt o'tib ketgan bo'lsa — sariq,
 «Boshlanish vaqti o'tdi»).
 
+### Rahbarni (super admin) qo'shish yoki almashtirish
+
+Rahbar — serverdagi `.env` faylidagi `OWNER_TG_IDS` qatori (Telegram ID, bir nechta bo'lsa vergul bilan).
+
+1. Yangi rahbar Telegram'da **@userinfobot** ga yozadi → o'z ID raqamini oladi.
+2. Serverda: `cd /opt/lisan` → `nano .env` → `OWNER_TG_IDS=` qatoriga yangi ID ni qo'shing
+   (`OWNER_TG_IDS=eski_id,yangi_id`) → `Ctrl+O`, Enter, `Ctrl+X` → `bash deploy/update.sh`.
+3. Yangi rahbar botga `/start` yozadi — avtomatik **Rahbar** bo'ladi (panelga ham kiradi).
+4. Eskisini olib tashlash kerak bo'lsa: uning ID sini `OWNER_TG_IDS` dan o'chiring → `bash deploy/update.sh` →
+   yangi rahbar panelda **Jamoa → Xodimlar → eski rahbar → «O'chirish (faolsizlantirish)»**.
+   O'zini o'chirib bo'lmaydi, oxirgi rahbarni ham; ID `.env` da turgan bo'lsa, panel avval uni olib tashlashni so'raydi
+   (aks holda botga yozishi bilan yana Rahbar bo'lib qoladi).
+
 ## 7. Kundalik ishlar
 
 | Nima | Buyruq (serverda, `/opt/lisan` ichida) |
