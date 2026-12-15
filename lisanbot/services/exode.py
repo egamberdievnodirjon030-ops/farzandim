@@ -297,15 +297,12 @@ def editorjs_specs(doc: Any, title: str, report: Report) -> list[dict]:
                 out.append({"type": "text", "data": {"title": take(), "html": ""}})
         out.append(spec)
 
-    for b in blocks:
-        if not isinstance(b, dict):
-            continue
-        t = str(b.get("type") or "")
+    def element(t: str, b: dict) -> None:
         d = b.get("data") if isinstance(b.get("data"), dict) else {}
         html = _ej_html(t, d)
         if html is not None:
             buf.append(html)
-            continue
+            return
         flush()
         tl = t.lower()
         if tl in ("image", "simpleimage", "img", "picture"):
@@ -339,6 +336,15 @@ def editorjs_specs(doc: Any, title: str, report: Report) -> list[dict]:
             if text:
                 buf.append(_paras(text))
             report.warn(f"matndagi «{t}» elementi oddiy matn sifatida olindi" if text else f"matndagi «{t}» elementi bo'sh — tashlandi")
+
+    for b in blocks:
+        if not isinstance(b, dict):
+            continue
+        t = str(b.get("type") or "")
+        try:
+            element(t, b)
+        except Exception as e:  # noqa: BLE001 — bitta g'alati element butun importni to'xtatmasin
+            report.warn(f"matndagi «{t}» elementi o'qilmadi ({e}) — o'tkazib yuborildi")
     flush()
     if pending and not out:  # ichi bo'sh, faqat sarlavhali blok — bo'lim sarlavhasi bo'lib qoladi
         out.append({"type": "divider", "data": {"title": take()}})
@@ -505,7 +511,7 @@ def _quiz_specs(c: dict, title: str, report: Report) -> list[dict]:
     if task is not c and not _g(task, "answerType", "type", "taskType", "kind"):
         report.warn(f"dars ichidagi bo'sh savol bloki «{title or 'nomsiz'}» (turi yo'q) o'tkazib yuborildi")
         return []
-    conv = convert_task(task, report)
+    conv = _safe_task(task, report)
     if conv is None:
         return []
     msgs = c.get("messages") if isinstance(c.get("messages"), dict) else {}
@@ -810,6 +816,17 @@ def _first_image(src: Any) -> str | None:
 RESULT_MODES = {"showcorrect": "learning", "showincorrect": "test", "resultonly": "exam"}
 
 
+def _safe_task(t: Any, report: Report) -> dict | None:
+    """convert_task; kutilmagan tuzilmali savol butun importni to'xtatmaydi — yozma javob bo'lib qoladi."""
+    try:
+        return convert_task(t, report)
+    except Exception as e:  # noqa: BLE001 — g'alati savol importni to'xtatmasin
+        task = t.get("task") if isinstance(t, dict) and isinstance(t.get("task"), dict) else t
+        title = plain(_g(task, "title", default="") if isinstance(task, dict) else "", 2000) or "Savol"
+        report.warn(f"savol «{title[:40]}» o'qilmadi ({e}) — yozma javob sifatida qo'shildi, tekshiring")
+        return {"type": "essay", "title": title, "data": {}, "points": 1, "explanation": "", "fetch": None}
+
+
 def convert_practice(p: Any, report: Report) -> tuple[dict, list[dict]]:
     """Amaliyot sozlamalari (p_*) va topshiriqlar (variant raqami bilan)."""
     p = _json(p)
@@ -831,7 +848,7 @@ def convert_practice(p: Any, report: Report) -> tuple[dict, list[dict]]:
     out = []
     for num, tasks in groups[:20]:
         for t in _ordered(tasks):
-            conv = convert_task(t, report)
+            conv = _safe_task(t, report)
             if conv:
                 conv["variant"] = num
                 out.append(conv)
@@ -868,7 +885,10 @@ def convert_lesson(lesson: dict, report: Report) -> dict:
         specs.append({"type": "text", "data": {"title": "", "html": _paras(desc)}})
     for b in blocks_of(lesson):
         if isinstance(b, dict):
-            specs.extend(convert_block(b, report))
+            try:
+                specs.extend(convert_block(b, report))
+            except Exception as e:  # noqa: BLE001 — bitta g'alati blok butun importni to'xtatmasin
+                report.warn(f"«{_g(b, 'type', default='?')}» bloki o'qilmadi ({e}) — o'tkazib yuborildi")
     practice = _g(lesson, "practice", "lessonPractice", default=None)
     if practice is None and isinstance(_g(lesson, "tasks", "questions"), list):
         practice = {"tasks": _list(lesson, "tasks", "questions")}

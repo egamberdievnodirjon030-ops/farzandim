@@ -365,3 +365,39 @@ def test_lesson_question_moves_to_practice_and_review_rule():
     les = X.convert_lesson({"name": "Dars", "blocks": lesson["blocks"][:1]}, rep)
     assert les["blocks"] == [] and les["practice"]["p_enabled"] is True and les["practice"]["p_display"] == "list"
     assert [(t["variant"], t["type"]) for t in les["tasks"]] == [(1, "matching")]
+
+
+def test_broken_element_does_not_stop_import(monkeypatch):
+    """Bitta g'alati element, blok yoki savol butun importni to'xtatmaydi (ogohlantirish bilan)."""
+    ej_html, conv_task, conv_block = X._ej_html, X.convert_task, X.convert_block
+
+    def bad_html(t, d):
+        if t == "weird":
+            raise ValueError("buzuq")
+        return ej_html(t, d)
+
+    def bad_task(t, report):
+        if "Broken" in str(t):
+            raise KeyError("question")
+        return conv_task(t, report)
+
+    def bad_block(b, report):
+        if b.get("type") == "Strange":
+            raise TypeError("buzuq blok")
+        return conv_block(b, report)
+
+    monkeypatch.setattr(X, "_ej_html", bad_html)
+    monkeypatch.setattr(X, "convert_task", bad_task)
+    monkeypatch.setattr(X, "convert_block", bad_block)
+    doc = {"blocks": [{"type": "paragraph", "data": {"text": "Salom"}}, {"type": "weird", "data": {}},
+                      {"type": "paragraph", "data": {"text": "Xayr"}}]}
+    lesson = {"name": "Dars", "blocks": [{"type": "EditorJsBlock", "order": 1, "content": doc},
+                                         {"type": "Strange", "order": 2, "content": {}}],
+              "practice": {"variants": [{"order": 1, "tasks": [
+                  wrap(1, {"answerType": "Single", "title": "Broken one", "question": {}}),
+                  wrap(2, {"answerType": "Short", "title": "Fine", "question": {"variants": [{"text": "ok"}]}})]}]}}
+    rep = X.Report()
+    les = X.convert_lesson(lesson, rep)
+    assert [b["type"] for b in les["blocks"]] == ["text"] and "Xayr" in les["blocks"][0]["data"]["html"]
+    assert [(t["type"], t["title"]) for t in les["tasks"]] == [("essay", "Broken one"), ("short", "Fine")]
+    assert sum("o'qilmadi" in w for w in rep.warnings) == 3
