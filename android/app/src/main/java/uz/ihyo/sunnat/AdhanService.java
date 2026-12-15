@@ -223,6 +223,9 @@ public class AdhanService extends Service implements MediaPlayer.OnCompletionLis
     }
 
     static Notification notification(Context c, String prayer, String title, String body, boolean active) {
+        prayer = str(prayer);
+        title = str(title);
+        body = str(body);
         Intent open = new Intent(c, MainActivity.class)
             .setAction(ACTION_OPEN)
             .putExtra(EXTRA_PRAYER, prayer)

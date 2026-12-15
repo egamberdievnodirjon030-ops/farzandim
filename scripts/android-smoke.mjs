@@ -8,7 +8,7 @@
  * holatning zaxira nusxasi, ilova qulamagani.
  */
 import { _android as android } from "playwright-core";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -70,6 +70,10 @@ async function main() {
   console.log("[smoke] o'rnatish:", APK);
   adb("install", "-r", "-g", APK);
   sh("logcat -c");
+  // Tizim jurnali — sinov davomida faylga (emulyator to'satdan to'xtasa ham saqlanib qoladi)
+  const lc = spawn("adb", ["logcat", "-v", "time", "*:W", "chromium:I", "Capacitor:I", "Capacitor/Console:I"], { stdio: ["ignore", "pipe", "ignore"] });
+  lc.stdout.pipe(fs.createWriteStream(path.join(OUT, "logcat-live.txt")));
+  lc.unref();
   sh("cmd audio set-ringer-mode NORMAL");
   sh(`am start -W -n ${PKG}/.MainActivity`);
 
@@ -111,12 +115,6 @@ async function main() {
   check("Aniq vaqtli budilnik", st2.exact === true);
   const alarms = sh("dumpsys alarm");
   check("Tizimda budilnik turibdi", alarms.includes(PKG) && alarms.includes("ADHAN_FIRE"));
-
-  // To'liq hadis to'plami (internetdan)
-  await page.evaluate(() => (location.hash = "kitob-bukhari-1"));
-  const hc = await until(() => page.locator(".hcard").count(), 45000);
-  check("To'liq to'plam: Buxoriy 1-bo'lim yuklandi", hc > 0, `${hc} ta hadis`);
-  await page.screenshot({ path: path.join(OUT, "02-buxoriy.png") });
 
   // Sozlamalar (azon qatorlari)
   await page.evaluate(() => (location.hash = "sozlamalar"));
@@ -205,6 +203,12 @@ async function main() {
     return s.scheduled >= 100 ? s : null;
   }, 20000);
   check("Qayta ochilganda jadval tiklandi", !!st3, st3 ? `${st3.scheduled} ta` : "");
+
+  // To'liq hadis to'plami (internetdan)
+  await page.evaluate(() => (location.hash = "kitob-bukhari-1"));
+  const hc = await until(() => page.locator(".hcard").count(), 45000);
+  check("To'liq to'plam: Buxoriy 1-bo'lim yuklandi", hc > 0, `${hc} ta hadis`);
+  await page.screenshot({ path: path.join(OUT, "02-buxoriy.png") });
 
   // Qulash bo'lmadimi
   const crash = sh("logcat -d -b crash");
