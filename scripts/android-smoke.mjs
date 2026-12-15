@@ -50,6 +50,15 @@ const screencap = (name) => {
     console.log("[smoke] screencap xato:", e.message);
   }
 };
+/** Hujjat uchun rasm: WebView'dan, bo'lmasa butun ekrandan. Hech qachon sinovni yiqitmaydi. */
+const shot = async (page, file) => {
+  try {
+    await page.screenshot({ path: path.join(OUT, file), timeout: 15000 });
+  } catch (e) {
+    console.log(`[smoke] rasm (${file}) WebView'dan olinmadi: ${e.message.split("\n")[0]} — ekran rasmi olinadi`);
+    screencap(file.replace(/\.png$/, ""));
+  }
+};
 const until = async (fn, ms, step = 1000) => {
   const end = Date.now() + ms;
   let v;
@@ -113,7 +122,7 @@ async function main() {
     return [...new Set([...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replace(/"/g, "")))].join(", ");
   });
   check("Shriftlar ilova ichidan", /Manrope Variable/.test(fonts) && /Fraunces Variable/.test(fonts), fonts);
-  await page.screenshot({ path: path.join(OUT, "01-bugun.png") });
+  await shot(page, "01-bugun.png");
   screencap("01-bugun-ekran");
 
   // Azon jadvali budilnikka tushdimi, muazzin yozuvi qurilmaga ko'chdimi
@@ -142,7 +151,7 @@ async function main() {
   const saved = await native(page, "loadState");
   check("Holat zaxirasi qurilmada", !!saved.data && saved.ts > 0, `${(saved.data || "").length} bayt`);
   await page.getByText(/Keyingi azon/).first().scrollIntoViewIfNeeded().catch(() => undefined);
-  await page.screenshot({ path: path.join(OUT, "03-sozlamalar.png") });
+  await shot(page, "03-sozlamalar.png");
 
   // «Orqaga» tugmasi: sozlamalardan bosh sahifaga qaytadi, ilova yopilmaydi
   sh("input keyevent 4");
@@ -185,7 +194,7 @@ async function main() {
   const overlay = await until(() => page.locator(".adhan").count(), 10000);
   const ovText = overlay ? await page.locator(".adhan-player").innerText() : "";
   check("Bildirishnomadan: azon oynasi (kalimalar bilan) ochildi", overlay > 0 && /yangramoqda|tugadi/.test(ovText), ovText.replace(/\s+/g, " "));
-  await page.screenshot({ path: path.join(OUT, "05-azon-oynasi.png") });
+  await shot(page, "05-azon-oynasi.png");
   if (overlay) await page.locator(".adhan-play").click().catch(() => undefined);
   await sleep(2500);
   const svc2 = sh(`dumpsys activity services ${PKG}`);
@@ -202,7 +211,7 @@ async function main() {
   check("Ilova ochiq: azon oynasi o'zi ochildi", ov2 > 0 && /Asr/.test(await page.locator(".adhan-title").innerText().catch(() => "")), ov2Text.replace(/\s+/g, " "));
   check("Ilova ochiq: ovoz veb qismda (xizmat ishga tushmadi)", !/AdhanService[\s\S]*isForeground=true/.test(svc3));
   check("Ilova ochiq: azon yangramoqda", (await page.locator(".adhan-play.on").count()) > 0, ov2Text.replace(/\s+/g, " "));
-  await page.screenshot({ path: path.join(OUT, "06-azon-ilova-ochiq.png") });
+  await shot(page, "06-azon-ilova-ochiq.png");
   await page.locator(".adhan-x").click().catch(() => undefined);
 
   // Haqiqiy jadvalni tiklash (ilova qayta ochilganda o'zi ham tiklaydi)
@@ -257,7 +266,7 @@ async function main() {
       await sleep(1500);
       if (!alive()) return soft(name, "sahifa chizilayotganda emulyator to'xtadi");
       check(name, n > 0, `${n} ta`);
-      await page.screenshot({ path: path.join(OUT, `07-${hash}${lang ? "-" + lang : ""}.png`) });
+      await shot(page, `07-${hash}${lang ? "-" + lang : ""}.png`);
     } catch (e) {
       if (!alive()) return soft(name, "sahifa chizilayotganda emulyator to'xtadi");
       check(name, false, e.message);
