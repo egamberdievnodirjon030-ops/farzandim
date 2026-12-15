@@ -624,19 +624,13 @@ async def meta(session, ctx, user, request, body):
             **await teacher_choices(session)}
 
 
-async def sales_leads(session, ctx, user, request, body):
-    policy = await get_policy(session)
-    q = select(User).where(User.role == Role.STUDENT, User.is_active.is_(True), User.status.in_(StudentStatus.PIPELINE))
-    if user.role == Role.SALES:  # o'z lidlari + hali hech kim olmagan yangi lidlar (boshqa menejerniki ko'rinmaydi)
-        q = q.where((User.sales_id == user.id) | (User.sales_id.is_(None)))
-    from ..models import ContactAttempt
-
+async def _lead_rows(session, users: list[User]) -> list[dict]:
+    """Platforma lidlari (sotuv bosqichidagi o'quvchilar) — Voronka kartasidagi «Platforma» bo'limi uchun."""
+    from ..models import ContactAttempt, LeadRow, PhoneCall
     from ..services.ops import steps_done
 
+    policy = await get_policy(session)
     names = {u.id: u.full_name for u in await session.scalars(select(User).where(User.role == Role.SALES))}
-    from ..models import LeadRow, PhoneCall
-
-    users = list(await session.scalars(q.order_by(User.id.desc()).limit(100)))
     ids = [u.id for u in users] or [0]
     calls_n = dict((await session.execute(select(PhoneCall.student_id, func.count(PhoneCall.id))
                                           .where(PhoneCall.student_id.in_(ids)).group_by(PhoneCall.student_id))).all())
@@ -663,8 +657,22 @@ async def sales_leads(session, ctx, user, request, body):
                     "steps_done": await steps_done(session, trial.id) if trial else 0,
                     "trial_room": bool(trial and _room_window(trial, utcnow())),
                     "trial_zoom": trial.teacher.zoom_link if trial else None,
-                    "calls": int(calls_n.get(u.id) or 0), "campaign": camp.get(u.id)})
-    return {"leads": out}
+                    "calls": int(calls_n.get(u.id) or 0), "campaign": camp.get(u.id),
+                    "pipeline": u.status in StudentStatus.PIPELINE, "active": u.is_active})
+    return out
+
+
+async def sales_leads(session, ctx, user, request, body):
+    q = select(User).where(User.role == Role.STUDENT, User.is_active.is_(True), User.status.in_(StudentStatus.PIPELINE))
+    if user.role == Role.SALES:  # o'z lidlari + hali hech kim olmagan yangi lidlar (boshqa menejerniki ko'rinmaydi)
+        q = q.where((User.sales_id == user.id) | (User.sales_id.is_(None)))
+    users = list(await session.scalars(q.order_by(User.id.desc()).limit(100)))
+    return {"leads": await _lead_rows(session, users)}
+
+
+async def sales_lead_one(session, ctx, user, request, body):
+    st = await _lead(session, user, _int(request.match_info["id"], "id"))
+    return (await _lead_rows(session, [st]))[0]
 
 
 async def sales_create_lead(session, ctx, user, request, body):
@@ -747,6 +755,9 @@ async def sales_book_trial(session, ctx, user, request, body):
     teacher = await session.get(User, _int(body.get("teacher_id"), "teacher_id"))
     if teacher is None or teacher.role != Role.TEACHER:
         raise ApiError(400, "O'qituvchi noto'g'ri")
+    state = (body.get("state") or "").strip().upper()[:2]
+    if state in STATE_TZ:  # Voronkadan kelgan lidda shtat bo'lmasligi mumkin — sinov belgilashda so'raladi
+        st.state, st.tz = state, tz_for_state(state)
     when = _parse_local(body.get("at"), st.tz)
     if when <= utcnow():
         raise ApiError(400, "Vaqt o'tib ketgan")
@@ -1583,6 +1594,7 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     add("GET", "meta", meta, OFFICE)
     sl = (Role.SALES, Role.OWNER, Role.FINANCE, Role.ADMIN)
     add("GET", "sales/leads", sales_leads, sl)
+    add("GET", "sales/leads/{id}", sales_lead_one, sl)
     add("POST", "sales/leads", sales_create_lead, sl)
     add("POST", "sales/leads/{id}/trial", sales_book_trial, sl)
     add("POST", "sales/leads/{id}/enroll", sales_enroll, sl)

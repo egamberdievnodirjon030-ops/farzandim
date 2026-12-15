@@ -25,6 +25,7 @@ from ..models import (
     LmsBlockState,
     LmsCertificate,
     LmsCourse,
+    LmsExpert,
     LmsGroup,
     LmsLesson,
     LmsMember,
@@ -43,6 +44,7 @@ from .core import audit, notify
 
 EDITORS = (Role.OWNER, Role.FINANCE, Role.ADMIN, Role.DEVELOPER)
 REVIEWERS = EDITORS + (Role.TEACHER,)
+CONTENT = EDITORS + (Role.EXPERT,)  # darslarni yaratish/tahrirlash (ekspert — faqat o'z kurslarida)
 STUDENT_OK = (StudentStatus.ACTIVE, StudentStatus.FROZEN, StudentStatus.AGREED)
 ACTIVE_ENR = ("active", "frozen", "pending_schedule", "suspended")
 GRACE_SECONDS = 20
@@ -100,6 +102,45 @@ def is_reviewer(user: User) -> bool:
 def need_editor(user: User) -> None:
     if not is_editor(user):
         raise LmsError("Kursni faqat rahbariyat yoki administrator o'zgartiradi", 403)
+
+
+def need_content(user: User) -> None:
+    """Modul, dars, blok va amaliyot: rahbariyat yoki kurs eksperti (qaysi kurs — API qatlamida tekshiriladi)."""
+    if user.role not in CONTENT:
+        raise LmsError("Darslarni faqat rahbariyat, administrator yoki kurs eksperti o'zgartiradi", 403)
+
+
+def staff_view(user: User) -> bool:
+    """Kursni xodim ko'zi bilan ko'radi (qoralama darslar ham, ketma-ketlik qulfisiz)."""
+    return user.role in REVIEWERS or user.role == Role.EXPERT
+
+
+async def expert_course_ids(session: AsyncSession, user_id: int) -> set[int]:
+    return set(await session.scalars(select(LmsExpert.course_id).where(LmsExpert.user_id == user_id)))
+
+
+async def can_edit_course(session: AsyncSession, user: User, course_id: int) -> bool:
+    if user.role in EDITORS:
+        return True
+    return user.role == Role.EXPERT and course_id in await expert_course_ids(session, user.id)
+
+
+async def set_expert_courses(session: AsyncSession, actor: User, expert: User, course_ids: list) -> list[int]:
+    """Ekspertga kurslarni biriktirish (ro'yxat to'liq almashtiriladi)."""
+    need_editor(actor)
+    if expert.role != Role.EXPERT:
+        raise LmsError("Bu xodim kurs eksperti emas")
+    want = {int(x) for x in course_ids if str(x).isdigit()}
+    valid = set(await session.scalars(select(LmsCourse.id).where(LmsCourse.id.in_(want or {-1}))))
+    have = {e.course_id: e for e in await session.scalars(select(LmsExpert).where(LmsExpert.user_id == expert.id))}
+    for cid, row in have.items():
+        if cid not in valid:
+            await session.delete(row)
+    for cid in valid - set(have):
+        session.add(LmsExpert(course_id=cid, user_id=expert.id))
+    await session.flush()
+    await audit(session, actor, "lms.experts", "user", expert.id, {"courses": sorted(valid)})
+    return sorted(valid)
 
 
 def local_day(tz: str, when: datetime | None = None) -> date:
@@ -253,6 +294,7 @@ async def _delete_course_rows(session: AsyncSession, cid: int) -> None:
                  delete(LmsStar).where(LmsStar.course_id == cid),
                  delete(LmsCertificate).where(LmsCertificate.course_id == cid),
                  delete(LmsMember).where(LmsMember.course_id == cid),
+                 delete(LmsExpert).where(LmsExpert.course_id == cid),
                  delete(LmsGroup).where(LmsGroup.course_id == cid),
                  delete(LmsLesson).where(LmsLesson.course_id == cid),
                  delete(LmsModule).where(LmsModule.course_id == cid),
@@ -262,7 +304,7 @@ async def _delete_course_rows(session: AsyncSession, cid: int) -> None:
 
 # =================================================================================== modullar va darslar
 async def create_module(session: AsyncSession, actor: User, c: LmsCourse, title: str) -> LmsModule:
-    need_editor(actor)
+    need_content(actor)
     pos = (await session.scalar(select(func.max(LmsModule.position)).where(LmsModule.course_id == c.id))) or 0
     m = LmsModule(course_id=c.id, title=_s(title, 200) or "Yangi modul", position=pos + 1)
     session.add(m)
@@ -271,7 +313,7 @@ async def create_module(session: AsyncSession, actor: User, c: LmsCourse, title:
 
 
 async def update_module(session: AsyncSession, actor: User, m: LmsModule, fields: dict) -> LmsModule:
-    need_editor(actor)
+    need_content(actor)
     if "title" in fields:
         m.title = _s(fields["title"], 200) or "Modul"
     if fields.get("status") in ("draft", "published"):
@@ -280,14 +322,14 @@ async def update_module(session: AsyncSession, actor: User, m: LmsModule, fields
 
 
 async def delete_module(session: AsyncSession, actor: User, m: LmsModule) -> None:
-    need_editor(actor)
+    need_content(actor)
     for lid in list(await session.scalars(select(LmsLesson.id).where(LmsLesson.module_id == m.id))):
         await _delete_lesson_rows(session, lid)
     await session.execute(delete(LmsModule).where(LmsModule.id == m.id))
 
 
 async def create_lesson(session: AsyncSession, actor: User, m: LmsModule, title: str) -> LmsLesson:
-    need_editor(actor)
+    need_content(actor)
     pos = (await session.scalar(select(func.max(LmsLesson.position)).where(LmsLesson.module_id == m.id))) or 0
     lesson = LmsLesson(course_id=m.course_id, module_id=m.id, title=_s(title, 200) or "Yangi dars", position=pos + 1)
     session.add(lesson)
@@ -300,7 +342,7 @@ PRACTICE_FIELDS = ("p_enabled", "p_mode", "p_description", "p_pass", "p_attempts
 
 
 async def update_lesson(session: AsyncSession, actor: User, lesson: LmsLesson, fields: dict) -> LmsLesson:
-    need_editor(actor)
+    need_content(actor)
     if "title" in fields:
         lesson.title = _s(fields["title"], 200) or "Dars"
     if fields.get("status") in ("draft", "published"):
@@ -342,13 +384,13 @@ async def _delete_lesson_rows(session: AsyncSession, lid: int) -> None:
 
 
 async def delete_lesson(session: AsyncSession, actor: User, lesson: LmsLesson) -> None:
-    need_editor(actor)
+    need_content(actor)
     await audit(session, actor, "lms.lesson.delete", "lms_lesson", lesson.id, {"title": lesson.title})
     await _delete_lesson_rows(session, lesson.id)
 
 
 async def duplicate_lesson(session: AsyncSession, actor: User, src: LmsLesson) -> LmsLesson:
-    need_editor(actor)
+    need_content(actor)
     m = await get_module(session, src.module_id)
     new = await create_lesson(session, actor, m, (src.title + " (nusxa)")[:200])
     new.pinned = list(src.pinned or [])
@@ -367,7 +409,7 @@ async def duplicate_lesson(session: AsyncSession, actor: User, src: LmsLesson) -
 
 async def reorder(session: AsyncSession, actor: User, c: LmsCourse, layout: list) -> None:
     """layout = [{"id": modul_id, "lessons": [dars_id, ...]}, ...] — sudrab tashlash natijasi."""
-    need_editor(actor)
+    need_content(actor)
     modules = {m.id: m for m in await session.scalars(select(LmsModule).where(LmsModule.course_id == c.id))}
     lessons = {x.id: x for x in await session.scalars(select(LmsLesson).where(LmsLesson.course_id == c.id))}
     for mpos, mod in enumerate(layout or [], start=1):
@@ -467,7 +509,7 @@ DEFAULT_BLOCKS = {
 
 async def create_block(session: AsyncSession, actor: User, lesson: LmsLesson, btype: str,
                        after_id: int | None = None, data: dict | None = None) -> LmsBlock:
-    need_editor(actor)
+    need_content(actor)
     if btype not in BLOCK_TYPES:
         raise LmsError("Noma'lum blok turi")
     payload = normalize_block(btype, data if data is not None else DEFAULT_BLOCKS.get(btype, {}))
@@ -488,7 +530,7 @@ async def create_block(session: AsyncSession, actor: User, lesson: LmsLesson, bt
 
 async def update_block(session: AsyncSession, actor: User, b: LmsBlock, data: dict | None = None,
                        visible=None) -> LmsBlock:
-    need_editor(actor)
+    need_content(actor)
     if data is not None:
         b.data = normalize_block(b.type, data)
     if visible is not None:
@@ -498,13 +540,13 @@ async def update_block(session: AsyncSession, actor: User, b: LmsBlock, data: di
 
 
 async def delete_block(session: AsyncSession, actor: User, b: LmsBlock) -> None:
-    need_editor(actor)
+    need_content(actor)
     await session.execute(delete(LmsBlockState).where(LmsBlockState.block_id == b.id))
     await session.execute(delete(LmsBlock).where(LmsBlock.id == b.id))
 
 
 async def reorder_blocks(session: AsyncSession, actor: User, lesson: LmsLesson, ids: list) -> None:
-    need_editor(actor)
+    need_content(actor)
     blocks = {b.id: b for b in await session.scalars(select(LmsBlock).where(LmsBlock.lesson_id == lesson.id))}
     for pos, bid in enumerate(ids or [], start=1):
         b = blocks.get(G.clamp_int(bid, 1, None, 0))
@@ -530,7 +572,7 @@ async def lesson_tasks(session: AsyncSession, lid: int, variant: int | None = No
 async def create_task(session: AsyncSession, actor: User, lesson: LmsLesson | None, ttype: str, *, variant: int = 1,
                       title: str | None = None, data: dict | None = None, points=1, explanation: str = "",
                       in_bank: bool = False, tags: str = "", media_id: int | None = None) -> LmsTask:
-    need_editor(actor)
+    need_content(actor)
     if ttype not in G.TASK_TYPES:
         raise LmsError("Noma'lum topshiriq turi")
     if title is None or data is None:
@@ -554,7 +596,7 @@ async def create_task(session: AsyncSession, actor: User, lesson: LmsLesson | No
 
 
 async def update_task(session: AsyncSession, actor: User, t: LmsTask, fields: dict) -> LmsTask:
-    need_editor(actor)
+    need_content(actor)
     if "title" in fields:
         t.title = _s(fields["title"], 2000)
     if "data" in fields:
@@ -580,7 +622,7 @@ async def update_task(session: AsyncSession, actor: User, t: LmsTask, fields: di
 
 
 async def delete_task(session: AsyncSession, actor: User, t: LmsTask) -> None:
-    need_editor(actor)
+    need_content(actor)
     await session.execute(delete(LmsTask).where(LmsTask.id == t.id))
 
 
@@ -592,7 +634,7 @@ async def copy_task(session: AsyncSession, actor: User, t: LmsTask, lesson: LmsL
 
 
 async def reorder_tasks(session: AsyncSession, actor: User, lesson: LmsLesson, ids: list) -> None:
-    need_editor(actor)
+    need_content(actor)
     tasks = {t.id: t for t in await session.scalars(select(LmsTask).where(LmsTask.lesson_id == lesson.id))}
     for pos, tid in enumerate(ids or [], start=1):
         t = tasks.get(G.clamp_int(tid, 1, None, 0))
@@ -603,7 +645,7 @@ async def reorder_tasks(session: AsyncSession, actor: User, lesson: LmsLesson, i
 async def import_tasks(session: AsyncSession, actor: User, lesson: LmsLesson, text: str,
                        variant: int = 1) -> tuple[list[LmsTask], list[str]]:
     """Xato bo'lsa hech narsa qo'shilmaydi — o'qituvchi tuzatib qayta yuboradi."""
-    need_editor(actor)
+    need_content(actor)
     parsed, errors = G.parse_tasks(text)
     created = []
     if not errors:
@@ -732,6 +774,8 @@ def _auto_ok(user: User, c: LmsCourse) -> bool:
 async def can_view(session: AsyncSession, user: User, c: LmsCourse) -> bool:
     if user.role in REVIEWERS:
         return True
+    if user.role == Role.EXPERT:
+        return c.id in await expert_course_ids(session, user.id)
     if user.role != Role.STUDENT or not user.is_active or c.status != "published":
         return False
     m = await member_row(session, user.id, c.id)
@@ -760,7 +804,7 @@ async def progress_map(session: AsyncSession, user_id: int, cid: int) -> dict[in
 
 async def outline(session: AsyncSession, user: User, c: LmsCourse) -> dict:
     """Kurs mundarijasi: har bir dars holati — done / current / open / locked."""
-    staff = user.role in REVIEWERS
+    staff = staff_view(user)
     modules = await tree(session, c.id, published_only=not staff)
     prog = await progress_map(session, user.id, c.id)
     sequential = not c.free_navigation
@@ -793,7 +837,7 @@ async def require_lesson(session: AsyncSession, user: User, lid) -> tuple[LmsLes
     c = await get_course(session, lesson.course_id)
     if not await can_view(session, user, c):
         raise LmsError("Bu kursga kirish huquqingiz yo'q", 403)
-    if user.role not in REVIEWERS:
+    if not staff_view(user):
         o = await outline(session, user, c)
         state = next((i["state"] for m in o["modules"] for i in m["lessons"] if i["lesson"].id == lesson.id), "missing")
         if state == "missing":
@@ -875,7 +919,7 @@ async def try_complete(session: AsyncSession, user: User, lesson: LmsLesson, c: 
 
 
 async def neighbours(session: AsyncSession, user: User, lesson: LmsLesson) -> tuple[LmsLesson | None, LmsLesson | None]:
-    lessons = await ordered_lessons(session, lesson.course_id, published_only=user.role not in REVIEWERS)
+    lessons = await ordered_lessons(session, lesson.course_id, published_only=not staff_view(user))
     ids = [x.id for x in lessons]
     if lesson.id not in ids:
         return None, None

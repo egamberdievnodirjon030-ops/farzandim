@@ -148,3 +148,47 @@ def parse_shifts(raw: str | None) -> list[tuple[time, time]] | None:
         a, b = part.strip().split("-")
         out.append((parse_hhmm(a), parse_hhmm(b)))
     return out
+
+
+# Mijozga qo'ng'iroq qilish mumkin bo'lgan mahalliy vaqt (mijoz zonasida). Lisan mijozlari — AQShda.
+CALL_START, CALL_END = time(9, 0), time(21, 0)
+US_EDGES = ("America/New_York", "America/Los_Angeles")  # shtati noma'lum AQSh raqami: ikkala chekkada ham kunduz
+
+
+def client_zones(state: str | None, tz: str | None, phone: str | None, office_tz: str = "Asia/Tashkent") -> tuple[str, ...]:
+    """Mijoz qaysi zonada: shtat → uning zonasi; profilda aniq zona → o'sha; +998 → Toshkent;
+    aks holda (AQSh raqami yoki noma'lum) — AQShning sharqi va g'arbi birga (ikkalasida ham kunduz bo'lgan vaqt)."""
+    if state and state.strip().upper()[:2] in STATE_TZ:
+        return (STATE_TZ[state.strip().upper()[:2]],)
+    if tz and tz != office_tz:
+        return (tz,)
+    digits = "".join(ch for ch in (phone or "") if ch.isdigit())
+    if digits.startswith("998") and len(digits) == 12:
+        return ("Asia/Tashkent",)
+    return US_EDGES
+
+
+def call_time(at_utc: datetime, zones: tuple[str, ...] | list[str], *, shifts: list[tuple[time, time]] | None = None,
+              staff_tz: str = "Asia/Tashkent", window: tuple[time, time] = (CALL_START, CALL_END)) -> datetime:
+    """Qayta qo'ng'iroq vaqti: ``at_utc`` dan keyingi eng yaqin payt, qachonki mijozning hamma zonalarida
+    ``window`` (9:00–21:00) ichida bo'lsa. Mas'ulning smenasi berilsa — imkon bo'lsa uning ichiga ham tushiriladi
+    (smena bilan kesishmasa — faqat mijozning kunduzi). 5 daqiqalik qadam, 8 kun chegara. UTC naive qaytadi."""
+    zs = tuple(zones) or US_EDGES
+
+    def client_ok(t: datetime) -> bool:
+        return all(in_window(local(t, z).time(), *window) for z in zs)
+
+    def staff_ok(t: datetime) -> bool:
+        return not shifts or any(in_window(local(t, staff_tz).time(), a, b) for a, b in shifts)
+
+    if client_ok(at_utc) and staff_ok(at_utc):
+        return at_utc
+    t = at_utc.replace(second=0, microsecond=0) + timedelta(minutes=5 - at_utc.minute % 5)
+    first = None
+    for _ in range(8 * 24 * 12):
+        if client_ok(t):
+            first = first or t
+            if staff_ok(t):
+                return t
+        t += timedelta(minutes=5)
+    return first or at_utc

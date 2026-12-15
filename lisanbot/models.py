@@ -33,8 +33,9 @@ class Role:
     STUDENT = "student"
     DEVELOPER = "developer"  # Nodir
     MARKETING = "marketing"  # targetolog: reklama, lid jadvallari, marketing statistikasi (o'quvchi kontaktlarisiz)
+    EXPERT = "expert"  # kurs eksperti (metodist): faqat o'ziga biriktirilgan kurslarning darslari va mashqlari
 
-    STAFF = (OWNER, FINANCE, SALES, ADMIN, DEVELOPER, MARKETING)
+    STAFF = (OWNER, FINANCE, SALES, ADMIN, DEVELOPER, MARKETING, EXPERT)
     # O'quvchi telefoni/Telegrami ni ko'ra oladiganlar (3-bo'lim)
     CONTACT_VIEWERS = (OWNER, FINANCE, SALES, ADMIN)
     FINANCE_VIEWERS = (OWNER, FINANCE)
@@ -903,6 +904,8 @@ class CrmContact(Base):
     ig_id: Mapped[str | None] = mapped_column(String(64), index=True)  # Instagram / Messenger foydalanuvchisi
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)  # platformadagi o'quvchi
     deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    # «Shaxsiy chat»: Telegram/Instagram akkauntga yozgan, lekin mijoz emas (tanish, hamkasb) — xabarlari CRM'ga olinmaydi
+    ignored: Mapped[bool | None] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
@@ -1013,6 +1016,17 @@ class LmsGroup(Base):
     curator_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     chat_url: Mapped[str | None] = mapped_column(String(300))
     access_days: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class LmsExpert(Base):
+    """Kurs eksperti qaysi kursga biriktirilgan: o'sha kursning modul, dars, blok va amaliyotlarini yaratadi va
+    tahrirlaydi (kurs sozlamalari, o'quvchilar va o'chirish — rahbariyatda)."""
+    __tablename__ = "lms_experts"
+    __table_args__ = (UniqueConstraint("course_id", "user_id", name="uq_lms_expert"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("lms_courses.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 

@@ -250,7 +250,7 @@ async def build(session: AsyncSession, ctx: Ctx, user: User) -> dict:
     if sales:
         k.append(_kpi("open", "Ochiq lidlar", crm["open"], hint=f"{crm['unsorted']} ta saralanmagan", tab="crm"))
         k.append(_kpi("crm_tasks", "Bugungi CRM vazifalar", crm["tasks_due"], hint="muddati bugun yoki o'tgan",
-                      tab="crm_tasks", good="down"))
+                      tab="tasks", good="down"))
     if role == Role.ADMIN:
         unverified = len(await lessons.unverified_lessons(session, 500))
         k.insert(0, _kpi("today", "Bugungi darslar", len(les["today"]),

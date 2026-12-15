@@ -121,6 +121,17 @@ async def lead_get(session, ctx, user, request, body):
     return card
 
 
+async def lead_by_user(session, ctx, user, request, body):
+    """Platforma o'quvchisi (lid) → Voronkadagi lidi (eng oxirgisi). Yo'q bo'lsa {"id": None}."""
+    sc = await _sc(session, ctx)
+    lead = await session.scalar(select(CrmLead).where(CrmLead.user_id == _id(request), CrmLead.deleted.is_(False))
+                                .order_by(CrmLead.id.desc()))
+    if lead is None:
+        return {"id": None}
+    await _lead(session, sc, user, lead.id)  # boshqa menejerniki bo'lsa — 403
+    return {"id": lead.id}
+
+
 async def lead_save(session, ctx, user, request, body):
     sc = await _sc(session, ctx)
     lead = await _lead(session, sc, user, _id(request))
@@ -157,7 +168,7 @@ async def lead_decline(session, ctx, user, request, body):
     sc = await _sc(session, ctx)
     lead = await _lead(session, sc, user, _id(request))
     try:
-        await C.decline(session, sc, user, lead)
+        await C.decline(session, sc, user, lead, personal=bool(body.get("personal")))
     except C.CrmError as e:
         raise _err(400, str(e)) from None
     return {"ok": True}
@@ -449,6 +460,11 @@ async def set_option(session, ctx, user, request, body):
     key = body.get("key")
     if key == "own_only":
         await put_setting(session, C.OWN_ONLY_KEY, bool(body.get("on")), user)
+    elif key == "tg_keywords":
+        raw = body.get("value") or ""
+        raw = "\n".join(map(str, raw)) if isinstance(raw, list) else str(raw)  # ro'yxat yoki matn (vergul / qator)
+        words = [w.strip() for w in raw.replace(",", "\n").splitlines() if w.strip()]
+        await put_setting(session, I.TG_KEYWORDS_KEY, [w[:100] for w in words][:30], user)
     elif key == "rotate_form":
         await I.secret(session, I.FORM_KEY, rotate=True)
     elif key == "rotate_meta":
@@ -469,6 +485,7 @@ async def meta_connect(session, ctx, user, request, body):
 def register(add) -> None:
     add("GET", "crm/board", board, WORK)
     add("POST", "crm/leads", lead_create, WORK)
+    add("GET", "crm/leads/by-user/{id}", lead_by_user, WORK)
     add("GET", "crm/leads/{id}", lead_get, WORK)
     add("POST", "crm/leads/{id}", lead_save, WORK)
     add("POST", "crm/leads/{id}/move", lead_move, WORK)

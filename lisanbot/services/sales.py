@@ -4,7 +4,8 @@ Qoidalar (sotuv menejeri vazifalari hujjati):
 - yangi lidni 15 daqiqada olish, aloqani 30 daqiqada o'rnatish, gaplashilgach sinov o'qituvchisini 1 soatda tanlash,
   sinovdan keyin 1 soatda to'lov — buzilsa Axmadali va Umidaga xabar;
 - aloqa urinishi yozilmaguncha lidni yopib bo'lmaydi; rad etishda sabab yoziladi;
-- «Bog'lanib bo'lmadi» — 5 ta vazifa (shu kun, ertasi, 3-kun, 1 hafta, 1 oy); «Keyinroq» — qayta murojaat sanasi;
+- «Bog'lanib bo'lmadi» — 5 ta vazifa (shu kun, ertasi, 3-kun, 1 hafta, 1 oy), har biri mijozning mahalliy kunduziga
+  (9:00–21:00, AQSh vaqti) va imkon bo'lsa menejer smenasiga suriladi; «Keyinroq» — qayta murojaat sanasi;
 - lid birinchi to'lovgacha bitta menejerda; boshqa menejerga topshirish va bosqichni orqaga qaytarish —
   faqat Umida va Axmadali (sabab majburiy).
 """
@@ -15,7 +16,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..domain.timeutil import fmt_local, utcnow
+from ..domain.timeutil import call_time, client_zones, fmt_local, parse_shifts, utcnow
 from ..models import ContactAttempt, Lesson, Payment, Role, StudentStatus, User
 from ..textutil import esc
 from .core import Ctx, audit, cancel_outbox, get_policy, notify, notify_roles, set_student_status
@@ -66,10 +67,15 @@ async def log_attempt(session: AsyncSession, ctx: Ctx, actor: User, lead: User, 
         lead.reached_at = lead.reached_at or now
         await close_by_ref(session, f"lead:{lead.id}:call", actor, "gaplashildi")
     elif outcome == "no_answer":
+        zones = client_zones(lead.state, lead.tz, lead.phone, ctx.tz)
+        shifts = _shifts(sales)
         for days, label in NO_ANSWER_PLAN:
-            due = now + timedelta(days=days, hours=2 if days == 0 else 0)
+            # AQShda tun bo'lsa — mijozning ertalabiga suriladi (Toshkentda 10:00 + 2 soat = Nyu-Yorkda tungi 2:00)
+            due = call_time(now + timedelta(days=days, hours=2 if days == 0 else 0), zones, shifts=shifts,
+                            staff_tz=(sales.tz if sales else None) or ctx.tz)
             await create_task(session, ctx, title=f"Qayta qo'ng'iroq ({label}): {lead.full_name}",
-                              body=f"Bog'lanib bo'lmadi ({fmt_local(now, ctx.tz)}). Qayta urinib, natijasini yozing.",
+                              body=f"Bog'lanib bo'lmadi ({fmt_local(now, ctx.tz)}). Qayta urinib, natijasini yozing.\n"
+                                   f"Mijoz vaqti bilan: {fmt_local(due, zones[0])}",
                               group="B", kind="lead_call", assignee=sales, assignee_role=None, ref=f"lead:{lead.id}:call",
                               student_id=lead.id, due_at=due, dedup_key=f"leadcall:{lead.id}:{days}", now=now,
                               notify_now=days == 0)
@@ -84,6 +90,13 @@ async def log_attempt(session: AsyncSession, ctx: Ctx, actor: User, lead: User, 
     await session.flush()
     await audit(session, actor, f"lead.{outcome}", "user", lead.id, {"note": note})
     return att
+
+
+def _shifts(u: User | None) -> list | None:
+    try:
+        return parse_shifts(u.shift) if u else None
+    except ValueError:  # smena noto'g'ri yozilgan — e'tiborsiz
+        return None
 
 
 async def has_attempt(session: AsyncSession, lead: User) -> bool:

@@ -33,7 +33,8 @@ from lisanbot.webapp.auth import sign  # noqa: E402
 from lisanbot.web import build_app  # noqa: E402
 
 TOKEN = "123456:PREVIEW"
-TG = {"owner": 1001, "finance": 1002, "sales": 1003, "admin": 1004, "teacher": 1005, "student": 1006, "marketing": 1007}
+TG = {"owner": 1001, "finance": 1002, "sales": 1003, "admin": 1004, "teacher": 1005, "student": 1006, "marketing": 1007,
+      "expert": 1008}
 
 
 async def demo_data(ctx: Ctx) -> None:
@@ -45,7 +46,7 @@ async def demo_data(ctx: Ctx) -> None:
             (Role.OWNER, "Axmadali", {}), (Role.FINANCE, "Umida", {}), (Role.SALES, "Durdona", {}),
             (Role.ADMIN, "Nozima", {"shift": "16:00-23:00"}),
             (Role.TEACHER, "Malika Karimova", {"zoom_link": "https://zoom.us/j/1112223333", "zoom_meeting_id": "1112223333"}),
-            (Role.MARKETING, "Sardor Rahimov", {}),
+            (Role.MARKETING, "Sardor Rahimov", {}), (Role.EXPERT, "Kamola Ekspert", {}),
         ]:
             u, inv = await people.create_person(s, role, name, None, tz="Asia/Tashkent", **extra)
             await people.redeem_invite(s, inv.token, TG[role], None)
@@ -604,6 +605,10 @@ async def demo_lms(ctx: Ctx) -> None:
                 at.submitted_at = now - timedelta(hours=30)
         for at in await s.scalars(select(LmsAttempt).where(LmsAttempt.status == "done")):
             at.submitted_at = at.submitted_at or now
+        # kurs eksperti — birinchi kursga biriktirilgan
+        expert = await s.scalar(select(User).where(User.tg_id == TG["expert"]))
+        first = (await L.list_courses(s, include_archived=True))[0]["course"]
+        await L.set_expert_courses(s, owner, expert, [first.id])
         await s.commit()
 
 

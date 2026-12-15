@@ -40,6 +40,7 @@ HELP = {
     Role.DEVELOPER: "/health · /settings · /staff · /invite",
     Role.MARKETING: "📈 Marketing — kecha va oxirgi 7 kun qisqacha (har kuni ertalab o'zi ham keladi)\n"
                     "To'liq statistika, reklama xarajati va lid jadvallari — ilovada",
+    Role.EXPERT: "📚 Kurs eksperti: sizga biriktirilgan kurslarning darslari va mashqlari — ilovada («Kurslar»)",
 }
 PANEL_HINT = "\n\n💻 Kompyuterda ochish: /panel"
 HELP = {role: text + PANEL_HINT for role, text in HELP.items()}

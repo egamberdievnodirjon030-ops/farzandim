@@ -238,7 +238,7 @@ async def installment(message: Message, command: CommandObject, session: AsyncSe
 # ================================================================ xodimlar
 INVITE_ROLES = [(Role.TEACHER, "O'qituvchi"), (Role.ADMIN, "Administrator"), (Role.SALES, "Sotuv menejeri"),
                 (Role.FINANCE, "Asosiy menejer (moliya)"), (Role.OWNER, "Egasi"), (Role.DEVELOPER, "Dasturchi"),
-                (Role.MARKETING, "Targetolog")]  # yangi rol oxirida: eski tugmalardagi tartib raqami o'zgarmaydi
+                (Role.MARKETING, "Targetolog"), (Role.EXPERT, "Kurs eksperti")]  # yangi rol oxirida: eski tugmalardagi tartib raqami o'zgarmaydi
 
 
 @router.message(StateFilter(None), F.text == B["staff"], TOP)

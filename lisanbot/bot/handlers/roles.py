@@ -22,7 +22,7 @@ from ..middlewares import CanAct, HasRole
 router = Router(name="roles")
 PAGE = 8
 ROLE_ICON = {Role.ADMIN: "🛠", Role.SALES: "🧲", Role.FINANCE: "📊", Role.TEACHER: "👩‍🏫", Role.STUDENT: "🎓",
-             Role.DEVELOPER: "💻", Role.MARKETING: "📣"}
+             Role.DEVELOPER: "💻", Role.MARKETING: "📣", Role.EXPERT: "📚"}
 ASSIGNERS = HasRole(Role.OWNER, Role.FINANCE, Role.ADMIN)
 
 

@@ -647,10 +647,20 @@ async def accept(session: AsyncSession, sc: Schema, actor: User, lead: CrmLead, 
     await move(session, sc, actor, lead, st.pipeline_id, st.id, system=True, reason="qabul qilindi")
 
 
-async def decline(session: AsyncSession, sc: Schema, actor: User, lead: CrmLead) -> None:
+async def decline(session: AsyncSession, sc: Schema, actor: User, lead: CrmLead, personal: bool = False) -> None:
+    """Keraksiz murojaatni rad etish. ``personal`` — bu shaxsiy chat (tanish, hamkasb): lid yashiriladi va
+    shu odamning keyingi xabarlari CRM'ga umuman olinmaydi."""
     cur = sc.stages.get(lead.stage_id)
     if not cur or cur.kind != UNSORTED:
         raise CrmError("Faqat saralanmagan murojaatni rad etish mumkin")
+    if personal:
+        c = await session.get(CrmContact, lead.contact_id) if lead.contact_id else None
+        if c is not None:
+            c.ignored = True
+        lead.deleted = True
+        _note(session, lead, "Shaxsiy chat — CRM'dan olib tashlandi", author=actor)
+        _touch(lead)
+        return
     st = sc.kind_stage(lead.pipeline_id, LOST)
     if st is None:
         raise CrmError("Voronkada «Rad etildi» bosqichi yo'q")

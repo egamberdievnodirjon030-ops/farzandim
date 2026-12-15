@@ -5,8 +5,11 @@
    holat o'zgarsa (sinov belgilandi / o'tdi / rozi bo'ldi / to'ladi / yo'qotildi) — lid ham shu bosqichga suriladi.
 2. **Quo qo'ng'iroqlari** — lid tarixiga yoziladi; notanish raqamdan kiruvchi qo'ng'iroq — yangi murojaat.
 3. **Sayt formasi / Tilda / Make / Zapier** — ``POST /webhooks/crm/form/<kalit>`` (JSON yoki oddiy forma).
-4. **Telegram biznes akkaunt** (Whatcrm o'rniga) — akkauntga yozgan har bir odam «Saralanmagan»ga tushadi,
+4. **Telegram biznes akkaunt** (Whatcrm o'rniga) — akkauntga yozgan yangi mijoz «Saralanmagan»ga tushadi,
    yozishma lid kartasida; javob panelning o'zidan yuboriladi (Telegram Premium → Biznes → Chat-botlar).
+   Lid **bo'lmaydi**: xodim va o'qituvchilar (platformadagi Telegram'i bo'yicha), o'qiyotgan o'quvchilar,
+   botga ulangan akkauntlarning o'zi, «Shaxsiy chat» deb belgilanganlar. «Reklama so'zlari» yozilgan bo'lsa —
+   yangi suhbat faqat shu so'zlardan biri bilan boshlansa lid bo'ladi (Instagram reklamasidagi tayyor matn).
 5. **Instagram / Facebook (Meta)** — Direct va Messenger xabarlari, Facebook/Instagram lid formalari:
    ``/webhooks/meta`` (Meta ilovasi kerak — ISHGA_TUSHIRISH.md, 5m).
 """
@@ -45,6 +48,7 @@ META_VERIFY_KEY = "crm_meta_verify"
 META_CONN_KEY = "crm_meta_connect"  # oxirgi «Avtomatik ulash» natijasi
 TG_BIZ_KEY = "crm_tg_business"
 TG_BIZ_ALL = "crm_tg_business_all"  # {ulanish id: akkaunt} — bitta botga bir nechta Telegram akkaunt
+TG_KEYWORDS_KEY = "crm_tg_keywords"  # ["Instagramdan yozyapman", …] — bo'sh bo'lsa har bir yangi suhbat murojaat
 PER_CYCLE = 50
 
 # platformadagi holat → voronka bosqichi (kod bo'yicha). Faqat oldinga suriladi.
@@ -241,7 +245,7 @@ async def job(session: AsyncSession, ctx: Ctx, now: datetime | None = None) -> d
         return {}
     if not await get_setting(session, SINCE_KEY):
         await put_setting(session, SINCE_KEY, utcnow().isoformat(timespec="seconds"))
-    res = {"created": await push_platform(session, ctx, sc)}
+    res = {"created": await push_platform(session, ctx, sc), "hidden": await purge_private_chats(session, sc)}
     res["moved"] = await mirror_status(session, ctx, sc)
     res["calls"] = await log_calls(session, ctx, sc)
     return res
@@ -309,12 +313,62 @@ async def _lead_for_chat(session: AsyncSession, ctx: Ctx, sc: C.Schema, *, chann
                         channel=channel, unsorted=True, lang=lang, sc=sc)
 
 
+def _norm(t: str) -> str:
+    return " ".join("".join(ch.lower() if ch.isalnum() else " " for ch in (t or "")).split())
+
+
+def keyword_hit(text: str, words: list[str] | None) -> bool:
+    """Reklama so'zlari bo'sh — hamma mos; aks holda xabarda shu so'zlardan biri bo'lsin (katta-kichik harf, tinish farqsiz)."""
+    ws = [_norm(w) for w in (words or []) if _norm(w)]
+    return not ws or any(w in _norm(text) for w in ws)
+
+
+async def tg_skip_reason(session: AsyncSession, tg_id: int) -> str | None:
+    """Telegram akkauntga yozgan odam mijoz emasmi: xodim/o'qituvchi, o'qiyotgan o'quvchi, ulangan akkaunt egasi."""
+    u = await session.scalar(select(User).where(User.tg_id == tg_id).order_by(User.is_active.desc(), User.id.desc()))
+    if u is not None and u.role != Role.STUDENT:
+        return "xodim"
+    if u is not None and u.is_active and u.status not in (*StudentStatus.PIPELINE, StudentStatus.LOST):
+        return "o'quvchi"
+    if any(v.get("user_id") == tg_id for v in (await biz_accounts(session)).values()):
+        return "akkaunt"
+    return None
+
+
+async def purge_private_chats(session: AsyncSession, sc: C.Schema) -> int:
+    """Avval Telegram'dan kelib qolgan xodim/o'quvchi chatlari: saralanmagan bo'lsa — yashiriladi."""
+    uns = [s.id for s in sc.stages.values() if s.kind == C.UNSORTED]
+    if not uns:
+        return 0
+    rows = await session.execute(select(CrmLead, CrmContact).join(CrmContact, CrmContact.id == CrmLead.contact_id).where(
+        CrmLead.deleted.is_(False), CrmLead.stage_id.in_(uns), CrmLead.channel == "tg", CrmContact.tg_id.is_not(None),
+        CrmLead.user_id.is_(None)).limit(200))
+    n = 0
+    for lead, c in rows:
+        why = await tg_skip_reason(session, int(c.tg_id))
+        if why or c.ignored:
+            lead.deleted = True
+            await C.add_note(session, None, lead, f"Mijoz emas ({why or 'shaxsiy chat'}) — CRM'dan olib tashlandi")
+            n += 1
+    return n
+
+
 async def incoming_message(session: AsyncSession, ctx: Ctx, *, channel: str, chat_id: str, text: str,
                            ext_id: str | None, name: str | None = None, telegram: str | None = None,
                            conn_id: str | None = None, lang: str | None = None, at: datetime | None = None) -> CrmMessage | None:
     if ext_id and await session.scalar(select(CrmMessage.id).where(CrmMessage.channel == channel,
                                                                    CrmMessage.ext_id == ext_id)):
         return None  # Meta/Telegram bir xabarni qayta yuborishi mumkin
+    c = await C.find_contact(session, tg_id=int(chat_id) if channel == "tg" else None,
+                             ig_id=chat_id if channel != "tg" else None)
+    if c is not None and c.ignored:
+        return None  # «Shaxsiy chat» deb belgilangan
+    if channel == "tg":
+        if await tg_skip_reason(session, int(chat_id)):
+            return None  # xodim, o'qituvchi, o'quvchi yoki ulangan akkauntning o'zi — lid emas
+        fresh = c is None or await C.open_lead_of(session, c.id) is None
+        if fresh and not keyword_hit(text, await get_setting(session, TG_KEYWORDS_KEY)):
+            return None  # reklama so'zlari bilan boshlanmagan yangi suhbat — shaxsiy yozishma deb hisoblanadi
     sc = await C.load_schema(session, ctx.tz)
     lead, made = await _lead_for_chat(session, ctx, sc, channel=channel, name=name, telegram=telegram, lang=lang,
                                       tg_id=int(chat_id) if channel == "tg" else None,
@@ -689,7 +743,8 @@ async def integrations(session: AsyncSession, ctx: Ctx) -> dict:
                         "can_reply": all(v.get("can_reply") for v in live) if live else None,
                         "accounts": [{"name": v.get("name"), "username": v.get("username"), "enabled": bool(v.get("enabled")),
                                       "can_reply": v.get("can_reply"), "at": v.get("at")} for v in accs],
-                        "secretary": await bot_secretary_mode(ctx)},
+                        "secretary": await bot_secretary_mode(ctx),
+                        "keywords": await get_setting(session, TG_KEYWORDS_KEY) or []},
         "feeds": [{"id": f.id, "title": f.title, "source": f.source, "ok": f.last_ok_at is not None and not f.last_error,
                    "error": f.last_error} for f in feeds],
         "quo": ctx.config.quo_enabled, "counts": counts,

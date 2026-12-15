@@ -532,7 +532,7 @@ Telefonda bo'limlar pastdagi **«Yana»** ichida, kompyuter panelida — chap me
 | Qaytarish xabarlarini tasdiqlash (6 oy) | Ish jarayonlari → «Yo'qotilgan o'quvchilarga oylik xabar» |
 | Kunlik hisobot, CRM, sotuv muddati buzilishlari | Hisobot; Vazifalar (qizil) |
 | Shikoyatlar | **Shikoyatlar** → «Hal qilindi» (qanday hal qilinganini yozasiz) |
-| O'qituvchi almashtirish, lidni boshqa menejerga berish, bosqichni orqaga qaytarish | O'quvchi kartasi; Lidlar → lid → «Boshqa menejerga» / «Orqaga qaytarish» (sabab majburiy) |
+| O'qituvchi almashtirish, lidni boshqa menejerga berish, bosqichni orqaga qaytarish | O'quvchi kartasi; Voronka → lid kartasi → «Platforma» → «Boshqa menejerga» / «Orqaga qaytarish» (sabab majburiy) |
 | Xabar matnlarini tahrirlash | **Xabar matnlari** → Tahrirlash → Axmadali tasdiqlagach kuchga kiradi (narx va chegirma matnlari — yo'q; tugma matnlari — o'zgarmaydi) |
 | O'qituvchi kunlik maksimum dars soni | Xodimlar → o'qituvchi → «Kunlik maksimum» |
 | Moliya, LTV, reklama hisoboti, reklama xarajatini kiritish | Moliya; **LTV va reklama** → «Xarajat qo'shish» |
@@ -698,9 +698,8 @@ Panelda **CRM** guruhi:
 | Bo'lim | Nima qiladi |
 |---|---|
 | **Voronka** | kanban: lidni sudrab bosqichga o'tkazish, filtr (menejer, kurs, manba, «Meniki»), qidiruv; «Saralanmagan» ustunida yangi murojaatlar — **Qabul qilish** / rad etish |
-| **Lid kartasi** | bosqichlar, maydonlar (o'zgarish tarixga yoziladi), kontakt, **chat** (mijozga javob shu yerdan), vazifalar, izohlar va qo'ng'iroqlar tarixi, «Platformaga qo'shish» |
+| **Lid kartasi** | bosqichlar, maydonlar (o'zgarish tarixga yoziladi), kontakt, **chat** (mijozga javob shu yerdan), vazifalar, izohlar va qo'ng'iroqlar tarixi va **«Platforma»** bo'limi (pastda) |
 | **Chatlar** | Telegram biznes akkaunt, Instagram va Messenger yozishmalari; «O'qilmagan» filtri |
-| **CRM vazifalari** | muddati o'tgan / bugun / keyingi; «Bajarildi» + natija |
 | **Kontaktlar** | telefon, Telegram, email; bir odamning hamma lidlari |
 | **Sotuv hisoboti** | voronka, konversiya, menejerlar, manbalar, kurslar, rad sabablari, qarzdorlar, qotib qolgan lidlar |
 | **CRM sozlamalari** | bosqichlar (nomi, rangi, tartibi), yangi voronka, karta maydonlari (variantlar, majburiylik), **Lid manbalari** |
@@ -724,6 +723,22 @@ yopiladi. Bir telefon / Telegram / Instagram'dan qayta murojaat kelsa — yangi 
 | Qo'lda | Voronka → «Yangi lid» | tanlangan bosqich |
 
 Rus tilidagi murojaatlar (bot tili, Telegram tili yoki formadagi `lang=ru`) — **RUSS** voronkasiga tushadi.
+
+**Menyu soddalashtirildi (bitta joyda — bitta ish):**
+
+| Avval | Endi |
+|---|---|
+| «Vazifalar» + «CRM vazifalari» | bitta **Jamoa → Vazifalar**: platforma vazifalari va lid (CRM) vazifalari birga, muddati o'tganlari tepada. Filtrlar: Hammasi / Qizil / Muddati o'tgan / Lidlar; lid vazifalarida «Meniki / Hammasi» va «Bajarilganlar». Lid vazifasidagi **«Lid kartasi»** Voronkadagi kartani ochadi |
+| «Platforma lidlari» | olib tashlandi — hammasi **Voronka**da. Lid kartasining **«Platforma»** bo'limida: holat, «Qo'ng'iroq natijasi», «Sinov darsi» (shtat so'raladi — vaqt mijoz zonasida), «Sinov natijasi», «Kursga yozish», «Havola», «Boshqa menejerga», «O'quvchi kartasi». Platformada hali yo'q lid uchun — «Platformaga qo'shish» |
+| «Mashq va materiallar» | olib tashlandi — dars, material va mashqlar **Ta'lim → Kurslar** ichida yaratiladi. Eski shaxsiy uyga vazifalar kerak bo'lsa — Kurslar sahifasining pastidagi «eski «Mashq va materiallar»» havolasi |
+
+Eski havolalar (masalan, botdagi «Vazifalar» tugmasi yoki saqlangan `?tab=leads`) o'zi yangi joyga ochiladi.
+
+**«Bog'lanib bo'lmadi» — qayta qo'ng'iroq vaqti.** Avval vazifa har doim «2 soatdan keyin» qo'yilardi: Toshkentda 10:00
+da lid kelsa, 12:00 — Nyu-Yorkda tungi 2:00. Endi vaqt **mijozning kunduzi (9:00–21:00)** ga suriladi:
+shtat ma'lum bo'lsa — o'sha shtat vaqti; faqat AQSh raqami bo'lsa — sharqiy va g'arbiy qirg'oqning ikkalasida ham
+kunduz bo'lgan vaqt (masalan, Nyu-York 12:00 = Los-Anjeles 9:00); +998 raqam — Toshkent. Menejerning smenasi
+yozilgan bo'lsa, imkon qadar smena ichiga ham tushiriladi. Vazifa matnida «Mijoz vaqti bilan: …» yoziladi.
 Yangi murojaat kelganda mas'ul menejerga (yo'q bo'lsa — hamma sotuvchilarga) botda xabar boradi.
 
 ### 1. Telegram biznes akkaunt (akademiyaning Telegram akkaunti chatlari)
@@ -739,8 +754,22 @@ Yangi murojaat kelganda mas'ul menejerga (yo'q bo'lsa — hamma sotuvchilarga) b
 **Bir nechta akkaunt** (masalan, ikkita support akkaunt): har birida 3-qadamni qiling — bitta bot hammasiga xizmat
 qiladi. Kartada har bir akkaunt alohida ko'rinadi (✅ ulangan / ⛔ uzilgan), javob har doim mijoz yozgan akkaunt
 nomidan ketadi (lid kartasidagi chat sarlavhasida qaysi akkaunt ekani yozilgan). Bitta akkaunt uzilsa, qolganlari
-ishlayveradi. Akkauntdagi eski chatlar (o'qituvchi, o'quvchi, shaxsiy) CRM'ga tushmasligi uchun Chat-botlar →
-**Exclude Chats → Existing Chats** ni belgilang.
+ishlayveradi.
+
+**Qaysi chat lid bo'ladi (shaxsiy chatlar CRM'ga tushmasin):**
+
+1. **Avtomatik chiqariladi:** platformadagi xodimlar (o'qituvchi, administrator, sotuvchi va boshqalar), hozir
+   o'qiyotgan o'quvchilar va ulangan akkauntning o'zi. Ular yozsa — lid ochilmaydi. (Yo'qotilgan o'quvchi qaytib yozsa — lid.)
+   Avval tushib qolgan shunday chatlar «Saralanmagan»dan o'zi olib tashlanadi.
+2. **«Shaxsiy chat» tugmasi:** «Saralanmagan»dagi murojaat kartasida — bosilsa, lid o'chadi va shu odamdan keyingi
+   xabarlar ham CRM'ga tushmaydi (do'st, oila, hamkor).
+3. **Reklama so'zlari (ixtiyoriy):** CRM sozlamalari → Lid manbalari → Telegram kartasi → «Qaysi chatlar lid bo'ladi».
+   So'zlar yozilsa (masalan, Instagram reklamasidagi tayyor xabar: «kurs haqida», «narxi»), **yangi** suhbat faqat
+   shu so'zlardan biri bo'lsa lid bo'ladi. Boshlangan suhbatning keyingi xabarlari so'zsiz ham tushadi. Bo'sh — hamma yangi yozgan lid.
+4. **Telegram'ning o'zida:** Sozlamalar → Telegram Business → Chat-botlar → **«Hamma shaxsiy chatlar, quyidagilardan
+   tashqari» (All 1-to-1 Chats Except…)** → **Exclude: Existing Chats** (eski chatlar — o'qituvchi, o'quvchi, tanishlar — botga
+   umuman ko'rinmaydi) va xohlasangiz **Contacts** (telefoningizdagi kontaktlar). Shunda faqat yangi yozgan
+   notanish odamlar (Instagram reklamasidan kelganlar) CRM'ga tushadi.
 
 Whatcrm'ni shundan keyin o'chirsa bo'ladi.
 
@@ -798,15 +827,15 @@ CRM sozlamalari → Lid manbalari → «Sayt formasi» kartasidagi manzilni nusx
 
 | Rol | CRM'da |
 |---|---|
-| Sotuv menejeri | Voronka (birinchi ochiladi), Chatlar, CRM vazifalari, Kontaktlar, Platforma lidlari, Sotuv hisoboti — faqat o'z lidlari va hali biriktirilmagan murojaatlar |
+| Sotuv menejeri | Voronka (birinchi ochiladi), Chatlar, Kontaktlar, Sotuv hisoboti; vazifalari — Vazifalar'da — faqat o'z lidlari va hali biriktirilmagan murojaatlar |
 | Rahbar, moliya | hammasi + CRM sozlamalari (bosqich, maydon, manbalar) va lidni o'chirish |
-| Admin | Voronka, Chatlar, CRM vazifalari, Platforma lidlari |
+| Admin | Voronka, Chatlar |
 | Dasturchi | Voronka va CRM bo'limlari, Marketing, CRM sozlamalari |
 | Targetolog | Marketing, Lid manbalari, Reklama xarajati, Sotuv hisoboti |
 
 «Sotuvchi faqat o'z lidlarini ko'radi» — CRM sozlamalari → Voronka va bosqichlar → «Kim nimani ko'radi»da o'chiriladi.
-O'quvchi kartasida (O'quvchilar) **«CRM kartasi»** tugmasi uning lidini ochadi; lid kartasida **«Platformada»** —
-platformadagi o'quvchini, yoki **«Platformaga qo'shish»** (sinov darsi, o'qituvchi va to'lov uchun).
+O'quvchi kartasida (O'quvchilar) **«CRM kartasi»** tugmasi uning lidini ochadi; lid kartasining **«Platforma»**
+bo'limida — sinov darsi, o'qituvchi, kursga yozish va «O'quvchi kartasi», yoki **«Platformaga qo'shish»**.
 
 **Exode** amoCRM orqali ishlaydi — amoCRM'siz unga to'g'ridan-to'g'ri ulanish yo'q (to'lov va o'quvchilar
 platformaning o'zida yuritiladi). Kalitlar (`META_APP_SECRET`, `META_PAGE_TOKEN` va boshqalar) — parol kabi:
@@ -936,8 +965,21 @@ Ta'lim → Kutubxona'da ko'radi.
 
 ### Eski «Mashqlar» va «Materiallar»
 
-O'qituvchining shaxsiy uyga vazifalari va dars materiallari (5d, 5g) avvalgidek ishlaydi — o'quvchida
-Ta'lim → Mashqlar / Materiallar. Kurslar — umumiy dasturiy darsliklar uchun.
+Xodimlar menyusidan «Mashq va materiallar» olib tashlandi: yangi dars, material va mashqlar **Kurslar** ichida
+yaratiladi. Avval yaratilgan shaxsiy uyga vazifalar va materiallar (5d, 5g) yo'qolmaydi — Kurslar sahifasining
+pastidagi «eski «Mashq va materiallar»» havolasi orqali ochiladi; o'quvchida ular avvalgidek ko'rinadi.
+
+### Kurs eksperti (yangi rol)
+
+Darslik va kurslar bo'yicha mutaxassis: **faqat biriktirilgan kurs(lar)ning** modul, dars, bloklar (matn, video,
+fayl…) va mashqlarini yaratadi, tahrirlaydi, qo'shimcha kiritadi; Kutubxonaga fayl yuklaydi (darsda ishlatish uchun).
+Kurs yaratish/o'chirish, kurs sozlamalari, guruhlar, o'quvchilar, statistika, tekshiruv, CRM va moliya — **yo'q**.
+Boshqa kurslar unga umuman ko'rinmaydi.
+
+1. **Jamoa → Xodimlar → «+»** → Rol: **Kurs eksperti** → FIO → havolani unga yuboring (botga kirib, panelga kiradi).
+2. Shu oynadagi **«Endi kurslarni biriktiring»** (yoki keyin: Xodimlar → odam → **«Biriktirilgan kurslar»**) →
+   kurslarni belgilang → Saqlash. Belgini olib tashlasangiz — o'sha kursga kirishi darhol yopiladi.
+3. Ekspert panelida faqat **Kurslar** va **Kutubxona** bo'ladi.
 
 **JSON import/eksport**: Kurslar → «JSON import» va kurs menyusidan «Eksport» — kursni boshqa serverga yoki
 nusxaga ko'chirish uchun.
@@ -1137,7 +1179,8 @@ yoki ruxsat olib tashlansa, sahifada qizil xabar chiqadi va targetolog bilan das
 
 ### Bosh sahifa va yangi interfeys
 
-Xodim (rahbar, moliya, administrator, sotuvchi, dasturchi) ilovani ochganda birinchi **«Bosh sahifa»** chiqadi —
+Xodim (rahbar, moliya, administrator, sotuvchi, dasturchi) ilovani ochganda birinchi **«Bosh sahifa»** chiqadi
+(kurs ekspertida — «Kurslar») —
 bitta qarashda hammasi:
 
 | Blok | Nima ko'rsatadi | Kim ko'radi |
