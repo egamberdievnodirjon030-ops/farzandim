@@ -46,6 +46,29 @@ def test_real_bundle_is_complete_and_fixed():
     assert not any("print money" in w for w in rep.warnings)
 
 
+def test_real_speaking_bundle():
+    payload = B.load(B.BUNDLE_DIR / "boshlangich_speaking.json.gz")
+    assert payload["course"]["id"] == 3354 and payload["course"]["name"] == "Boshlang'ich Speaking"
+    [course] = X.courses_from_payload(payload)
+    rep = X.Report()
+    conv = X.convert_course(course, rep)
+    lessons = [x for m in conv["modules"] for x in m["lessons"]]
+    tasks = [t for x in lessons for t in x["tasks"]]
+    # 12 modul, 60 dars (1-modulning bo'sh sahifasi dars bo'lmaydi), 456 mashq + 2 ta dars ichidagi moslashtirish
+    assert (len(conv["modules"]), len(lessons), len(tasks)) == (12, 60, 458)
+    assert [m["title"] for m in conv["modules"]][:3] == ["I am...", "Great people", "Come in"]
+    assert [m["status"] for m in conv["modules"]][-3:] == ["draft"] * 3  # Exode'da e'lon qilinmagan
+    [dest] = [t for t in tasks if t["title"] == "Information question about destination"]
+    opts = {o["id"]: o["text"] for o in dest["data"]["options"]}
+    assert opts[dest["data"]["correct"]] == "Where are you going?"
+    assert sum(t["type"] == "matching" for t in tasks) == 12 and all(t["title"] for t in tasks)
+    assert len(rep.warnings) == 5
+
+
+def test_bundles_match_files():
+    assert set(B.BUNDLES) == {p.name for p in B.BUNDLE_DIR.glob("*.json.gz")}
+
+
 async def test_bundle_imports_once(ctx, team, tmp_path):
     folder = _bundle(tmp_path)
     async with ctx.sessionmaker() as s:

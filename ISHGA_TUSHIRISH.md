@@ -999,11 +999,14 @@ amaliyot) so'rang — importer shu tuzilmani o'qiydi.
 o'qiladi** — unda tuzilma `items` ro'yxatida (modul → dars, `order` bo'yicha), dars kontenti `lessons`,
 mashqlar `practices` ichida. Modulning o'zida matn yoki amaliyot bo'lsa — u modulning birinchi darsi bo'ladi
 (Exode'dagi kabi). Shu faylni 2-qadamdagidek tanlang — boshqa skript kerak emas.
-**ENGLISH FOR U.S CITIZENSHIP kursi kod bilan birga keladi** (`lisanbot/data/exode/`): `bash deploy/update.sh`
-dan keyin bot ishga tushganda u **o'zi bir marta** Ta'lim bo'limiga qo'shiladi — rasm, audio va PDF'lar Exode
-serveridan yuklab olinadi (bir necha daqiqa; holati Kurslar → «Exode'dan ko'chirish»da ko'rinadi). Kurs e'lon
-qilingan bo'ladi, lekin faqat **«English for US citizenship»** yo'nalishidagi o'quvchilarga ko'rinadi. Kursni
-o'chirsangiz — qaytadan qo'shilmaydi. Exode'da to'g'ri javobi belgilanmagan savollar tuzatiladi: «Who has the
+**Ikki kurs kod bilan birga keladi** (`lisanbot/data/exode/`): **ENGLISH FOR U.S CITIZENSHIP** va
+**Boshlang'ich Speaking**. `bash deploy/update.sh` dan keyin bot ishga tushganda har biri **o'zi bir marta**
+Ta'lim bo'limiga qo'shiladi — rasm, audio va PDF'lar Exode serveridan yuklab olinadi (bir necha daqiqa; holati
+Kurslar → «Exode'dan ko'chirish»da ko'rinadi). Kurslar e'lon qilingan bo'ladi, lekin faqat o'z yo'nalishi
+o'quvchilariga ko'rinadi: ENGLISH FOR U.S CITIZENSHIP — **«English for US citizenship»**, Boshlang'ich Speaking —
+**«General English»**. Kursni o'chirsangiz — qaytadan qo'shilmaydi. Exode'da e'lon qilinmagan modullar (Get ready,
+Colorful memories, Stop, eat, go) qoralama bo'lib tushadi; modulning ichida faqat bo'sh blok bo'lgan sahifasi
+alohida dars qilinmaydi. Exode'da to'g'ri javobi belgilanmagan savollar tuzatiladi: «Who has the
 power to print money» — «Only the U.S. government»; «Information question about destination» (Boshlang'ich
 Speaking, «Texting on the run») — «Where are you going». Yozma topshiriqdagi o'qituvchi uchun baholash mezoni
 (`reviewInstruction`) topshiriq izohiga «Baholash mezoni: …» deb yoziladi.

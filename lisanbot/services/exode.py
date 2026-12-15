@@ -520,9 +520,10 @@ def _quiz_specs(c: dict, title: str, report: Report) -> list[dict]:
                                        f"To'g'ri bo'lsa: {ok}\nNoto'g'ri bo'lsa: {bad}" if ok else bad)
     if conv["type"] not in G.QUIZ_TYPES:
         # dars ichida bu tur yo'q (masalan, moslashtirish) — savol dars amaliyotining oxiriga o'tadi
-        report.warn(f"dars ichidagi savol «{conv['title'][:40]}» ({G.TASK_TYPES[conv['type']]['label']}) "
+        name = conv["title"] or title or G.default_task(conv["type"])[0]
+        report.warn(f"dars ichidagi savol «{name[:40]}» ({G.TASK_TYPES[conv['type']]['label']}) "
                     "amaliyot oxiriga qo'shildi")
-        return [{"type": MOVED_TASK, "task": dict(conv, title=conv["title"] or title, explanation=expl)}]
+        return [{"type": MOVED_TASK, "task": dict(conv, title=name, explanation=expl)}]
     data = {"task": {"type": conv["type"], "title": conv["title"] or title, "data": conv["data"], "explanation": expl}}
     return [{"type": "quiz", "data": data}]
 
@@ -912,6 +913,11 @@ def convert_lesson(lesson: dict, report: Report) -> dict:
             "practice": fields, "tasks": tasks, "pinned": pinned, "id": _g(lesson, "id", "lessonId", default=None)}
 
 
+def _empty_lesson(conv: dict) -> bool:
+    """Darsda ko'rinadigan narsa yo'q: faqat sarlavha-ajratgichlar, mashq va fayl yo'q."""
+    return not conv["tasks"] and not conv["pinned"] and all(b.get("type") == "divider" for b in conv["blocks"])
+
+
 def convert_course(course: dict, report: Report) -> dict:
     cid = _g(course, "id", "courseId", default=None)
     title = plain(_g(course, "name", "title", default=""), 200) or "Exode kursi"
@@ -926,7 +932,12 @@ def convert_course(course: dict, report: Report) -> dict:
         for ld in lessons_of(md):
             if isinstance(ld, dict):
                 report.where = f"{title} → {mtitle} → {plain(_g(ld, 'name', 'title', default=''), 60)}"
-                lessons.append(convert_lesson(ld, report))
+                conv = convert_lesson(ld, report)
+                if ld.get("moduleContent") and _empty_lesson(conv):
+                    # Exode'da modul sahifasi yoqilgan, lekin unda faqat bo'sh blok — alohida dars qilinmaydi
+                    report.warn("modul sahifasida faqat bo'sh blok bor — alohida dars qilinmadi")
+                    continue
+                lessons.append(conv)
         modules.append({"title": mtitle, "status": _status(_g(md, "status", default="")), "lessons": lessons})
     loose = [x for x in _list(course, "lessons") if isinstance(x, dict)]
     if loose and not modules:
@@ -1005,7 +1016,7 @@ def from_course_export(p: dict) -> dict:
         if it.get("parentId") is None:
             m = {"id": it.get("id"), "name": it.get("name") or "", "status": pub(it), "lessons": []}
             if has_content(it):
-                m["lessons"].append(lesson(it))
+                m["lessons"].append(dict(lesson(it), moduleContent=True))
             modules.append(m)
             mods[str(it.get("id"))] = m
     orphans = []

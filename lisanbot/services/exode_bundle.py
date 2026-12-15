@@ -31,6 +31,7 @@ STATE_KEY = "exode_bundle"
 # fayl → platformadagi yo'nalish (Course.code): kursni faqat shu yo'nalish o'quvchilari ko'radi
 BUNDLES: dict[str, dict] = {
     "english_for_us_citizenship.json.gz": {"platform_course": "citizenship"},
+    "boshlangich_speaking.json.gz": {"platform_course": "general"},  # Boshlang'ich Speaking → General English
 }
 
 # Exode'dagi kontent xatolari tuzatmasi: savol matni → to'g'ri variant matni (Exode'da to'g'ri javob belgilanmagan)
