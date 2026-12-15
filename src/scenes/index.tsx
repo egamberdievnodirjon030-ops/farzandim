@@ -1266,3 +1266,7 @@ export function Scene({ id, top = 0, still, tod, class: cls = "", label }: { id:
     </div>
   );
 }
+
+/* Hadis lavhalari (src/art) ham shu bo'laklardan foydalanadi */
+export type { Pal };
+export { WARM, FRESH, DUSK, DARK, rng, Stars, Sun, Moon, Cloud, Birds, Uhud, Ground, Palm, House, Masjid, Lamp, HangLamp, Jug, Plate, Bowl, Cup, Well, Camel, Cat, Bird, Garment, Sparkle, Scroll, Rahl, Rain, Ripple, Tree, Target, Arrow, Stall };

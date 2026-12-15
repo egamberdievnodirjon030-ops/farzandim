@@ -14,6 +14,7 @@ import { Icon } from "../ui/icons";
 import { celebrate, ChipRow, copyText, Empty, openCounter, shareText, Sheet, toast } from "../ui/kit";
 import { SoundButton } from "../ui/sound";
 import { SunnahCard } from "./Library";
+import { HadithArt } from "../art";
 
 export function refLink([b, n]: Ref) {
   if (n == null || !LIBRARY_BOOKS.includes(b)) return null;
@@ -23,10 +24,11 @@ export function refLink([b, n]: Ref) {
   return sec ? `#kitob-${b}-${sec}-h${num}` : null;
 }
 
-export function HadithBlock({ h, title }: { h: Hadith; title?: string }) {
+export function HadithBlock({ h, title, art }: { h: Hadith; title?: string; art?: string }) {
   const [hint, setHint] = useState(false);
   return (
-    <div class="hadith">
+    <div class={`hadith ${art ? "has-art" : ""}`}>
+      {art && <HadithArt k={art} />}
       <span class="quote-mark">“</span>
       {title && (
         <div class="caps" style="color:var(--primary);margin-bottom:8px">
@@ -296,10 +298,10 @@ export function SunnahView({ id, tod: tod0 }: { id: string; tod?: Tod }) {
           <div class="section-h">
             <h2>Dalil</h2>
           </div>
-          <HadithBlock h={s.hadith} />
+          <HadithBlock h={s.hadith} art={s.id} />
           {s.more?.map((h, i) => (
             <div key={i} style="margin-top:12px">
-              <HadithBlock h={h} title={h.g === "quran" ? "Qur'ondan" : "Yana bir rivoyat"} />
+              <HadithBlock h={h} title={h.g === "quran" ? "Qur'ondan" : "Yana bir rivoyat"} art={`${s.id}#${i + 1}`} />
             </div>
           ))}
         </section>

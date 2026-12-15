@@ -13,6 +13,7 @@ import { Icon, Logo } from "../ui/icons";
 import { Ring, toast } from "../ui/kit";
 import { SoundButton } from "../ui/sound";
 import { SunnahRow, TimelineItem } from "../ui/timeline";
+import { HadithArt } from "../art";
 
 export function entryStates(entries: Entry[], nm: number) {
   let cur = -1;
@@ -282,7 +283,8 @@ export function Today() {
                 Barchasi
               </a>
             </div>
-            <a href={`#sunnat-${hd.sid}`} class="hadith tap" style="display:block">
+            <a href={`#sunnat-${hd.sid}`} class="hadith tap has-art" style="display:block">
+              <HadithArt k={hd.k} />
               <span class="quote-mark">“</span>
               <p class="ar">{hd.h.ar}</p>
               <p class="uz">{hd.h.uz}</p>

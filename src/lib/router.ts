@@ -10,6 +10,7 @@ export type Route =
   | { name: "sunnat"; id: string; tod?: Tod }
   | { name: "hadislar" }
   | { name: "ilova" }
+  | { name: "hlavha" }
   | { name: "kitob"; book: string; sec?: number; h?: number }
   | { name: "natija" }
   | { name: "sozlamalar" }
@@ -28,6 +29,7 @@ export function parse(hash: string): Route {
     return { name: "sunnat", id: m[1], tod: TODS.includes(m[2] as Tod) ? (m[2] as Tod) : undefined };
   if (h === "hadislar") return { name: "hadislar" };
   if (h === "hadislar-ilova") return { name: "ilova" };
+  if (h === "hadis-lavhalari") return { name: "hlavha" };
   if ((m = h.match(/^kitob-([a-z]+)(?:-(\d+))?(?:-h(\d+))?$/)))
     return { name: "kitob", book: m[1], sec: m[2] ? +m[2] : undefined, h: m[3] ? +m[3] : undefined };
   if (h === "natija") return { name: "natija" };

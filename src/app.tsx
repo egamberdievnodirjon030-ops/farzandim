@@ -8,7 +8,7 @@ import { Celebration, Counter, Toasts } from "./ui/kit";
 import { AdhanOverlay } from "./ui/adhan";
 import { useAdhanClock } from "./lib/adhan";
 import { Eras } from "./screens/Eras";
-import { AppHadiths, Book, HadithHome } from "./screens/Hadith";
+import { AppHadiths, ArtGallery, Book, HadithHome } from "./screens/Hadith";
 import { Library } from "./screens/Library";
 import { Onboarding } from "./screens/Onboarding";
 import { Plan } from "./screens/Plan";
@@ -39,6 +39,8 @@ function screen(r: Route) {
       return <HadithHome />;
     case "ilova":
       return <AppHadiths />;
+    case "hlavha":
+      return <ArtGallery />;
     case "kitob":
       return <Book book={r.book} sec={r.sec} h={r.h} />;
     case "natija":

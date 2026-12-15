@@ -2681,3 +2681,46 @@ html.no-scroll body {
 .mz-row.on .mz-name b {
   color: var(--primary);
 }
+
+/* ─────────── Hadis lavhasi ─────────── */
+.hart {
+  position: relative;
+  margin: -18px -18px 16px;
+  aspect-ratio: 400 / 150;
+  overflow: hidden;
+  border-radius: calc(var(--r-l) - 1px) calc(var(--r-l) - 1px) 0 0;
+  background: var(--surface-2);
+}
+.hart-in {
+  position: absolute;
+  inset: 0;
+}
+:root[data-theme="dark"] .hart-in:not(.dark) {
+  filter: brightness(0.9) saturate(0.95);
+}
+.hadith.has-art .quote-mark {
+  display: none;
+}
+.art-grid {
+  display: grid;
+  gap: 14px;
+}
+@media (min-width: 760px) {
+  .art-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.art-card {
+  display: block;
+  padding: 18px 16px 14px;
+}
+.art-card .hart {
+  margin: -18px -16px 12px;
+}
+.art-q {
+  margin-top: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

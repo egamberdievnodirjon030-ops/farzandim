@@ -1,0 +1,953 @@
+/* ════════════ Hadis lavhalari — animatsiyalar ════════════
+   Har lavha bitta "tsikl" (--T, odatiy 9s) davomida bosqichma-bosqich hikoya qiladi:
+   .q1…q7 — n-bosqichda paydo bo'ladi; .p1…p7 — kattalashib paydo bo'ladi;
+   .x1…x7 — n-bosqichda yo'qoladi; .m1…m7 — n-bosqichda (--mx, --my, --mr) dan o'z joyiga keladi.
+   Harakat o'chirilganda hammasi to'xtaydi va lavhaning yakuniy holati ko'rinadi. */
+.hart-svg {
+  --T: 9s;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.v-ar {
+  font-family: var(--f-ar);
+  font-weight: 400;
+}
+.v-t {
+  font-family: var(--f-ui);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.v-d {
+  font-family: var(--f-display);
+  font-weight: 600;
+}
+.hart-svg .v-c,
+.hart-svg [class^="p"],
+.hart-svg [class*=" p"],
+.hart-svg .v-pulse,
+.hart-svg .v-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes vq1 {
+  0%, 100% {
+    opacity: 0;
+  }
+  7%,
+  90% {
+    opacity: 1;
+  }
+  97% {
+    opacity: 0;
+  }
+}
+.hart-svg .q1 {
+  animation: vq1 var(--T) ease-in-out infinite;
+}
+@keyframes vp1 {
+  0%, 100% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  7%,
+  90% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  97% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+.hart-svg .p1 {
+  animation: vp1 var(--T) cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+@keyframes vx1 {
+  0%,
+  4% {
+    opacity: 1;
+  }
+  11%,
+  93% {
+    opacity: 0;
+  }
+  99%,
+  100% {
+    opacity: 1;
+  }
+}
+.hart-svg .x1 {
+  animation: vx1 var(--T) ease-in-out infinite;
+}
+@keyframes vm1 {
+  0% {
+    opacity: 0;
+    transform: translate(var(--mx, 0px), var(--my, 0px)) rotate(var(--mr, 0deg));
+  }
+  3%,
+  3% {
+    opacity: 1;
+    transform: translate(var(--mx, 0px), var(--my, 0px)) rotate(var(--mr, 0deg));
+  }
+  14%,
+  90% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  97%,
+  100% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+.hart-svg .m1 {
+  animation: vm1 var(--T) ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes vq2 {
+  0%, 12%, 100% {
+    opacity: 0;
+  }
+  19%,
+  90% {
+    opacity: 1;
+  }
+  97% {
+    opacity: 0;
+  }
+}
+.hart-svg .q2 {
+  animation: vq2 var(--T) ease-in-out infinite;
+}
+@keyframes vp2 {
+  0%, 12%, 100% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  19%,
+  90% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  97% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+.hart-svg .p2 {
+  animation: vp2 var(--T) cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+@keyframes vx2 {
+  0%,
+  16% {
+    opacity: 1;
+  }
+  23%,
+  93% {
+    opacity: 0;
+  }
+  99%,
+  100% {
+    opacity: 1;
+  }
+}
+.hart-svg .x2 {
+  animation: vx2 var(--T) ease-in-out infinite;
+}
+@keyframes vm2 {
+  0% {
+    opacity: 0;
+    transform: translate(var(--mx, 0px), var(--my, 0px)) rotate(var(--mr, 0deg));
+  }
+  3%,
+  15% {
+    opacity: 1;
+    transform: translate(var(--mx, 0px), var(--my, 0px)) rotate(var(--mr, 0deg));
+  }
+  26%,
+  90% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  97%,
+  100% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+.hart-svg .m2 {
+  animation: vm2 var(--T) ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes vq3 {
+  0%, 24%, 100% {
+    opacity: 0;
+  }
+  31%,
+  90% {
+    opacity: 1;
+  }
+  97% {
+    opacity: 0;
+  }
+}
+.hart-svg .q3 {
+  animation: vq3 var(--T) ease-in-out infinite;
+}
+@keyframes vp3 {
+  0%, 24%, 100% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  31%,
+  90% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  97% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+.hart-svg .p3 {
+  animation: vp3 var(--T) cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+@keyframes vx3 {
+  0%,
+  28% {
+    opacity: 1;
+  }
+  35%,
+  93% {
+    opacity: 0;
+  }
+  99%,
+  100% {
+    opacity: 1;
+  }
+}
+.hart-svg .x3 {
+  animation: vx3 var(--T) ease-in-out infinite;
+}
+@keyframes vm3 {
+  0% {
+    opacity: 0;
+    transform: translate(var(--mx, 0px), var(--my, 0px)) rotate(var(--mr, 0deg));
+  }
+  3%,
+  27% {
+    opacity: 1;
+    transform: translate(var(--mx, 0px), var(--my, 0px)) rotate(var(--mr, 0deg));
+  }
+  38%,
+  90% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  97%,
+  100% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+.hart-svg .m3 {
+  animation: vm3 var(--T) ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes vq4 {
+  0%, 36%, 100% {
+    opacity: 0;
+  }
+  43%,
+  90% {
+    opacity: 1;
+  }
+  97% {
+    opacity: 0;
+  }
+}
+.hart-svg .q4 {
+  animation: vq4 var(--T) ease-in-out infinite;
+}
+@keyframes vp4 {
+  0%, 36%, 100% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  43%,
+  90% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  97% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+.hart-svg .p4 {
+  animation: vp4 var(--T) cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+@keyframes vx4 {
+  0%,
+  40% {
+    opacity: 1;
+  }
+  47%,
+  93% {
+    opacity: 0;
+  }
+  99%,
+  100% {
+    opacity: 1;
+  }
+}
+.hart-svg .x4 {
+  animation: vx4 var(--T) ease-in-out infinite;
+}
+@keyframes vm4 {
+  0% {
+    opacity: 0;
+    transform: translate(var(--mx, 0px), var(--my, 0px)) rotate(var(--mr, 0deg));
+  }
+  3%,
+  39% {
+    opacity: 1;
+    transform: translate(var(--mx, 0px), var(--my, 0px)) rotate(var(--mr, 0deg));
+  }
+  50%,
+  90% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  97%,
+  100% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+.hart-svg .m4 {
+  animation: vm4 var(--T) ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes vq5 {
+  0%, 48%, 100% {
+    opacity: 0;
+  }
+  55%,
+  90% {
+    opacity: 1;
+  }
+  97% {
+    opacity: 0;
+  }
+}
+.hart-svg .q5 {
+  animation: vq5 var(--T) ease-in-out infinite;
+}
+@keyframes vp5 {
+  0%, 48%, 100% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  55%,
+  90% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  97% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+.hart-svg .p5 {
+  animation: vp5 var(--T) cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+@keyframes vx5 {
+  0%,
+  52% {
+    opacity: 1;
+  }
+  59%,
+  93% {
+    opacity: 0;
+  }
+  99%,
+  100% {
+    opacity: 1;
+  }
+}
+.hart-svg .x5 {
+  animation: vx5 var(--T) ease-in-out infinite;
+}
+@keyframes vm5 {
+  0% {
+    opacity: 0;
+    transform: translate(var(--mx, 0px), var(--my, 0px)) rotate(var(--mr, 0deg));
+  }
+  3%,
+  51% {
+    opacity: 1;
+    transform: translate(var(--mx, 0px), var(--my, 0px)) rotate(var(--mr, 0deg));
+  }
+  62%,
+  90% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  97%,
+  100% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+.hart-svg .m5 {
+  animation: vm5 var(--T) ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes vq6 {
+  0%, 60%, 100% {
+    opacity: 0;
+  }
+  67%,
+  90% {
+    opacity: 1;
+  }
+  97% {
+    opacity: 0;
+  }
+}
+.hart-svg .q6 {
+  animation: vq6 var(--T) ease-in-out infinite;
+}
+@keyframes vp6 {
+  0%, 60%, 100% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  67%,
+  90% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  97% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+.hart-svg .p6 {
+  animation: vp6 var(--T) cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+@keyframes vx6 {
+  0%,
+  64% {
+    opacity: 1;
+  }
+  71%,
+  93% {
+    opacity: 0;
+  }
+  99%,
+  100% {
+    opacity: 1;
+  }
+}
+.hart-svg .x6 {
+  animation: vx6 var(--T) ease-in-out infinite;
+}
+@keyframes vm6 {
+  0% {
+    opacity: 0;
+    transform: translate(var(--mx, 0px), var(--my, 0px)) rotate(var(--mr, 0deg));
+  }
+  3%,
+  63% {
+    opacity: 1;
+    transform: translate(var(--mx, 0px), var(--my, 0px)) rotate(var(--mr, 0deg));
+  }
+  74%,
+  90% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  97%,
+  100% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+.hart-svg .m6 {
+  animation: vm6 var(--T) ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes vq7 {
+  0%, 72%, 100% {
+    opacity: 0;
+  }
+  79%,
+  90% {
+    opacity: 1;
+  }
+  97% {
+    opacity: 0;
+  }
+}
+.hart-svg .q7 {
+  animation: vq7 var(--T) ease-in-out infinite;
+}
+@keyframes vp7 {
+  0%, 72%, 100% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  79%,
+  90% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  97% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+.hart-svg .p7 {
+  animation: vp7 var(--T) cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+@keyframes vx7 {
+  0%,
+  76% {
+    opacity: 1;
+  }
+  83%,
+  93% {
+    opacity: 0;
+  }
+  99%,
+  100% {
+    opacity: 1;
+  }
+}
+.hart-svg .x7 {
+  animation: vx7 var(--T) ease-in-out infinite;
+}
+@keyframes vm7 {
+  0% {
+    opacity: 0;
+    transform: translate(var(--mx, 0px), var(--my, 0px)) rotate(var(--mr, 0deg));
+  }
+  3%,
+  75% {
+    opacity: 1;
+    transform: translate(var(--mx, 0px), var(--my, 0px)) rotate(var(--mr, 0deg));
+  }
+  86%,
+  90% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  97%,
+  100% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+.hart-svg .m7 {
+  animation: vm7 var(--T) ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Uzluksiz harakatlar */
+.v-bob {
+  animation: vbob var(--bt, 2.4s) ease-in-out infinite alternate;
+}
+@keyframes vbob {
+  to {
+    transform: translateY(var(--b, -3px));
+  }
+}
+.v-float {
+  animation: vfloat var(--f, 4s) ease-out infinite;
+}
+@keyframes vfloat {
+  0% {
+    transform: translate(0, 6px);
+    opacity: 0;
+  }
+  25% {
+    opacity: var(--o, 0.9);
+  }
+  100% {
+    transform: translate(var(--fx, 0px), var(--rise, -28px));
+    opacity: 0;
+  }
+}
+.v-fall {
+  animation: vfall var(--f, 1.8s) ease-in infinite;
+}
+@keyframes vfall {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  12%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--fx, 0px), var(--fall, 34px));
+    opacity: 0;
+  }
+}
+.v-spin {
+  animation: vspin var(--s, 14s) linear infinite;
+}
+.v-spinr {
+  animation: vspin var(--s, 14s) linear infinite reverse;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes vspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.v-pulse {
+  animation: vpulse var(--pt, 2.4s) ease-in-out infinite;
+}
+@keyframes vpulse {
+  50% {
+    transform: scale(var(--p, 1.1));
+  }
+}
+.v-glow {
+  animation: vglow var(--gt, 2.8s) ease-in-out infinite alternate;
+}
+@keyframes vglow {
+  from {
+    opacity: var(--g0, 0.3);
+  }
+  to {
+    opacity: var(--g1, 0.95);
+  }
+}
+.v-pour {
+  stroke-dasharray: 3 5;
+  animation: vpour 0.5s linear infinite;
+}
+@keyframes vpour {
+  to {
+    stroke-dashoffset: -8;
+  }
+}
+.v-flow {
+  stroke-dasharray: 10 8;
+  animation: vflow 1.4s linear infinite;
+}
+@keyframes vflow {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+.v-walk {
+  animation: vwalk var(--w, 12s) linear infinite;
+}
+@keyframes vwalk {
+  from {
+    transform: translateX(var(--x0, -80px));
+  }
+  to {
+    transform: translateX(var(--x1, 480px));
+  }
+}
+.v-sway {
+  animation: vsway var(--st, 4s) ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes vsway {
+  from {
+    transform: rotate(calc(var(--a, 3deg) * -1));
+  }
+  to {
+    transform: rotate(var(--a, 3deg));
+  }
+}
+.v-bend {
+  animation: vbend var(--st, 3s) ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes vbend {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  45% {
+    transform: rotate(var(--a, 14deg));
+  }
+}
+.v-shake {
+  animation: vshake 0.35s ease-in-out infinite alternate;
+}
+@keyframes vshake {
+  to {
+    transform: translateX(var(--sh, 1.6px));
+  }
+}
+.v-draw {
+  stroke-dasharray: var(--len, 300);
+  animation: vdraw var(--T) ease-in-out infinite;
+}
+@keyframes vdraw {
+  0%,
+  5% {
+    stroke-dashoffset: var(--len, 300);
+  }
+  45%,
+  90% {
+    stroke-dashoffset: 0;
+  }
+  97%,
+  100% {
+    stroke-dashoffset: var(--len, 300);
+  }
+}
+.v-grow {
+  animation: vgrow var(--T) ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes vgrow {
+  0%,
+  8% {
+    transform: scale(0.08);
+  }
+  50%,
+  90% {
+    transform: scale(1);
+  }
+  97%,
+  100% {
+    transform: scale(0.08);
+  }
+}
+.v-fill {
+  animation: vfill var(--T) ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+@keyframes vfill {
+  0%,
+  8% {
+    transform: scaleY(0);
+  }
+  60%,
+  90% {
+    transform: scaleY(1);
+  }
+  97%,
+  100% {
+    transform: scaleY(0);
+  }
+}
+.v-shrink {
+  animation: vshrink var(--T) ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: var(--o2, 50% 100%);
+}
+@keyframes vshrink {
+  0%,
+  15% {
+    transform: scale(1);
+  }
+  70%,
+  92% {
+    transform: scale(var(--k, 0.15));
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.v-tip {
+  animation: vtip var(--T) ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes vtip {
+  0%,
+  30% {
+    transform: rotate(0deg);
+  }
+  45%,
+  90% {
+    transform: rotate(var(--tilt, 12deg));
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+.v-pan {
+  animation: vpan var(--T) ease-in-out infinite;
+}
+@keyframes vpan {
+  0%,
+  30% {
+    transform: translateY(0);
+  }
+  45%,
+  90% {
+    transform: translateY(var(--py, 8px));
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+.v-arc {
+  animation: varc var(--T) linear infinite;
+  offset-rotate: 0deg;
+}
+.v-path {
+  animation: varc var(--T) ease-in-out infinite;
+  offset-rotate: auto;
+}
+@keyframes varc {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+.v-ring {
+  animation: vring var(--rt, 2.6s) ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes vring {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  20% {
+    opacity: var(--o, 0.8);
+  }
+  100% {
+    transform: scale(var(--rs, 2.2));
+    opacity: 0;
+  }
+}
+.v-blink {
+  animation: vblink var(--bk, 1.4s) ease-in-out infinite;
+}
+@keyframes vblink {
+  50% {
+    opacity: 0.15;
+  }
+}
+.v-door {
+  animation: vdoor var(--T) ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: var(--hinge, 0% 50%);
+}
+@keyframes vdoor {
+  0%,
+  20% {
+    transform: scaleX(1);
+  }
+  40%,
+  88% {
+    transform: scaleX(var(--open, 0.12));
+  }
+  96%,
+  100% {
+    transform: scaleX(1);
+  }
+}
+.v-rise {
+  animation: vrise var(--T) ease-in-out infinite;
+}
+@keyframes vrise {
+  0% {
+    transform: translateY(var(--ry, 40px));
+  }
+  70%,
+  100% {
+    transform: translateY(0);
+  }
+}
+.v-sky {
+  animation: vsky var(--T) ease-in-out infinite;
+}
+@keyframes vsky {
+  0%,
+  25% {
+    opacity: 1;
+  }
+  60%,
+  92% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Harakat o'chirilgan yoki ro'yxat to'xtatilgan: yakuniy holat */
+.hart.off *,
+:root[data-motion="off"] .hart * {
+  animation-play-state: paused !important;
+}
+:root[data-motion="off"] .hart *,
+.hart.still * {
+  animation: none !important;
+}
+:root[data-motion="off"] .hart [class^="x"],
+:root[data-motion="off"] .hart [class*=" x"],
+.hart.still [class^="x"],
+.hart.still [class*=" x"] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hart * {
+    animation: none !important;
+  }
+  .hart [class^="x"],
+  .hart [class*=" x"] {
+    opacity: 0;
+  }
+}
+/* Ko'rinish maydonidagi nuqta atrofida aylanish (transform-origin inline beriladi) */
+.v-orb {
+  animation: vspin var(--s, 8s) linear infinite;
+  transform-box: view-box;
+}
+.v-orbr {
+  animation: vspin var(--s, 8s) linear infinite reverse;
+  transform-box: view-box;
+}
+.v-swing {
+  animation: vswing var(--st, 1.2s) ease-in-out infinite alternate;
+  transform-box: view-box;
+}
+@keyframes vswing {
+  from {
+    transform: rotate(var(--a0, -20deg));
+  }
+  to {
+    transform: rotate(var(--a1, 10deg));
+  }
+}

@@ -48,11 +48,13 @@ export const LIBRARY_BOOKS: Book[] = ["bukhari", "muslim", "abudawud", "tirmidhi
 export interface HadithEntry {
   h: Hadith;
   sid: string;
+  /** lavha kaliti: asosiy hadis — sunnat id, qo'shimchalari — `id#n` */
+  k: string;
 }
 
 /** Ilovadagi barcha hadislar (o'zbekcha tarjima bilan) */
 export const APP_HADITHS: HadithEntry[] = SUNNAHS.flatMap((s) =>
-  [s.hadith, ...(s.more || [])].filter((h) => h.g !== "quran").map((h) => ({ h, sid: s.id })),
+  [s.hadith, ...(s.more || [])].map((h, i) => ({ h, sid: s.id, k: i ? `${s.id}#${i}` : s.id })).filter((x) => x.h.g !== "quran"),
 );
 
 export const forGender = (ids: string[], g: "m" | "f") => ids.filter((id) => byId[id] && (!byId[id].who || byId[id].who === g));

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { APP_HADITHS, byId, GRADE_NAMES } from "../data/index";
+import { APP_HADITHS, byId, GRADE_NAMES, SUNNAHS } from "../data/index";
 import type { Grade } from "../data/types";
 import { BOOKS, bookInfo, gradeUz, loadSection, normAr, sectionOf, type ApiHadith } from "../lib/hadith-api";
 import { go } from "../lib/router";
@@ -7,6 +7,7 @@ import { setState, toggleBookmark, useStore } from "../lib/store";
 import { Icon } from "../ui/icons";
 import { copyText, Empty, Seg, toast } from "../ui/kit";
 import { HadithBlock } from "./SunnahView";
+import { HadithArt } from "../art";
 
 const fmtN = (n: number) => n.toLocaleString("uz-UZ").replace(/,/g, " ");
 
@@ -35,6 +36,17 @@ export function HadithHome() {
             O'qish <Icon n="arrow-right" s={17} />
           </div>
         </div>
+      </a>
+
+      <a href="#hadis-lavhalari" class="li tap" style="margin-top:12px">
+        <div class="li-ic" style="width:52px;height:52px;border-radius:16px">
+          <Icon n="sparkle" s={24} />
+        </div>
+        <div class="grow">
+          <h3>Hadis lavhalari</h3>
+          <p>Har bir hadisga mos jonli rasm — {SUNNAH_HADITHS.length} ta</p>
+        </div>
+        <Icon n="chevron-right" s={18} class="faint" />
       </a>
 
       <section class="section">
@@ -145,7 +157,7 @@ export function AppHadiths() {
       <div class="col" style="gap:14px;margin-top:18px">
         {list.slice(0, 200).map((x, i) => (
           <div key={i}>
-            <HadithBlock h={x.h} />
+            <HadithBlock h={x.h} art={x.k} />
             <a href={`#sunnat-${x.sid}`} class="row small" style="margin:8px 4px 0;color:var(--primary);font-weight:700;gap:6px">
               <Icon n="leaf" s={15} /> Amalda: {byId[x.sid].title}
             </a>
@@ -358,6 +370,36 @@ function Reader({ book, sec, hl }: { book: string; sec: number; hl?: number }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Barcha hadislar (Qur'on oyatlari ham) — lavha kalitlari bilan */
+const SUNNAH_HADITHS = SUNNAHS.flatMap((s) => [s.hadith, ...(s.more || [])].map((h, i) => ({ h, s, k: i ? `${s.id}#${i}` : s.id })));
+
+/** Hadis lavhalari ko'rgazmasi: har bir hadisning jonli rasmi va qisqa matni */
+export function ArtGallery() {
+  return (
+    <div class="page">
+      <div class="topbar">
+        <button class="icon-btn" onClick={() => go("hadislar")} aria-label="Orqaga">
+          <Icon n="chevron-left" s={20} />
+        </button>
+        <h1>Hadis lavhalari</h1>
+        <span class="tag">{SUNNAH_HADITHS.length}</span>
+      </div>
+      <p class="small muted" style="margin:0 2px 14px">
+        Har bir hadis mazmuniga mos jonli rasm. Odam tasvirlari yo'q — buyumlar, tabiat, nur va yozuv orqali. Rasmni bosib, sunnatning o'zini oching.
+      </p>
+      <div class="art-grid">
+        {SUNNAH_HADITHS.map((x) => (
+          <a key={x.k} href={`#sunnat-${x.s.id}`} class="hadith tap has-art art-card">
+            <HadithArt k={x.k} />
+            <p class="small" style="font-weight:700;color:var(--primary)">{x.s.title}</p>
+            <p class="small muted art-q">{x.h.uz}</p>
+          </a>
+        ))}
+      </div>
     </div>
   );
 }

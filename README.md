@@ -17,6 +17,7 @@ Ilova o'rnatiladigan veb-ilova (PWA): telefon yoki kompyuterga o'rnatiladi va in
 - **Azon:** namoz vaqti kirishi bilan azon yangraydi va to'liq ekranli oyna ochiladi: tanlangan namozning masjid sahnasi, azon kalimalari (arabcha, o'qilishi, ma'nosi), har biriga javob («Hayya 'alas-solah»/«Hayya 'alal-falah»da «Laa havla va laa quvvata illaa billah», Muslim, 385), azondan keyingi salovat (Muslim, 384) va vasila duosi (Buxoriy, 614). «Javob berdim» tugmasi «Azonga javob» sunnatini belgilaydi. Mishoriy al-Afosiy, Makka azoni, Nosir al-Qatomiy, Abdulbosit Abdussomad, Muhammad Rif'at va boshqa jami 13 muazzin, bomdod uchun alohida «As-solatu xoyrum minan-navm»li azon. Har namozni alohida yoqib-o'chirish, balandlik, oldindan eshitib ko'rish va o'zingiz yoqtirgan azon faylini qo'shish mumkin. Ovoz balandligi yozuvlar orasida tenglashtirilgan, azon paytida tabiat ovozlari pasayadi.
   - Yozuvlar ilovaga joylanmagan: ular ochiq GitHub to'plamidan ([abodehq/Athan-MP3](https://github.com/abodehq/Athan-MP3)) eshittiriladi va bir marta eshitilgach qurilmada (IndexedDB) saqlanib, internetsiz ham yangraydi. To'plamda litsenziya ko'rsatilmagan, shuning uchun fayllar ilova bilan birga tarqatilmaydi.
   - Brauzer cheklovi: veb-ilova yopiq yoki telefon qulflangan bo'lsa ovoz chiqara olmaydi, shuning uchun azon ilova ochiq (yoki fonda yonib) turganda yangraydi.
+- **Hadis lavhalari:** ilovadagi 185 ta hadis va oyatning har biriga alohida chizilgan jonli SVG lavha. Lavha o'sha hadisning mazmunini bosqichma-bosqich hikoya qiladi: masalan, «Subhanallohi va bihamdihi»da dengiz ko'pigi to'lqin bilan yuvilib ketadi, «Bir kishining taomi ikki kishiga yetadi»da bitta qozon atrofida ko'rpachalar 1 → 2 → 4 → 8 bo'lib ko'payadi, Yunus (a.s.) duosida tun dengizi tubida baliq ichida nur yonadi. Lavhalar sunnat sahifasidagi dalil hadislarda, «Ilovadagi hadislar»da va «Kun hadisi»da chiqadi; hammasi «Hadislar → Hadis lavhalari» galereyasida. Odam tasviri yo'q: faqat buyumlar, tabiat, nur, yozuv va hayvonlar. Lavhalar alohida bo'lak bo'lib, faqat ekranga yaqinlashganda yuklanadi; ko'rinmay qolganda to'xtaydi. Animatsiya o'chirilsa yoki tizimda «harakatni kamaytirish» yoqilgan bo'lsa, lavhaning yakuniy holati qotib ko'rinadi.
 - **Zikr hisoblagichi:** bosqichli (masalan, 33-33-33-1), tebranish bilan.
 - **Hadislar kutubxonasi:**
   - ilovadagi 180 dan ortiq o'zbekcha hadis (oflayn);
@@ -61,6 +62,7 @@ npm run typecheck
 src/data/      sunnatlar (sunnah-1..4.ts), faoliyatlar, bo'limlar, sahnalar, shaharlar, hadis kitoblari indeksi
 src/lib/       namoz vaqti, hijriy sana, reja → sunnat moslashtirish, statistika, saqlash, marshrut
 src/scenes/    Madina sahnalari (SVG + CSS animatsiya)
+src/art/       hadis lavhalari: chizma bo'laklari (kit.tsx), bosqichli animatsiyalar (art.css), 185 lavha (a1..a4.tsx)
 src/screens/   Bugun, Reja, Sunnatlar, Sunnat, Davr lavhalari, Hadislar, Natijalar, Sozlamalar, Tanishuv
 src/ui/        ikonkalar, komponentlar (varaq, hisoblagich, bayram), vaqt chizig'i
 ```
