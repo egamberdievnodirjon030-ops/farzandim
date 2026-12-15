@@ -13,10 +13,12 @@ import {
   saveCustom,
   setAdhanVolume,
   stopAdhan,
+  stopNativeAdhan,
   useAdhan,
   type AdhanPrayer,
 } from "../lib/adhan";
 import { APP_URL, NET_TEXT, probeNet, useBlocked } from "../lib/net";
+import { isNative, Native, type NativeStatus } from "../lib/native";
 import { PRAYER_TOD, timesFor, todNow } from "../lib/planner";
 import { fmt, PRAYER_NAMES } from "../lib/prayer";
 import { sunnahHref } from "../lib/router";
@@ -117,10 +119,12 @@ export function AdhanOverlay() {
   const tod = p ? PRAYER_TOD[p] : todNow(st);
   const at = p ? fmt(timesFor(new Date(), st)[p]) : "";
   const lines = ADHAN_LINES.filter((l) => !l.fajr || p === "fajr");
-  const playing = A.status === "playing";
+  const native = A.status === "native";
+  const playing = A.status === "playing" || native;
   const pct = A.dur ? Math.min(100, (A.t / A.dur) * 100) : 0;
   const toggle = () => {
     if (A.status === "loading") return;
+    if (native) return stopNativeAdhan();
     if (playing) pauseAdhan();
     else if (A.status === "error" || A.status === "idle") void playAdhan(p, { muezzin: A.muezzin });
     else resumeAdhan();
@@ -141,8 +145,8 @@ export function AdhanOverlay() {
       </div>
 
       <div class="adhan-player">
-        <button class={`adhan-play ${playing ? "on" : ""}`} onClick={toggle} aria-label={playing ? "To'xtatib turish" : "Eshitish"}>
-          {A.status === "loading" ? <span class="spin" /> : <Icon n={playing ? "pause" : "play"} s={26} fill={!playing} />}
+        <button class={`adhan-play ${playing ? "on" : ""}`} onClick={toggle} aria-label={native ? "To'xtatish" : playing ? "To'xtatib turish" : "Eshitish"}>
+          {A.status === "loading" ? <span class="spin" /> : <Icon n={native ? "stop" : playing ? "pause" : "play"} s={26} fill={!playing} />}
         </button>
         <div class="grow">
           <div class="adhan-bar">
@@ -152,6 +156,8 @@ export function AdhanOverlay() {
             <span>
               {A.status === "loading"
                 ? "Azon yuklanmoqda…"
+                : native
+                  ? "Azon yangramoqda"
                 : A.status === "blocked"
                   ? "Eshitish uchun tugmani bosing"
                   : A.status === "error"
@@ -333,10 +339,11 @@ export function AdhanSettings() {
       <div class="set-row">
         <div class="grow">
           <b>Namoz vaqtida azon</b>
-          <small>Ilova ochiq turganda vaqt kirishi bilan yangraydi</small>
+          <small>{isNative ? "Ilova yopiq bo'lsa ham vaqt kirishi bilan yangraydi" : "Ilova ochiq turganda vaqt kirishi bilan yangraydi"}</small>
         </div>
         <Toggle on={se.adhan} label="Namoz vaqtida azon" onChange={(v) => upd((s) => (s.adhan = v))} />
       </div>
+      {se.adhan && isNative && <NativeAdhanRows />}
       {se.adhan && (
         <div class="set-row" style="flex-wrap:wrap;gap:8px">
           {ADHAN_PRAYERS.map((k) => {
@@ -419,6 +426,81 @@ export function AdhanSettings() {
         <Icon n="play" s={18} fill class="faint" />
       </button>
       {sheet && <MuezzinSheet fajr={sheet === "fajr"} onClose={() => setSheet("")} />}
+    </>
+  );
+}
+
+/** Android ilovasi: bildirishnoma va batareya ruxsatlari, keyingi azon */
+function NativeAdhanRows() {
+  const [st, setSt] = useState<NativeStatus | null>(null);
+  const sig = useStore((s) => JSON.stringify([s.settings.adhanPrayers, s.settings.method, s.settings.asr, s.settings.offsets, s.profile.lat, s.profile.lng]));
+  const refresh = () => void Native.status().then(setSt, () => undefined);
+  useEffect(() => {
+    // jadval yangilangach (sozlamalar o'zgarganda) holatni qayta o'qiymiz
+    const t = setTimeout(refresh, 1200);
+    const vis = () => !document.hidden && setTimeout(refresh, 400);
+    document.addEventListener("visibilitychange", vis);
+    window.addEventListener("focus", vis);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener("visibilitychange", vis);
+      window.removeEventListener("focus", vis);
+    };
+  }, [sig]);
+  if (!st) return null;
+  const notifOff = st.notifications !== "granted";
+  const next = st.next ? new Date(st.next) : null;
+  const sameDay = next && next.toDateString() === new Date().toDateString();
+  return (
+    <>
+      {notifOff && (
+        <div class="set-row">
+          <div class="grow">
+            <b>Bildirishnomalar o'chiq</b>
+            <small>Azon vaqtida ekranda xabar va «To'xtatish» tugmasi chiqishi uchun ruxsat bering</small>
+          </div>
+          <button
+            class="btn sm"
+            onClick={async () => {
+              const r = await Native.requestNotifications().catch(() => null);
+              if (!r || r.notifications !== "granted") await Native.openNotificationSettings().catch(() => undefined);
+              refresh();
+            }}
+          >
+            Ruxsat
+          </button>
+        </div>
+      )}
+      {!st.battery && (
+        <div class="set-row">
+          <div class="grow">
+            <b>Batareya tejash</b>
+            <small>Ba'zi telefonlar ilovani uxlatib qo'yadi — azon kechikmasligi uchun cheklovni olib tashlang</small>
+          </div>
+          <button
+            class="btn sm line"
+            onClick={async () => {
+              await Native.requestBattery().catch(() => undefined);
+              setTimeout(refresh, 1500);
+            }}
+          >
+            Sozlash
+          </button>
+        </div>
+      )}
+      {next && st.nextPrayer && (
+        <div class="set-row">
+          <div class="grow">
+            <b>Keyingi azon</b>
+            <small>
+              {PRAYER_NAMES[st.nextPrayer as AdhanPrayer] || ""} · {sameDay ? "bugun" : next.toLocaleDateString("uz-UZ", { day: "numeric", month: "long" })},{" "}
+              {String(next.getHours()).padStart(2, "0")}:{String(next.getMinutes()).padStart(2, "0")}
+              {!st.exact && " · taxminiy vaqtda (aniq budilnikka ruxsat yo'q)"}
+            </small>
+          </div>
+          <Icon n="clock" s={18} class="faint" />
+        </div>
+      )}
     </>
   );
 }

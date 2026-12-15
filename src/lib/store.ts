@@ -103,21 +103,52 @@ export const defaultState = (): State => ({
   bookmarks: [],
 });
 
-function load(): State {
+/** Saqlangan JSON dan holat (yangi sozlamalar standart qiymat bilan to'ldiriladi) */
+export function parseState(raw: string): State {
   const base = defaultState();
+  const s = JSON.parse(raw) as Partial<State>;
+  return {
+    ...base,
+    ...s,
+    profile: { ...base.profile, ...(s.profile || {}) },
+    settings: { ...base.settings, ...(s.settings || {}) },
+  } as State;
+}
+
+function load(): State {
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return base;
-    const s = JSON.parse(raw) as Partial<State>;
-    return {
-      ...base,
-      ...s,
-      profile: { ...base.profile, ...(s.profile || {}) },
-      settings: { ...base.settings, ...(s.settings || {}) },
-    } as State;
+    return raw ? parseState(raw) : defaultState();
   } catch {
-    return base;
+    return defaultState();
   }
+}
+
+/** Saqlangan vaqt (ilova ichidagi zaxira nusxa bilan solishtirish uchun) */
+export const savedAt = () => {
+  try {
+    return Number(localStorage.getItem(KEY + "-ts")) || 0;
+  } catch {
+    return 0;
+  }
+};
+
+/** Android ilovasida holat qo'shimcha ravishda qurilma xotirasiga ham yoziladi */
+let persistHook: ((json: string, ts: number) => void) | null = null;
+export const setPersistHook = (f: (json: string, ts: number) => void) => {
+  persistHook = f;
+};
+
+function persist() {
+  const json = JSON.stringify(state);
+  const ts = Date.now();
+  try {
+    localStorage.setItem(KEY, json);
+    localStorage.setItem(KEY + "-ts", String(ts));
+  } catch {
+    /* xotira mavjud emas — ilova baribir ishlaydi */
+  }
+  persistHook?.(json, ts);
 }
 
 let state: State = load();
@@ -127,28 +158,19 @@ let saveTimer: number | undefined;
 export const getState = () => state;
 
 export function setState(fn: (s: State) => State | void) {
-  const draft = structuredClone(state);
+  // Eski Android WebView'larda structuredClone yo'q — holat oddiy JSON, shuning uchun JSON nusxa yetarli
+  const draft: State = typeof structuredClone === "function" ? structuredClone(state) : JSON.parse(JSON.stringify(state));
   const r = fn(draft);
   state = (r as State) || draft;
   subs.forEach((f) => f());
   clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(state));
-    } catch {
-      /* xotira mavjud emas — ilova baribir ishlaydi */
-    }
-  }, 150);
+  saveTimer = window.setTimeout(persist, 150);
 }
 
 export function replaceState(s: State) {
   state = s;
   subs.forEach((f) => f());
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    /* e'tiborsiz */
-  }
+  persist();
 }
 
 export function useStore<T>(sel: (s: State) => T): T {

@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { isNative, nativeShare } from "../lib/native";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { byId } from "../data/index";
 import type { Sunnah } from "../data/types";
@@ -416,12 +417,29 @@ export async function copyText(t: string) {
     await navigator.clipboard.writeText(t);
     toast("Nusxa olindi");
   } catch {
-    toast("Nusxa olib bo'lmadi");
+    // Eski WebView / brauzerlar uchun
+    try {
+      const a = document.createElement("textarea");
+      a.value = t;
+      a.setAttribute("readonly", "");
+      a.style.cssText = "position:fixed;opacity:0;top:0;left:0";
+      document.body.appendChild(a);
+      a.select();
+      const ok = document.execCommand("copy");
+      a.remove();
+      toast(ok ? "Nusxa olindi" : "Nusxa olib bo'lmadi");
+    } catch {
+      toast("Nusxa olib bo'lmadi");
+    }
   }
 }
 
 export async function shareText(title: string, text: string) {
   try {
+    if (isNative) {
+      await nativeShare(title, text);
+      return;
+    }
     if (navigator.share) {
       await navigator.share({ title, text });
       return;

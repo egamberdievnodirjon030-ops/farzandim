@@ -58,6 +58,29 @@ npm run typecheck
 
 To'liq hadis to'plamlari va azon yozuvlari ochiq manbalardan internet orqali yuklanadi. Tashqi saytlarga ulanishni yopadigan oynalarda (masalan, Claude'dagi ko'rinish oynasida) ilova buni aniqlab, sababini to'g'ri aytadi: o'zbekcha hadislar, lavhalar va boshqa hammasi ishlayveradi, azonni esa o'z faylingizdan qo'yish mumkin. Ilova saytga joylangach, `src/lib/net.ts` dagi `APP_URL` ga uning manzilini yozsangiz, bunday oynalarda «Ilovani ochish» tugmasi ham chiqadi.
 
+## Android ilovasi (APK)
+
+Ilova Capacitor yordamida Android ilovasiga aylantirilgan (`android/`). Telefonda brauzerdagidan farqi:
+
+- **Azon ilova yopiq yoki telefon qulflangan bo'lsa ham yangraydi.** Keyingi 30 kunning namoz vaqtlari Android budilnigiga qo'yiladi, telefon qayta yoqilganda ham tiklanadi. Ekranda «Bomdod azoni · 05:42» bildirishnomasi va «To'xtatish» tugmasi chiqadi; bildirishnomani bossangiz — azon kalimalari va javoblari ochiladi. Telefon ovozsiz rejimda bo'lsa, azon yangramaydi — faqat bildirishnoma.
+- Ilova ekranda ochiq bo'lsa, azon ilovaning o'zida (kalimalari bilan) yangraydi.
+- Tanlangan muazzin yozuvi qurilmaga saqlanadi — azon internetsiz ham yangraydi.
+- Shriftlar ilova ichida, o'qilgan hadis bo'limlari saqlanadi — internetsiz ham chiroyli ishlaydi.
+- «Orqaga» tugmasi, telefonning ulashish oynasi, mavzuga mos tizim panellari.
+- Belgilaringiz qurilmada qo'shimcha zaxira nusxada saqlanadi (ilova to'satdan yopilsa ham yo'qolmaydi).
+
+**Yig'ish** — GitHub Actions (`.github/workflows/android.yml`) har push'da APK yig'adi, Android emulyatorida sinaydi
+(ilova ochilishi, hadislar, ilova yopiq paytda azon, bildirishnoma, «orqaga» tugmasi) va GitHub Releases'ga
+`ihyo-1.0.N` nomi bilan joylaydi. APK repozitoriy sirlaridagi `ANDROID_KEYSTORE_*` kaliti bilan imzolanadi, shuning uchun
+har bir yangi versiya eskisining ustiga, ma'lumotlar saqlangan holda o'rnatiladi.
+
+Mahalliy yig'ish (Android SDK va JDK 21 kerak):
+
+```bash
+npm run build:android          # veb qism + Android loyihasini yangilash
+cd android && ./gradlew assembleDebug
+```
+
 ## Tuzilishi
 
 ```
@@ -67,6 +90,8 @@ src/scenes/    Madina sahnalari (SVG + CSS animatsiya)
 src/art/       hadis lavhalari: chizma bo'laklari (kit.tsx), bosqichli animatsiyalar (art.css), 185 lavha (a1..a4.tsx)
 src/screens/   Bugun, Reja, Sunnatlar, Sunnat, Davr lavhalari, Hadislar, Natijalar, Sozlamalar, Tanishuv
 src/ui/        ikonkalar, komponentlar (varaq, hisoblagich, bayram), vaqt chizig'i
+src/lib/native.ts  Android ilovasi bilan ko'prik (azon budilnigi, orqaga tugmasi, ulashish)
+android/       Android loyihasi; azon: AdhanScheduler, AdhanReceiver, AdhanService, IhyoNativePlugin
 ```
 
 Texnologiyalar: Preact, TypeScript, Vite, vite-plugin-pwa. Ikonkalar va sahnalar qo'lda chizilgan, tashqi grafik kutubxonalar yo'q.

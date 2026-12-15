@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "preact/hooks";
+import { nativeTheme } from "./lib/native";
 import { tabOf, useRoute, type Route } from "./lib/router";
 import { getState, useStore } from "./lib/store";
 import { setAmbienceBase, setSoundVolume, soundPlaying, startSound, stopSound } from "./lib/ambience";
@@ -65,6 +66,7 @@ function useAppearance() {
       const root = document.documentElement;
       root.dataset.theme = dark ? "dark" : "light";
       document.querySelector(`meta[name="theme-color"]`)?.setAttribute("content", dark ? "#061c16" : "#0f4c3a");
+      nativeTheme(dark);
     };
     apply();
     mq.addEventListener?.("change", apply);

@@ -28,13 +28,41 @@ const BASES = [
 
 const mem = new Map<string, Promise<ApiHadith[]>>();
 
+/**
+ * Service worker bo'lmagan joyda (Android ilovasi) o'qilgan bo'limlarni o'zimiz saqlaymiz —
+ * keyin internetsiz ham ochiladi. PWA'da buni service worker qiladi.
+ */
+const CACHE = "hadith-v1";
+const ownCache = () => typeof caches !== "undefined" && !navigator.serviceWorker?.controller;
+const cacheKey = (path: string) => `https://hadith-api.cache/${path}`;
+
+async function fromCache(path: string): Promise<ApiHadith[] | null> {
+  if (!ownCache()) return null;
+  try {
+    const r = await (await caches.open(CACHE)).match(cacheKey(path));
+    if (!r) return null;
+    const j = await r.json();
+    return (j.hadiths || []) as ApiHadith[];
+  } catch {
+    return null;
+  }
+}
+
 async function get(path: string): Promise<ApiHadith[]> {
+  const hit = await fromCache(path);
+  if (hit) return hit;
   let last: unknown;
   for (const b of BASES) {
     try {
       const r = await fetch(`${b}/${path}`);
       if (!r.ok) throw new Error(String(r.status));
-      const j = await r.json();
+      const text = await r.text();
+      const j = JSON.parse(text);
+      if (ownCache())
+        void caches
+          .open(CACHE)
+          .then((c) => c.put(cacheKey(path), new Response(text, { headers: { "content-type": "application/json" } })))
+          .catch(() => undefined);
       return (j.hadiths || []) as ApiHadith[];
     } catch (e) {
       last = e;

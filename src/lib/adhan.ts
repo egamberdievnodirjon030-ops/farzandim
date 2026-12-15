@@ -9,9 +9,10 @@ import { CUSTOM_ID, muezzinById } from "../data/adhan";
 import { dkey, today } from "./dates";
 import { setDuck } from "./ambience";
 import { whyFailed, type NetFail } from "./net";
+import { isNative, Native, type AdhanItem } from "./native";
 import { nowMin, timesFor } from "./planner";
-import type { PrayerKey } from "./prayer";
-import { getState } from "./store";
+import { fmt, PRAYER_NAMES, type PrayerKey } from "./prayer";
+import { getState, useStore, type State } from "./store";
 
 export type AdhanPrayer = Exclude<PrayerKey, "sunrise">;
 export const ADHAN_PRAYERS: AdhanPrayer[] = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
@@ -49,6 +50,13 @@ export const isSaved = async (id: string) => (id === CUSTOM_ID && !!memCustom) |
 export async function saveCustom(f: Blob) {
   memCustom = f;
   await idbPut(CUSTOM_ID, f);
+  // Android ilovasi faylning yangilanganini bilishi uchun
+  try {
+    localStorage.setItem("ihyo-custom-ver", String(Date.now()));
+  } catch {
+    /* e'tiborsiz */
+  }
+  syncNativeAdhan();
 }
 export const removeCustom = () => {
   memCustom = null;
@@ -87,7 +95,8 @@ export interface AdhanState {
   open: boolean;
   prayer: AdhanPrayer | null;
   muezzin: string;
-  status: "idle" | "loading" | "playing" | "paused" | "ended" | "blocked" | "error";
+  /** "native": azonni Android ilovasining o'zi yangratmoqda (ilova yopiq paytda boshlangan) */
+  status: "idle" | "loading" | "playing" | "paused" | "ended" | "blocked" | "error" | "native";
   /** yuklab bo'lmaganda — sababi ("custom": o'z faylingiz topilmadi) */
   why: NetFail | "custom" | null;
   t: number;
@@ -235,6 +244,7 @@ export function pauseAdhan() {
   audio().pause();
 }
 export function stopAdhan() {
+  if (S.status === "native") void Native.stopAdhan().catch(() => undefined);
   token++;
   const a = audio();
   a.pause();
@@ -272,6 +282,8 @@ function markPlayed(dk: string, p: string) {
 export function checkAdhan(now = new Date()) {
   const st = getState();
   if (!st.settings.adhan || !st.profile.onboarded) return;
+  // Android ilovasida vaqtni budilnik kuzatadi (ilova ochiq bo'lsa, u bizga xabar beradi)
+  if (isNative && !nativeBroken) return;
   const t = timesFor(now, st);
   const m = nowMin(st, now);
   const dk = dkey(today());
@@ -285,8 +297,141 @@ export function checkAdhan(now = new Date()) {
   }
 }
 
+/* ─────────────── Android ilovasi: ilova yopiq bo'lsa ham azon ─────────────── */
+
+/** Android budilnigiga ulanib bo'lmadi — azonni ilovaning o'zi kuzatadi */
+let nativeBroken = false;
+let syncTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Shahar vaqti bo'yicha keyingi kunlarning azon vaqtlari (epoch, ms) */
+export function adhanSchedule(st: State, days = 30, now = Date.now()): AdhanItem[] {
+  const tz = st.profile.tz;
+  // Qurilma soat mintaqasidan qat'i nazar, shahardagi bugungi sana
+  const c = new Date(now + new Date(now).getTimezoneOffset() * 60000 + tz * 3600000);
+  const out: AdhanItem[] = [];
+  for (let i = 0; i < days; i++) {
+    const d = new Date(c.getFullYear(), c.getMonth(), c.getDate() + i, 12);
+    const t = timesFor(d, st);
+    const day0 = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - tz * 3600000;
+    for (const k of ADHAN_PRAYERS) {
+      if (st.settings.adhanPrayers?.[k] === false) continue;
+      const at = day0 + t[k] * 60000;
+      if (at <= now + 20000) continue;
+      out.push({ at, prayer: k, title: `${PRAYER_NAMES[k]} azoni`, body: `Namoz vaqti kirdi · ${fmt(t[k])}` });
+    }
+  }
+  return out;
+}
+
+const blobB64 = (b: Blob) =>
+  new Promise<string>((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).replace(/^data:[^,]*,/, ""));
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(b);
+  });
+
+const soundId = (id: string) => {
+  if (id !== CUSTOM_ID) return id;
+  try {
+    return `${CUSTOM_ID}@${localStorage.getItem("ihyo-custom-ver") || "0"}`;
+  } catch {
+    return CUSTOM_ID;
+  }
+};
+
+async function doSync() {
+  const st = getState();
+  const se = st.settings;
+  try {
+    if (!se.adhan || !st.profile.onboarded) {
+      await Native.cancelAdhan();
+      return;
+    }
+    const status = await Native.scheduleAdhan({ items: adhanSchedule(st), volume: se.adhanVol ?? 1 });
+    nativeBroken = false;
+    // Birinchi marta: bildirishnomaga ruxsat so'raymiz (Android 13+)
+    if (status.notifications.startsWith("prompt") && !localStorage.getItem("ihyo-notif-asked")) {
+      localStorage.setItem("ihyo-notif-asked", "1");
+      await Native.requestNotifications().catch(() => undefined);
+    }
+    // Tanlangan muazzinlar yozuvi qurilmaga ko'chiriladi (budilnik ularni internetsiz yangratadi)
+    const want = { main: se.muezzin, fajr: muezzinFor("fajr") };
+    for (const slot of ["main", "fajr"] as const) {
+      const id = want[slot];
+      if (status.sounds[slot] === soundId(id)) continue;
+      try {
+        const b = await getBlob(id);
+        await Native.saveSound({ slot, id: soundId(id), gain: id === CUSTOM_ID ? 1 : (muezzinById[id]?.gain ?? 1), data: await blobB64(b) });
+      } catch {
+        /* internet yo'q — keyingi ochilishda */
+      }
+    }
+  } catch {
+    nativeBroken = true;
+  }
+}
+
+/** Android yangratayotgan azonni to'xtatish */
+export function stopNativeAdhan() {
+  void Native.stopAdhan().catch(() => undefined);
+  set({ status: "ended" });
+}
+
+/** Azon jadvalini Android budilnigiga yuborish (sozlamalar o'zgarganda, ilova ochilganda) */
+export function syncNativeAdhan() {
+  if (!isNative) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => void doSync(), 700);
+}
+
+/** Android'dan kelgan xabarlar */
+async function listenNative() {
+  const openFromNotification = (d: { prayer?: string; playing?: boolean }) => {
+    const p = d.prayer as AdhanPrayer | undefined;
+    if (!p || !ADHAN_PRAYERS.includes(p)) return;
+    markPlayed(dkey(today()), p);
+    set({ open: true, prayer: p, muezzin: muezzinFor(p), status: d.playing ? "native" : "ended", why: null, t: 0, dur: 0 });
+  };
+  // Ilova ochiq turganda namoz vaqti kirdi — azon ilovaning o'zida (kalimalar bilan) yangraydi
+  await Native.addListener("adhan", (d) => {
+    const p = d.prayer as AdhanPrayer | undefined;
+    if (!p || !ADHAN_PRAYERS.includes(p)) return;
+    markPlayed(dkey(today()), p);
+    void playAdhan(p, { overlay: true });
+  });
+  await Native.addListener("adhanOpen", openFromNotification);
+  await Native.addListener("adhanEnded", () => {
+    if (S.status === "native") set({ status: "ended" });
+  });
+  const l = await Native.consumeLaunch().catch(() => ({}) as { prayer?: string });
+  if (l.prayer) openFromNotification(l);
+  const { App } = await import("@capacitor/app");
+  await App.addListener("resume", () => syncNativeAdhan());
+}
+
 /** Ilova ochiq turganda vaqtni kuzatib turadi */
 export function useAdhanClock() {
+  const sig = useStore((s) =>
+    JSON.stringify([
+      s.settings.adhan,
+      s.settings.adhanPrayers,
+      s.settings.muezzin,
+      s.settings.fajrMuezzin,
+      s.settings.adhanVol,
+      s.settings.method,
+      s.settings.asr,
+      s.settings.offsets,
+      s.profile.lat,
+      s.profile.lng,
+      s.profile.tz,
+      s.profile.onboarded,
+    ]),
+  );
+  useEffect(syncNativeAdhan, [sig]);
+  useEffect(() => {
+    if (isNative) void listenNative();
+  }, []);
   useEffect(() => {
     const tick = () => checkAdhan();
     tick();

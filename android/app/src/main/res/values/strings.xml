@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ihyo</string>
+    <string name="title_activity_main">Ihyo</string>
+    <string name="package_name">uz.ihyo.sunnat</string>
+    <string name="custom_url_scheme">uz.ihyo.sunnat</string>
+    <string name="adhan_channel">Azon</string>
+    <string name="adhan_channel_desc">Namoz vaqti kirganda azon</string>
+    <string name="adhan_stop">Toʻxtatish</string>
+</resources>

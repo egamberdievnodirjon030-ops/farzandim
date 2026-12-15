@@ -1,0 +1,225 @@
+/**
+ * Android emulyatorida Ihyo ilovasini sinash (GitHub Actions'da ishga tushadi).
+ *   node scripts/android-smoke.mjs <debug.apk> <natijalar-papkasi>
+ *
+ * Tekshiriladi: ilova ochiladi, bosh sahifa chiziladi, to'liq hadis to'plami yuklanadi,
+ * azon jadvali Android budilnigiga tushadi, ilova yopiq paytda azon yangraydi va bildirishnoma chiqadi,
+ * bildirishnomadan ilovaga kirish, ilova ochiq paytda azon (kalimalari bilan), «orqaga» tugmasi,
+ * holatning zaxira nusxasi, ilova qulamagani.
+ */
+import { _android as android } from "playwright-core";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+
+const [, , APK = "out/ihyo-debug.apk", OUT = "smoke"] = process.argv;
+const PKG = "uz.ihyo.sunnat";
+fs.mkdirSync(OUT, { recursive: true });
+
+const adb = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 64 << 20 });
+const sh = (cmd) => {
+  try {
+    return adb("shell", cmd);
+  } catch (e) {
+    return String(e.stdout || "") + String(e.stderr || "");
+  }
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const check = (name, ok, info = "") => {
+  results.push({ name, ok: !!ok, info: String(info).slice(0, 300) });
+  console.log(`[smoke] ${ok ? "OK  " : "FAIL"} ${name}${info ? " — " + String(info).slice(0, 300) : ""}`);
+};
+const screencap = (name) => {
+  try {
+    fs.writeFileSync(path.join(OUT, name + ".png"), execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64 << 20 }));
+  } catch (e) {
+    console.log("[smoke] screencap xato:", e.message);
+  }
+};
+const until = async (fn, ms, step = 1000) => {
+  const end = Date.now() + ms;
+  let v;
+  while (Date.now() < end) {
+    try {
+      v = await fn();
+      if (v) return v;
+    } catch {
+      /* qayta */
+    }
+    await sleep(step);
+  }
+  return v;
+};
+
+const STATE = JSON.stringify({
+  v: 1,
+  profile: { name: "Sinov", gender: "m", city: "toshkent", lat: 41.2995, lng: 69.2401, tz: 5, cityName: "Toshkent", wake: "05:30", sleep: "22:30", life: "ish", focus: [], onboarded: true },
+  settings: {},
+  plans: {},
+  done: {},
+  favs: [],
+  tasbih: {},
+  bookmarks: [],
+});
+
+/** Ilovaning plaginini sahifa ichidan chaqirish */
+const native = (page, method, args = {}) => page.evaluate(([m, a]) => window.Capacitor.nativePromise("IhyoNative", m, a), [method, args]);
+
+async function main() {
+  console.log("[smoke] o'rnatish:", APK);
+  adb("install", "-r", "-g", APK);
+  sh("logcat -c");
+  sh("cmd audio set-ringer-mode NORMAL");
+  sh(`am start -W -n ${PKG}/.MainActivity`);
+
+  const [device] = await android.devices();
+  let wv = await device.webView({ pkg: PKG }, { timeout: 90000 });
+  let page = await wv.page();
+  await page.waitForLoadState("domcontentloaded");
+  check("Ilova ochildi (WebView)", true, await page.evaluate(() => navigator.userAgent));
+
+  // Tanishuvni o'tgan foydalanuvchi holati (Toshkent)
+  await page.evaluate((s) => {
+    localStorage.setItem("ihyo-state-v1", s);
+    localStorage.setItem("ihyo-state-v1-ts", String(Date.now()));
+    location.hash = "bugun";
+    location.reload();
+  }, STATE);
+  await sleep(4000);
+  page = await wv.page();
+  const tl = await until(() => page.locator(".tl-item").count(), 20000);
+  check("Bosh sahifa: kun rejasi chizildi", tl > 3, `${tl} ta band`);
+  check("Native rejim", await page.evaluate(() => document.documentElement.classList.contains("native") && window.Capacitor?.isNativePlatform?.()));
+  const fonts = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...new Set([...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replace(/"/g, "")))].join(", ");
+  });
+  check("Shriftlar ilova ichidan", /Manrope Variable/.test(fonts) && /Fraunces Variable/.test(fonts), fonts);
+  await page.screenshot({ path: path.join(OUT, "01-bugun.png") });
+  screencap("01-bugun-ekran");
+
+  // Azon jadvali budilnikka tushdimi, muazzin yozuvi qurilmaga ko'chdimi
+  const st = await until(async () => {
+    const s = await native(page, "status");
+    return s.scheduled > 0 && s.sounds?.main ? s : null;
+  }, 90000, 2000);
+  const st2 = st || (await native(page, "status"));
+  check("Azon jadvali (30 kun) budilnikda", st2.scheduled >= 100, `${st2.scheduled} ta, keyingisi: ${st2.nextPrayer} ${new Date(st2.next).toISOString()}`);
+  check("Muazzin yozuvi qurilmada saqlandi", !!st2.sounds?.main, JSON.stringify(st2.sounds));
+  check("Bildirishnomaga ruxsat", st2.notifications === "granted", st2.notifications);
+  check("Aniq vaqtli budilnik", st2.exact === true);
+  const alarms = sh("dumpsys alarm");
+  check("Tizimda budilnik turibdi", alarms.includes(PKG) && alarms.includes("ADHAN_FIRE"));
+
+  // To'liq hadis to'plami (internetdan)
+  await page.evaluate(() => (location.hash = "kitob-bukhari-1"));
+  const hc = await until(() => page.locator(".hcard").count(), 45000);
+  check("To'liq to'plam: Buxoriy 1-bo'lim yuklandi", hc > 0, `${hc} ta hadis`);
+  await page.screenshot({ path: path.join(OUT, "02-buxoriy.png") });
+
+  // Sozlamalar (azon qatorlari)
+  await page.evaluate(() => (location.hash = "sozlamalar"));
+  await sleep(2500);
+  const adhanRow = await page.getByText(/Ilova yopiq bo.lsa ham/).count();
+  check("Sozlamalar: azon ilova yopiq bo'lsa ham", adhanRow > 0);
+  // Sozlamani o'zgartirish → holat saqlanadi (zaxira nusxa ham)
+  await page.getByText(/^O.rta$/).first().click().catch(() => undefined);
+  await sleep(600);
+  await page.getByText(/^Baland$/).first().click().catch(() => undefined);
+  await sleep(1500);
+  const saved = await native(page, "loadState");
+  check("Holat zaxirasi qurilmada", !!saved.data && saved.ts > 0, `${(saved.data || "").length} bayt`);
+  await page.getByText(/Keyingi azon/).first().scrollIntoViewIfNeeded().catch(() => undefined);
+  await page.screenshot({ path: path.join(OUT, "03-sozlamalar.png") });
+
+  // «Orqaga» tugmasi: sozlamalardan bosh sahifaga qaytadi, ilova yopilmaydi
+  sh("input keyevent 4");
+  await sleep(1500);
+  const h = await page.evaluate(() => location.hash);
+  const top = sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity'");
+  check("«Orqaga» tugmasi sahifani almashtiradi", h !== "#sozlamalar" && top.includes(PKG), `${h}`);
+
+  await page.evaluate(() => (location.hash = "bugun"));
+  await sleep(1200);
+
+  /* ── 1) Ilova yopiq: azon xizmati yangraydi, bildirishnoma chiqadi ── */
+  const at1 = Date.now() + 40000;
+  await native(page, "scheduleAdhan", { items: [{ at: at1, prayer: "dhuhr", title: "Peshin azoni", body: "Namoz vaqti kirdi · sinov" }], volume: 1 });
+  sh("input keyevent 3"); // HOME
+  await sleep(Math.max(0, at1 - Date.now()) + 8000);
+  const svc = sh(`dumpsys activity services ${PKG}`);
+  check("Ilova yopiq: azon xizmati ishga tushdi", svc.includes("AdhanService") && /isForeground=true/.test(svc));
+  const audio = sh("dumpsys audio");
+  const playing = /USAGE_ALARM[\s\S]{0,400}?state:started|state:started[\s\S]{0,400}?USAGE_ALARM/.test(audio);
+  check("Ilova yopiq: azon yangramoqda (USAGE_ALARM)", playing, (audio.match(/ringer mode[^\n]*/i) || [""])[0]);
+  const notif = sh("dumpsys notification --noredact");
+  check("Bildirishnoma: «Peshin azoni»", notif.includes("Peshin azoni"));
+  sh("cmd statusbar expand-notifications");
+  await sleep(1500);
+  screencap("04-bildirishnoma");
+
+  // Bildirishnomani bosib ilovaga kirish
+  const ui = sh("uiautomator dump /sdcard/ui.xml >/dev/null && cat /sdcard/ui.xml");
+  const m = ui.match(/text="Peshin azoni"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+  if (m) {
+    sh(`input tap ${(+m[1] + +m[3]) >> 1} ${(+m[2] + +m[4]) >> 1}`);
+  } else {
+    sh("cmd statusbar collapse");
+    sh(`am start -n ${PKG}/.MainActivity`);
+  }
+  await sleep(3500);
+  wv = await device.webView({ pkg: PKG }, { timeout: 30000 });
+  page = await wv.page();
+  const overlay = await until(() => page.locator(".adhan").count(), 10000);
+  const ovText = overlay ? await page.locator(".adhan-player").innerText() : "";
+  check("Bildirishnomadan: azon oynasi (kalimalar bilan) ochildi", overlay > 0 && /yangramoqda|tugadi/.test(ovText), ovText.replace(/\s+/g, " "));
+  await page.screenshot({ path: path.join(OUT, "05-azon-oynasi.png") });
+  if (overlay) await page.locator(".adhan-play").click().catch(() => undefined);
+  await sleep(2500);
+  const svc2 = sh(`dumpsys activity services ${PKG}`);
+  check("«To'xtatish»: azon to'xtadi", !/AdhanService[\s\S]*isForeground=true/.test(svc2));
+  if (overlay) await page.locator(".adhan-x").click().catch(() => undefined);
+
+  /* ── 2) Ilova ochiq: azon ilovaning o'zida, kalimalari bilan ── */
+  const at2 = Date.now() + 20000;
+  await native(page, "scheduleAdhan", { items: [{ at: at2, prayer: "asr", title: "Asr azoni", body: "Namoz vaqti kirdi · sinov" }], volume: 1 });
+  await sleep(Math.max(0, at2 - Date.now()) + 9000);
+  const ov2 = await page.locator(".adhan").count();
+  const ov2Text = ov2 ? await page.locator(".adhan-player").innerText() : "";
+  const svc3 = sh(`dumpsys activity services ${PKG}`);
+  check("Ilova ochiq: azon oynasi o'zi ochildi", ov2 > 0 && /Asr/.test(await page.locator(".adhan-title").innerText().catch(() => "")), ov2Text.replace(/\s+/g, " "));
+  check("Ilova ochiq: ovoz veb qismda (xizmat ishga tushmadi)", !/AdhanService[\s\S]*isForeground=true/.test(svc3));
+  check("Ilova ochiq: azon yangramoqda", (await page.locator(".adhan-play.on").count()) > 0, ov2Text.replace(/\s+/g, " "));
+  await page.screenshot({ path: path.join(OUT, "06-azon-ilova-ochiq.png") });
+  await page.locator(".adhan-x").click().catch(() => undefined);
+
+  // Haqiqiy jadvalni tiklash (ilova qayta ochilganda o'zi ham tiklaydi)
+  sh("input keyevent 3");
+  await sleep(1000);
+  sh(`am start -n ${PKG}/.MainActivity`);
+  await sleep(4000);
+  page = await (await device.webView({ pkg: PKG }, { timeout: 30000 })).page();
+  const st3 = await until(async () => {
+    const s = await native(page, "status");
+    return s.scheduled >= 100 ? s : null;
+  }, 20000);
+  check("Qayta ochilganda jadval tiklandi", !!st3, st3 ? `${st3.scheduled} ta` : "");
+
+  // Qulash bo'lmadimi
+  const crash = sh("logcat -d -b crash");
+  check("Ilova qulamadi", !crash.includes(PKG), crash.split("\n").slice(0, 6).join(" | "));
+  fs.writeFileSync(path.join(OUT, "logcat.txt"), sh("logcat -d -t 3000"));
+  await device.close();
+}
+
+try {
+  await main();
+} catch (e) {
+  check("Sinov yakunlandi", false, e.stack || e.message);
+  screencap("xato");
+}
+fs.writeFileSync(path.join(OUT, "results.json"), JSON.stringify(results, null, 2));
+const failed = results.filter((r) => !r.ok);
+console.log(`[smoke] ${results.length - failed.length}/${results.length} o'tdi`);
+process.exit(failed.length ? 1 : 0);

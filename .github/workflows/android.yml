@@ -1,0 +1,155 @@
+# Ihyo — Android ilovasi (APK).
+#
+# Har bir push'da: veb qism yig'iladi → Android loyihasi (Capacitor) → APK → emulyatorda sinov →
+# GitHub Releases'ga «ihyo-1.0.N» nomi bilan joylanadi (pre-release: repozitoriydagi boshqa ilova
+# relizlari bilan aralashmasligi uchun «Latest» qilib belgilanmaydi).
+#
+# Imzo: repozitoriy sirlaridagi ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
+# ANDROID_KEY_PASSWORD. Bir xil kalit bilan imzolangani uchun har bir yangi APK eski ilova ustiga
+# (ma'lumotlar saqlangan holda) o'rnatiladi.
+name: Ihyo Android
+
+on:
+  push:
+    paths:
+      - "src/**"
+      - "android/**"
+      - "public/**"
+      - "assets/**"
+      - "index.html"
+      - "package.json"
+      - "package-lock.json"
+      - "capacitor.config.json"
+      - "vite.config.ts"
+      - "scripts/android-smoke.mjs"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ihyo-android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_BUILD: ${{ github.run_number }}
+
+jobs:
+  build:
+    name: APK yig'ish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Veb qism va Android loyihasi
+        run: npm run build:android
+      - name: Gradle
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug assembleRelease
+      - name: Imzolash
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/debug/app-debug.apk out/ihyo-debug.apk
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          IN="$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)"
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            "$BT/zipalign" -f -p 4 "$IN" "$RUNNER_TEMP/aligned.apk"
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-pass env:KS_PASS \
+              --ks-key-alias "$KS_ALIAS" --key-pass env:KEY_PASS \
+              --out out/ihyo.apk "$RUNNER_TEMP/aligned.apk"
+            rm -f "$RUNNER_TEMP/release.jks"
+            echo "SIGNED=1" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Imzo kaliti sozlanmagan — debug APK chiqarildi."
+            cp out/ihyo-debug.apk out/ihyo.apk
+          fi
+          # imzosiz APK telefon tomonidan rad etiladi — bunday fayl chiqmasin
+          "$BT/apksigner" verify --print-certs out/ihyo.apk
+          "$BT/aapt2" dump badging out/ihyo.apk | grep -E "^(package|sdkVersion|targetSdkVersion|application-label):" || true
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ihyo-apk
+          path: out/*.apk
+          retention-days: 14
+
+  test:
+    name: Emulyatorda sinov
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: ihyo-apk
+          path: out
+      - run: npm i --no-save --no-package-lock playwright-core@1
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
+          script: node scripts/android-smoke.mjs out/ihyo-debug.apk smoke
+      - name: Sinov natijalari (rasmlar)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la smoke || exit 0
+          gh release delete "ihyo-ci-${APP_BUILD}" --yes 2>/dev/null || true
+          gh release create "ihyo-ci-${APP_BUILD}" smoke/* --draft --title "Ihyo sinov ${APP_BUILD}" --notes "Emulyator sinovi natijalari (avtomatik, qoralama)."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ihyo-smoke
+          path: smoke
+
+  release:
+    name: GitHub Releases
+    needs: [build, test]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ihyo-apk
+          path: out
+      - name: Reliz
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          gh release create "ihyo-1.0.${APP_BUILD}" out/ihyo.apk --repo "$REPO" \
+            --prerelease --latest=false --target "$SHA" \
+            --title "Ihyo 1.0.${APP_BUILD} — Android" \
+            --notes "Ihyo — sunnatni kundalik hayotga qaytaruvchi ilova. Telefoningizda shu sahifani oching, «ihyo.apk» ni yuklab oling va o'rnating (kerak bo'lsa «Noma'lum manbalardan o'rnatish»ga ruxsat bering). Yangi versiya eski ilova ustiga, ma'lumotlaringiz saqlangan holda o'rnatiladi."

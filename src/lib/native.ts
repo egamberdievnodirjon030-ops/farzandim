@@ -1,0 +1,92 @@
+/**
+ * Android ilovasi (Capacitor) bilan bog'lanish.
+ *
+ * Ilova telefonga o'rnatilganda:
+ *  - azon namoz vaqtida ilova yopiq yoki telefon qulflangan bo'lsa ham yangraydi (Android budilnigi orqali);
+ *  - «orqaga» tugmasi avval ochiq oynani yopadi, keyin oldingi sahifaga qaytadi;
+ *  - tizim panellari (soat, batareya) mavzuga mos rangda;
+ *  - ulashish telefonning o'z ulashish oynasi orqali.
+ * Brauzerda (PWA) va ko'rinish oynasida bu fayl hech narsa qilmaydi.
+ */
+import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
+import { parseState, replaceState, savedAt, setPersistHook } from "./store";
+
+export const isNative = Capacitor.isNativePlatform();
+
+export interface AdhanItem {
+  /** vaqt (epoch, ms) */
+  at: number;
+  prayer: string;
+  title: string;
+  body: string;
+}
+
+export interface NativeStatus {
+  /** qurilmada saqlangan azon yozuvlari: slot → muazzin */
+  sounds: { main?: string; fajr?: string };
+  notifications: "granted" | "denied" | "prompt" | "prompt-with-rationale";
+  /** aniq vaqtli budilnikka ruxsat */
+  exact: boolean;
+  /** batareya tejash ilovani cheklamaydi */
+  battery: boolean;
+  scheduled: number;
+  next: number;
+  nextPrayer: string;
+  playing: boolean;
+}
+
+interface IhyoNativePlugin {
+  scheduleAdhan(o: { items: AdhanItem[]; volume: number }): Promise<NativeStatus>;
+  cancelAdhan(): Promise<void>;
+  saveSound(o: { slot: "main" | "fajr"; id: string; gain: number; data: string }): Promise<void>;
+  status(): Promise<NativeStatus>;
+  requestNotifications(): Promise<NativeStatus>;
+  openNotificationSettings(): Promise<void>;
+  requestBattery(): Promise<void>;
+  stopAdhan(): Promise<void>;
+  share(o: { title: string; text: string }): Promise<void>;
+  setTheme(o: { dark: boolean; color: string }): Promise<void>;
+  consumeLaunch(): Promise<{ prayer?: string; playing?: boolean }>;
+  saveState(o: { data: string; ts: number }): Promise<void>;
+  loadState(): Promise<{ data?: string; ts?: number }>;
+  addListener(ev: "adhan" | "adhanOpen" | "adhanEnded", f: (d: { prayer?: string; playing?: boolean }) => void): Promise<PluginListenerHandle>;
+}
+
+export const Native = registerPlugin<IhyoNativePlugin>("IhyoNative");
+
+/** Ilova ochilganda bir marta */
+export async function initNative() {
+  if (!isNative) return;
+  document.documentElement.classList.add("native");
+  // Holatning zaxira nusxasi: ilova to'satdan yopilsa ham oxirgi belgilar yo'qolmaydi
+  try {
+    const r = await Native.loadState();
+    if (r.data && (r.ts || 0) > savedAt()) replaceState(parseState(r.data));
+  } catch {
+    /* zaxira yo'q */
+  }
+  setPersistHook((data, ts) => void Native.saveState({ data, ts }).catch(() => undefined));
+  const { App } = await import("@capacitor/app");
+  await App.addListener("backButton", ({ canGoBack }) => {
+    // Ochiq oyna (varaq, azon oynasi) bo'lsa — avval uni yopamiz
+    if (document.querySelector(".sheet-wrap, .adhan[aria-modal]")) {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      return;
+    }
+    const h = location.hash.replace(/^#/, "");
+    if (canGoBack && h && h !== "bugun") history.back();
+    else if (h && h !== "bugun") location.hash = "bugun";
+    else void App.minimizeApp();
+  });
+}
+
+/** Tizim panellari rangini mavzuga moslash */
+export function nativeTheme(dark: boolean) {
+  if (!isNative) return;
+  void Native.setTheme({ dark, color: dark ? "#061c16" : "#ffffff" }).catch(() => undefined);
+}
+
+/** Matnni telefonning ulashish oynasi orqali yuborish */
+export async function nativeShare(title: string, text: string) {
+  await Native.share({ title, text });
+}

@@ -10,12 +10,20 @@
     "build:single": "vite build --mode single",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "verify:hadith": "node scripts/verify-hadith.mjs"
+    "verify:hadith": "node scripts/verify-hadith.mjs",
+    "build:android": "vite build --mode android && cap sync android"
   },
   "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.7.1",
     "preact": "^11.3.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource/amiri": "^5.3.1",
     "@preact/preset-vite": "^2.10.6",
     "typescript": "^5.9.3",
     "vite": "^8.4.3",

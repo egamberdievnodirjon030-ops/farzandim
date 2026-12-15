@@ -21,13 +21,24 @@ function uzbekTypography(): Plugin {
   };
 }
 
+/** Android ilovasida Google Fonts havolalari kerak emas — shriftlar ilova ichida */
+function localFonts(): Plugin {
+  return {
+    name: 'local-fonts',
+    transformIndexHtml: (html) => html.replace(/\s*<link[^>]+fonts\.(googleapis|gstatic)\.com[^>]*>/g, ''),
+  };
+}
+
 // "single" rejimi: service worker'siz, ko'rib chiqish (preview) uchun yig'ma.
+// "android" rejimi: Capacitor ilovasi uchun — service worker'siz, shriftlar ichida.
 export default defineConfig(({ mode }) => ({
   base: './',
   plugins: [
     uzbekTypography(),
     preact(),
+    mode === 'android' && localFonts(),
     mode !== 'single' &&
+      mode !== 'android' &&
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: 'auto',
