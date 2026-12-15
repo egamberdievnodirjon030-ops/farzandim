@@ -60,7 +60,9 @@ To'liq hadis to'plamlari va azon yozuvlari ochiq manbalardan internet orqali yuk
 
 ## Android ilovasi (APK)
 
-Ilova Capacitor yordamida Android ilovasiga aylantirilgan (`android/`). Telefonda brauzerdagidan farqi:
+Ilova Capacitor yordamida Android ilovasiga aylantirilgan (`android/`).
+**Yuklab olish:** [Releases](https://github.com/egamberdievnodirjon030-ops/farzandim/releases) sahifasidagi eng yangi
+«Ihyo 1.0.N — Android» relizidan `ihyo.apk` (Android 7.0 va undan yangi). Telefonda brauzerdagidan farqi:
 
 - **Azon ilova yopiq yoki telefon qulflangan bo'lsa ham yangraydi.** Keyingi 30 kunning namoz vaqtlari Android budilnigiga qo'yiladi, telefon qayta yoqilganda ham tiklanadi. Ekranda «Bomdod azoni · 05:42» bildirishnomasi va «To'xtatish» tugmasi chiqadi; bildirishnomani bossangiz — azon kalimalari va javoblari ochiladi. Telefon ovozsiz rejimda bo'lsa, azon yangramaydi — faqat bildirishnoma.
 - Ilova ekranda ochiq bo'lsa, azon ilovaning o'zida (kalimalari bilan) yangraydi.
