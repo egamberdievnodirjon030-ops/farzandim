@@ -25,6 +25,14 @@ const sh = (cmd) => {
   }
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Emulyator hali ishlayaptimi (u dasturiy grafikada ba'zan o'zi qulaydi) */
+const alive = () => {
+  try {
+    return adb("get-state").trim() === "device";
+  } catch {
+    return false;
+  }
+};
 const results = [];
 /** Emulyatorning o'z nosozligi tufayli tekshirib bo'lmagan bosqich (xato hisoblanmaydi, alohida ko'rsatiladi) */
 const soft = (name, info) => {
@@ -227,13 +235,6 @@ async function main() {
 
   // Sahifalarni chizish — har bosqichdan keyin emulyator tirikligini tekshiramiz
   // (emulyatorning dasturiy grafikasi ba'zan o'zi qulaydi — bu ilovaga bog'liq emas)
-  const alive = () => {
-    try {
-      return adb("get-state").trim() === "device";
-    } catch {
-      return false;
-    }
-  };
   const render = async (name, hash, sel, lang) => {
     if (!alive()) return soft(name, "emulyator ishlamayapti");
     try {
@@ -284,6 +285,11 @@ try {
   screencap("xato");
 }
 fs.writeFileSync(path.join(OUT, "results.json"), JSON.stringify(results, null, 2));
+if (!alive()) {
+  // Ish oqimi bu belgini ko'rib, sinovni boshqa grafika rejimida qaytaradi
+  fs.writeFileSync(path.join(OUT, "EMU_DIED"), new Date().toISOString());
+  console.log("[smoke] DIQQAT: sinov paytida emulyatorning o'zi to'xtadi (ilova jurnalida xato yo'q)");
+}
 const failed = results.filter((r) => !r.ok);
 const skipped = results.filter((r) => r.skipped);
 console.log(`[smoke] ${results.length - failed.length - skipped.length}/${results.length} o'tdi${skipped.length ? `, ${skipped.length} ta tekshirib bo'lmadi (emulyator)` : ""}`);

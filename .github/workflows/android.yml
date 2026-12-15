@@ -102,7 +102,7 @@ jobs:
     name: Emulyatorda sinov
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -118,7 +118,13 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
+      # Emulyator dasturiy grafikada ba'zan o'zi qulaydi (ilovaga bog'liq emas). Shunday bo'lsa
+      # (sinov «smoke/EMU_DIED» belgisini qoldiradi) sinov boshqa grafika rejimida qaytariladi.
+      # Ilovaning haqiqiy xatosida qayta urinilmaydi.
+      - name: Sinov (1-urinish, swiftshader_indirect)
+        id: t1
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           target: google_apis
@@ -129,7 +135,43 @@ jobs:
           cores: 4
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none
-          script: node scripts/android-smoke.mjs out/ihyo-debug.apk smoke
+          script: rm -rf smoke && node scripts/android-smoke.mjs out/ihyo-debug.apk smoke
+      - name: Sinov (2-urinish, swangle_indirect)
+        id: t2
+        if: steps.t1.outcome == 'failure' && hashFiles('smoke/EMU_DIED') != ''
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          heap-size: 576M
+          cores: 4
+          disable-animations: true
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -no-boot-anim -camera-back none
+          script: rm -rf smoke && node scripts/android-smoke.mjs out/ihyo-debug.apk smoke
+      - name: Sinov (3-urinish, swiftshader_indirect)
+        id: t3
+        if: steps.t2.outcome == 'failure' && hashFiles('smoke/EMU_DIED') != ''
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          heap-size: 576M
+          cores: 4
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -no-boot-anim -camera-back none
+          script: rm -rf smoke && node scripts/android-smoke.mjs out/ihyo-debug.apk smoke
+      - name: Sinov natijasi
+        if: steps.t1.outcome == 'failure' && steps.t2.outcome != 'success' && steps.t3.outcome != 'success'
+        run: |
+          echo "::error::Emulyator sinovi o'tmadi"
+          exit 1
       - name: Sinov natijalari (rasmlar)
         if: always()
         env:
