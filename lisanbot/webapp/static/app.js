@@ -1555,7 +1555,8 @@ SCREENS.adcab = {
     if (!d.configured) return filters + adcSetup(d);
     const errs = d.accounts.filter((a) => a.error);
     const errBox = errs.length ? `<div class="banner bad"><span>${icon("alert", 18)}</span><div class="grow">${errs.map((a) => `<b>${esc(a.name || a.id)}</b>: ${esc(a.error)}`).join("<br>")}
-        <div class="tiny">${d.synced_at ? "Pastdagi raqamlar oxirgi muvaffaqiyatli yangilanishdan. " : ""}Token yoki ruxsatni tekshiring (ISHGA_TUSHIRISH.md, 5o).</div></div></div>` : "";
+        <div class="tiny">${d.synced_at ? "Pastdagi raqamlar oxirgi muvaffaqiyatli yangilanishdan. " : ""}Sababini va nima qilish kerakligini ko'rish uchun — «Sababini tekshirish».</div>
+        <div style="margin-top:8px"><button class="btn soft sm" data-act="adc-check">${icon("search", 15)} Sababini tekshirish</button></div></div></div>` : "";
     if (!d.synced_at) return filters + errBox + `<section class="card">${empty("refresh", "Meta'dan ma'lumot hali olinmagan — «Yangilash» ni bosing")}</section>`;
     const cur = d.currency, T = d.total, P = d.prev;
     const sp = d.daily.map((x) => d.daily_keys.reduce((a, k) => a + (x.v[k] || 0), 0));
@@ -3673,6 +3674,33 @@ const A = {
     el.disabled = true;
     const r = await run(() => api("marketing/ads-cabinet/sync", { method: "POST" }));
     if (r) { toast(r.ok ? "✅ Meta'dan yangilandi" : "⚠️ " + r.errors.join("; ")); load("adcab", true); } else el.disabled = false;
+  },
+  "adc-check": async (el) => {
+    el.disabled = true;
+    const d = await run(() => api("marketing/ads-cabinet/check"));
+    el.disabled = false;
+    if (!d) return;
+    const ok = (b) => (b ? `<span style="color:var(--ok)">✅</span>` : `<span style="color:var(--bad)">❌</span>`);
+    const tk = d.token || {};
+    const perms = d.perms || {};
+    const vis = d.visible;
+    openSheet(`<h3>${icon("search", 20)} Meta ulanishini tekshirish</h3>
+      <div class="card flat">
+        <div class="between"><span class="muted">Token</span><b>${ok(tk.ok)} ${esc(tk.ok ? (tk.name || "ishlaydi") : (tk.error?.text || "ishlamayapti"))}</b></div>
+        ${d.app ? `<div class="between"><span class="muted">Ilova</span><b>${esc(d.app.name || d.app.id)}</b></div>` : ""}
+        ${perms.granted ? `<div class="between"><span class="muted">Ruxsatlar</span><b>${ok(perms.ads_read)} ${esc(perms.granted.join(", ") || "—")}</b></div>` : ""}
+      </div>
+      ${vis ? `<div class="tiny" style="margin:10px 0 4px">Token ko'radigan reklama hisoblari (${vis.length}):</div>
+        <div class="card flat">${vis.length ? vis.map((v) => `<div class="between"><span>${esc(v.name || v.id)} <span class="tiny">${esc(v.id)}${v.business ? " · " + esc(v.business) : ""}</span></span>
+          <b class="tiny">${esc(v.status_label || "")}${v.disable_reason ? " — " + esc(v.disable_reason) : ""}</b></div>`).join("") : `<div class="tiny">Hech qanday hisob biriktirilmagan</div>`}</div>` : ""}
+      <div class="tiny" style="margin:10px 0 4px">Sozlangan hisoblar (META_AD_ACCOUNT_IDS):</div>
+      ${d.accounts.map((a) => `<div class="card flat" style="margin-bottom:8px">
+        <div class="between"><b>${ok(a.ok)} ${esc(a.name || a.id)}</b><span class="tiny">${esc(a.id)}${a.status_label ? " · " + esc(a.status_label) : ""}</span></div>
+        <div style="margin-top:6px">${esc(a.verdict)}</div>
+        ${a.steps.length ? `<ol class="tiny" style="margin:6px 0 0 18px;padding:0">${a.steps.map((x) => `<li style="margin:3px 0">${esc(x)}</li>`).join("")}</ol>` : ""}
+        ${[a.info_error, a.insights_error].filter(Boolean).length ? `<details class="tiny" style="margin-top:6px"><summary>Meta javobi</summary>${[a.info_error, a.insights_error].filter(Boolean).map((e) => esc(`(#${e.code ?? "?"}) ${e.meta || e.text}`)).join("<br>")}</details>` : ""}
+      </div>`).join("")}
+      <div class="tiny">Tuzatgandan keyin 1–2 daqiqa kuting va «Yangilash» ni bosing. Tokenni hech kimga yubormang — u faqat serverdagi .env da.</div>`);
   },
   "adc-tog": (el) => {
     const id = el.dataset.id, open = el.getAttribute("aria-expanded") !== "true";

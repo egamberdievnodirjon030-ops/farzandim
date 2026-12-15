@@ -60,6 +60,23 @@ async def ads_cabinet_sync(session, ctx, user, request, body):
     return {"ok": not errors, "errors": errors}
 
 
+async def ads_cabinet_check(session, ctx, user, request, body):
+    """«Sababini tekshirish»: token, ruxsatlar, token ko'radigan hisoblar va har bir hisob bo'yicha xulosa."""
+    from ..services import meta_ads
+
+    if not ctx.config.meta_ads_enabled:
+        raise _err(400, "Meta reklama kabineti ulanmagan: serverdagi .env ga META_ADS_TOKEN va META_AD_ACCOUNT_IDS yozing")
+    from sqlalchemy import select
+
+    from ..models import MetaAdAccount
+
+    d = await meta_ads.diagnose(ctx)
+    names = {a.account_id: a.name for a in await session.scalars(select(MetaAdAccount))}
+    for a in d["accounts"]:
+        a["name"] = a["name"] or names.get(a["id"])  # Meta javob bermasa — oxirgi ma'lum nomi
+    return d
+
+
 # ================================================================ reklama → Telegram bot
 async def adlinks_list(session, ctx, user, request, body):
     from datetime import timedelta
@@ -229,6 +246,7 @@ def register(add) -> None:
     add("GET", "marketing", marketing, MKT_VIEW)
     add("GET", "marketing/ads-cabinet", ads_cabinet, MKT_VIEW)
     add("POST", "marketing/ads-cabinet/sync", ads_cabinet_sync, MKT_VIEW)
+    add("GET", "marketing/ads-cabinet/check", ads_cabinet_check, MKT_VIEW)
     add("GET", "leadfeeds", feeds_list, MKT_VIEW)
     add("POST", "leadfeeds/preview", feed_preview, MKT)
     add("POST", "leadfeeds", feed_create, MKT)

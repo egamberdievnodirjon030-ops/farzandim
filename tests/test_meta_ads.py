@@ -260,3 +260,54 @@ async def test_cabinet_not_configured(client, ctx, team):  # noqa: F811
     assert status == 400 and "META_ADS_TOKEN" in e["error"]
     async with ctx.sessionmaker() as s:
         assert (await leadfeed.stats(s, ctx, "30d"))["spend_auto"] is False
+
+
+def test_two_permission_errors_are_told_apart():
+    blocked = meta_ads._explain({"code": 200, "message": "API access blocked."}, 403)
+    assert "cheklov" in blocked and "Sababini tekshirish" in blocked
+    owner = meta_ads._explain({"code": 200, "message": "(#200) Ad account owner has NOT grant ads_management or ads_read "
+                                                       "permission"}, 403)
+    assert "biriktirilmagan" in owner and "Assign assets" in owner
+
+
+async def test_diagnose_explains_each_account(client, meta_ctx, team, monkeypatch):  # noqa: F811
+    ctx = meta_ctx
+    blocked, foreign, good = "act_111", "act_222", "act_333"
+    ctx.config = dataclasses.replace(ctx.config, meta_ad_account_ids=[blocked, foreign, good])
+
+    def fail(msg):
+        raise meta_ads.MetaAdsError(meta_ads._explain({"code": 200, "message": msg}, 403), 200, msg)
+
+    async def get(_ctx, path, params=None):
+        if path == "me":
+            return {"id": "77", "name": "Lisan platforma"}
+        if path == "app":
+            return {"id": "88", "name": "Lisan platforma"}
+        if path == "me/permissions":
+            return {"data": [{"permission": "ads_read", "status": "granted"}]}
+        if path == "me/adaccounts":
+            return {"data": [{"account_id": "111", "name": "Lisan Academy | English", "account_status": 1},
+                             {"account_id": "333", "name": "Asosiy", "account_status": 1}]}
+        if path.startswith(blocked):
+            fail("API access blocked.")
+        if path.startswith(foreign):
+            fail("(#200) Ad account owner has NOT grant ads_management or ads_read permission")
+        if path == good:
+            return {"name": "Asosiy", "account_status": 1}
+        if path == f"{good}/insights":
+            return {"data": [{"spend": "1.00"}]}
+        raise AssertionError(path)
+
+    monkeypatch.setattr(meta_ads, "_get", get)
+    status, d = await call(client, 1001, "marketing/ads-cabinet/check")
+    assert status == 200
+    assert d["token"]["ok"] and d["token"]["name"] == "Lisan platforma" and d["perms"]["ads_read"]
+    assert [v["id"] for v in d["visible"]] == [blocked, good]
+    acc = {a["id"]: a for a in d["accounts"]}
+    assert not acc[blocked]["ok"] and "API access blocked" in acc[blocked]["verdict"]
+    assert any("Account Quality" in x for x in acc[blocked]["steps"])
+    assert not acc[foreign]["ok"] and "biriktirilmagan" in acc[foreign]["verdict"]
+    assert any("Request access" in x and "222" in x for x in acc[foreign]["steps"])
+    assert acc[good]["ok"] and not acc[good]["steps"]
+    assert "TEST-TOKEN" not in str(d)
+    assert (await call(client, 2002, "marketing/ads-cabinet/check"))[0] == 403  # sotuvchiga yopiq

@@ -1161,7 +1161,9 @@ yoki ruxsat olib tashlansa, sahifada qizil xabar chiqadi va targetolog bilan das
 | Muammo | Yechim |
 |---|---|
 | «Meta tokeni eskirgan» | 3-qadamdan (yoki 60 kunlik yo'l bilan) yangi token oling, `.env` dagi `META_ADS_TOKEN` ni almashtiring, `docker compose up -d` |
-| «ruxsat berilmagan» | 2-qadam: System user'ga reklama hisobi biriktirilganini va tokenda `ads_read` borligini tekshiring |
+| Har qanday qizil xato | Reklama kabineti → **«Sababini tekshirish»**: token kimniki, unda `ads_read` bormi, token qaysi reklama hisoblarini ko'radi va har bir hisob bo'yicha xulosa hamda nima qilish kerakligi chiqadi (hech narsa o'zgartirilmaydi) |
+| «…biriktirilmagan» / `Ad account owner has NOT grant ads_management or ads_read permission` | Hisob System user'ga biriktirilmagan: business.facebook.com/settings → Users → **System users** → `Lisan platforma` → **Assign assets** → Ad accounts → shu hisob → «View performance» → Save. Hisob ro'yxatda **yo'q** bo'lsa — u boshqa biznesniki (masalan, targetolog o'z biznesida yoki shaxsiy profilida ochgan): Accounts → Ad accounts → **Add → Request access to an ad account** → hisob ID'si → egasi tasdiqlaydi → so'ng biriktiring. Token qayta yaratilmaydi |
+| «Meta API kirishini yopib qo'ygan» / `API access blocked` | Bu ruxsat emas, **cheklov**: business.facebook.com → **Account Quality** (Hisob sifati) — reklama hisobi, biznes yoki profil cheklanganmi (bo'lsa — «Request review»); developers.facebook.com/apps → ilova → Dashboard'dagi qizil ogohlantirishlar (Data Use Checkup va h.k.); Ads Manager'da hisobning o'zida «restricted / disabled» yozuvi. Hisob boshqa biznesniki bo'lsa — o'sha biznesga ulash kerak (yuqoridagi qator) |
 | «Reklama hisobi topilmadi» | `META_AD_ACCOUNT_IDS` dagi raqamni Ads Manager havolasidagi `act=` bilan solishtiring |
 | Balans ko'rinmaydi, «to'lanadigan summa» chiqadi | Hisob karta bilan to'lanadi (oldindan pul turmaydi) yoki System user'da «Manage» ruxsati yo'q |
 | Summalar Ads Manager'dan farq qiladi | Ads Manager'da ham shu davr va vaqt zonasini tanlang; oxirgi 7 kun har soatda yangilanadi |

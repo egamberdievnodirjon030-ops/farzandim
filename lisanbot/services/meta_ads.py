@@ -88,7 +88,22 @@ OBJECTIVES = {"OUTCOME_LEADS": "Lidlar", "OUTCOME_TRAFFIC": "Trafik", "OUTCOME_E
 
 
 class MetaAdsError(RuntimeError):
-    pass
+    """Meta xatosi: matn — tushuntirish (o'zbekcha); ``code`` va ``meta_msg`` — Meta'ning o'zi aytgani (tekshiruv uchun)."""
+
+    def __init__(self, text: str, code: int | None = None, meta_msg: str = ""):
+        super().__init__(text)
+        self.code, self.meta_msg = code, meta_msg
+
+
+# Meta'ning ikki xil «ruxsat yo'q» javobi — sababi va yechimi har xil
+NOT_ASSIGNED = ("not grant ads_management or ads_read", "does not have permission", "not authorized",
+                "ad account owner has not")
+BLOCKED = ("api access blocked",)
+
+
+def _has(msg: str, words: tuple[str, ...]) -> bool:
+    m = (msg or "").lower()
+    return any(w in m for w in words)
 
 
 # ================================================================ pul va matn
@@ -185,6 +200,12 @@ def _explain(err: dict, status: int) -> str:
     msg = str(err.get("error_user_msg") or err.get("message") or status)
     if code == 190:
         return "Meta tokeni eskirgan yoki noto'g'ri — META_ADS_TOKEN ni yangilang"
+    if _has(msg, BLOCKED):
+        return ("Meta API kirishini yopib qo'ygan (ruxsat emas — cheklov): reklama hisobi, biznes yoki ilova cheklangan "
+                f"bo'lishi mumkin. Panelda «Sababini tekshirish» ni bosing: {msg}")
+    if _has(msg, NOT_ASSIGNED):
+        return ("Bu reklama hisobi tokenning System user'iga biriktirilmagan (yoki hisob boshqa biznesniki): "
+                f"Business settings → System users → Assign assets → Ad accounts. {msg}")
     if code in (10, 200, 270, 278, 294) or (isinstance(code, int) and 200 <= code < 300):
         return f"Tokenga bu reklama hisobiga ruxsat berilmagan (ads_read va hisobni System user'ga biriktiring): {msg}"
     if code in (4, 17, 32, 613, 80000, 80004):
@@ -211,7 +232,9 @@ async def _get(ctx: Ctx, path_or_url: str, params: dict | None = None) -> dict:
         raise MetaAdsError(_clean(f"Meta bilan aloqa yo'q: {type(e).__name__} {e}", token)[:300]) from None
     if status >= 400 or (isinstance(data, dict) and data.get("error")):
         err = data.get("error", {}) if isinstance(data, dict) else {}
-        raise MetaAdsError(_clean(_explain(err if isinstance(err, dict) else {}, status), token)[:380])
+        err = err if isinstance(err, dict) else {}
+        raise MetaAdsError(_clean(_explain(err, status), token)[:380], err.get("code") if isinstance(err.get("code"), int) else None,
+                           _clean(str(err.get("error_user_msg") or err.get("message") or ""), token)[:300])
     return data if isinstance(data, dict) else {}
 
 
@@ -395,6 +418,118 @@ async def sync_all(session: AsyncSession, ctx: Ctx, now: datetime | None = None,
             continue
         out.append(await sync_account(session, ctx, acc_id, now, full=full))
         await session.commit()
+    return out
+
+
+# ================================================================ «Sababini tekshirish»
+DISABLE_REASON = {1: "reklama qoidalari buzilgan (Ads Integrity)", 2: "intellektual mulk tekshiruvi", 3: "to'lov xavfi",
+                  4: "hisob yopilgan (gray account)", 5: "AFC tekshiruvi", 6: "biznes tekshiruvi (Business Integrity)",
+                  7: "butunlay yopilgan", 8: "ishlatilmagan (reseller)", 9: "uzoq ishlatilmagan", 11: "Business Manager qoidalari",
+                  12: "hisob ma'lumotlari noto'g'ri", 15: "hisob buzilgan (xakerlik shubhasi)"}
+STEPS_ASSIGN = [
+    "business.facebook.com/settings → Users → System users → «{who}» ni tanlang",
+    "«Assign assets» → Ad accounts → «{acc}» ni belgilang → «View performance» (balans ham kerak bo'lsa — «Manage ad account») → Save",
+    ("Agar hisob ro'yxatda yo'q bo'lsa — u boshqa biznesga (yoki targetologning shaxsiy profiliga) tegishli. "
+    "Accounts → Ad accounts → «Add» → «Request access to an ad account» → ID: {num} → hisob egasi o'z biznesida tasdiqlaydi → "
+    "so'ng yuqoridagi 2-qadam"),
+    "Token qayta yaratilmaydi — 1–2 daqiqadan keyin Reklama kabinetida «Yangilash»",
+]
+STEPS_BLOCKED = [
+    ("business.facebook.com → «Account Quality» (Hisob sifati): reklama hisobi, biznes portfeli yoki sizning profilingizda "
+    "cheklov bormi — bo'lsa, o'sha yerdan «Request review» (shikoyat) qilinadi"),
+    ("developers.facebook.com/apps → ilova «{app}» → Dashboard: qizil ogohlantirish (Data Use Checkup, tasdiqlash, "
+    "ilova cheklangan) bo'lsa — ko'rsatilgan amalni bajaring"),
+    "Ads Manager'da shu hisobni oching: reklama ishlayaptimi, «Account restricted / disabled» yozuvi yo'qmi",
+    ("Hisob boshqa biznesniki bo'lsa (masalan, targetolog o'z biznesida ochgan) — o'sha biznesda ilova va System user yaratish kerak "
+    "yoki hisobni o'z biznesingizga ulash (Request access)"),
+]
+
+
+async def _try(ctx: Ctx, path: str, params: dict | None = None) -> tuple[dict | None, MetaAdsError | None]:
+    try:
+        return await _get(ctx, path, params), None
+    except MetaAdsError as e:
+        return None, e
+
+
+def _err_json(e: MetaAdsError | None) -> dict | None:
+    return {"text": str(e), "meta": e.meta_msg, "code": e.code} if e else None
+
+
+async def diagnose(ctx: Ctx) -> dict:
+    """Token kimniki, qaysi ruxsatlar bor, qaysi reklama hisoblarini ko'radi va har bir sozlangan hisob bo'yicha
+    xulosa + nima qilish kerak. Hech narsa o'zgartirilmaydi (faqat o'qish)."""
+    out: dict = {"token": None, "app": None, "perms": None, "visible": None, "accounts": []}
+    me, err = await _try(ctx, "me", {"fields": "id,name"})
+    out["token"] = {"ok": err is None, "name": (me or {}).get("name"), "id": (me or {}).get("id"), "error": _err_json(err)}
+    app, _e = await _try(ctx, "app", {"fields": "id,name"})
+    out["app"] = {"id": app.get("id"), "name": app.get("name")} if app else None
+    who = (me or {}).get("name") or "Lisan platforma"
+    app_name = (app or {}).get("name") or "Lisan platforma"
+    if err is None:
+        perms, perr = await _try(ctx, "me/permissions")
+        if perms is not None:
+            granted = sorted(str(p.get("permission")) for p in perms.get("data") or []
+                             if isinstance(p, dict) and p.get("status") == "granted")
+            out["perms"] = {"granted": granted, "ads_read": bool({"ads_read", "ads_management"} & set(granted))}
+        else:
+            out["perms"] = {"error": _err_json(perr)}
+        fields = {"fields": "account_id,name,account_status,disable_reason,business{name}", "limit": 100}
+        try:
+            rows = await _paged(ctx, "me/adaccounts", fields, max_pages=5)
+        except MetaAdsError:
+            try:
+                rows = await _paged(ctx, "me/assigned_ad_accounts", fields, max_pages=5)
+            except MetaAdsError as e:
+                rows, out["visible_error"] = None, _err_json(e)
+        if rows is not None:
+            out["visible"] = [{"id": "act_" + str(r.get("account_id") or r.get("id") or "").removeprefix("act_"),
+                               "name": r.get("name"), "status": _int(r.get("account_status")),
+                               "status_label": ACCOUNT_STATUS.get(_int(r.get("account_status")) or 0, ("—", "grey"))[0],
+                               "disable_reason": DISABLE_REASON.get(_int(r.get("disable_reason")) or 0),
+                               "business": (r.get("business") or {}).get("name") if isinstance(r.get("business"), dict) else None}
+                              for r in rows if isinstance(r, dict)]
+    seen = {v["id"]: v for v in out["visible"] or []}
+    for acc_id in ctx.config.meta_ad_account_ids:
+        item: dict = {"id": acc_id, "ok": False, "name": None, "verdict": "", "steps": []}
+        info = None
+        ierr = serr = None
+        if out["token"]["ok"]:
+            info, ierr = await _try(ctx, acc_id, {"fields": "name,account_status,disable_reason,business{name}"})
+            _ins, serr = await _try(ctx, f"{acc_id}/insights", {"date_preset": "last_7d", "fields": "spend"})
+        v = seen.get(acc_id)
+        item["name"] = (info or {}).get("name") or (v or {}).get("name")
+        item["info_error"], item["insights_error"] = _err_json(ierr), _err_json(serr)
+        status = _int((info or {}).get("account_status")) or (v or {}).get("status") or None
+        reason = DISABLE_REASON.get(_int((info or {}).get("disable_reason")) or 0) or (v or {}).get("disable_reason")
+        item["status_label"] = ACCOUNT_STATUS.get(status or 0, ("—", "grey"))[0] if status else None
+        fmt = {"who": who, "acc": item["name"] or acc_id, "num": acc_id.removeprefix("act_"), "app": app_name}
+        errs = [e for e in (ierr, serr) if e]
+        if not out["token"]["ok"]:
+            item["verdict"] = "Tokenning o'zi ishlamayapti — avval tokenni tuzating (yuqorida)."
+        elif out["perms"] and out["perms"].get("granted") and not out["perms"]["ads_read"]:
+            item["verdict"] = "Tokenda ads_read ruxsati yo'q."
+            item["steps"] = [(f"business.facebook.com/settings → System users → «{who}» → «Generate token» → ilova «{app_name}» → "
+                             "muddati «Never» → ruxsat ads_read → yangi tokenni .env dagi META_ADS_TOKEN ga yozing → "
+                             "docker compose up -d")]
+        elif not errs and status in (None, 1):
+            item["ok"], item["verdict"] = True, "Hammasi joyida — token bu hisobni o'qiy oladi."
+        elif status and status != 1:
+            item["verdict"] = (f"Reklama hisobining holati: {item['status_label']}" + (f" — sababi: {reason}" if reason else "")
+                               + ". Meta hisobni cheklagan, shuning uchun API ham yopiq.")
+            item["steps"] = [s.format(**fmt) for s in STEPS_BLOCKED[:1] + STEPS_BLOCKED[2:3]]
+        elif any(_has(e.meta_msg, BLOCKED) for e in errs):
+            item["verdict"] = ("Meta bu hisob uchun API kirishini yopgan («API access blocked»). Bu ruxsat masalasi emas — "
+                               "hisob, biznes portfeli yoki ilovada cheklov bor.")
+            item["steps"] = [s.format(**fmt) for s in STEPS_BLOCKED]
+        elif any(_has(e.meta_msg, NOT_ASSIGNED) for e in errs) or (out["visible"] is not None and acc_id not in seen):
+            item["verdict"] = (f"Token egasi «{who}» bu hisobga biriktirilmagan" +
+                               (" (token ko'radigan hisoblar ro'yxatida yo'q)." if out["visible"] is not None and acc_id not in seen
+                                else "."))
+            item["steps"] = [s.format(**fmt) for s in STEPS_ASSIGN]
+        else:
+            item["verdict"] = "Meta xato qaytardi: " + "; ".join(e.meta_msg or str(e) for e in errs)
+        out["accounts"].append(item)
     return out
 
 
