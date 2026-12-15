@@ -128,7 +128,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la smoke || exit 0
-          gh release delete "ihyo-ci-${APP_BUILD}" --yes 2>/dev/null || true
+          # Avvalgi sinov qoralamalarini tozalash (faqat «ihyo-ci-*» qoralamalar)
+          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq '.[] | select(.draft and (.tag_name | startswith("ihyo-ci-"))) | .id' |
+            while read -r id; do gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/$id" || true; done
           gh release create "ihyo-ci-${APP_BUILD}" smoke/* --draft --title "Ihyo sinov ${APP_BUILD}" --notes "Emulyator sinovi natijalari (avtomatik, qoralama)."
       - uses: actions/upload-artifact@v4
         if: always()

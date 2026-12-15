@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { isNative } from "../lib/native";
 import { CITIES } from "../data/cities";
 import { SUNNAHS } from "../data/index";
 import { today } from "../lib/dates";
@@ -281,7 +282,10 @@ export function Settings() {
           <AdhanSettings />
         </div>
         <p class="tiny faint" style="margin:8px 4px 0">
-          Azon ilova ochiq (yoki fonda yonib) turganda namoz vaqti kirishi bilan yangraydi. Yozuvlar ochiq to'plamdan ({ADHAN_SOURCE}) eshittiriladi va bir marta eshitilgach qurilmada saqlanadi.
+          {isNative
+            ? "Azon namoz vaqti kirishi bilan ilova yopiq yoki telefon qulflangan bo'lsa ham yangraydi (telefon ovozsiz rejimda bo'lsa — faqat bildirishnoma). "
+            : "Azon ilova ochiq (yoki fonda yonib) turganda namoz vaqti kirishi bilan yangraydi. "}
+          Yozuvlar ochiq to'plamdan ({ADHAN_SOURCE}) eshittiriladi va bir marta eshitilgach qurilmada saqlanadi.
         </p>
       </section>
 
