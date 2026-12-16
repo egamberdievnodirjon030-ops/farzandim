@@ -208,7 +208,9 @@ async def got_contact(message: Message, session: AsyncSession, ctx: Ctx, user: U
         return None
     joined, how = await people.join_by_contact(session, ctx, tg.id, phone, tg.full_name, tg.username, lang)
     if joined is None:
-        return await message.answer(t("staff_use_link", lang), reply_markup=ReplyKeyboardRemove())
+        from .adbot import no_join_key
+
+        return await message.answer(t(no_join_key(how), lang), reply_markup=ReplyKeyboardRemove())
     await show_menu(message, joined, session)
 
 

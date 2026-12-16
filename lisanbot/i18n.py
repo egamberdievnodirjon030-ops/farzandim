@@ -77,6 +77,11 @@ T: dict[str, dict[str, str]] = {
         "ru": "Пожалуйста, отправьте свой номер кнопкой ниже.",
         "en": "Please share your own number using the button below.",
     },
+    "inactive_profile": {
+        "uz": "Bu Telegram akkauntdagi profil o'chirilgan. Qayta kirish uchun rahbardan yangi shaxsiy havola so'rang.",
+        "ru": "Профиль этого Telegram-аккаунта отключён. Попросите у руководителя новую личную ссылку.",
+        "en": "The profile of this Telegram account is deactivated. Ask your manager for a new personal link.",
+    },
     "staff_use_link": {
         "uz": "Bu raqam xodimga tegishli. Kirish uchun rahbar yuborgan shaxsiy havolani bosing.",
         "ru": "Этот номер принадлежит сотруднику. Войдите по личной ссылке от руководителя.",

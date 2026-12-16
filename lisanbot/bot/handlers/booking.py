@@ -186,11 +186,14 @@ async def _after_contact(message: Message, session: AsyncSession, ctx: Ctx, f: T
             v.notified_at = utcnow()
     else:
         st, how = await people.join_by_contact(session, ctx, tg.id, phone, tg.full_name, tg.username, lang, quiet=True)
-    if st is None:  # xodim raqami — faqat shaxsiy havola orqali
+    if st is None:  # xodim raqami yoki o'chirilgan xodim — faqat shaxsiy havola orqali
+        from .adbot import no_join_key
+
         B.touch(f, "done")
-        return await message.answer(t("staff_use_link", lang), reply_markup=ReplyKeyboardRemove())
+        return await message.answer(t(no_join_key(how), lang), reply_markup=ReplyKeyboardRemove())
     f.user_id = st.id
-    st.lang = lang
+    if st.role == Role.STUDENT:
+        st.lang = lang
     if not await B.wants_booking(session, st):  # bazada bor o'quvchi (faol yoki sinovi bor)
         B.touch(f, "done")
         await message.answer("✅", reply_markup=ReplyKeyboardRemove())

@@ -400,3 +400,57 @@ async def test_app_dashboard_and_change_time(h: Harness, ctx, team):
         assert code in (403, 404)
     finally:
         await client.close()
+
+
+async def test_known_tg_account_never_duplicated(h: Harness, ctx, team):
+    """«users_tg_id_key» xatosi bo'lmasin: Telegram akkaunt bazada bor bo'lsa, raqam yuborilganda ikkinchi profil ochilmaydi."""
+    await setup(ctx, team)
+    async with ctx.sessionmaker() as s:
+        # 1) raqamsiz lid (masalan, Telegram Business chatidan tushgan) botga yozadi
+        lead = (await people.create_person(s, Role.STUDENT, "Raqamsiz Lid", None, invite=False, tg_id=STU))[0]
+        # 2) o'chirilgan xodim (almashtirilgan rahbar / ketgan o'qituvchi) — Telegram ID bazada qolgan
+        ex = (await people.create_person(s, Role.TEACHER, "Sobiq Ustoz", None, invite=False, tg_id=STU2))[0]
+        ex.is_active = False
+        # 3) eski o'chirilgan o'quvchi akkauntni hali ushlab turibdi
+        old = (await people.create_person(s, Role.STUDENT, "Eski Lid", None, invite=False, tg_id=8803))[0]
+        old.is_active = False
+        await s.commit()
+        lead_id, ex_id, old_id = lead.id, ex.id, old.id
+
+    for tg, phone in ((STU, "+19175550101"), (STU2, "+19175550102"), (8803, "+19175550103")):
+        await h.send(tg, "/start")
+        cbs = [cb for _, cb in buttons(h, tg) if cb.startswith("bk:l:")]
+        if cbs:
+            await h.press(tg, cbs[0].rsplit(":", 1)[0] + ":uz")
+        await send_contact(h, tg, phone)
+        assert not any("Xatolik" in x for x in h.tg.texts(tg)), (tg, h.tg.texts(tg))
+
+    async with ctx.sessionmaker() as s:
+        rows = list(await s.scalars(select(User).where(User.tg_id.in_((STU, STU2, 8803)))))
+        by = {u.tg_id: u for u in rows}
+        assert len(rows) == 3
+        assert by[STU].id == lead_id and by[STU].phone == "+19175550101"  # o'sha lid, raqami yozildi
+        assert by[STU2].id == ex_id and not by[STU2].is_active  # o'chirilgan xodimga lid ochilmadi
+        assert by[8803].id != old_id and by[8803].status == StudentStatus.LEAD  # eski lid akkauntni bo'shatdi
+        assert (await s.get(User, old_id)).tg_id is None
+    assert said(h, STU2, "profil o'chirilgan")
+
+
+async def test_ad_contact_with_known_tg_account(ctx, team):
+    """Reklama oqimi (adbot.contact) ham bazadagi akkauntga ikkinchi profil ochmaydi."""
+    from lisanbot.models import BotVisit
+    from lisanbot.services import adbot
+
+    async with ctx.sessionmaker() as s:
+        lead = (await people.create_person(s, Role.STUDENT, "Raqamsiz Lid", None, invite=False, tg_id=STU))[0]
+        ex = (await people.create_person(s, Role.SALES, "Sobiq Sotuvchi", None, invite=False, tg_id=STU2))[0]
+        ex.is_active = False
+        v1, v2 = BotVisit(state="start", tg_id=STU), BotVisit(state="start", tg_id=STU2)
+        s.add_all([v1, v2])
+        await s.flush()
+        st, how = await adbot.contact(s, ctx, v1, phone="+19175550111", name="X", username=None, lang="uz")
+        assert how == "dup" and st.id == lead.id and st.phone == "+19175550111" and v1.student_id == lead.id
+        st, how = await adbot.contact(s, ctx, v2, phone="+19175550112", name="Y", username=None, lang="uz")
+        assert st is None and how == "inactive"
+        await s.commit()
+        assert await s.scalar(select(User.id).where(User.phone == "+19175550112")) is None

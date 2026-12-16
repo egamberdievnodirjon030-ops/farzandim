@@ -61,15 +61,39 @@ async def find_by_phone(session: AsyncSession, phone: str) -> User | None:
     return (exact or loose or [None])[0]
 
 
+async def tg_holder(session: AsyncSession, tg_id: int | None) -> User | None:
+    """Shu Telegram akkaunt bog'langan profil — yangi lid ochishdan oldin (aks holda «users_tg_id_key» xatosi).
+
+    O'chirilgan o'quvchi/lid akkauntni band qilib turmaydi — bog'lanish bo'shatiladi (yangi lid bo'lib kiradi).
+    O'chirilgan xodim esa qaytariladi (``is_active=False``): unga lid ochilmaydi, qayta kirish — yangi shaxsiy havola."""
+    if not tg_id:
+        return None
+    holder = await by_tg(session, tg_id)
+    if holder is not None and not holder.is_active and holder.role == Role.STUDENT:
+        holder.tg_id = None
+        await audit(session, None, "user.release_inactive_tg", "user", holder.id)
+        await session.flush()
+        return None
+    return holder
+
+
 async def join_by_contact(session: AsyncSession, ctx: Ctx, tg_id: int, phone: str, name: str,
                           username: str | None, lang: str, quiet: bool = False) -> tuple[User | None, str]:
-    """Botga kontakt orqali kirish. Qaytaradi (foydalanuvchi, holat): matched | new_lead | staff.
+    """Botga kontakt orqali kirish. Qaytaradi (foydalanuvchi, holat): matched | new_lead | staff | inactive.
 
     ``quiet`` — botda sinovga o'zi yozilish oqimi: lid jim ochiladi (sotuvga xabar/vazifa — oqim tugaganda yoki
     o'quvchi to'xtab qolganda, services/booking.py)."""
     from .core import users_with_role
     from .tasks import create_task
 
+    holder = await tg_holder(session, tg_id)
+    if holder is not None and not holder.is_active:  # o'chirilgan xodim (masalan, almashtirilgan rahbar)
+        return None, "inactive"
+    if holder is not None:  # akkaunt bazada bor (masalan, raqamsiz lid) — ikkinchi profil ochilmaydi
+        if not holder.phone:
+            holder.phone = phone[:40]
+        holder.tg_username = username or holder.tg_username
+        return holder, "matched"
     found = await find_by_phone(session, phone)
     if found is not None and found.role != Role.STUDENT:
         return None, "staff"  # xodim — faqat shaxsiy havola orqali (xavfsizlik)

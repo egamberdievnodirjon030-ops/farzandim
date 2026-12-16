@@ -43,6 +43,11 @@ def phone_kb(lang: str) -> ReplyKeyboardMarkup:
                                resize_keyboard=True, one_time_keyboard=True)
 
 
+def no_join_key(how: str) -> str:
+    """Kontakt bilan kira olmadi: xodim raqami yoki o'chirilgan xodim akkaunti."""
+    return "inactive_profile" if how == "inactive" else "staff_use_link"
+
+
 def _lang(tg) -> str:
     from .common import guess_lang
 
@@ -138,14 +143,14 @@ async def _got_phone(message: Message, session: AsyncSession, ctx: Ctx, state: F
     tg = message.from_user
     if v is None:  # tashrif topilmadi — oddiy yo'l (kontakt → lid)
         await state.clear()
-        joined, _ = await people.join_by_contact(session, ctx, tg.id, phone, tg.full_name, tg.username, lang)
+        joined, how = await people.join_by_contact(session, ctx, tg.id, phone, tg.full_name, tg.username, lang)
         if joined is None:
-            return await message.answer(t("staff_use_link", lang), reply_markup=ReplyKeyboardRemove())
+            return await message.answer(t(no_join_key(how), lang), reply_markup=ReplyKeyboardRemove())
         return await show_menu(message, joined, session)
     st, how = await adbot.contact(session, ctx, v, phone=phone, name=tg.full_name, username=tg.username, lang=lang)
-    if how == "staff":
+    if st is None:
         await state.clear()
-        return await message.answer(t("staff_use_link", lang), reply_markup=ReplyKeyboardRemove())
+        return await message.answer(t(no_join_key(how), lang), reply_markup=ReplyKeyboardRemove())
     form = await adbot.get_form(session)
     if not form or not adbot.wants_form(st):
         await state.clear()

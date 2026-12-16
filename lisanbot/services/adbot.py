@@ -232,11 +232,22 @@ async def start(session: AsyncSession, payload: str, tg_id: int, now: datetime |
 
 async def contact(session: AsyncSession, ctx: Ctx, v: BotVisit, *, phone: str, name: str, username: str | None,
                   lang: str, now: datetime | None = None) -> tuple[User | None, str]:
-    """Raqam keldi. Qaytaradi (o'quvchi, holat): new — yangi lid | dup — bazada bor | staff — xodim raqami."""
-    from .people import find_by_phone
+    """Raqam keldi. Qaytaradi (o'quvchi, holat): new — yangi lid | dup — bazada bor | staff — xodim raqami |
+    inactive — o'chirilgan xodim akkaunti."""
+    from .people import find_by_phone, tg_holder
 
     now = now or utcnow()
     v.contact_at = v.contact_at or now
+    holder = await tg_holder(session, v.tg_id)
+    if holder is not None:  # bu Telegram akkaunt bazada bor — ikkinchi profil ochilmaydi
+        if not holder.is_active or holder.role != Role.STUDENT:
+            v.state = "staff"
+            return None, "staff" if holder.is_active else "inactive"
+        if not holder.phone:
+            holder.phone = phone[:40]
+        v.state, v.student_id = "dup", holder.id
+        await audit(session, holder, "user.join_ad", "user", holder.id, {"visit": v.id})
+        return holder, "dup"
     found = await find_by_phone(session, phone)
     if found is not None and found.role != Role.STUDENT:
         v.state = "staff"
