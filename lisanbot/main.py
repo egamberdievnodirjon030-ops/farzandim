@@ -27,17 +27,21 @@ from .web import build_app
 log = logging.getLogger("lisanbot")
 
 DEFAULT_COURSES = [
-    ("truck", "Truck Drivers", 1200), ("speaking", "Sprint Speaking", 1200), ("general", "General English", 1200),
-    ("nursing", "English for Nursing", 1600), ("citizenship", "English for US citizenship", 1800),
+    ("truck", "English for Truck Drivers", 1200), ("speaking", "Sprint Speaking", 1200), ("general", "General English", 1200),
+    ("nursing", "English for Nursing", 1600), ("citizenship", "English for U.S Citizenship", 1800),
 ]
+# Eski standart nomlar (rahbar o'zgartirmagan bo'lsa) — yangisiga; bot va ilovada bir xil nom chiqadi
+OLD_COURSE_NAMES = {"truck": "Truck Drivers", "citizenship": "English for US citizenship"}
 
 
 async def seed(ctx: Ctx) -> None:
     async with ctx.sessionmaker() as s:
-        existing = set(await s.scalars(select(Course.code)))
+        existing = {c.code: c for c in await s.scalars(select(Course))}
         for code, name, cents in DEFAULT_COURSES:
             if code not in existing:
                 s.add(Course(code=code, name=name, price_cents=cents))
+            elif existing[code].name == OLD_COURSE_NAMES.get(code):
+                existing[code].name = name
         await s.commit()
         from .services.mgmt import load_overrides
 

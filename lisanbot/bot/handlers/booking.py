@@ -42,8 +42,10 @@ def contact_kb(lang: str) -> ReplyKeyboardMarkup:
                                resize_keyboard=True, one_time_keyboard=True)
 
 
-def course_kb(fid: int, lang: str):
-    return ikb([[(t(f"bk_course_{c}_btn", lang), f"bk:c:{fid}:{c}")] for c in B.COURSES])
+def course_kb(fid: int, choices: list[tuple[str, str]], chosen: str | None = None):
+    """Kurslar ro'yxati (nomlari ilovadagidek); tanlangandan keyin ham turadi — tanlangani ✅ bilan
+    (sinov band qilinguncha almashtirsa bo'ladi)."""
+    return ikb([[(("✅ " if c == chosen else "") + name, f"bk:c:{fid}:{c}")] for c, name in choices])
 
 
 def level_kb(fid: int, lang: str):
@@ -94,7 +96,7 @@ async def ask_step(message: Message, session: AsyncSession, ctx: Ctx, f: TrialFo
     elif f.step == "contact":
         await message.answer(t("bk_contact", lang), reply_markup=contact_kb(lang))
     elif f.step == "course":
-        await message.answer(t("bk_course", lang), reply_markup=course_kb(f.id, lang))
+        await message.answer(t("bk_course", lang), reply_markup=course_kb(f.id, await B.course_choices(session)))
     elif f.step == "level":
         await message.answer(t("bk_level", lang), reply_markup=level_kb(f.id, lang))
     elif f.step == "state":
@@ -266,12 +268,23 @@ async def on_button(cb: CallbackQuery, session: AsyncSession, ctx: Ctx, user: Us
         await _mark(cb, t(f"bk_lang_{val}_btn", val))
         B.touch(f, "course" if st is not None and st.phone else "contact")
         return await ask_step(msg, session, ctx, f)
-    if act == "c" and val in B.COURSES and f.step == "course":
+    if act == "c" and val in B.COURSES:
+        choices = await B.course_choices(session)
+        if f.lesson_id or f.step in ("lang", "contact", "situation", "done") or val not in dict(choices):
+            return await cb.answer()  # sinov band — kurs endi o'zgarmaydi
+        changed = f.course != val
         f.course = val
-        await cb.answer()
-        await _mark(cb, t(f"bk_course_{val}_btn", lang))
-        B.touch(f, "level")
-        return await ask_step(msg, session, ctx, f)
+        await cb.answer("✅")
+        try:  # ro'yxat o'chmaydi — faqat tanlangani belgilanadi
+            await msg.edit_reply_markup(reply_markup=course_kb(f.id, choices, val))
+        except (TelegramBadRequest, AttributeError, TypeError):
+            pass
+        if f.step == "course":
+            B.touch(f, "level")
+            return await ask_step(msg, session, ctx, f)
+        if changed and f.step in ("slots", "manager") and f.tz:  # boshqa kurs — boshqa o'qituvchilar, vaqtlar yangilanadi
+            return await show_slots(msg, session, ctx, f)
+        return None
     if act == "v" and val in B.LEVELS and f.step == "level":
         f.level = val
         await cb.answer()

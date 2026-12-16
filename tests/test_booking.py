@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+from aiogram.methods import EditMessageReplyMarkup
 from sqlalchemy import select
 
 from lisanbot.domain.timeutil import local, utcnow
@@ -78,13 +79,24 @@ async def test_full_self_booking_flow(h: Harness, ctx, team):
     assert "поделитесь номером телефона" in h.tg.texts(STU)[-1]
     await send_contact(h, STU, "+19175551234")
     assert h.tg.texts(STU)[-1] == "На каком курсе хотите учиться?"
-    assert len(buttons(h, STU)) == 4
+    # ilovadagi nomlar, o'sha tartibda (Sprint Speaking botda yo'q)
+    assert [t for t, _ in buttons(h, STU)] == ["General English", "English for Truck Drivers",
+                                               "English for U.S Citizenship", "English for Nursing"]
     async with ctx.sessionmaker() as s:  # lid jim ochildi: sotuvga hali vazifa/xabar yo'q
         st = await s.scalar(select(User).where(User.tg_id == STU))
         assert st.status == StudentStatus.LEAD and st.lang == "ru"
         assert not await s.scalar(select(Task.id).where(Task.student_id == st.id))
     await h.press(STU, f"bk:c:{fid}:general")
     assert "уровень" in h.tg.texts(STU)[-1]
+    # kurslar ro'yxati o'chmaydi — tanlangani ✅; sinov band qilinguncha kursni almashtirsa bo'ladi
+    ed = [m for m in h.tg.calls if isinstance(m, EditMessageReplyMarkup)][-1]
+    assert [b.text for row in ed.reply_markup.inline_keyboard for b in row] == [
+        "✅ General English", "English for Truck Drivers", "English for U.S Citizenship", "English for Nursing"]
+    await h.press(STU, f"bk:c:{fid}:truck")
+    async with ctx.sessionmaker() as s:
+        f = await s.get(TrialForm, fid)
+        assert f.course == "truck" and f.step == "level"
+    await h.press(STU, f"bk:c:{fid}:general")
     await h.press(STU, f"bk:v:{fid}:beginner")
     assert "штате" in h.tg.texts(STU)[-1]
     labels = [t for t, _ in buttons(h, STU)]
@@ -170,7 +182,7 @@ async def test_taken_slot_other_time_no_slot_other_state(h: Harness, ctx, team):
     async with ctx.sessionmaker() as s:
         st2 = await s.scalar(select(User).where(User.tg_id == STU2))
         task2 = await s.scalar(select(Task).where(Task.student_id == st2.id, Task.kind == "trial_booking"))
-        assert task2 and "«Medical English (NCLEX)» yo'nalishi" in task2.body  # sababi yozilgan
+        assert task2 and "«English for Nursing» yo'nalishi" in task2.body  # sababi yozilgan
 
 
 async def test_typed_state(h: Harness, ctx, team):
@@ -333,7 +345,7 @@ async def test_ad_link_uses_booking_flow(h: Harness, ctx, team):
     await h.press(STU, next(cb for _, cb in buttons(h, STU) if cb.startswith("bk:t:")))
     assert said(h, STU, "siz sinov darsiga yozildingiz")
     v = await visit_of(ctx, STU)
-    assert v.state == "done" and v.done_at and v.notified_at and v.answers["Kurs"].startswith("Truck")
+    assert v.state == "done" and v.done_at and v.notified_at and v.answers["Kurs"] == "English for Truck Drivers"
     async with ctx.sessionmaker() as s:  # 10 daqiqadan keyin ham reklama oqimi «yangi lid» vazifasini ochmaydi
         await adbot.flush(s, ctx, utcnow() + timedelta(minutes=15))
         await s.commit()

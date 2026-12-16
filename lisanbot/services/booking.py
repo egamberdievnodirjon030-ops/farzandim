@@ -24,9 +24,32 @@ from . import profile as P
 from .core import Ctx, audit, get_policy, notify, set_student_status, users_with_role
 
 TZ = P.TZ  # o'qituvchilar ish vaqti — Toshkent
-COURSES = ["general", "truck", "nursing", "citizenship"]
-COURSE_STAFF = {"general": "General English", "truck": "Truck English (DOT/CDL)", "nursing": "Medical English (NCLEX)",
-                "citizenship": "Citizenship (fuqarolik intervyusi)"}
+COURSES = ["general", "truck", "citizenship", "nursing"]  # botdagi tartib
+COURSE_STAFF = {"general": "General English", "truck": "English for Truck Drivers",
+                "citizenship": "English for U.S Citizenship", "nursing": "English for Nursing"}
+
+
+async def course_choices(session: AsyncSession) -> list[tuple[str, str]]:
+    """Botdagi kurslar — ilovadagi katalog bilan bir xil: o'sha nom (Course.name), o'sha tartib; nofaol yoki
+    katalogda yashirilgan kurs botda ham chiqmaydi."""
+    rows = {c.code: c for c in await session.scalars(select(Course).where(Course.code.in_(COURSES)))}
+    out = []
+    for code in COURSES:
+        c = rows.get(code)
+        if c is None:
+            out.append((code, COURSE_STAFF[code]))
+        elif c.active and not (c.info or {}).get("hidden"):
+            out.append((code, c.name))
+    return out
+
+
+async def course_name(session: AsyncSession, code: str | None) -> str:
+    if not code:
+        return "—"
+    c = await session.scalar(select(Course).where(Course.code == code))
+    return c.name if c is not None else COURSE_STAFF.get(code, code)
+
+
 LEVELS = ["none", "beginner", "intermediate", "good"]
 LEVEL_STAFF = {"none": "Umuman bilmaydi", "beginner": "Boshlang'ich", "intermediate": "O'rta",
                "good": "Yaxshi, erkin gaplashadi"}
@@ -380,7 +403,7 @@ async def _visit_done(session: AsyncSession, f: TrialForm, st: User | None, now:
     v = await session.get(BotVisit, f.visit_id)
     if v is None:
         return
-    v.answers = {**(v.answers or {}), "Kurs": COURSE_STAFF.get(f.course or "", "—"),
+    v.answers = {**(v.answers or {}), "Kurs": await course_name(session, f.course),
                  "Daraja": LEVEL_STAFF.get(f.level or "", "—"), "Shtat": state_name(f.state)}
     v.done_at = v.done_at or now
     if v.state == "contact":
@@ -413,7 +436,7 @@ async def to_manager(session: AsyncSession, ctx: Ctx, f: TrialForm, reason: str,
 
 async def no_slot_reason(session: AsyncSession, f: TrialForm) -> str:
     """Nega bo'sh vaqt chiqmadi — menejer va rahbar nimani to'g'rilashini bilsin."""
-    course = COURSE_STAFF.get(f.course or "", f.course or "—")
+    course = await course_name(session, f.course)
     lang = LANG_STAFF.get(f.lang, f.lang)
     teachers = await eligible_teachers(session, f.course, f.lang, relaxed=True)
     if not teachers:
@@ -439,7 +462,7 @@ async def teacher_card(session: AsyncSession, ctx: Ctx, f: TrialForm, les: Lesso
         "📚 <b>Yangi sinov darsi</b>",
         f"🕒 {lt:%d.%m}, {lt:%H:%M} Toshkent vaqti (o'quvchida: {ls:%H:%M}, {esc(zone_short(f.tz or st.tz))})",
         f"👤 {esc(st.full_name)}",
-        f"🎯 Yo'nalish: {esc(COURSE_STAFF.get(f.course or '', '—'))}",
+        f"🎯 Yo'nalish: {esc(await course_name(session, f.course))}",
         f"📊 Daraja: {esc(LEVEL_STAFF.get(f.level or '', '—'))}",
         f"🗣 Dars tili: {esc(LANG_STAFF.get(f.lang, f.lang))}",
         f"📍 Shtat: {esc(state_name(f.state))}",
@@ -573,7 +596,7 @@ async def student_card(session: AsyncSession, st: User) -> dict | None:
     lang = (f.lang if f else None) or st.lang
     tz = (f.tz if f and f.tz else None) or st.tz
     out: dict = {
-        "course": COURSE_STAFF.get(f.course, f.course) if f and f.course else (st.course.name if st.course else None),
+        "course": await course_name(session, f.course) if f and f.course else (st.course.name if st.course else None),
         "course_code": f.course if f else None,
         "level": (t(f"bk_level_{f.level}_btn", lang) if f and f.level else st.level),
         "state": state_name(f.state) if f and f.state else st.state, "tz": tz, "zone": zone_short(tz),

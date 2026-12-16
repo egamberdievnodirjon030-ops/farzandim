@@ -1035,6 +1035,7 @@ function catEdKeep() {  // ochiq tilning yozilganlarini eslab qoladi (til almash
   if (!e || !$("#ce-tagline")) return;
   e.draft[e.lang] = Object.fromEntries(CAT_FIELDS.map(([k]) => [k, $("#ce-" + k).value]));
   e.look.c1 = $("#ce-c1").value; e.look.c2 = $("#ce-c2").value; e.look.hidden = $("#ce-hidden").checked;
+  e.name = $("#ce-name").value;
 }
 function catEditSheet() {
   const { d, lang, draft, look } = S.catEd;
@@ -1046,6 +1047,8 @@ function catEditSheet() {
   const preview = { id: d.id, name: d.name, tagline: cur.tagline, price: 0, mine: false, theme: { c1: look.c1, c2: look.c2, icon: look.icon } };
   sheetUpdate(`<h3>${icon("book", 20)} Katalog: ${esc(d.name)}</h3>
     <div class="muted">O'quvchi ilovasidagi kurs kartochkasi va sahifasi. Bo'sh qoldirilgan maydonda standart matn chiqadi.</div>
+    <div class="field" style="margin-top:10px"><label for="ce-name">Kurs nomi (botda, ilovada va panelda bir xil)</label>
+      <input class="input" id="ce-name" maxlength="100" value="${esc(S.catEd.name ?? d.name)}"></div>
     <div class="cat-ed-prev">${catCover(preview)}</div>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0">${d.icons.map((x) => `<button class="btn soft sm" data-act="cat-ed-icon" data-v="${x}" aria-pressed="${x === look.icon}" title="${x}">${icon(x, 18)}</button>`).join("")}</div>
     <div class="row" style="gap:12px;flex-wrap:wrap;align-items:center"><label class="row" style="gap:6px">Rang 1 <input type="color" id="ce-c1" value="${esc(look.c1)}"></label>
@@ -3924,9 +3927,10 @@ const A = {
     catEdKeep();
     const { d, lang, draft, look } = S.catEd;
     el.disabled = true;
-    const r = await run(() => api(`settings/course/${d.id}/info`, { method: "POST", body: { lang, ...draft[lang], icon: look.icon, c1: look.c1, c2: look.c2, hidden: look.hidden } }), "✅ Saqlandi");
+    const name = $("#ce-name")?.value.trim();
+    const r = await run(() => api(`settings/course/${d.id}/info`, { method: "POST", body: { lang, ...draft[lang], name, icon: look.icon, c1: look.c1, c2: look.c2, hidden: look.hidden } }), "✅ Saqlandi");
     el.disabled = false;
-    if (r) { delete draft[lang]; S.catEd.d = r; catEditSheet(); }
+    if (r) { delete draft[lang]; S.catEd.d = r; S.catEd.name = null; catEditSheet(); load("settings", true); }
   },
   "cat-open": (el) => lmsGo("cat_course", { cat: +el.dataset.id }),
   "cat-all": () => lmsGo("cat_list"),

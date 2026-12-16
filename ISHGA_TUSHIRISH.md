@@ -677,7 +677,7 @@ Raqami bazada bor odam kelsa — takror lid yaratilmaydi; yo'qotilgan lid qaytsa
 |---|---|
 | 0. Til | Ikki tilda salom va **[🇺🇿 O'zbekcha] [🇷🇺 Русский]** — keyingi hamma xabarlar shu tilda (avtomatik ruscha endi yo'q) |
 | 1. Raqam | «📱 Raqamni yuborish» (yoki yozib yuboradi) → lid **«Yangi lid»** bo'lib ochiladi, sotuvga hali vazifa chiqmaydi |
-| 2. Kurs | General · Truck (DOT/CDL) · Medical (NCLEX) · Citizenship |
+| 2. Kurs | General English · English for Truck Drivers · English for U.S Citizenship · English for Nursing — nomlari ilovadagi kurslar bilan **bir xil** (bitta joydan olinadi). Tanlangandan keyin ro'yxat o'chmaydi, tanlangani ✅; sinov band qilinguncha kursni almashtirsa bo'ladi |
 | 3. Daraja | 4 variant (umuman bilmayman … erkin gaplashaman) |
 | 4. Shtat | NY, PA, OH, FL / IL, TX, TN / CO, UT / AZ (alohida — yozgi vaqtga o'tmaydi) / CA, WA va **«Boshqa shtat»**. Boshqa shtat yozilsa — bot nomidan taniydi (vaqt zonasi o'zi qo'yiladi); tanimasa — menejerga vazifa |
 | 5. Vaqt | O'quvchi **o'z shahri vaqtida** 3–6 ta bo'sh vaqtni ko'radi (kuniga 2 tagacha) va **«Boshqa vaqt kerak»** (menejerga vazifa). Tanlashi bilan vaqt **darhol band** bo'ladi; birov oldinroq olgan bo'lsa — «Bu vaqt band bo'ldi» va yangi ro'yxat |
@@ -805,7 +805,7 @@ ko'chadi, o'qituvchiga xabar boradi, menejer tasdig'i kerak emas. Qoidalar: dars
 
 **Matnni o'zgartirish:** Panel → **Tizim → Sozlamalar → Kurslar va narxlar → kurs yonidagi «Katalog»**. Til
 (O'zbekcha / Ruscha / Inglizcha) tanlanadi, maydonlar o'zgartiriladi → «Saqlash». Bo'sh qoldirilgan maydonda standart
-matn chiqadi. Shu yerda belgi, ikki rang va **«Katalogda ko'rsatilmasin»** (kursni yashirish). O'zgartirishni faqat
+matn chiqadi. Shu yerda **kurs nomi** (botda, ilovada va panelda bir xil o'zgaradi), belgi, ikki rang va **«Katalogda ko'rsatilmasin»** (kurs ilovadan ham, botdagi anketadan ham olinadi). O'zgartirishni faqat
 Rahbar qiladi; Administrator va Moliya ko'radi. Yangi kurs qo'shilsa («Yangi kurs») — uning matnini shu yerda yozing.
 
 ## 5k. IP telefoniya — Quo

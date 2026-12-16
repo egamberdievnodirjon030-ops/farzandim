@@ -82,6 +82,14 @@ async def test_panel_edits_texts_and_hides_course(client, ctx, team):
     code, pg = await call(client, STU, f"catalog/{ids['truck']}?lang=uz")  # boshqa til — o'zgarmagan
     assert pg["tagline"] != "Английский для дальнобойщиков"
 
+    # nomni o'zgartirish — botdagi tugma ham shu nom bilan
+    code, ed = await call(client, OWNER, path, {"name": "English for Truck Drivers PRO"})
+    assert ed["name"] == "English for Truck Drivers PRO"
+    async with ctx.sessionmaker() as s:
+        from lisanbot.services import booking as B
+
+        assert ("truck", "English for Truck Drivers PRO") in await B.course_choices(s)
+
     # bo'sh qoldirilsa — yana standart matn
     code, ed = await call(client, OWNER, path, {"lang": "ru", "tagline": "", "for_whom": ""})
     assert ed["langs"]["ru"]["changed"] == []
@@ -92,3 +100,18 @@ async def test_panel_edits_texts_and_hides_course(client, ctx, team):
     assert "nursing" not in [c["code"] for c in d["courses"]]
     assert (await call(client, STU, f"catalog/{ids['nursing']}"))[0] == 404
     assert (await call(client, STU, "catalog/99999"))[0] == 404
+
+
+async def test_seed_renames_old_default_names(ctx):
+    """Serverdagi eski standart nomlar («Truck Drivers») bot va ilovada bir xil yangi nomga o'tadi; rahbar
+    o'zgartirgan nom tegilmaydi."""
+    from lisanbot.main import seed
+
+    async with ctx.sessionmaker() as s:
+        rows = {c.code: c for c in await s.scalars(select(Course))}
+        rows["truck"].name, rows["citizenship"].name = "Truck Drivers", "Bizning fuqarolik kursi"
+        await s.commit()
+    await seed(ctx)
+    async with ctx.sessionmaker() as s:
+        rows = {c.code: c.name for c in await s.scalars(select(Course))}
+    assert rows["truck"] == "English for Truck Drivers" and rows["citizenship"] == "Bizning fuqarolik kursi"

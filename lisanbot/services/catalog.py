@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import catalog_texts as CT
 from ..models import Course, LmsCourse, LmsLesson, LmsModule, Role, User
 from . import profile as P
+from .booking import COURSES
 from .core import audit, get_policy
 
 FIELDS = ("tagline", "about", "for_whom", "outcomes", "program")
@@ -69,7 +70,8 @@ def _card(c: Course, lang: str, mine_id: int | None) -> dict:
 async def cards(session: AsyncSession, lang: str, mine_id: int | None = None) -> list[dict]:
     rows = await session.scalars(select(Course).where(Course.active.is_(True)).order_by(Course.id))
     out = [_card(c, lang, mine_id) for c in rows if not (c.info or {}).get("hidden")]
-    out.sort(key=lambda x: (not x["mine"]))  # o'quvchining o'z kursi birinchi
+    order = {code: i for i, code in enumerate(COURSES)}  # botdagi tartib, keyin qolganlari
+    out.sort(key=lambda x: (not x["mine"], order.get(x["code"], len(order)), x["id"]))  # o'z kursi birinchi
     return out
 
 
@@ -141,6 +143,10 @@ async def save(session: AsyncSession, c: Course, body: dict, actor: User) -> Non
             else:
                 mine[k] = v
         info[lang] = mine
+    name = str(body.get("name") or "").strip()[:100]
+    if name and name != c.name:  # nom — bot, ilova va panelda bir xil (Course.name)
+        info["old_name"] = c.name
+        c.name = name
     if "icon" in body and body["icon"] in CT.ICONS:
         info["icon"] = body["icon"]
     for k in ("c1", "c2"):
