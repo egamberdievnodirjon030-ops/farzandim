@@ -693,6 +693,11 @@ hisoblanadi), sotuvchiga «🤖 Bot orqali sinov darsi» xabari, eski «yangi li
 - o'quvchi vaqti bilan **07:00–22:00**; hozirdan kamida **3 soat** keyin, ko'pi bilan **3 kun** oldinga;
 - o'qituvchida o'sha kuni sinovlar soni «Kuniga eng ko'p sinov darsi» (profil, odatda 3) dan kam;
 - bir nechta bo'sh o'qituvchi bo'lsa — shu hafta sinovi eng kam bo'lganiga beriladi. Sinov darsi 30 daqiqa.
+- 3 kunda topilmasa — 7 kungacha qaraladi. Aniq mos o'qituvchi umuman bo'lmasa — **zaxira**: profilida yo'nalish
+  yoki dars tili hali **belgilanmagan** o'qituvchilar ham olinadi (profil to'liqligi talab qilinmaydi), shunda o'quvchi
+  baribir vaqtni o'zi tanlaydi. Boshqa yo'nalish belgilangan o'qituvchi zaxirada ham chiqmaydi.
+- Shunda ham vaqt bo'lmasa — menejer vazifasida **sababi** yoziladi (masalan «Citizenship yo'nalishi va o'zbek dars
+  tili belgilangan o'qituvchi yo'q» yoki «ish vaqti kiritilmagan»).
 
 > **Muhim:** o'qituvchilar profilida **yo'nalishlar, dars tillari va ish vaqti** to'ldirilmasa, bot bo'sh vaqt topa
 > olmaydi — o'quvchiga «menejer bog'lanadi» deyiladi va menejerga vazifa chiqadi (lid «Yangi lid»da qoladi).

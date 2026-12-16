@@ -106,7 +106,8 @@ async def ask_step(message: Message, session: AsyncSession, ctx: Ctx, f: TrialFo
     elif f.step == "situation":
         await message.answer(t("bk_situation", lang), reply_markup=skip_kb(f.id, lang))
     elif f.step == "manager":
-        await message.answer(t("bk_wait_manager", lang), reply_markup=again_kb(f, lang))
+        kb = again_kb(f, lang)
+        await message.answer(t("bk_wait_self" if kb else "bk_wait_manager", lang), reply_markup=kb)
     else:
         await booked_info(message, session, f)
 
@@ -150,7 +151,8 @@ async def resume(message: Message, session: AsyncSession, ctx: Ctx, user: User) 
     if f is not None and f.lesson_id and await booked_info(message, session, f):
         return True
     if f is not None and f.step == "manager" and await B.wants_booking(session, user):
-        await message.answer(t("bk_wait_manager", f.lang or user.lang), reply_markup=again_kb(f, f.lang or user.lang))
+        kb = again_kb(f, f.lang or user.lang)
+        await message.answer(t("bk_wait_self" if kb else "bk_wait_manager", f.lang or user.lang), reply_markup=kb)
         await _app_button(message, f.lang or user.lang)
         return True
     if await B.wants_booking(session, user):

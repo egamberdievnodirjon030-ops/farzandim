@@ -66,9 +66,12 @@ BK: dict[str, dict[str, str]] = {
         "en": "Okay, our manager will contact you to agree on a convenient time.",
     },
     "bk_no_slot": {
-        "uz": "Hozir mos vaqt topilmadi, menejerimiz siz bilan tez orada bog'lanadi.",
-        "ru": "Сейчас подходящего времени нет, наш менеджер скоро свяжется с вами.",
-        "en": "No suitable time right now — our manager will contact you shortly.",
+        "uz": "Hozircha bo'sh vaqt yo'q 🙏 Birozdan keyin «📅 Vaqtlarni qayta ko'rish» tugmasini bosing — yangi vaqtlar "
+              "chiqadi va o'zingiz tanlaysiz. Kerak bo'lsa menejerimiz ham yordam beradi.",
+        "ru": "Пока нет свободного времени 🙏 Чуть позже нажмите «📅 Посмотреть время снова» — появятся новые варианты, "
+              "и вы выберете сами. Если нужно, менеджер тоже поможет.",
+        "en": "No free times right now 🙏 Tap «📅 See the times again» a bit later — new times will appear and you can pick "
+              "one yourself. Our manager can help too if needed.",
     },
     "bk_state_unknown": {
         "uz": "Shtatingizni aniqlay olmadik. Menejerimiz siz bilan bog'lanib, qulay vaqtni kelishib oladi.",
@@ -121,6 +124,11 @@ BK: dict[str, dict[str, str]] = {
         "uz": "Sizda sinov darsi bor: 🕒 {day}, soat {time} (sizning vaqtingiz).",
         "ru": "У вас есть пробный урок: 🕒 {day}, в {time} (по вашему времени).",
         "en": "You have a trial lesson: 🕒 {day} at {time} (your local time).",
+    },
+    "bk_wait_self": {
+        "uz": "Sinov darsi vaqtini o'zingiz tanlashingiz mumkin — «📅 Vaqtlarni qayta ko'rish» tugmasini bosing 👇",
+        "ru": "Время пробного урока можно выбрать самому — нажмите «📅 Посмотреть время снова» 👇",
+        "en": "You can pick the trial lesson time yourself — tap «📅 See the times again» 👇",
     },
     "bk_wait_manager": {
         "uz": "Menejerimiz siz bilan tez orada bog'lanib, sinov darsi vaqtini kelishib oladi 🙌",

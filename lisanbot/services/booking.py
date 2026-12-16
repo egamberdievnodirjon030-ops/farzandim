@@ -159,14 +159,22 @@ class Slot:
     teacher_id: int
 
 
-async def eligible_teachers(session: AsyncSession, course: str | None, lang: str) -> list[User]:
-    """Shu yo'nalish va dars tilida dars beradigan, faol, profili to'liq (siyosat yoqilgan bo'lsa) o'qituvchilar."""
-    need_full = await P.required(session)
+async def eligible_teachers(session: AsyncSession, course: str | None, lang: str, relaxed: bool = False) -> list[User]:
+    """Shu yo'nalish va dars tilida dars beradigan, faol, profili to'liq (siyosat yoqilgan bo'lsa) o'qituvchilar.
+
+    ``relaxed`` — aniq mos o'qituvchi topilmasa: profilda yo'nalish yoki dars tili hali belgilanmagan o'qituvchi
+    «hammasiga» mos hisoblanadi va profil to'liqligi talab qilinmaydi (o'quvchi baribir vaqtni o'zi tanlay olsin).
+    Belgilangan, lekin boshqa yo'nalish/til — baribir chiqarilmaydi."""
+    need_full = not relaxed and await P.required(session)
     rows = await session.scalars(select(User).where(User.role == Role.TEACHER, User.is_active.is_(True)))
     out = []
     for u in rows:
         d = P.data(u)
-        if course not in (d.get("directions") or []) or lang not in (d.get("lesson_langs") or []):
+        dirs, langs = d.get("directions") or [], d.get("lesson_langs") or []
+        if relaxed:
+            if (dirs and course not in dirs) or (langs and lang not in langs):
+                continue
+        elif course not in dirs or lang not in langs:
             continue
         if need_full and not P.summary(u)["complete"]:
             continue
@@ -180,17 +188,29 @@ def _week(d: date) -> date:
 
 async def free_slots(session: AsyncSession, f: TrialForm, now: datetime | None = None,
                      exclude_lesson: int | None = None) -> list[Slot]:
-    """Hamma mos boshlanish vaqtlari (har biri uchun eng mos o'qituvchi), vaqt bo'yicha tartibda."""
+    """Hamma mos boshlanish vaqtlari (har biri uchun eng mos o'qituvchi), vaqt bo'yicha tartibda.
+
+    Navbat: aniq mos o'qituvchilar (``trial_max_days`` kun, keyin 7 kun) → profili to'ldirilmaganlar ham
+    (``eligible_teachers(relaxed=True)``). O'quvchiga menejerni kutmasdan tanlash uchun imkon qoldiramiz."""
     now = now or utcnow()
     p = await get_policy(session)
     if not f.tz or not f.course:
         return []
-    teachers = await eligible_teachers(session, f.course, f.lang)
-    if not teachers:
-        return []
+    for relaxed in (False, True):
+        teachers = await eligible_teachers(session, f.course, f.lang, relaxed=relaxed)
+        if not teachers:
+            continue
+        for days in sorted({p.trial_max_days, max(p.trial_max_days, 7)}):
+            found = await _slots(session, f, p, teachers, now, now + timedelta(days=days), exclude_lesson)
+            if found:
+                return found
+    return []
+
+
+async def _slots(session: AsyncSession, f: TrialForm, p, teachers: list[User], now: datetime, hi: datetime,
+                 exclude_lesson: int | None) -> list[Slot]:
     mins, gap = p.trial_minutes, p.trial_gap_min
     lo = now + timedelta(hours=p.trial_min_lead_hours)
-    hi = now + timedelta(days=p.trial_max_days)
     ids = [u.id for u in teachers]
     rows = list(await session.scalars(select(Lesson).where(
         Lesson.teacher_id.in_(ids), Lesson.status.in_(("scheduled", "in_progress", "done")),
@@ -381,7 +401,7 @@ async def to_manager(session: AsyncSession, ctx: Ctx, f: TrialForm, reason: str,
         return
     await apply_answers(session, f, st)
     why = {"other_time": "Taklif qilingan vaqtlar to'g'ri kelmadi — qulay vaqtni kelishing",
-           "no_slot": "Botda mos bo'sh vaqt topilmadi (o'qituvchi yo'q yoki band) — vaqtni kelishing",
+           "no_slot": f"Botda mos bo'sh vaqt topilmadi: {await no_slot_reason(session, f)} — vaqtni kelishing",
            "other_state": f"Shtat aniqlanmadi («{note or ''}») — shtat va vaqtni aniqlang",
            "stalled": "Anketani oxirigacha to'ldirmadi — qo'ng'iroq qiling"}.get(reason, reason)
     body = "\n".join([f"Telefon: {st.phone or '—'}", *summary_lines(f, None), why])
@@ -389,6 +409,20 @@ async def to_manager(session: AsyncSession, ctx: Ctx, f: TrialForm, reason: str,
                       kind="trial_booking", assignee_role=Role.SALES, student_id=st.id, ref=f"bk:{st.id}",
                       dedup_key=f"bk:{f.id}:{reason}", now=now)
     await _visit_done(session, f, st, now)
+
+
+async def no_slot_reason(session: AsyncSession, f: TrialForm) -> str:
+    """Nega bo'sh vaqt chiqmadi — menejer va rahbar nimani to'g'rilashini bilsin."""
+    course = COURSE_STAFF.get(f.course or "", f.course or "—")
+    lang = LANG_STAFF.get(f.lang, f.lang)
+    teachers = await eligible_teachers(session, f.course, f.lang, relaxed=True)
+    if not teachers:
+        return (f"«{course}» yo'nalishi va {lang.lower()} dars tili belgilangan o'qituvchi yo'q "
+                f"(Xodimlar → o'qituvchi → Profil → «Kurslar» va «Dars tillari»)")
+    today = local(utcnow(), TZ).date()
+    if not any(P.windows(u, today + timedelta(days=i)) for u in teachers for i in range(7)):
+        return "mos o'qituvchilarning ish vaqti kiritilmagan (Profil → «Ish smenasi»)"
+    return "mos o'qituvchilarning ish vaqti band yoki o'quvchi shahri vaqtiga to'g'ri kelmaydi"
 
 
 # ================================================================ o'qituvchi kartasi

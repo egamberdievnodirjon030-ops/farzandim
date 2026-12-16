@@ -166,10 +166,11 @@ async def test_taken_slot_other_time_no_slot_other_state(h: Harness, ctx, team):
 
     # Nursing bo'yicha o'qituvchi yo'q — «mos vaqt topilmadi», menejerga vazifa
     await walk_to_slots(h, STU2, lang="uz", course="nursing", phone="+13125550000")
-    assert said(h, STU2, "Hozir mos vaqt topilmadi")
+    assert said(h, STU2, "Hozircha bo'sh vaqt yo'q")
     async with ctx.sessionmaker() as s:
         st2 = await s.scalar(select(User).where(User.tg_id == STU2))
-        assert await s.scalar(select(Task.id).where(Task.student_id == st2.id, Task.kind == "trial_booking"))
+        task2 = await s.scalar(select(Task).where(Task.student_id == st2.id, Task.kind == "trial_booking"))
+        assert task2 and "«Medical English (NCLEX)» yo'nalishi" in task2.body  # sababi yozilgan
 
 
 async def test_typed_state(h: Harness, ctx, team):
@@ -298,10 +299,20 @@ async def test_slot_rules(ctx, team):
         for sl in await B.free_slots(s, f, now):
             az = local(sl.start, "America/Phoenix")
             assert 7 * 60 <= az.hour * 60 + az.minute <= 21 * 60 + 30
-        # profil to'liq emas — slot yo'q
+        # profil to'liq emas — aniq mos o'qituvchi yo'q, lekin o'quvchi baribir o'zi tanlay oladi (zaxira)
         t1.profile = {**(t1.profile or {}), "photo": None}
         t2.profile = {**(t2.profile or {}), "photo": None}
+        assert await B.free_slots(s, f, now)
+        # profilda boshqa yo'nalish belgilangan — zaxirada ham chiqmaydi; sababi menejerga yoziladi
+        f.course = "nursing"
         assert await B.free_slots(s, f, now) == []
+        assert "yo'nalishi" in await B.no_slot_reason(s, f)
+        # yo'nalish belgilanmagan o'qituvchi — hamma yo'nalishga mos (zaxira)
+        P.apply(t2, {"directions": []}, can_docs=True)
+        assert {sl.teacher_id for sl in await B.free_slots(s, f, now)} == {t2.id}
+        P.apply(t2, {"hours": {}}, can_docs=True)
+        t2.shift = None
+        assert "ish vaqti" in await B.no_slot_reason(s, f)
 
 
 async def test_ad_link_uses_booking_flow(h: Harness, ctx, team):
