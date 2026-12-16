@@ -221,10 +221,16 @@ async def confirm_payment(session: AsyncSession, ctx: Ctx, p: Payment, actor: Us
         enr.status = "active"
     if enr.status == "pending_schedule" or not enr.schedule:
         enr.status = "pending_schedule"
-        await create_task(session, ctx, title=f"Yangi o'quvchi: jadval tuzish — {student.full_name}",
-                          body=f"{enr.course.name}, haftasiga {enr.days_per_week} kun. /schedule {enr.id}",
-                          group="B", kind="schedule", ref=f"enr:{enr.id}", student_id=student.id,
-                          dedup_key=f"schedule:{enr.id}", now=now)
+        if policy.student_self_schedule and enr.teacher_id:
+            # O'quvchi ilovada vaqtlarini o'zi tanlaydi; tanlamasa — selfsched.tick administratorga vazifa beradi
+            from .selfsched import pick_prompt
+
+            await pick_prompt(session, enr, student)
+        else:
+            await create_task(session, ctx, title=f"Yangi o'quvchi: jadval tuzish — {student.full_name}",
+                              body=f"{enr.course.name}, haftasiga {enr.days_per_week} kun. /schedule {enr.id}",
+                              group="B", kind="schedule", ref=f"enr:{enr.id}", student_id=student.id,
+                              dedup_key=f"schedule:{enr.id}", now=now)
     await session.flush()
     await generate_lessons(session, ctx, enr, now)
     await billing.recompute_due(session, enr, now)

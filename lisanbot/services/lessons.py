@@ -75,9 +75,14 @@ async def generate_lessons(session: AsyncSession, ctx: Ctx, enr: Enrollment, now
 
 
 async def set_schedule(session: AsyncSession, ctx: Ctx, enr: Enrollment, schedule: str, actor: User,
-                       teacher: User | None = None, now: datetime | None = None) -> list[Lesson]:
-    """Administrator jadval tuzadi/o'zgartiradi. To'qnashuv bo'lsa — hech narsa o'zgarmaydi."""
+                       teacher: User | None = None, now: datetime | None = None,
+                       keep_before: datetime | None = None) -> list[Lesson]:
+    """Administrator (yoki o'quvchining o'zi) jadval tuzadi/o'zgartiradi. To'qnashuv bo'lsa — hech narsa o'zgarmaydi.
+
+    ``keep_before`` — shu vaqtgacha bo'lgan darslar o'z joyida qoladi (o'quvchi jadvalni o'zgartirib, yaqin darsdan
+    qochib qutula olmasin)."""
     now = now or utcnow()
+    edge = max(now, keep_before or now)
     slots = rules.parse_schedule(schedule)
     if len(slots) != enr.days_per_week:
         raise ValueError(f"Haftasiga {enr.days_per_week} kun bo'lishi kerak, {len(slots)} ta kiritildi")
@@ -86,10 +91,10 @@ async def set_schedule(session: AsyncSession, ctx: Ctx, enr: Enrollment, schedul
         raise ValueError("O'qituvchi biriktirilmagan")
     today = local(now, enr.tz).date()
     starts = [local_to_utc(d, tm, enr.tz) for d, tm in rules.occurrences(slots, today, today + timedelta(days=HORIZON_DAYS))]
-    starts = [s for s in starts if s > now]
+    starts = [s for s in starts if s > edge]
     # Shu yozilishning eski kelajak darslari to'qnashuv hisoblanmaydi (ular almashtiriladi)
     old = list(await session.scalars(
-        select(Lesson).where(Lesson.enrollment_id == enr.id, Lesson.status == "scheduled", Lesson.starts_at > now)
+        select(Lesson).where(Lesson.enrollment_id == enr.id, Lesson.status == "scheduled", Lesson.starts_at > edge)
     ))
     clash = await conflicts(session, teacher.id, enr.student_id, starts, (await get_policy(session)).lesson_minutes,
                             exclude_ids={les.id for les in old})
@@ -100,6 +105,14 @@ async def set_schedule(session: AsyncSession, ctx: Ctx, enr: Enrollment, schedul
         if les.kind == "regular" and (les.starts_at not in new_set or les.teacher_id != teacher.id):
             les.status = "cancelled"
             les.note = "jadval o'zgardi"
+    # Avvalgi o'zgarishda bekor qilingan darslar shu vaqtga qaytsa — qayta tiklanadi (bir vaqtga ikkinchi dars
+    # yaratib bo'lmaydi: uq_lesson_slot)
+    freezes = await billing.active_freezes(session, enr.id)
+    for les in await session.scalars(select(Lesson).where(
+            Lesson.enrollment_id == enr.id, Lesson.status == "cancelled", Lesson.kind == "regular",
+            Lesson.note == "jadval o'zgardi", Lesson.starts_at.in_(starts))):
+        if not any(f.start_date <= local(les.starts_at, enr.tz).date() <= f.end_date for f in freezes):
+            les.status, les.note, les.teacher_id = "scheduled", None, teacher.id
     enr.schedule = rules.schedule_to_str(slots)
     enr.teacher_id = teacher.id
     if enr.status == "pending_schedule":
@@ -434,10 +447,19 @@ async def move_lesson(session: AsyncSession, ctx: Ctx, req: RescheduleRequest, n
     if not is_makeup:
         les.status = "cancelled"
         les.note = f"ko'chirildi (so'rov {req.id})"
-    new = Lesson(student_id=les.student_id, teacher_id=les.teacher_id, enrollment_id=les.enrollment_id,
-                 kind="makeup" if is_makeup else les.kind, starts_at=new_start, duration_min=les.duration_min,
-                 makeup_of_id=les.id)
-    session.add(new)
+    same = await session.scalar(select(Lesson).where(
+        Lesson.enrollment_id == les.enrollment_id, Lesson.starts_at == new_start)) if les.enrollment_id else None
+    if same is not None and same.id != les.id and same.status == "cancelled":
+        # shu vaqtda bekor qilingan dars bor (uq_lesson_slot) — o'shani qayta ishlatamiz
+        same.status, same.note, same.charged = "scheduled", None, False
+        same.teacher_id, same.duration_min, same.makeup_of_id = les.teacher_id, les.duration_min, les.id
+        same.kind = "makeup" if is_makeup else les.kind
+        new = same
+    else:
+        new = Lesson(student_id=les.student_id, teacher_id=les.teacher_id, enrollment_id=les.enrollment_id,
+                     kind="makeup" if is_makeup else les.kind, starts_at=new_start, duration_min=les.duration_min,
+                     makeup_of_id=les.id)
+        session.add(new)
     await session.flush()
     req.status = "done"
     req.new_lesson_id = new.id

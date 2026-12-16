@@ -129,6 +129,9 @@ class Scheduler:
         from .services import booking
 
         await self._run("booking", booking.tick, now)  # botda yozilgan sinovlar: eslatmalar, o'qituvchi javobi
+        from .services import selfsched
+
+        await self._run("selfsched", selfsched.tick, now)  # o'quvchi jadval tanlamasa — administratorga vazifa
         if self._last_slow is None or now - self._last_slow >= timedelta(minutes=10):
             self._last_slow = now
             await self._run("generate", lessons.generate_all, now)

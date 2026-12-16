@@ -19,7 +19,7 @@ from ..domain.timeutil import STATE_TZ, local, month_key, tz_for_state, utcnow
 from ..models import (
     Course, Enrollment, Feedback, Lesson, Outbox, Payment, Payout, Role, StudentStatus, Task, Ticket, User,
 )
-from ..services import billing, booking, lessons, payments, people, protect, reports, student_ops
+from ..services import billing, booking, lessons, payments, people, protect, reports, selfsched, student_ops
 from ..services.core import REAL_ACTOR, Ctx, audit, get_policy, notify
 from ..services.tasks import ack_task, complete_task, create_task, open_tasks_for
 from . import panel_auth
@@ -210,7 +210,8 @@ async def me(session, ctx, user, request, body):
                    "resched_per_package": policy.student_reschedules_per_package,
                    "freeze_max_days": policy.freeze_max_days, "no_show_wait": policy.no_show_wait_min,
                    "teacher_absent_after": policy.teacher_no_show_after_min,
-                   "video": policy.video_platform, "join_before": policy.video_join_before_min},
+                   "video": policy.video_platform, "join_before": policy.video_join_before_min,
+                   "self_schedule": policy.student_self_schedule},
     }
 
 
@@ -318,6 +319,7 @@ async def student_home(session, ctx, user, request, body):
         "student": {"name": user.full_name, "level": user.level, "status": user.status, "goal": user.goal,
                     "course": user.course.name if user.course else None, "tz": user.tz},
         "enrollment": {"id": enr.id, "days": enr.days_per_week, "schedule": enr.schedule, "status": enr.status,
+                       "has_teacher": bool(enr.teacher_id),
                        "course": enr.course.name, "next_due": iso(enr.next_due_at),
                        "overdue_days": billing.overdue_days(enr, now)} if enr else None,
         "balance": max(bal, 0), "debt_lessons": max(-bal, 0), "paid_lessons": paid,
@@ -473,6 +475,91 @@ async def student_reschedule(session, ctx, user, request, body):
         return {"ok": False, "reason": chk.reason, "burns": chk.burns}
     await lessons.request_reschedule(session, ctx, les, user, "student", _text(body.get("wish"), "Istak", 300))
     return {"ok": True}
+
+
+# ---- o'quvchi darslarini o'zi belgilaydi (haftalik jadval, ko'chirish) ----------------------------
+async def _self_enr(session, user) -> Enrollment:
+    if not await selfsched.enabled(session):
+        raise ApiError(403, "Jadvalni administrator tuzadi", "off")
+    enr = await _enrollment(session, user)
+    if enr is None or enr.status not in ("active", "pending_schedule"):
+        raise ApiError(404, "Faol kurs yo'q", "no_enrollment")
+    if not enr.teacher_id:
+        raise ApiError(400, "O'qituvchi hali biriktirilmagan — administrator biriktiradi", "no_teacher")
+    return enr
+
+
+async def student_week_options(session, ctx, user, request, body):
+    from ..domain import rules
+
+    enr = await _self_enr(session, user)
+    opts = await selfsched.week_options(session, enr)
+    by: dict[int, list[str]] = {}
+    for o in opts:
+        by.setdefault(o.wd, []).append(f"{o.at:%H:%M}")
+    cur = rules.parse_schedule(enr.schedule) if enr.schedule else []
+    teacher = await session.get(User, enr.teacher_id)
+    return {"days": enr.days_per_week, "tz": enr.tz, "teacher": teacher.full_name if teacher else None,
+            "minutes": (await get_policy(session)).lesson_minutes, "pending": enr.status == "pending_schedule",
+            "current": [{"wd": x.weekday, "time": f"{x.at:%H:%M}"} for x in cur],
+            "options": [{"wd": wd, "times": by[wd]} for wd in sorted(by)]}
+
+
+async def student_week_choose(session, ctx, user, request, body):
+    from datetime import time as _time
+
+    if REAL_ACTOR.get() is not None:
+        raise ApiError(403, "Rahbar rejimida o'quvchi nomidan jadval tanlanmaydi")
+    enr = await _self_enr(session, user)
+    picks = []
+    for x in body.get("slots") or []:
+        try:
+            wd, hh, mm = int(x["wd"]), *map(int, str(x["time"]).split(":"))
+            picks.append((wd, _time(hh, mm)))
+        except (KeyError, TypeError, ValueError):
+            raise ApiError(400, "Vaqt noto'g'ri") from None
+        if not 0 <= wd <= 6:
+            raise ApiError(400, "Kun noto'g'ri")
+    res = await selfsched.choose_week(session, ctx, enr, user, picks)
+    if res != "ok":
+        raise ApiError(409, "Bu vaqt band bo'ldi — boshqasini tanlang", "taken")
+    return {"ok": True, "schedule": enr.schedule}
+
+
+async def student_move_options(session, ctx, user, request, body):
+    if not await selfsched.enabled(session):
+        raise ApiError(403, "Ko'chirish so'rov orqali", "off")
+    les = await _student_lesson(session, user, _int(request.match_info["id"], "id"))
+    if les.status != "scheduled" or les.kind == "trial":
+        raise ApiError(400, "Bu darsni ko'chirib bo'lmaydi")
+    chk = await lessons.student_reschedule_check(session, les)
+    if not chk.ok:
+        return {"ok": False, "reason": chk.reason, "burns": chk.burns}
+    tz = user.tz or ctx.tz
+    slots = await selfsched.move_options(session, les)
+    return {"ok": True, "tz": tz, "minutes": les.duration_min,
+            "slots": [{"start": iso(x), "day": local(x, tz).date().isoformat(), "time": f"{local(x, tz):%H:%M}"}
+                      for x in slots]}
+
+
+async def student_move(session, ctx, user, request, body):
+    from datetime import datetime as _dt
+
+    if REAL_ACTOR.get() is not None:
+        raise ApiError(403, "Rahbar rejimida o'quvchi nomidan dars ko'chirilmaydi")
+    if not await selfsched.enabled(session):
+        raise ApiError(403, "Ko'chirish so'rov orqali", "off")
+    les = await _student_lesson(session, user, _int(request.match_info["id"], "id"))
+    try:
+        start = _dt.fromisoformat(str(body.get("start", ""))).replace(tzinfo=None)
+    except ValueError:
+        raise ApiError(400, "Vaqt noto'g'ri") from None
+    res = await selfsched.move(session, ctx, les, user, start)
+    if isinstance(res, str):
+        if res == "taken":
+            raise ApiError(409, "Bu vaqt band bo'ldi — boshqasini tanlang", "taken")
+        return {"ok": False, "reason": res}
+    return {"ok": True, "lesson_id": res.id, "starts_at": iso(res.starts_at)}
 
 
 async def student_skip(session, ctx, user, request, body):
@@ -1637,6 +1724,9 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     from .profile_api import register as register_profile
 
     register_profile(add)  # xodim profili: majburiy ma'lumotlar, hujjatlar, ish smenasi
+    from .catalog_api import register as register_catalog
+
+    register_catalog(add)  # kurslar katalogi (o'quvchi ilovasi) va uning matnlari (sozlamalar)
     own = (Role.OWNER, Role.FINANCE)  # Umida — faqat administrator o'rnida (people.ACT_ALLOWED)
     add("GET", "as/roles", act_roles, real_roles=own)
     add("GET", "as/people", act_people, real_roles=own)
@@ -1670,6 +1760,10 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     add("POST", "student/pay", student_pay, st)
     add("GET", "student/payments", student_payments, st)
     add("POST", "student/reschedule", student_reschedule, st)
+    add("GET", "student/week", student_week_options, st)
+    add("POST", "student/week", student_week_choose, st)
+    add("GET", "student/lesson/{id}/slots", student_move_options, st)
+    add("POST", "student/lesson/{id}/move", student_move, st)
     add("POST", "student/skip", student_skip, st)
     add("POST", "student/absent", student_absent, st)
     add("POST", "student/freeze", student_freeze, st)

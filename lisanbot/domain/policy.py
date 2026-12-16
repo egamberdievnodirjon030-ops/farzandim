@@ -176,6 +176,14 @@ class Policy:
     trial_local_from: int = 7  # o'quvchi vaqti bilan — dan (soat)
     trial_local_to: int = 22  # o'quvchi vaqti bilan — gacha (soat; dars shu vaqtgacha tugaydi)
 
+    # ---- O'quvchi darslarini o'zi belgilaydi (ilovada, menejersiz) ---------------------
+    # Haftalik jadvalni o'qituvchining bo'sh vaqtidan o'zi tanlaydi va darsni o'zi ko'chiradi (darhol, so'rovsiz)
+    student_self_schedule: bool = True
+    self_move_days: int = 7  # darsni necha kun oldinga ko'chirish mumkin
+    schedule_pick_hours: int = 24  # to'lovdan keyin jadval tanlanmasa — shuncha soatdan keyin administratorga vazifa
+    lesson_local_from: int = 6  # o'quvchi vaqti bilan — dan (soat)
+    lesson_local_to: int = 23  # o'quvchi vaqti bilan — gacha (soat; dars shu vaqtgacha tugaydi)
+
     @classmethod
     def from_overrides(cls, overrides: dict[str, Any]) -> "Policy":
         p = cls()
@@ -215,6 +223,11 @@ POLICY_DESCRIPTIONS: dict[str, str] = {
     "trial_max_days": "Sinov darsi eng kech — necha kun oldinga",
     "trial_local_from": "Sinov vaqti o'quvchi vaqti bilan — soat nechadan",
     "trial_local_to": "Sinov vaqti o'quvchi vaqti bilan — soat nechagacha",
+    "student_self_schedule": "O'quvchi haftalik jadvalini o'zi tanlaydi va darsni o'zi ko'chiradi (menejersiz)",
+    "self_move_days": "O'quvchi darsni necha kun oldinga ko'chira oladi",
+    "schedule_pick_hours": "To'lovdan keyin jadval tanlanmasa — necha soatdan keyin administratorga vazifa",
+    "lesson_local_from": "Darslar o'quvchi vaqti bilan — soat nechadan",
+    "lesson_local_to": "Darslar o'quvchi vaqti bilan — soat nechagacha",
     "first_payment_discount_pct": "Birinchi to'lov chegirmasi (%)",
     "first_payment_window_min": "Birinchi to'lov chegirma oynasi (daqiqa)",
     "max_discount_pct": "Maksimal umumiy chegirma (%)",

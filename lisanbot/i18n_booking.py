@@ -30,7 +30,6 @@ BK: dict[str, dict[str, str]] = {
                             "en": "🚛 Truck English — DOT / CDL"},
     "bk_course_nursing_btn": {"uz": "🏥 Medical English — NCLEX", "ru": "🏥 Medical English — NCLEX",
                               "en": "🏥 Medical English — NCLEX"},
-    "bk_course_ged_btn": {"uz": "🎓 GED", "ru": "🎓 GED", "en": "🎓 GED"},
     "bk_course_citizenship_btn": {"uz": "🇺🇸 Citizenship — fuqarolik intervyusi",
                                   "ru": "🇺🇸 Citizenship — интервью на гражданство",
                                   "en": "🇺🇸 Citizenship — citizenship interview"},
@@ -155,5 +154,18 @@ BK: dict[str, dict[str, str]] = {
               "Урок в приложении: в назначенное время нажмите «🎥 Войти на урок». Проверьте микрофон и камеру.",
         "en": "⏰ Your trial lesson starts in 1 hour, at {time}.\n"
               "It's in the app: tap «🎥 Join the lesson» when it's time. Please check your microphone and camera.",
+    },
+    "bk_again_btn": {
+        "uz": "📅 Vaqtlarni qayta ko'rish",
+        "ru": "📅 Посмотреть время снова",
+        "en": "📅 See the times again",
+    },
+    "pick_schedule": {
+        "uz": "✅ To'lov qabul qilindi! Endi dars vaqtlaringizni ilovada o'zingiz tanlang — haftasiga {n} kun, "
+              "o'qituvchingizning bo'sh vaqtlaridan. Tanlashingiz bilan jadval tayyor bo'ladi.",
+        "ru": "✅ Оплата принята! Теперь выберите время занятий в приложении сами — {n} раза в неделю, "
+              "из свободного времени преподавателя. Расписание будет готово сразу после выбора.",
+        "en": "✅ Payment received! Now pick your lesson times in the app yourself — {n} days a week, "
+              "from your teacher's free time. Your schedule is ready as soon as you choose.",
     },
 }

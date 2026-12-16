@@ -24,9 +24,9 @@ from . import profile as P
 from .core import Ctx, audit, get_policy, notify, set_student_status, users_with_role
 
 TZ = P.TZ  # o'qituvchilar ish vaqti — Toshkent
-COURSES = ["general", "truck", "nursing", "ged", "citizenship"]
+COURSES = ["general", "truck", "nursing", "citizenship"]
 COURSE_STAFF = {"general": "General English", "truck": "Truck English (DOT/CDL)", "nursing": "Medical English (NCLEX)",
-                "ged": "GED", "citizenship": "Citizenship (fuqarolik intervyusi)"}
+                "citizenship": "Citizenship (fuqarolik intervyusi)"}
 LEVELS = ["none", "beginner", "intermediate", "good"]
 LEVEL_STAFF = {"none": "Umuman bilmaydi", "beginner": "Boshlang'ich", "intermediate": "O'rta",
                "good": "Yaxshi, erkin gaplashadi"}

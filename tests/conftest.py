@@ -36,6 +36,7 @@ async def ctx(tmp_path):
     async with c.sessionmaker() as s:
         await set_policy_value(s, "teacher_profile_required", False, None)
         await set_policy_value(s, "bot_self_booking", False, None)
+        await set_policy_value(s, "student_self_schedule", False, None)
         await s.commit()
     yield c
     await engine.dispose()

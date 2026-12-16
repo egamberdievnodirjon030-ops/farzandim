@@ -677,7 +677,7 @@ Raqami bazada bor odam kelsa — takror lid yaratilmaydi; yo'qotilgan lid qaytsa
 |---|---|
 | 0. Til | Ikki tilda salom va **[🇺🇿 O'zbekcha] [🇷🇺 Русский]** — keyingi hamma xabarlar shu tilda (avtomatik ruscha endi yo'q) |
 | 1. Raqam | «📱 Raqamni yuborish» (yoki yozib yuboradi) → lid **«Yangi lid»** bo'lib ochiladi, sotuvga hali vazifa chiqmaydi |
-| 2. Kurs | General · Truck (DOT/CDL) · Medical (NCLEX) · GED · Citizenship |
+| 2. Kurs | General · Truck (DOT/CDL) · Medical (NCLEX) · Citizenship |
 | 3. Daraja | 4 variant (umuman bilmayman … erkin gaplashaman) |
 | 4. Shtat | NY, PA, OH, FL / IL, TX, TN / CO, UT / AZ (alohida — yozgi vaqtga o'tmaydi) / CA, WA va **«Boshqa shtat»**. Boshqa shtat yozilsa — bot nomidan taniydi (vaqt zonasi o'zi qo'yiladi); tanimasa — menejerga vazifa |
 | 5. Vaqt | O'quvchi **o'z shahri vaqtida** 3–6 ta bo'sh vaqtni ko'radi (kuniga 2 tagacha) va **«Boshqa vaqt kerak»** (menejerga vazifa). Tanlashi bilan vaqt **darhol band** bo'ladi; birov oldinroq olgan bo'lsa — «Bu vaqt band bo'ldi» va yangi ro'yxat |
@@ -706,6 +706,10 @@ menejerga eslatma.
 1 soat oldin — ilovadagi darsga kirish tugmasi (yoki Zoom havolasi). Vaqt o'zgartirilsa — eski vaqt bo'shaydi,
 o'qituvchiga «bekor» xabari boradi. Anketani boshlab tashlab ketgan odam 30 daqiqadan keyin menejerga vazifa bo'ladi.
 
+**«📅 Vaqtlarni qayta ko'rish»** — bo'sh vaqt topilmasa yoki o'quvchi «Boshqa vaqt kerak»ni bosgan bo'lsa ham, botda shu
+tugma turadi: o'quvchi keyinroq bosib, yangi bo'shagan vaqtlardan **o'zi** tanlaydi (menejer kutilmaydi). Ilovada
+ham («Sinov vaqtini tanlang») shu ishlaydi — menejerga o'tgan bo'lsa ham.
+
 Reklama havolasidan kelganlarda ham shu anketa ishlaydi (eski «Botdagi anketa» savollari o'rniga);
 Marketing'dagi «Reklama → Telegram bot» statistikasi o'zgarmaydi.
 
@@ -715,6 +719,7 @@ Anketa to'ldirgan o'quvchi ilovani birinchi ochganda: sinov darsi (vaqtgacha san
 **«Anketangiz»** (kurs, daraja, shtat va vaqt zonasi, dars tili, sinov vaqti va o'qituvchi, «qaysi vaziyatda kerak»),
 kursiga mos maqsad, qadamlar (Anketa ✓ → Sinov darsi belgilandi → Qaror → To'liq ilova) va «Sinov darsida nima
 bo'ladi». Vaqt hali tanlanmagan bo'lsa — **«Sinov vaqtini tanlang»** tugmasi; ro'yxatda **«Boshqa vaqt kerak»** ham bor.
+Pastda — **«Kurslarimiz»** lentasi (5s bo'lim).
 
 ### Yoqish / o'chirish
 
@@ -743,6 +748,60 @@ tepasida **«Profilingiz to'liq emas (x/y) — To'ldirish»** chiqib turadi.
 - **Ish smenasi** — har kun uchun Toshkent vaqtida (masalan `16:00-24:00, 04:00-10:00`; yarim tundan o'tsa ham bo'ladi),
   «Dushanbadagini hamma ish kunlariga» tugmasi bor. Bot sinov vaqtini shu yerdan oladi.
 - Profili to'liq bo'lmagan o'qituvchiga o'quvchi yoki sinov biriktirilmaydi (panel nima yetishmasligini aytadi).
+
+
+## 5s. O'quvchi dars vaqtini o'zi belgilaydi va ko'chiradi; kurslar katalogi
+
+### Haftalik jadval — o'quvchi o'zi tanlaydi
+
+To'lov tasdiqlangach (o'qituvchi biriktirilgan bo'lsa) o'quvchiga botda **«Dars vaqtlaringizni tanlang»** xabari va
+ilova tugmasi boradi. Ilovada (Asosiy'da ko'k banner yoki **Jadval → «Jadvalni o'zgartirish»**):
+
+1. Tepada hafta kunlari (Du … Ya); bosilgan kunning o'qituvchidagi **bo'sh vaqtlari** (har 30 daqiqa, o'quvchi
+   shahri vaqtida) chiqadi.
+2. Haftasiga necha kun bo'lsa (paketdagi), shuncha kun uchun bittadan vaqt tanlanadi → **«Jadvalni saqlash»**.
+3. Darslar shu zahoti yaratiladi, o'qituvchiga xabar boradi. Kimdir oldinroq olgan bo'lsa — «Bu vaqt band bo'ldi»
+   va yangilangan ro'yxat.
+
+Keyin jadvalni o'zgartirish ham shu yerda: yaqin **6 soat** ichidagi darslar joyida qoladi, keyingilari yangi
+jadvalga o'tadi. Bo'sh vaqt: o'qituvchining **ish vaqti** ichida (profil → «Ish smenasi»), boshqa darslari bilan
+ustma-ust emas, o'quvchi vaqti bilan 06:00–23:00. Ko'rsatilgan vaqt kelgusi 2 hafta davomida har hafta bo'sh bo'lishi
+shart.
+
+Agar o'quvchi **24 soat** ichida tanlamasa — administratorga eski «Jadval tuzish» vazifasi chiqadi (u panelda tuzadi).
+
+### Bitta darsni ko'chirish — darhol
+
+Jadval → dars → **«Ko'chirish»**: kunlar (Bugun, Ertaga, Ju, Sh …) va bo'sh vaqtlar. Vaqt bosilishi bilan dars
+ko'chadi, o'qituvchiga xabar boradi, menejer tasdig'i kerak emas. Qoidalar: darsgacha kamida **6 soat**
+(`student_reschedule_min_hours`), paketda ko'pi bilan **3 marta** (`student_reschedules_per_package`), yangi vaqt
+**7 kun** ichida. Kech bo'lsa — «Qatnasha olmayman (dars kuyadi)».
+
+| Kalit (Sozlamalar) | Nima |
+|---|---|
+| `student_self_schedule` | O'quvchi jadvalni va ko'chirishni o'zi qiladi. **O'chirilsa** — eski tartib (administrator tuzadi, ko'chirish so'rov orqali) |
+| `self_move_days` | Darsni necha kun oldinga ko'chirish mumkin (7) |
+| `schedule_pick_hours` | O'quvchi shu soat ichida tanlamasa — administratorga vazifa (24) |
+| `lesson_local_from`, `lesson_local_to` | O'quvchi vaqti bilan dars oralig'i (6–23) |
+
+> **Muhim:** o'qituvchilar profilida **ish vaqti** to'ldirilmasa, o'quvchiga bo'sh vaqt chiqmaydi.
+
+### Kurslar katalogi (o'quvchi ilovasi)
+
+- Yangi o'quvchida (lid) pastki menyuda **«Kurslar»** bo'limi; hamma o'quvchida **Asosiy** pastida «Kurslarimiz»
+  lentasi (**«Hammasi»** — to'liq ro'yxat).
+- Har kursning **o'z rangi va belgisi** bor (General — ko'k, Truck — to'q sariq, Nursing — firuza, Citizenship —
+  ko'k-qizil, Speaking — pushti), kartochkada nomi, qisqa tavsif va 1 dars narxi; o'quvchining o'z kursi —
+  «Sizning kursingiz» belgisi bilan birinchi.
+- Kurs bosilsa — to'liq sahifa: **Kurs haqida**, **Kimlar uchun**, **Nimalarni o'rganasiz**, **Dastur** (kursga
+  e'lon qilingan darslik ulangan bo'lsa — uning modullari va darslar soni), **Qanday o'tadi**, o'qituvchilar soni,
+  narx va tugma (lidga — «Bepul sinov darsiga yozilish» yoki «Menejerdan so'rash»; o'z kursida — «Darslikni ochish»).
+- Matnlar o'zbek, rus va ingliz tilida tayyor (o'quvchi tiliga qarab chiqadi).
+
+**Matnni o'zgartirish:** Panel → **Tizim → Sozlamalar → Kurslar va narxlar → kurs yonidagi «Katalog»**. Til
+(O'zbekcha / Ruscha / Inglizcha) tanlanadi, maydonlar o'zgartiriladi → «Saqlash». Bo'sh qoldirilgan maydonda standart
+matn chiqadi. Shu yerda belgi, ikki rang va **«Katalogda ko'rsatilmasin»** (kursni yashirish). O'zgartirishni faqat
+Rahbar qiladi; Administrator va Moliya ko'radi. Yangi kurs qo'shilsa («Yangi kurs») — uning matnini shu yerda yozing.
 
 ## 5k. IP telefoniya — Quo
 

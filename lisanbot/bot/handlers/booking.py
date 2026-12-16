@@ -67,6 +67,11 @@ def change_kb(fid: int, lang: str):
     return ikb([[(t("bk_change_btn", lang), f"bk:r:{fid}")]])
 
 
+def again_kb(f: TrialForm, lang: str):
+    """Menejerga topshirilgan bo'lsa ham o'quvchi vaqtlarni o'zi qayta ko'ra oladi (kurs va shtat ma'lum bo'lsa)."""
+    return ikb([[(t("bk_again_btn", lang), f"bk:a:{f.id}")]]) if f.course and f.tz else None
+
+
 def skip_kb(fid: int, lang: str):
     return ikb([[(t("bk_skip_btn", lang), f"bk:k:{fid}")]])
 
@@ -101,7 +106,7 @@ async def ask_step(message: Message, session: AsyncSession, ctx: Ctx, f: TrialFo
     elif f.step == "situation":
         await message.answer(t("bk_situation", lang), reply_markup=skip_kb(f.id, lang))
     elif f.step == "manager":
-        await message.answer(t("bk_wait_manager", lang))
+        await message.answer(t("bk_wait_manager", lang), reply_markup=again_kb(f, lang))
     else:
         await booked_info(message, session, f)
 
@@ -111,7 +116,7 @@ async def show_slots(message: Message, session: AsyncSession, ctx: Ctx, f: Trial
     slots = await B.free_slots(session, f)
     if not slots:
         await B.to_manager(session, ctx, f, "no_slot")
-        await message.answer(t("bk_no_slot", lang))
+        await message.answer(t("bk_no_slot", lang), reply_markup=again_kb(f, lang))
         return await _app_button(message, lang)
     B.touch(f, "slots")
     pick = B.pick_display(slots, f.tz)
@@ -145,7 +150,7 @@ async def resume(message: Message, session: AsyncSession, ctx: Ctx, user: User) 
     if f is not None and f.lesson_id and await booked_info(message, session, f):
         return True
     if f is not None and f.step == "manager" and await B.wants_booking(session, user):
-        await message.answer(t("bk_wait_manager", f.lang or user.lang))
+        await message.answer(t("bk_wait_manager", f.lang or user.lang), reply_markup=again_kb(f, f.lang or user.lang))
         await _app_button(message, f.lang or user.lang)
         return True
     if await B.wants_booking(session, user):
@@ -297,8 +302,15 @@ async def on_button(cb: CallbackQuery, session: AsyncSession, ctx: Ctx, user: Us
         await cb.answer()
         await _mark(cb, t("bk_other_time_btn", lang))
         await B.to_manager(session, ctx, f, "other_time")
-        await msg.answer(t("bk_other_time", lang))
+        await msg.answer(t("bk_other_time", lang), reply_markup=again_kb(f, lang))
         return await _app_button(msg, lang)
+    if act == "a" and f.step == "manager" and f.course and f.tz:  # menejerni kutmay, vaqtni o'zi tanlaydi
+        st = await session.get(User, f.user_id) if f.user_id else None
+        if st is None or not await B.wants_booking(session, st):
+            return await cb.answer()
+        await cb.answer()
+        await _mark(cb, t("bk_again_btn", lang))
+        return await show_slots(msg, session, ctx, f)
     if act == "k" and f.step == "situation":
         await cb.answer()
         await _mark(cb, t("bk_skip_btn", lang))

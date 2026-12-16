@@ -1465,3 +1465,81 @@ html.shot body::after{content:"Lisan Academy · himoyalangan material";position:
 .an-goal>svg{color:var(--brand);flex:none;margin-top:2px}
 .an-slots{display:grid;gap:8px;margin:12px 0}
 .an-slots .btn{justify-content:flex-start}
+/* o'quvchi vaqtni o'zi tanlaydi: kunlar qatori, vaqtlar to'ri */
+.pick-days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:14px 0 6px}
+.pick-days.scroll{display:flex;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.pick-days.scroll::-webkit-scrollbar{display:none}
+.pick-day{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);color:var(--ink);min-width:0}
+.pick-days.scroll .pick-day{min-width:74px;flex:none}
+.pick-day b{font-size:.86rem;font-weight:600}
+.pick-day small{font-size:.72rem;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pick-day.on{border-color:var(--ok);background:var(--ok-soft)}
+.pick-day.on small{color:var(--ok);font-weight:600}
+.pick-day[aria-pressed="true"]{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand) inset}
+.pick-day:disabled{opacity:.4}
+.pick-times{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px;max-height:42vh;overflow-y:auto;padding:2px}
+.pick-times button{padding:10px 4px;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.pick-times button:hover{border-color:var(--brand)}
+.pick-times button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.pick-times button:disabled{opacity:.5}
+.pick-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;position:sticky;bottom:0;background:var(--bg);padding-top:8px}
+
+/* ---- Kurslar katalogi (o'quvchi): har kursning o'z rangi — --c1 → --c2 gradient, katta belgi */
+.cat-head{margin:4px 2px 12px}
+.cat-head h1{font-size:1.45rem;letter-spacing:-.02em;margin:0 0 4px}
+.cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.cat-strip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(232px,78%);gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;
+  padding:2px 2px 8px;margin:0 -2px;scrollbar-width:none}
+.cat-strip::-webkit-scrollbar{display:none}
+.cat-strip .cat-card{scroll-snap-align:start}
+@media (min-width:960px){.cat-strip{grid-auto-columns:minmax(240px,1fr);grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));overflow:visible}}
+.cat-card{display:flex;flex-direction:column;text-align:left;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--surface);
+  overflow:hidden;color:var(--ink);font:inherit;cursor:pointer;box-shadow:var(--shadow);transition:transform .15s ease,box-shadow .15s ease}
+.cat-card:hover{box-shadow:var(--shadow-pop)}
+.cat-card:active{transform:scale(.985)}
+.cat-card:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
+.cat-cover,.cat-hero{position:relative;overflow:hidden;color:#fff;background:linear-gradient(135deg,var(--c1),var(--c2))}
+.cat-cover{height:96px}
+.cat-cover.big{height:150px}
+.cat-o1,.cat-o2{position:absolute;border-radius:50%;background:rgba(255,255,255,.14);pointer-events:none}
+.cat-o1{width:150px;height:150px;right:-38px;top:-62px}
+.cat-o2{width:92px;height:92px;right:58px;bottom:-56px;background:rgba(255,255,255,.09)}
+.cat-ic{position:absolute;left:14px;bottom:12px;display:grid;place-items:center;width:52px;height:52px;border-radius:14px;
+  background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.3);backdrop-filter:blur(4px)}
+.cat-badge{position:absolute;right:10px;top:10px;display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;
+  background:rgba(255,255,255,.94);color:var(--c1);font-size:.72rem;font-weight:700}
+.cat-body{display:flex;flex-direction:column;gap:4px;padding:12px 14px 14px;flex:1}
+.cat-body b{font-size:1rem;letter-spacing:-.01em}
+.cat-tag{color:var(--ink-2);font-size:.86rem;line-height:1.35}
+.cat-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:8px}
+.cat-price{font-weight:600;font-size:.84rem;font-variant-numeric:tabular-nums}
+.cat-go{display:inline-flex;align-items:center;gap:2px;color:var(--c1);font-size:.82rem;font-weight:600}
+:root[data-theme="dark"] .cat-go{color:var(--c2)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cat-go{color:var(--c2)}}
+.sec-link{display:inline-flex;align-items:center;gap:2px;border:0;background:none;color:var(--brand);font:inherit;font-size:.84rem;font-weight:500;cursor:pointer;padding:4px 0}
+
+/* Kurs sahifasi */
+.cat-hero{border-radius:18px;padding:20px 18px 18px;margin:10px 0 12px;min-height:168px;display:flex;flex-direction:column;justify-content:flex-end}
+.cat-hero .cat-ic{position:static;width:60px;height:60px;border-radius:16px;margin-bottom:12px}
+.cat-hero .cat-badge{right:14px;top:14px}
+.cat-hero h2{margin:0;font-size:1.45rem;letter-spacing:-.02em;line-height:1.2;position:relative}
+.cat-hero p{margin:6px 0 0;opacity:.92;font-size:.95rem;line-height:1.4;position:relative}
+.cat-facts{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;position:relative}
+.cat-facts span{padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.25);font-size:.78rem;font-weight:600}
+.cat-sec .cat-p{margin:0;color:var(--ink-2);line-height:1.55}
+.cat-ul{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.cat-ul li{display:flex;gap:10px;align-items:flex-start;line-height:1.4}
+.cat-li-ic{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:var(--brand-soft);color:var(--brand);margin-top:1px}
+.cat-prog{list-style:none;margin:0;padding:0;display:grid;gap:0;counter-reset:none}
+.cat-prog li{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.cat-prog li:first-child{border-top:0;padding-top:2px}
+.cat-prog small{color:var(--ink-3);white-space:nowrap}
+.cat-num{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--surface-2);color:var(--ink-2);font-size:.8rem;font-weight:700;font-variant-numeric:tabular-nums}
+.cat-fic{background:var(--surface-2);color:var(--ink-2)}
+.cat-buy{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.cat-buy>div{display:flex;flex-direction:column}
+.cat-buy b{font-size:1.5rem;letter-spacing:-.02em}
+.cat-buy .btn{flex:1;min-width:200px}
+.cat-ed-prev{max-width:320px;border-radius:14px;overflow:hidden;margin-top:10px}
+.cat-ed-prev .cat-cover{height:104px}
+.cat-buy>div{flex:1 1 auto;align-items:flex-start;text-align:left}

@@ -107,6 +107,11 @@ async function copyText(text) {
 
 // ------------------------------------------------------------------ ikonlar
 const ICONS = {
+  chat: '<path d="M14 9a6 6 0 0 1-8.8 5.3L2 15l.8-3.2A6 6 0 1 1 14 9Z"/><path d="M10.2 17.4a6 6 0 0 0 8.6 1.6L22 20l-.8-3.2a6 6 0 0 0-4.6-9.3"/>',
+  truck: '<path d="M2 5h12v10H2z"/><path d="M14 8h4.5L21 11.5V15h-7"/><circle cx="6.5" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/>',
+  med: '<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 7.5v9M7.5 12h9"/>',
+  flag: '<path d="M5 21V4"/><path d="M5 4h13l-2.5 4.5L18 13H5"/>',
+  brief: '<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8.5 7V5.5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2V7M3 12.5h18"/>',
   kanban: '<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/>',
   contacts: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><circle cx="12" cy="10" r="2.6"/><path d="M8 17c.8-1.9 2.2-2.8 4-2.8s3.2.9 4 2.8"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/>',
@@ -186,7 +191,13 @@ const T = {
     today: "Bugun", tomorrow: "Ertaga", done_lessons: "O'tilgan darslar", before_after: "Before/After gacha {n} dars",
     before_after_ready: "Before/After tayyorlanmoqda", level: "Daraja", not_set: "—", reschedule: "Ko'chirish", freeze: "Freeze",
     help: "Yordam", write_teacher: "O'qituvchiga", recent: "Oxirgi darslar", tab_home: "Asosiy", lead_trial: "Sinov darsi", lead_wait: "Menejer tez orada sinov darsi vaqtini belgilaydi", lead_after: "Sinov o'tdi — menejer siz bilan bog'lanadi", lead_s1: "Sinov darsi — ilovada video orqali", lead_s1d: "Vaqti kelganda «Darsga kirish» tugmasi chiqadi", lead_s2: "Qaror", lead_s2d: "Darslarda davom etasizmi — o'qituvchi va menejer bilan kelishasiz", lead_s3: "To'liq ilova", lead_s3d: "Jadval, to'lov, materiallar va mashqlar ochiladi", rules: "Qoidalar", agree: "Roziman", tab_exercises: "Mashqlar", tab_materials: "Materiallar", tab_schedule: "Jadval",
-    an_title: "Anketangiz", an_course: "Kurs", an_level: "Daraja", an_state: "Shtat", an_lang: "Dars tili", an_trial: "Sinov darsi", an_need: "Qaysi vaziyatda kerak", an_need_none: "Ko'rsatilmagan", an_goal: "Maqsad", an_s0: "Anketa to'ldirildi", an_s0d: "Javoblaringiz o'qituvchiga yuborildi", an_s1: "Sinov darsi belgilandi", an_s1_wait: "Sinov darsi vaqti", an_s1d_wait: "Vaqtni tanlang yoki menejer belgilaydi", an_change: "Vaqtni o'zgartirish", an_pick: "Sinov vaqtini tanlang", an_pick_s: "Vaqtlar sizning shahringiz vaqtida: {zone}", an_none_slots: "Hozircha bo'sh vaqt yo'q — menejer qulay vaqtni kelishadi", an_other: "Boshqa vaqt kerak", an_other_ok: "Menejer siz bilan bog'lanib, qulay vaqtni kelishadi", an_booked: "Sinov darsi belgilandi ✅", an_taken: "Bu vaqt band bo'ldi — boshqasini tanlang", an_manager: "Menejer siz bilan bog'lanib, qulay vaqtni belgilaydi", an_confirmed: "Kelishingizni tasdiqladingiz", an_expect: "Sinov darsida nima bo'ladi", an_expect1: "O'qituvchi darajangizni aniqlaydi", an_expect2: "Maqsadingizga mos o'quv reja tavsiya qilinadi", an_expect3: "Savollaringizga javob beriladi", an_min: "{n} daqiqa", an_goal_general: "Amerikada erkin muloqot: ish, do'kon, shifokor, hujjatlar", an_goal_truck: "DOT/CDL tekshiruvlari va yo'ldagi muloqot", an_goal_nursing: "NCLEX va shifoxonadagi kasbiy ingliz tili", an_goal_ged: "GED imtihonining to'rtta fani bo'yicha tayyorgarlik", an_goal_citizenship: "Fuqarolik intervyusi: civics savollari va suhbat",
+    an_title: "Anketangiz", an_course: "Kurs", an_level: "Daraja", an_state: "Shtat", an_lang: "Dars tili", an_trial: "Sinov darsi", an_need: "Qaysi vaziyatda kerak", an_need_none: "Ko'rsatilmagan", an_goal: "Maqsad", an_s0: "Anketa to'ldirildi", an_s0d: "Javoblaringiz o'qituvchiga yuborildi", an_s1: "Sinov darsi belgilandi", an_s1_wait: "Sinov darsi vaqti", an_s1d_wait: "Vaqtni tanlang yoki menejer belgilaydi", an_change: "Vaqtni o'zgartirish", an_pick: "Sinov vaqtini tanlang", an_pick_s: "Vaqtlar sizning shahringiz vaqtida: {zone}", an_none_slots: "Hozircha bo'sh vaqt yo'q — menejer qulay vaqtni kelishadi", an_other: "Boshqa vaqt kerak", an_other_ok: "Menejer siz bilan bog'lanib, qulay vaqtni kelishadi", an_booked: "Sinov darsi belgilandi ✅", an_taken: "Bu vaqt band bo'ldi — boshqasini tanlang", an_manager: "Menejer siz bilan bog'lanib, qulay vaqtni belgilaydi", an_confirmed: "Kelishingizni tasdiqladingiz", an_expect: "Sinov darsida nima bo'ladi", an_expect1: "O'qituvchi darajangizni aniqlaydi", an_expect2: "Maqsadingizga mos o'quv reja tavsiya qilinadi", an_expect3: "Savollaringizga javob beriladi", an_min: "{n} daqiqa", an_goal_general: "Amerikada erkin muloqot: ish, do'kon, shifokor, hujjatlar", an_goal_truck: "DOT/CDL tekshiruvlari va yo'ldagi muloqot", an_goal_nursing: "NCLEX va shifoxonadagi kasbiy ingliz tili", an_goal_citizenship: "Fuqarolik intervyusi: civics savollari va suhbat",
+    tab_courses: "Kurslar", cat_title: "Kurslarimiz", cat_sub: "Hamma darslar yakkama-yakka — o'zingizga mos kursni tanlang", cat_mine: "Sizning kursingiz",
+    cat_price: "1 dars — {p}", cat_more: "Batafsil", cat_all: "Hammasi", cat_about: "Kurs haqida", cat_for: "Kimlar uchun", cat_learn: "Nimalarni o'rganasiz",
+    cat_program: "Dastur", cat_how: "Qanday o'tadi", cat_lessons: "{n} dars", cat_teachers: "{n} ta o'qituvchi", cat_per: "1 dars uchun",
+    cat_trial: "Bepul sinov darsiga yozilish", cat_ask: "Menejerdan so'rash", cat_ask_text: "«{c}» kursi haqida batafsil bilmoqchiman", cat_study: "Darslikni ochish",
+    cat_empty: "Hozircha kurslar yo'q", cat_modules: "{n} modul", wk_full: "{n} kun tanlandi — boshqa kunni olish uchun avval birini bo'shating",
+    wk_title: "Dars vaqtlarim", wk_pick: "Dars vaqtlaringizni tanlang", wk_pick_s: "Haftasiga {n} kun · o'qituvchi: {t}", wk_hint: "Har kun uchun bitta vaqt. Vaqtlar sizning shahringiz vaqtida ({z}).", wk_count: "{a} / {n} tanlandi", wk_save: "Jadvalni saqlash", wk_saved: "Jadval tayyor ✅ O'qituvchiga xabar berildi", wk_change: "Jadvalni o'zgartirish", wk_none: "Hozircha bo'sh vaqt yo'q — «Yordam» orqali yozing", wk_banner_s: "O'qituvchingizning bo'sh vaqtidan o'zingiz tanlaysiz", wk_keep: "Yaqin {h} soatdagi darslar o'z joyida qoladi", wk_day_none: "Bu kunda bo'sh vaqt yo'q", mv_s: "Yangi vaqtni tanlang — dars darhol ko'chadi, o'qituvchiga xabar boradi", mv_done: "Dars ko'chirildi ✅", mv_none: "Yaqin kunlarda bo'sh vaqt yo'q — «Yordam» orqali yozing", wds: ["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"],
     tab_pay: "To'lov", tab_profile: "Profil", upcoming: "Kelgusi darslar", history: "Tarix",
     st_done: "O'tildi", st_no_show_student: "Kelmadingiz", st_no_show_teacher: "O'qituvchi kelmadi", st_cancelled: "Bekor",
     st_scheduled: "Rejada", st_in_progress: "Jonli", first_discount: "Birinchi to'lov chegirmasi tugashiga",
@@ -231,7 +242,13 @@ const T = {
     today: "Сегодня", tomorrow: "Завтра", done_lessons: "Пройдено уроков", before_after: "До Before/After {n} ур.",
     before_after_ready: "Before/After готовится", level: "Уровень", not_set: "—", reschedule: "Перенос", freeze: "Заморозка",
     help: "Помощь", write_teacher: "Преподавателю", recent: "Последние уроки", tab_home: "Главная", lead_trial: "Пробный урок", lead_wait: "Менеджер скоро назначит время пробного урока", lead_after: "Пробный урок прошёл — менеджер свяжется с вами", lead_s1: "Пробный урок — по видео в приложении", lead_s1d: "В назначенное время появится кнопка «Войти на урок»", lead_s2: "Решение", lead_s2d: "Продолжите ли занятия — договоритесь с преподавателем и менеджером", lead_s3: "Полный доступ", lead_s3d: "Откроются расписание, оплата, материалы и задания", rules: "Правила", agree: "Согласен(на)", tab_exercises: "Задания", tab_materials: "Материалы", tab_schedule: "Расписание",
-    an_title: "Ваша анкета", an_course: "Курс", an_level: "Уровень", an_state: "Штат", an_lang: "Язык урока", an_trial: "Пробный урок", an_need: "Для чего нужно", an_need_none: "Не указано", an_goal: "Цель", an_s0: "Анкета заполнена", an_s0d: "Ваши ответы переданы преподавателю", an_s1: "Пробный урок назначен", an_s1_wait: "Время пробного урока", an_s1d_wait: "Выберите время или его назначит менеджер", an_change: "Изменить время", an_pick: "Выберите время пробного урока", an_pick_s: "Время указано по вашему городу: {zone}", an_none_slots: "Пока нет свободного времени — менеджер согласует удобное время", an_other: "Нужно другое время", an_other_ok: "Менеджер свяжется с вами и согласует удобное время", an_booked: "Пробный урок назначен ✅", an_taken: "Это время уже заняли — выберите другое", an_manager: "Менеджер свяжется с вами и назначит удобное время", an_confirmed: "Вы подтвердили участие", an_expect: "Что будет на пробном уроке", an_expect1: "Преподаватель определит ваш уровень", an_expect2: "Вам порекомендуют план под вашу цель", an_expect3: "Ответят на ваши вопросы", an_min: "{n} минут", an_goal_general: "Свободное общение в Америке: работа, магазин, врач, документы", an_goal_truck: "Проверки DOT/CDL и общение в дороге", an_goal_nursing: "NCLEX и профессиональный английский в больнице", an_goal_ged: "Подготовка по четырём предметам GED", an_goal_citizenship: "Интервью на гражданство: вопросы civics и беседа",
+    an_title: "Ваша анкета", an_course: "Курс", an_level: "Уровень", an_state: "Штат", an_lang: "Язык урока", an_trial: "Пробный урок", an_need: "Для чего нужно", an_need_none: "Не указано", an_goal: "Цель", an_s0: "Анкета заполнена", an_s0d: "Ваши ответы переданы преподавателю", an_s1: "Пробный урок назначен", an_s1_wait: "Время пробного урока", an_s1d_wait: "Выберите время или его назначит менеджер", an_change: "Изменить время", an_pick: "Выберите время пробного урока", an_pick_s: "Время указано по вашему городу: {zone}", an_none_slots: "Пока нет свободного времени — менеджер согласует удобное время", an_other: "Нужно другое время", an_other_ok: "Менеджер свяжется с вами и согласует удобное время", an_booked: "Пробный урок назначен ✅", an_taken: "Это время уже заняли — выберите другое", an_manager: "Менеджер свяжется с вами и назначит удобное время", an_confirmed: "Вы подтвердили участие", an_expect: "Что будет на пробном уроке", an_expect1: "Преподаватель определит ваш уровень", an_expect2: "Вам порекомендуют план под вашу цель", an_expect3: "Ответят на ваши вопросы", an_min: "{n} минут", an_goal_general: "Свободное общение в Америке: работа, магазин, врач, документы", an_goal_truck: "Проверки DOT/CDL и общение в дороге", an_goal_nursing: "NCLEX и профессиональный английский в больнице", an_goal_citizenship: "Интервью на гражданство: вопросы civics и беседа",
+    tab_courses: "Курсы", cat_title: "Наши курсы", cat_sub: "Все уроки индивидуальные — выберите курс под себя", cat_mine: "Ваш курс",
+    cat_price: "1 урок — {p}", cat_more: "Подробнее", cat_all: "Все", cat_about: "О курсе", cat_for: "Для кого", cat_learn: "Чему научитесь",
+    cat_program: "Программа", cat_how: "Как проходят занятия", cat_lessons: "{n} уроков", cat_teachers: "Преподавателей: {n}", cat_per: "за 1 урок",
+    cat_trial: "Записаться на бесплатный пробный урок", cat_ask: "Спросить менеджера", cat_ask_text: "Хочу узнать подробнее о курсе «{c}»", cat_study: "Открыть учебник",
+    cat_empty: "Пока нет курсов", cat_modules: "{n} модулей", wk_full: "Уже выбрано {n} дн. — чтобы взять другой день, сначала освободите один",
+    wk_title: "Время занятий", wk_pick: "Выберите время занятий", wk_pick_s: "{n} раза в неделю · преподаватель: {t}", wk_hint: "Одно время на день. Время — по вашему городу ({z}).", wk_count: "Выбрано {a} из {n}", wk_save: "Сохранить расписание", wk_saved: "Расписание готово ✅ Преподаватель получил уведомление", wk_change: "Изменить расписание", wk_none: "Пока нет свободного времени — напишите через «Помощь»", wk_banner_s: "Сами выбираете из свободного времени преподавателя", wk_keep: "Уроки в ближайшие {h} ч остаются на месте", wk_day_none: "В этот день нет свободного времени", mv_s: "Выберите новое время — урок перенесётся сразу, преподаватель получит уведомление", mv_done: "Урок перенесён ✅", mv_none: "В ближайшие дни нет свободного времени — напишите через «Помощь»", wds: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
     tab_pay: "Оплата", tab_profile: "Профиль", upcoming: "Ближайшие уроки", history: "История",
     st_done: "Пройден", st_no_show_student: "Пропуск", st_no_show_teacher: "Не пришёл преподаватель", st_cancelled: "Отменён",
     st_scheduled: "Запланирован", st_in_progress: "Идёт", first_discount: "Скидка на первую оплату истекает через",
@@ -276,7 +293,13 @@ const T = {
     today: "Today", tomorrow: "Tomorrow", done_lessons: "Lessons done", before_after: "{n} lessons to Before/After",
     before_after_ready: "Before/After is being prepared", level: "Level", not_set: "—", reschedule: "Reschedule", freeze: "Freeze",
     help: "Help", write_teacher: "Message", recent: "Recent lessons", tab_home: "Home", lead_trial: "Trial lesson", lead_wait: "Your manager will set the trial lesson time soon", lead_after: "Trial done — your manager will contact you", lead_s1: "Trial lesson — by video in the app", lead_s1d: "A «Join» button appears when it's time", lead_s2: "Decision", lead_s2d: "Decide with your teacher and manager whether to continue", lead_s3: "Full access", lead_s3d: "Schedule, payments, materials and exercises open up", rules: "Rules", agree: "I agree", tab_exercises: "Exercises", tab_materials: "Materials", tab_schedule: "Schedule",
-    an_title: "Your questionnaire", an_course: "Course", an_level: "Level", an_state: "State", an_lang: "Lesson language", an_trial: "Trial lesson", an_need: "What you need it for", an_need_none: "Not specified", an_goal: "Goal", an_s0: "Questionnaire filled", an_s0d: "Your answers were sent to the teacher", an_s1: "Trial lesson booked", an_s1_wait: "Trial lesson time", an_s1d_wait: "Pick a time or your manager will set it", an_change: "Change time", an_pick: "Pick a trial time", an_pick_s: "Times are in your city's time: {zone}", an_none_slots: "No free times right now — your manager will agree a time with you", an_other: "I need another time", an_other_ok: "Your manager will contact you to agree on a time", an_booked: "Trial lesson booked ✅", an_taken: "That time was just taken — pick another", an_manager: "Your manager will contact you and set a convenient time", an_confirmed: "You confirmed you'll attend", an_expect: "What happens in the trial", an_expect1: "The teacher checks your level", an_expect2: "You get a study plan for your goal", an_expect3: "Your questions get answered", an_min: "{n} min", an_goal_general: "Everyday English in the US: work, shops, doctors, paperwork", an_goal_truck: "DOT/CDL inspections and on-the-road English", an_goal_nursing: "NCLEX and professional English for hospital work", an_goal_ged: "Preparation for the four GED subjects", an_goal_citizenship: "Citizenship interview: civics questions and conversation",
+    an_title: "Your questionnaire", an_course: "Course", an_level: "Level", an_state: "State", an_lang: "Lesson language", an_trial: "Trial lesson", an_need: "What you need it for", an_need_none: "Not specified", an_goal: "Goal", an_s0: "Questionnaire filled", an_s0d: "Your answers were sent to the teacher", an_s1: "Trial lesson booked", an_s1_wait: "Trial lesson time", an_s1d_wait: "Pick a time or your manager will set it", an_change: "Change time", an_pick: "Pick a trial time", an_pick_s: "Times are in your city's time: {zone}", an_none_slots: "No free times right now — your manager will agree a time with you", an_other: "I need another time", an_other_ok: "Your manager will contact you to agree on a time", an_booked: "Trial lesson booked ✅", an_taken: "That time was just taken — pick another", an_manager: "Your manager will contact you and set a convenient time", an_confirmed: "You confirmed you'll attend", an_expect: "What happens in the trial", an_expect1: "The teacher checks your level", an_expect2: "You get a study plan for your goal", an_expect3: "Your questions get answered", an_min: "{n} min", an_goal_general: "Everyday English in the US: work, shops, doctors, paperwork", an_goal_truck: "DOT/CDL inspections and on-the-road English", an_goal_nursing: "NCLEX and professional English for hospital work", an_goal_citizenship: "Citizenship interview: civics questions and conversation",
+    tab_courses: "Courses", cat_title: "Our courses", cat_sub: "Every lesson is one-to-one — pick the course that fits you", cat_mine: "Your course",
+    cat_price: "1 lesson — {p}", cat_more: "Details", cat_all: "All", cat_about: "About the course", cat_for: "Who it's for", cat_learn: "What you'll learn",
+    cat_program: "Programme", cat_how: "How lessons work", cat_lessons: "{n} lessons", cat_teachers: "{n} teachers", cat_per: "per lesson",
+    cat_trial: "Book a free trial lesson", cat_ask: "Ask a manager", cat_ask_text: "I'd like to know more about the “{c}” course", cat_study: "Open the course book",
+    cat_empty: "No courses yet", cat_modules: "{n} modules", wk_full: "{n} days chosen — free one up first to take another day",
+    wk_title: "My lesson times", wk_pick: "Pick your lesson times", wk_pick_s: "{n} days a week · teacher: {t}", wk_hint: "One time per day. Times are in your city's time ({z}).", wk_count: "{a} of {n} chosen", wk_save: "Save schedule", wk_saved: "Schedule saved ✅ Your teacher has been notified", wk_change: "Change schedule", wk_none: "No free times right now — write to us via «Help»", wk_banner_s: "Choose from your teacher's free time", wk_keep: "Lessons in the next {h} hours stay as they are", wk_day_none: "No free time on this day", mv_s: "Pick a new time — the lesson moves right away and your teacher is notified", mv_done: "Lesson moved ✅", mv_none: "No free time in the coming days — write to us via «Help»", wds: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
     tab_pay: "Payment", tab_profile: "Profile", upcoming: "Upcoming", history: "History",
     st_done: "Done", st_no_show_student: "Missed", st_no_show_teacher: "Teacher absent", st_cancelled: "Cancelled",
     st_scheduled: "Scheduled", st_in_progress: "Live", first_discount: "First-payment discount ends in",
@@ -333,6 +356,7 @@ S.rail = LS.get("rail", false);
 S.folded = LS.get("folded", {});
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘" : "Ctrl";
 
+const tArr = (key) => { const l = S.me?.user.role === "student" ? S.lang : "uz"; return (T[l] && T[l][key]) || T.uz[key]; };
 function t(key, vars = {}) {
   const lang = S.me?.user.role === "student" ? S.lang : "uz";
   let s = (T[lang] && T[lang][key]) ?? T.uz[key] ?? key;
@@ -387,7 +411,7 @@ function tabsFor(role) {
   const tb = (id, ic, label) => ({ id, ic, label });
   const more = tb("more", "grid", "Yana");
   switch (role) {
-    case "student": return S.me.full === false ? [tb("home", "home", t("tab_home")), tb("profile", "user", t("tab_profile"))]
+    case "student": return S.me.full === false ? [tb("home", "home", t("tab_home")), tb("courses", "grad", t("tab_courses")), tb("profile", "user", t("tab_profile"))]
       : [tb("home", "home", t("tab_home")), tb("schedule", "calendar", t("tab_schedule")), tb("study", "grad", t("tab_learn")), tb("pay", "card", t("tab_pay")), tb("profile", "user", t("tab_profile"))];
     case "teacher": return [tb("today", "calendar", "Darslar"), tb("students", "users", "O'quvchilar"), tb("lms_review", "inbox", "Tekshirish"), tb("tasks", "tasks", "Vazifalar"), more];
     // tartib hamma joyda bir xil: Ta'lim → Jamoa → CRM → Moliya
@@ -701,6 +725,16 @@ function openSheet(html, onMount) {
   const first = root.querySelector(".sheet.nofocus") ? null : root.querySelector("textarea, input");
   if (first && !matchMedia("(pointer:coarse)").matches) first.focus();
 }
+// Ochiq oynaning ichini yangilash (qayta ochilmaydi — animatsiya va joy saqlanadi)
+function sheetUpdate(html) {
+  const inner = S.sheet && $("#sheet-root .sheet .inner");
+  if (!inner) return openSheet(html);
+  const strip = inner.querySelector(".pick-days")?.scrollLeft || 0;
+  inner.innerHTML = html;
+  hydrate(inner);
+  const nd = inner.querySelector(".pick-days");
+  if (nd) nd.scrollLeft = strip;
+}
 function closeSheet(silent) {
   vfsExit();
   closeViewer();
@@ -776,13 +810,20 @@ function joinButton(les, cls, idleCls) {
 // Lid (sinov bosqichi): faqat sinov darsi — ilovaning to'liq bo'limlari rozi bo'lgach ochiladi.
 // Botda anketa to'ldirgan bo'lsa — shu anketa bo'yicha dashboard (kurs, daraja, shtat, sinov vaqti, keyingi qadamlar).
 const LESSON_LANG = { uz: "O'zbekcha", ru: "Русский", en: "English" };
+// Sinov vaqtini o'quvchi o'zi tanlay oladimi (menejerga o'tgan bo'lsa ham — qayta ko'rib tanlaydi)
+function anCanPick(h) {
+  const a = h?.anketa;
+  if (!a || !a.course_code || !a.tz || a.trial) return false;
+  return !(h.recent || []).some((l) => l.kind === "trial" && l.status === "done");
+}
+
 function anketaHome(h) {
   const a = h.anketa;
   const tr = a.trial;
   const done = (tr && tr.status === "done") || h.recent.some((l) => l.kind === "trial" && l.status === "done");
   const live = h.upcoming.find((l) => l.kind === "trial") || h.upcoming[0];
   const canChange = a.can_change && tr && tr.status === "scheduled" && minsUntil(tr.starts_at) > 30;
-  const canPick = !tr && !done && !a.manager && a.course_code && a.tz;
+  const canPick = anCanPick(h);
   const step = (n, on, title, sub) => `<div class="item"><div class="ic" style="background:${on ? "var(--ok-soft)" : "var(--surface-2)"};color:${on ? "var(--ok)" : "var(--ink-3)"}">${on ? icon("check", 18) : n}</div><div class="grow"><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div></div></div>`;
   let hero;
   if (live && !done) {
@@ -809,7 +850,7 @@ function anketaHome(h) {
     ${["an_expect1", "an_expect2", "an_expect3"].map((k, i) => `<div class="item"><div class="ic" style="background:var(--brand-soft);color:var(--brand)">${icon(["chart", "book", "help"][i], 18)}</div><div class="grow"><div class="t">${esc(t(k))}</div></div></div>`).join("")}</div></div>`;
   return `<div class="cols"><div class="col">${hero}${anketa}</div>
     <div class="col">${steps}${expect}
-    <button class="btn plain block" data-act="st-help">${icon("help", 18)} ${esc(t("help"))}</button></div></div>`;
+    <button class="btn plain block" data-act="st-help">${icon("help", 18)} ${esc(t("help"))}</button></div></div>${catStrip(h.catalog)}`;
 }
 
 function leadHome(h) {
@@ -821,7 +862,7 @@ function leadHome(h) {
       <div class="when" style="font-size:1.35rem">${esc(done ? t("lead_after") : t("lead_wait"))}</div></section>`}</div>
     <div class="col"><div class="card"><div class="list">
       ${step(1, !!trial || !!done, t("lead_s1"), t("lead_s1d"))}${step(2, !!done, t("lead_s2"), t("lead_s2d"))}${step(3, false, t("lead_s3"), t("lead_s3d"))}</div></div>
-    <button class="btn plain block" data-act="st-help">${icon("help", 18)} ${esc(t("help"))}</button></div></div>`;
+    <button class="btn plain block" data-act="st-help">${icon("help", 18)} ${esc(t("help"))}</button></div></div>${catStrip(h.catalog)}`;
 }
 
 function consentSheet() {
@@ -834,13 +875,18 @@ function studentBanners(h) {
   const e = h.enrollment;
   if (e && e.overdue_days >= 0) out.push(`<div class="banner bad tappable" data-act="tab" data-tab="pay"><span class="ic bad action-ic">${icon("alert", 20)}</span><div class="grow"><b>${esc(t("pay_overdue"))}</b><div class="tiny">${esc(t("pay_overdue_s"))}</div></div>${icon("chevR", 18)}</div>`);
   else if (e && h.balance <= 2 && h.balance >= 0 && !h.awaiting_payment) out.push(`<div class="banner tappable" data-act="tab" data-tab="pay"><span>${icon("card", 20)}</span><div class="grow"><b>${esc(t("balance_low"))}</b><div class="tiny">${esc(t("next_payment"))}: ${e.next_due ? esc(fmtDate(e.next_due)) : "—"}</div></div>${icon("chevR", 18)}</div>`);
+  if (S.me.policy.self_schedule && e && e.status === "pending_schedule" && e.has_teacher) out.push(`<div class="banner brand tappable" data-act="wk-open"><span>${icon("calendar", 20)}</span><div class="grow"><b>${esc(t("wk_pick"))}</b><div class="tiny">${esc(t("wk_banner_s"))}</div></div>${icon("chevR", 18)}</div>`);
   if (h.awaiting_payment) out.push(`<div class="banner brand"><span>${icon("clock", 20)}</span><div class="grow"><b>${esc(t("pay_pending"))}</b><div class="tiny">${esc(t("pay_pending_s"))}</div></div></div>`);
   if (h.feedback_lesson_id) out.push(`<div class="banner tappable" data-act="st-rate" data-id="${h.feedback_lesson_id}"><span style="color:var(--gold)">${icon("star", 20)}</span><div class="grow"><b>${esc(t("rate"))}</b><div class="tiny">${esc(t("rate_s"))}</div></div>${icon("chevR", 18)}</div>`);
   return out.join("");
 }
 
 SCREENS.home = {
-  load: () => api("student/home"),
+  async load() {  // katalog lentasi — alohida so'rov; xato bo'lsa bosh sahifa baribir ochiladi
+    const [h, c] = await Promise.all([api("student/home"), api("catalog").catch(() => null)]);
+    h.catalog = c ? c.courses : [];
+    return h;
+  },
   view(h) {
     if (S.me.full === false) return leadHome(h);
     const e = h.enrollment;
@@ -863,7 +909,7 @@ SCREENS.home = {
     </div>
     ${h.recent.length ? `<h2 class="sec">${esc(t("recent"))}</h2><div class="card"><div class="list">${h.recent.slice(0, 5).map((l) => `
       <div class="item"><div class="ic ${l.status === "done" ? "ok" : l.status === "cancelled" ? "" : "bad"}" style="background:var(--surface-2)">${icon(l.status === "done" ? "check" : l.status === "cancelled" ? "x" : "alert", 18)}</div>
-      <div class="grow"><div class="t">${esc(fmtDate(l.starts_at))}</div><div class="s">${fmtTime(l.starts_at)} · ${esc(l.teacher)}</div></div>${lessonPill(l.status)}</div>`).join("")}</div></div>` : ""}</div></div>`;
+      <div class="grow"><div class="t">${esc(fmtDate(l.starts_at))}</div><div class="s">${fmtTime(l.starts_at)} · ${esc(l.teacher)}</div></div>${lessonPill(l.status)}</div>`).join("")}</div></div>` : ""}</div></div>${catStrip(h.catalog)}`;
   },
 };
 
@@ -887,11 +933,142 @@ function groupByDay(list) {
   return groups;
 }
 
+// O'quvchi haftalik jadvalni o'zi tanlaydi: kunlar (tepada) → shu kundagi bo'sh vaqtlar
+function wkSheet() {
+  const { d, pick, day } = S.wk;
+  const wds = tArr("wds");
+  const n = Object.keys(pick).length;
+  const opt = d.options.find((o) => o.wd === day);
+  const days = [0, 1, 2, 3, 4, 5, 6].map((wd) => {
+    const has = d.options.some((o) => o.wd === wd);
+    return `<button class="pick-day${pick[wd] ? " on" : ""}" data-act="wk-day" data-v="${wd}" aria-pressed="${wd === day}" ${has ? "" : "disabled"}>
+      <b>${esc(wds[wd])}</b><small>${pick[wd] ? esc(pick[wd]) : has ? "·" : "—"}</small></button>`;
+  }).join("");
+  const body = !d.options.length ? `<div class="banner"><span>${icon("clock", 18)}</span><div class="grow">${esc(t("wk_none"))}</div></div>`
+    : `<div class="pick-days">${days}</div>
+      <div class="tiny" style="margin:2px 2px 8px">${esc(LOC[lang()].wd[(day + 1) % 7])}</div>
+      ${opt ? `<div class="pick-times">${opt.times.map((tm) => `<button data-act="wk-time" data-v="${tm}" aria-pressed="${pick[day] === tm}">${tm}</button>`).join("")}</div>`
+        : `<div class="muted">${esc(t("wk_day_none"))}</div>`}`;
+  sheetUpdate(`<h3>${icon("calendar", 20)} ${esc(t(d.pending ? "wk_pick" : "wk_change"))}</h3>
+    <div class="muted">${esc(t("wk_pick_s", { n: d.days, t: d.teacher || "—" }))}</div>
+    <div class="tiny" style="margin-top:4px">${esc(t("wk_hint", { z: d.tz }))}${d.pending ? "" : " · " + esc(t("wk_keep", { h: S.me.policy.resched_hours }))}</div>
+    ${body}
+    <div class="pick-foot"><span class="pill ${n === d.days ? "ok" : "grey"}">${esc(t("wk_count", { a: n, n: d.days }))}</span>
+      <button class="btn primary" data-act="wk-save" ${n === d.days ? "" : "disabled"}>${icon("check", 18)} ${esc(t("wk_save"))}</button></div>`);
+}
+
+// Darsni ko'chirish: kunlar → shu kundagi bo'sh vaqtlar; bosilishi bilan dars ko'chadi
+// Kun tugmasining tepasi: «Bugun» / «Ertaga», qolganida hafta kuni (sana pastida)
+function mvDayTop(day, iso) {
+  const rd = relDay(iso).split(",")[0];
+  if (rd !== fmtDate(iso, false)) return rd;
+  return tArr("wds")[(new Date(day + "T12:00:00Z").getUTCDay() + 6) % 7] || rd;
+}
+function mvSheet() {
+  const { d, day } = S.mv;
+  const days = [...new Map(d.slots.map((x) => [x.day, x.start])).entries()];
+  const times = d.slots.filter((x) => x.day === day);
+  sheetUpdate(`<h3>${icon("swap", 20)} ${esc(t("reschedule"))}</h3><div class="muted">${esc(t("mv_s"))}</div>
+    <div class="tiny" style="margin-top:4px">${esc(t("rule_resched", { h: S.me.policy.resched_hours, n: S.me.policy.resched_per_package }))}</div>
+    ${!d.slots.length ? `<div class="banner"><span>${icon("clock", 18)}</span><div class="grow">${esc(t("mv_none"))}</div></div>`
+      : `<div class="pick-days scroll">${days.map(([k, iso]) => `<button class="pick-day" data-act="mv-day" data-v="${k}" aria-pressed="${k === day}"><b>${esc(mvDayTop(k, iso))}</b><small>${esc(fmtDate(iso, false))}</small></button>`).join("")}</div>
+      <div class="pick-times">${times.map((x) => `<button data-act="mv-pick" data-v="${x.start}">${x.time}</button>`).join("")}</div>`}`);
+}
+
+// ------------------------------------------------------------------ kurslar katalogi (o'quvchi)
+// Har kursning o'z rangi (gradient muqova) va belgisi; matn — panelda Sozlamalar → Kurslar → «Katalog»
+const catVars = (th) => `--c1:${esc(th.c1)};--c2:${esc(th.c2)}`;
+const catPrice = (c) => (c.price ? money(c.price).replace(/\.00$/, "") : "");
+function catCover(c, big = false) {
+  return `<div class="cat-cover${big ? " big" : ""}" style="${catVars(c.theme)}" aria-hidden="true"><i class="cat-o1"></i><i class="cat-o2"></i>
+    <span class="cat-ic">${icon(c.theme.icon, big ? 34 : 26)}</span>${c.mine ? `<span class="cat-badge">${icon("check", 12)} ${esc(t("cat_mine"))}</span>` : ""}</div>`;
+}
+function catCard(c) {
+  return `<button class="cat-card" data-act="cat-open" data-id="${c.id}" style="${catVars(c.theme)}">${catCover(c)}
+    <span class="cat-body"><b>${esc(c.name)}</b>${c.tagline ? `<span class="cat-tag">${esc(c.tagline)}</span>` : ""}
+      <span class="cat-foot">${c.price ? `<span class="cat-price">${esc(t("cat_price", { p: catPrice(c) }))}</span>` : "<span></span>"}<span class="cat-go">${esc(t("cat_more"))} ${icon("chevR", 14)}</span></span></span></button>`;
+}
+function catList(list, back = false) {
+  const head = back ? lmsHead("", t("cat_title")) : `<header class="cat-head"><h1>${esc(t("cat_title"))}</h1><div class="muted">${esc(t("cat_sub"))}</div></header>`;
+  return `${head}${list.length ? `<div class="cat-grid">${list.map(catCard).join("")}</div>` : `<div class="card">${empty("grad", t("cat_empty"))}</div>`}`;
+}
+// Bosh sahifada — gorizontal lenta
+function catStrip(list) {
+  if (!list || !list.length) return "";
+  return `<h2 class="sec">${esc(t("cat_title"))}<button class="sec-link" data-act="cat-all">${esc(t("cat_all"))} ${icon("chevR", 14)}</button></h2>
+    <div class="cat-strip">${list.map(catCard).join("")}</div>`;
+}
+function catPage(c) {
+  const isLead = S.me.full === false;
+  const sec = (title, inner) => `<section class="card cat-sec"><h2 class="sec" style="margin:0 0 10px">${esc(title)}</h2>${inner}</section>`;
+  const bullets = (xs, ic) => `<ul class="cat-ul">${xs.map((x) => `<li><span class="cat-li-ic">${icon(ic, 14)}</span><span>${esc(x)}</span></li>`).join("")}</ul>`;
+  const prog = c.program.length ? `<ol class="cat-prog">${c.program.map((m, i) => `<li><span class="cat-num">${i + 1}</span><span class="grow">${esc(m.title)}</span>${m.lessons ? `<small>${esc(t("cat_lessons", { n: m.lessons }))}</small>` : ""}</li>`).join("")}</ol>` : "";
+  const facts = [c.lms?.modules ? t("cat_modules", { n: c.lms.modules }) : "", c.lms?.lessons ? t("cat_lessons", { n: c.lms.lessons }) : "", c.teachers ? t("cat_teachers", { n: c.teachers }) : ""].filter(Boolean);
+  let cta;
+  if (c.mine && !isLead) cta = c.lms ? `<button class="btn primary block" data-act="lms-course" data-id="${c.lms.id}">${icon("book", 18)} ${esc(t("cat_study"))}</button>` : "";
+  else if (isLead && anCanPick(S.data.home)) cta = `<button class="btn primary block" data-act="an-slots">${icon("calendar", 18)} ${esc(t("cat_trial"))}</button>`;
+  else cta = `<button class="btn primary block" data-act="cat-ask" data-name="${esc(c.name)}">${icon("msg", 18)} ${esc(t("cat_ask"))}</button>`;
+  return `${lmsHead("", c.name)}
+    <section class="cat-hero" style="${catVars(c.theme)}"><i class="cat-o1"></i><i class="cat-o2"></i>
+      <span class="cat-ic">${icon(c.theme.icon, 36)}</span>
+      ${c.mine ? `<span class="cat-badge">${icon("check", 12)} ${esc(t("cat_mine"))}</span>` : ""}
+      <h2>${esc(c.name)}</h2>${c.tagline ? `<p>${esc(c.tagline)}</p>` : ""}
+      ${facts.length ? `<div class="cat-facts">${facts.map((f) => `<span>${esc(f)}</span>`).join("")}</div>` : ""}</section>
+    <div class="cols"><div class="col">
+      ${c.about ? sec(t("cat_about"), `<p class="cat-p">${esc(c.about)}</p>`) : ""}
+      ${c.for_whom.length ? sec(t("cat_for"), bullets(c.for_whom, "user")) : ""}
+      ${c.outcomes.length ? sec(t("cat_learn"), bullets(c.outcomes, "check")) : ""}
+    </div><div class="col">
+      ${prog ? sec(t("cat_program"), prog) : ""}
+      ${sec(t("cat_how"), `<div class="list">${c.format.map((f) => `<div class="item"><span class="ic cat-fic">${icon(f.icon, 18)}</span><div class="grow"><div class="t">${esc(f.text)}</div></div></div>`).join("")}</div>`)}
+      ${c.price ? `<div class="card cat-buy" style="${catVars(c.theme)}"><div><span class="tiny">${esc(t("cat_per"))}</span><b class="num">${esc(catPrice(c))}</b></div>${cta}</div>` : cta}
+    </div></div>`;
+}
+
+// Panel: kurs sahifasi matnini tahrirlash (har til alohida saqlanadi; bo'sh maydon — standart matn)
+const CAT_LANGS = [["uz", "O'zbekcha"], ["ru", "Ruscha"], ["en", "Inglizcha"]];
+const CAT_FIELDS = [["tagline", "Qisqa tavsif (kartochkada)", "input"], ["about", "Kurs haqida", "area"],
+  ["for_whom", "Kimlar uchun — har qatorda bittasi", "list"], ["outcomes", "Nimalarni o'rganadi — har qatorda bittasi", "list"],
+  ["program", "Dastur — har qatorda bitta mavzu (kursga darslik ulangan bo'lsa, uning modullari chiqadi)", "list"]];
+function catEdKeep() {  // ochiq tilning yozilganlarini eslab qoladi (til almashtirilganda yo'qolmasin)
+  const e = S.catEd;
+  if (!e || !$("#ce-tagline")) return;
+  e.draft[e.lang] = Object.fromEntries(CAT_FIELDS.map(([k]) => [k, $("#ce-" + k).value]));
+  e.look.c1 = $("#ce-c1").value; e.look.c2 = $("#ce-c2").value; e.look.hidden = $("#ce-hidden").checked;
+}
+function catEditSheet() {
+  const { d, lang, draft, look } = S.catEd;
+  const cur = draft[lang] || Object.fromEntries(CAT_FIELDS.map(([k]) => [k, Array.isArray(d.langs[lang][k]) ? d.langs[lang][k].join("\n") : d.langs[lang][k] || ""]));
+  const changed = d.langs[lang].changed || [];
+  const canEdit = S.me.user.role === "owner";
+  const field = ([k, label, kind]) => `<div class="field" style="margin-top:10px"><label for="ce-${k}">${esc(label)}${changed.includes(k) ? ` ${pill("brand", "o'zgartirilgan")}` : ""}</label>
+    ${kind === "input" ? `<input class="input" id="ce-${k}" maxlength="200" value="${esc(cur[k])}">` : `<textarea class="input" id="ce-${k}" rows="${kind === "area" ? 4 : 5}">${esc(cur[k])}</textarea>`}</div>`;
+  const preview = { id: d.id, name: d.name, tagline: cur.tagline, price: 0, mine: false, theme: { c1: look.c1, c2: look.c2, icon: look.icon } };
+  sheetUpdate(`<h3>${icon("book", 20)} Katalog: ${esc(d.name)}</h3>
+    <div class="muted">O'quvchi ilovasidagi kurs kartochkasi va sahifasi. Bo'sh qoldirilgan maydonda standart matn chiqadi.</div>
+    <div class="cat-ed-prev">${catCover(preview)}</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0">${d.icons.map((x) => `<button class="btn soft sm" data-act="cat-ed-icon" data-v="${x}" aria-pressed="${x === look.icon}" title="${x}">${icon(x, 18)}</button>`).join("")}</div>
+    <div class="row" style="gap:12px;flex-wrap:wrap;align-items:center"><label class="row" style="gap:6px">Rang 1 <input type="color" id="ce-c1" value="${esc(look.c1)}"></label>
+      <label class="row" style="gap:6px">Rang 2 <input type="color" id="ce-c2" value="${esc(look.c2)}"></label>
+      <label class="row" style="gap:6px"><input type="checkbox" id="ce-hidden" ${look.hidden ? "checked" : ""}> Katalogda ko'rsatilmasin</label></div>
+    <div class="seg" style="margin:12px 0 4px">${CAT_LANGS.map(([k, n]) => `<button data-act="cat-ed-lang" data-v="${k}" aria-pressed="${k === lang}">${esc(n)}</button>`).join("")}</div>
+    ${CAT_FIELDS.map(field).join("")}
+    ${canEdit ? `<button class="btn primary block" data-act="cat-ed-save">${icon("check", 18)} Saqlash (${esc(CAT_LANGS.find((x) => x[0] === lang)[1])})</button>` : `<div class="tiny">Faqat rahbar o'zgartiradi.</div>`}`);
+}
+SCREENS.courses = { load: () => api("catalog"), view: (d) => catList(d.courses) };
+SCREENS.cat_list = { load: () => api("catalog"), view: (d) => catList(d.courses, true) };
+SCREENS.cat_course = { load: () => api(`catalog/${S.lms.p.cat}`), view: (c) => catPage(c) };
+
 SCREENS.schedule = {
   load: () => api("student/home"),
   view(h) {
     const up = groupByDay(h.upcoming);
-    return `<h2 class="sec">${esc(t("upcoming"))}<small>${esc(h.enrollment?.schedule || "")}</small></h2>
+    const e = h.enrollment;
+    const self = S.me.policy.self_schedule && e && e.has_teacher && ["active", "pending_schedule"].includes(e.status);
+    const wk = !self ? "" : e.status === "pending_schedule"
+      ? `<div class="banner brand tappable" data-act="wk-open"><span>${icon("calendar", 20)}</span><div class="grow"><b>${esc(t("wk_pick"))}</b><div class="tiny">${esc(t("wk_banner_s"))}</div></div>${icon("chevR", 18)}</div>`
+      : `<button class="btn soft block" data-act="wk-open">${icon("calendar", 18)} ${esc(t("wk_change"))}</button>`;
+    return `${wk}<h2 class="sec">${esc(t("upcoming"))}<small>${esc(e?.schedule || "")}</small></h2>
     ${up.length ? up.map((g) => `<div class="day"><div class="day-h">${esc(relDay(g.iso))}</div>${g.items.map((l) => lessonSlot(l)).join("")}</div>`).join("")
       : `<div class="card">${empty("calendar", t("no_lessons"), t("no_lessons_hint"))}</div>`}
     ${h.recent.length ? `<h2 class="sec">${esc(t("history"))}</h2>${h.recent.map((l) => lessonSlot(l)).join("")}` : ""}`;
@@ -1366,7 +1543,8 @@ SCREENS.settings = {
       <h2 class="sec">Kurslar va narxlar<small>1 dars uchun · yopiq ro'yxat</small></h2>
       ${d.can_edit ? `<button class="btn soft sm" data-act="course-new" style="margin-bottom:6px">${icon("plus", 16)} Yangi kurs</button>` : ""}
       <div class="card"><div class="list">${d.courses.map((c) => `<div class="item"><div class="grow"><div class="t">${esc(c.name)} <span class="tiny">${esc(c.code)}</span></div>${c.active ? "" : `<div class="s">nofaol</div>`}</div>
-        <b class="num">${money(c.price)}</b>${d.can_edit ? `<button class="btn soft sm" data-act="price-edit" data-id="${c.id}">O'zgartirish</button>` : ""}</div>`).join("")}</div></div>
+        <b class="num">${money(c.price)}</b>${d.can_edit ? `<button class="btn soft sm" data-act="price-edit" data-id="${c.id}">O'zgartirish</button>` : ""}
+        <button class="btn soft sm" data-act="cat-edit" data-id="${c.id}" title="O'quvchi ilovasidagi kurs sahifasi">${icon("book", 16)} Katalog</button></div>`).join("")}</div></div>
       ${Object.entries(groups).map(([g, items]) => `<h2 class="sec">${esc(g)}<small>${items.length}</small></h2><div class="card"><div class="list">${items.map((x) => `
         <div class="item${d.can_edit ? " click" : ""}" ${d.can_edit ? `data-act="policy-edit" data-k="${x.key}"` : ""}><div class="grow"><div class="t">${esc(x.desc || x.key)}</div><div class="s"><code>${esc(x.key)}</code>${x.changed ? " · o'zgartirilgan" : ""}</div></div>
         <b class="pol-v">${esc(val(x).slice(0, 60))}</b></div>`).join("")}</div></div>`).join("")}
@@ -3717,6 +3895,7 @@ const A = {
   },
   "st-resched": (el) => {
     const id = +el.dataset.id;
+    if (S.me.policy.self_schedule) return A["mv-open"]({ dataset: { id } });
     textSheet({ title: t("reschedule"), placeholder: t("wish_ph"), button: t("send"), async onSubmit() {
       const wish = $("#sheet-text").value.trim();
       if (!wish) return toast(t("wish_ph"));
@@ -3730,6 +3909,101 @@ const A = {
           <button class="btn plain block" data-act="close-sheet">${esc(t("cancel"))}</button>`);
       }
     } });
+  },
+  // ---- kurslar katalogi
+  "cat-edit": async (el) => {
+    const d = await run(() => api(`settings/course/${el.dataset.id}/info`));
+    if (!d) return;
+    S.catEd = { d, lang: "uz", draft: {}, look: { ...d.theme, hidden: d.hidden } };
+    closeSheet(true);
+    catEditSheet();
+  },
+  "cat-ed-lang": (el) => { catEdKeep(); S.catEd.lang = el.dataset.v; catEditSheet(); },
+  "cat-ed-icon": (el) => { catEdKeep(); S.catEd.look.icon = el.dataset.v; catEditSheet(); },
+  "cat-ed-save": async (el) => {
+    catEdKeep();
+    const { d, lang, draft, look } = S.catEd;
+    el.disabled = true;
+    const r = await run(() => api(`settings/course/${d.id}/info`, { method: "POST", body: { lang, ...draft[lang], icon: look.icon, c1: look.c1, c2: look.c2, hidden: look.hidden } }), "✅ Saqlandi");
+    el.disabled = false;
+    if (r) { delete draft[lang]; S.catEd.d = r; catEditSheet(); }
+  },
+  "cat-open": (el) => lmsGo("cat_course", { cat: +el.dataset.id }),
+  "cat-all": () => lmsGo("cat_list"),
+  "cat-ask": (el) => {
+    A["st-help"]();
+    const ta = $("#sheet-text");
+    if (ta) ta.value = t("cat_ask_text", { c: el.dataset.name || "" });
+  },
+  // ---- o'quvchi vaqtni o'zi tanlaydi: haftalik jadval
+  "wk-open": async () => {
+    const d = await run(() => api("student/week"));
+    if (!d) return;
+    closeSheet(true);
+    S.wk = { d, pick: {}, day: null };
+    for (const c of d.current) S.wk.pick[c.wd] = c.time;
+    S.wk.day = d.options.find((o) => S.wk.pick[o.wd])?.wd ?? d.options[0]?.wd ?? null;
+    wkSheet();
+  },
+  "wk-day": (el) => { S.wk.day = +el.dataset.v; wkSheet(); },
+  "wk-time": (el) => {
+    const wd = S.wk.day, tm = el.dataset.v;
+    if (S.wk.pick[wd] === tm) delete S.wk.pick[wd];
+    else if (S.wk.pick[wd] || Object.keys(S.wk.pick).length < S.wk.d.days) S.wk.pick[wd] = tm;
+    else return toast(t("wk_full", { n: S.wk.d.days }));
+    haptic("light");
+    wkSheet();
+  },
+  "wk-save": async (el) => {
+    const slots = Object.entries(S.wk.pick).map(([wd, time]) => ({ wd: +wd, time }));
+    el.disabled = true;
+    try {
+      await api("student/week", { method: "POST", body: { slots } });
+      haptic("success");
+      closeSheet(true);
+      toast(t("wk_saved"), "ok");
+      load(S.tab, true);
+    } catch (e) {
+      haptic("error");
+      el.disabled = false;
+      toast(e.status === 409 ? t("an_taken") : e.message || "Xatolik", "bad");
+      if (e.status === 409) A["wk-open"]();
+    }
+  },
+  // ---- darsni o'zi ko'chiradi (darhol)
+  "mv-open": async (el) => {
+    const id = +el.dataset.id;
+    const d = await run(() => api(`student/lesson/${id}/slots`));
+    if (!d) return;
+    if (!d.ok) {
+      if (d.reason === "limit") { closeSheet(true); return toast(t("limit")); }
+      if (d.reason === "too_late") {
+        return openSheet(`<h3>${esc(t("reschedule"))}</h3><div class="banner bad"><span>${icon("alert", 20)}</span><div class="grow">${esc(t("too_late", { h: S.me.policy.resched_hours }))}</div></div>
+          <button class="btn bad block" data-act="st-skip" data-id="${id}">${esc(t("skip"))}</button>
+          <button class="btn plain block" data-act="close-sheet">${esc(t("cancel"))}</button>`);
+      }
+      return toast(t("mv_none"));
+    }
+    closeSheet(true);
+    S.mv = { id, d, day: d.slots[0]?.day || null };
+    mvSheet();
+  },
+  "mv-day": (el) => { S.mv.day = el.dataset.v; mvSheet(); },
+  "mv-pick": async (el) => {
+    el.disabled = true;
+    try {
+      const r = await api(`student/lesson/${S.mv.id}/move`, { method: "POST", body: { start: el.dataset.v } });
+      if (!r.ok) { el.disabled = false; return toast(r.reason === "limit" ? t("limit") : t("too_late", { h: S.me.policy.resched_hours }), "bad"); }
+      haptic("success");
+      closeSheet(true);
+      toast(t("mv_done"), "ok");
+      load(S.tab, true);
+    } catch (e) {
+      haptic("error");
+      if (e.status === 409) { toast(t("an_taken"), "bad"); return A["mv-open"]({ dataset: { id: S.mv.id } }); }
+      el.disabled = false;
+      toast(e.message || "Xatolik", "bad");
+    }
   },
   "st-skip": async (el) => {
     if (!(await confirmDialog(t("skip_confirm")))) return;
@@ -5273,7 +5547,7 @@ Object.assign(ICONS, {
 });
 
 // ------------------------------------------------------------------ navigatsiya: ichki sahifalar (kurs, dars, muharrir, amaliyot)
-const LMS_SUB = new Set(["lms_course", "lms_lesson", "lms_edit", "lms_attempt"]);
+const LMS_SUB = new Set(["lms_course", "lms_lesson", "lms_edit", "lms_attempt", "cat_course", "cat_list"]);
 const LMS_ED = ["owner", "finance", "admin", "developer"];
 S.lms = { stack: [], p: {} };
 const lmsIsEditor = () => LMS_ED.includes(S.me.user.role);

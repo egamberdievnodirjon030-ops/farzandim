@@ -26,11 +26,11 @@ from ..models import Lesson, Role, User
 TZ = "Asia/Tashkent"
 WD = ["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"]
 
-# O'qituvchi yo'nalishlari (kod — Course.code bilan bir xil; ged — faqat yo'nalish)
+# O'qituvchi yo'nalishlari (kod — Course.code bilan bir xil)
 DIRECTIONS: list[tuple[str, str]] = [
     ("general", "General English"), ("truck", "English for Truck Drivers"),
     ("citizenship", "English for U.S Citizenship"), ("speaking", "Sprint Speaking"),
-    ("nursing", "English for Nursing"), ("ged", "GED"),
+    ("nursing", "English for Nursing"),
 ]
 LESSON_LANGS = [("uz", "O'zbekcha"), ("ru", "Ruscha")]
 GROUPS = {"A": "Shaxsiy ma'lumot va aloqa", "B": "Malaka", "C": "Dars sozlamalari",
@@ -111,7 +111,7 @@ def _filled(u: User, f: dict) -> bool:
     if f["type"] == "hours":
         return bool(v) and any(v.get(str(d)) for d in range(7))
     if f["type"] == "multi":
-        return bool(v)
+        return any(c in f["codes"] for c in (v or []))
     if f["type"] == "file":
         return bool(v and v.get("file"))
     if f["key"] == "telegram":

@@ -78,7 +78,7 @@ async def test_full_self_booking_flow(h: Harness, ctx, team):
     assert "поделитесь номером телефона" in h.tg.texts(STU)[-1]
     await send_contact(h, STU, "+19175551234")
     assert h.tg.texts(STU)[-1] == "На каком курсе хотите учиться?"
-    assert len(buttons(h, STU)) == 5
+    assert len(buttons(h, STU)) == 4
     async with ctx.sessionmaker() as s:  # lid jim ochildi: sotuvga hali vazifa/xabar yo'q
         st = await s.scalar(select(User).where(User.tg_id == STU))
         assert st.status == StudentStatus.LEAD and st.lang == "ru"
@@ -164,8 +164,8 @@ async def test_taken_slot_other_time_no_slot_other_state(h: Harness, ctx, team):
         task = await s.scalar(select(Task).where(Task.student_id == st.id, Task.kind == "trial_booking"))
         assert task and "Taklif qilingan vaqtlar" in task.body and st.status == StudentStatus.LEAD
 
-    # GED bo'yicha o'qituvchi yo'q — «mos vaqt topilmadi», menejerga vazifa
-    await walk_to_slots(h, STU2, lang="uz", course="ged", phone="+13125550000")
+    # Nursing bo'yicha o'qituvchi yo'q — «mos vaqt topilmadi», menejerga vazifa
+    await walk_to_slots(h, STU2, lang="uz", course="nursing", phone="+13125550000")
     assert said(h, STU2, "Hozir mos vaqt topilmadi")
     async with ctx.sessionmaker() as s:
         st2 = await s.scalar(select(User).where(User.tg_id == STU2))

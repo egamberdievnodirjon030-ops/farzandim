@@ -135,6 +135,9 @@ class Course(Base):
     name: Mapped[str] = mapped_column(String(100))
     price_cents: Mapped[int] = mapped_column(Integer)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Katalog sahifasi: {"uz": {tagline, about, for_whom, outcomes, program}, "ru": …, "en": …, "icon", "c1", "c2",
+    # "hidden"} — bo'sh maydonlar standart matndan (catalog_texts) olinadi
+    info: Mapped[dict | None] = mapped_column(JSON)
 
 
 class Enrollment(Base):
