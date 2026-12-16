@@ -43,7 +43,14 @@ def _period(raw: Any, tz: str) -> str:
 
 
 def _person_json(u: User, period: str, targets: dict[int, int]) -> dict:
-    return {"id": u.id, "name": u.full_name, "role": u.role, "role_name": people.ROLE_UZ.get(u.role, u.role),
+    from ..services import profile as prof
+
+    extra = {}
+    if u.role != Role.STUDENT:
+        sm = prof.summary(u)
+        extra = {"profile": {"filled": sm["filled"], "total": sm["total"], "complete": sm["complete"]},
+                 "hours": prof.hours_text((u.profile or {}).get("hours") or {}) or u.shift}
+    return {**extra, "id": u.id, "name": u.full_name, "role": u.role, "role_name": people.ROLE_UZ.get(u.role, u.role),
             "shift": u.shift, "in_bot": bool(u.tg_id), "active": u.is_active, "tz": u.tz, "phone": u.phone,
             "username": u.tg_username, "zoom": u.zoom_link, "zoom_id": u.zoom_meeting_id,
             "last_seen": u.last_seen_at.isoformat(timespec="seconds") + "Z" if u.last_seen_at else None,

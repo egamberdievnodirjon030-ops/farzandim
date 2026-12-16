@@ -515,6 +515,11 @@ async def assign_teacher(session: AsyncSession, ctx: Ctx, student: User, teacher
         raise ValueError("O'quvchi topilmadi")
     if teacher.role != Role.TEACHER or not teacher.is_active:
         raise ValueError("O'qituvchi topilmadi")
+    from .profile import assign_error
+
+    err = await assign_error(session, teacher)
+    if err:
+        raise ValueError(err)
     enr = await current_enrollment(session, student.id)
     if not can_assign(actor, bool(enr and enr.teacher_id)):
         raise ValueError("O'qituvchini almashtirish — rahbar yoki moliya menejeri qarori")

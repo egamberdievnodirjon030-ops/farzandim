@@ -29,6 +29,14 @@ async def ctx(tmp_path):
     await create_all(engine)
     c = Ctx(config=cfg, sessionmaker=make_sessionmaker(engine), bot_username="lisan_test_bot")
     await seed(c)
+    # Ko'p testlar boshqa oqimlarni tekshiradi: profil to'liqligi va botda o'zi yozilish alohida testlarda yoqiladi
+    # (test_profile.py, test_booking.py) — bu yerda eski tartib (o'qituvchi profilisiz, /start → raqam).
+    from lisanbot.services.core import set_policy_value
+
+    async with c.sessionmaker() as s:
+        await set_policy_value(s, "teacher_profile_required", False, None)
+        await set_policy_value(s, "bot_self_booking", False, None)
+        await s.commit()
     yield c
     await engine.dispose()
 

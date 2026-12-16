@@ -183,6 +183,12 @@ async def me(session, ctx, user, request, body):
                  "consent_text": tr("consent", user.lang, resched_h=policy.student_reschedule_min_hours,
                                     resched_n=policy.student_reschedules_per_package,
                                     noshow_rule=tr(f"noshow_{policy.student_no_show_policy}", user.lang))}
+    else:  # xodim: majburiy profil qancha to'ldirilgan (to'liq bo'lmasa — ekran tepasida eslatma)
+        from ..services import profile as prof
+
+        sm = prof.summary(user)
+        extra = {"profile": {"filled": sm["filled"], "total": sm["total"], "complete": sm["complete"],
+                             "required": policy.teacher_profile_required and user.role == Role.TEACHER}}
     return {
         **extra,
         # rahbar boshqa odam sifatida ishlayotgan bo'lsa — kim ekani va qaytish uchun
@@ -640,7 +646,11 @@ async def students_list(session, ctx, user, request, body):
 # ================================================================ sotuv
 async def teacher_choices(session) -> dict:
     """O'qituvchi tanlash ro'yxati. Bo'sh bo'lsa — ilova sababini aytadi (o'chirilganlar soni bilan)."""
-    return {"teachers": [{"id": x.id, "name": x.full_name, "shift": x.shift} for x in await people.teachers(session)],
+    from ..services import profile as prof
+
+    req = await prof.required(session)
+    return {"teachers": [{"id": x.id, "name": x.full_name, "shift": x.shift,
+                          "ready": not req or prof.summary(x)["complete"]} for x in await people.teachers(session)],
             "teachers_off": int(await session.scalar(select(func.count(User.id)).where(
                 User.role == Role.TEACHER, User.is_active.is_(False))) or 0)}
 
@@ -1159,12 +1169,12 @@ async def student_detail(session, ctx, user, request, body):
     out = {"id": st.id, "name": st.full_name, "status": st.status, "course": st.course.name if st.course else None,
            "has_course": bool(st.course_id), "level": st.level, "tz": st.tz, "in_bot": bool(st.tg_id),
            "enrollment": None, "crm_lead_id": await _crm_lead_id(session, st.id),
-           "teachers": [{"id": x.id, "name": x.full_name, "shift": x.shift, "load": loads.get(x.id, 0)}
-                        for x in await people.teachers(session)],
-           "teachers_off": (await teacher_choices(session))["teachers_off"],
+           **await teacher_choices(session),
            "can_assign": people.can_assign(user, bool(enr and enr.teacher_id)),
            "can_schedule": user.role in (Role.ADMIN, Role.OWNER),
            "can_act": Role.STUDENT in people.act_roles_for(real) and real.id == user.id}
+    for x in out["teachers"]:
+        x["load"] = loads.get(x["id"], 0)
     if user.role in Role.CONTACT_VIEWERS:
         out["phone"], out["tg"] = st.phone, st.tg_username
     if enr:
@@ -1569,6 +1579,9 @@ def setup(app: web.Application, ctx: Ctx) -> None:
 
     register_lms(add)  # Ta'lim: kurslar (darslik), amaliyot, tekshiruv markazi, statistika, kutubxona
     lms_public(app, ctx)  # /lms/cert/{raqam} — sertifikatni tekshirish sahifasi
+    from .profile_api import register as register_profile
+
+    register_profile(add)  # xodim profili: majburiy ma'lumotlar, hujjatlar, ish smenasi
     own = (Role.OWNER, Role.FINANCE)  # Umida — faqat administrator o'rnida (people.ACT_ALLOWED)
     add("GET", "as/roles", act_roles, real_roles=own)
     add("GET", "as/people", act_people, real_roles=own)

@@ -514,7 +514,7 @@ function sidebar() {
     <div class="side-foot">
     ${S.me.can_switch ? `<button class="side-act" data-act="act-open" title="${actLabel()}">${icon("eye", 18)}<span>${actLabel()}</span></button>` : ""}
     ${localPanel() ? `<button class="side-act" data-act="local-open" title="Bot ishlayotgan kompyuterda: internet almashsa ham panel uzilmaydi">${icon("home", 18)}<span>Shu kompyuterda ochish</span></button>` : ""}
-    <div class="side-user"><div class="avatar" title="${esc(u.name)}">${esc(initials(u.name))}</div><div class="grow su-t"><b>${esc(u.name)}</b><div class="tiny">${esc(ROLE_NAMES[u.role] || u.role)}</div></div>
+    <div class="side-user"><button class="avatar su-prof" data-act="prof-open" data-id="me" title="Mening profilim" aria-label="Mening profilim" ${S.me.profile ? "" : "disabled"}>${esc(initials(u.name))}</button><div class="grow su-t"><b>${esc(u.name)}</b><div class="tiny">${esc(ROLE_NAMES[u.role] || u.role)}${S.me.profile && !S.me.profile.complete ? ` · <span style="color:var(--bad)">profil ${S.me.profile.filled}/${S.me.profile.total}</span>` : ""}</div></div>
       ${tg ? "" : `<button class="icon-btn" data-act="theme" title="${dark ? "Yorug' mavzu" : "Qorong'i mavzu"}" aria-label="${dark ? "Yorug' mavzu" : "Qorong'i mavzu"}">${icon(dark ? "sun" : "moon", 18)}</button>`}
       ${PANEL ? `<button class="icon-btn" data-act="logout" title="Chiqish" aria-label="Chiqish">${icon("logout", 18)}</button>` : ""}</div></div>
   </aside>`;
@@ -543,7 +543,7 @@ function render() {
   const fab = scr.fab && data && !(data instanceof Error) ? scr.fab(data) : "";
   document.documentElement.classList.toggle("wide", S.wide);
   document.documentElement.classList.toggle("rail", S.wide && S.rail);
-  const bar = actingBar();
+  const bar = actingBar() + profileBar();
   const key = S.tab + (data === undefined ? ":load" : ":data");
   const fade = key !== S.fadeKey ? " fade-in" : "";
   S.fadeKey = key;
@@ -566,6 +566,93 @@ function actingBar() {
     <div class="tiny">Siz (${esc(a.real_name)}) uning ko'rinishida ishlayapsiz</div></div>
     <button class="btn sm" data-act="act-switch" title="Boshqa odamni tanlash" aria-label="Boshqa odamni tanlash">${icon("swap", 16)}<span class="ab-l">Boshqasi</span></button>
     <button class="btn sm white" data-act="act-exit">${icon("logout", 16)} Qaytish</button></div>`;
+}
+
+// Xodim profili to'liq emas — har ekranda qisqa eslatma (o'qituvchiga: to'ldirmaguncha o'quvchi biriktirilmaydi)
+function profileBar() {
+  const p = S.me.profile;
+  if (!p || p.complete || S.profHide || S.me.acting) return "";
+  return `<div class="banner ${p.required ? "bad" : ""} prof-bar">${icon("user", 18)}<div class="grow"><b>Profilingiz to'liq emas (${p.filled}/${p.total})</b>
+    <div class="tiny">${p.required ? "To'ldirmaguningizcha sizga yangi o'quvchi va sinov darsi biriktirilmaydi." : "Majburiy ma'lumotlarni to'ldiring."}</div></div>
+    <button class="btn primary sm" data-act="prof-open" data-id="me">To'ldirish</button>
+    <button class="btn plain sm" data-act="prof-hide" aria-label="Yopish">${icon("x", 16)}</button></div>`;
+}
+
+// ---- Profil (majburiy ma'lumotlar): A shaxsiy, B malaka, C dars sozlamalari, D hujjatlar
+const PROF_WD = ["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"];
+function profField(f, d) {
+  const id = "pr-" + f.key, v = f.value, dis = d.can_edit ? "" : " disabled";
+  const miss = f.filled ? "" : ` <span class="pill bad tiny-pill">to'ldirilmagan</span>`;
+  const label = `<label for="${id}">${esc(f.label)}${miss}</label>`;
+  const hint = f.hint ? `<div class="tiny">${esc(f.hint)}</div>` : "";
+  if (f.type === "auto") return `<div class="field"><label>${esc(f.label)}${miss}</label><div class="input ro">${esc(v || "bot orqali kirganda o'zi yoziladi")}</div></div>`;
+  if (f.type === "textarea") return `<div class="field">${label}<textarea class="input" id="${id}" rows="3"${dis}>${esc(v || "")}</textarea>${hint}</div>`;
+  if (f.type === "select") return `<div class="field">${label}<div class="seg" id="${id}" data-v="${esc(v || "")}">${f.options.map((o) => `<button type="button" data-act="prof-seg" data-v="${esc(o)}" aria-pressed="${o === v}"${dis}>${esc(o)}</button>`).join("")}</div>${hint}</div>`;
+  if (f.type === "multi") {
+    const on = new Set(v || []);
+    return `<div class="field"><label>${esc(f.label)}${miss}</label><div class="prof-multi" id="${id}">${f.codes.map((c, i) => `<label class="chk"><input type="checkbox" value="${esc(c)}" ${on.has(c) ? "checked" : ""}${dis}><span>${esc(f.options[i])}</span></label>`).join("")}</div></div>`;
+  }
+  if (f.type === "hours") {
+    const h = v || {};
+    return `<div class="field"><label>${esc(f.label)}${miss}</label><div class="tiny">Masalan: 16:00-24:00, 04:00-10:00 · bo'sh — dam olish kuni</div>
+      <div class="prof-hours" id="${id}">${PROF_WD.map((w, i) => `<div class="ph-row"><span>${w}</span><input class="input" data-d="${i}" value="${esc((h[String(i)] || []).join(", "))}" placeholder="dam"${dis}></div>`).join("")}</div>
+      ${d.can_edit ? `<button type="button" class="btn plain sm" data-act="prof-copy">${icon("copy", 16)} Dushanbadagini hamma ish kunlariga (Du–Sha)</button>` : ""}
+      ${d.free_hours !== undefined ? `<div class="tiny">Kelgusi 7 kunda bo'sh: <b>${d.free_hours} soat</b> (darslardan tashqari, avtomatik)</div>` : ""}</div>`;
+  }
+  if (f.type === "file") {
+    return `<div class="field"><label>${esc(f.label)}${miss}</label><div class="row" style="gap:8px;flex-wrap:wrap">
+      ${v ? `<button type="button" class="btn soft sm" data-act="prof-file-view" data-k="${f.key}">${icon("eye", 16)} ${esc(v.name || "fayl")}</button>` : `<span class="tiny">Fayl yuklanmagan</span>`}
+      ${d.can_edit ? `<label class="btn plain sm">${icon("upload", 16)} ${v ? "Almashtirish" : "Yuklash"}<input type="file" hidden data-prof-file="${f.key}" accept="${f.accept === "image" ? "image/jpeg,image/png,image/webp" : "image/jpeg,image/png,image/webp,application/pdf"}"></label>` : ""}</div></div>`;
+  }
+  const type = f.type === "date" ? "date" : f.type === "int" ? "number" : f.type === "phone" ? "tel" : "text";
+  return `<div class="field">${label}<input class="input" id="${id}" type="${type}" ${type === "number" ? 'inputmode="numeric" min="0" max="60"' : ""} value="${esc(v ?? "")}"${dis}>${hint}</div>`;
+}
+
+async function profileSheet(id) {
+  const d = await run(() => api(`staff/${id}/profile`));
+  if (!d) return;
+  S.sel.prof = { id, d };
+  const pct = Math.round((d.filled / Math.max(1, d.total)) * 100);
+  const groups = Object.entries(d.groups).map(([g, name]) => {
+    const fs = d.fields.filter((f) => f.group === g);
+    const miss = fs.filter((f) => !f.filled).length;
+    return `<details class="card flat prof-g" ${miss ? "open" : ""}><summary><b>${g}. ${esc(name)}</b> ${miss ? pill("warn", miss + " ta bo'sh") : pill("ok", "to'liq")}</summary>${fs.map((f) => profField(f, d)).join("")}</details>`;
+  }).join("");
+  openSheet(`<h3>Profil: ${esc(d.name)}</h3>
+    <div class="row" style="gap:10px;margin:6px 0 10px"><div class="bar grow ${d.complete ? "" : "gold"}"><i style="width:${pct}%"></i></div><b>${d.filled}/${d.total}</b></div>
+    ${d.complete ? `<div class="banner ok">${icon("check", 18)}<div class="grow">Profil to'liq</div></div>`
+      : `<div class="banner ${d.required ? "bad" : ""}">${icon("alert", 18)}<div class="grow">${d.required ? "Profil to'liq bo'lmaguncha o'qituvchiga yangi o'quvchi va sinov darsi biriktirilmaydi." : "Majburiy ma'lumotlarni to'ldiring."}</div></div>`}
+    ${d.groups.D ? "" : `<div class="tiny" style="margin:6px 0">Hujjatlar va to'lov bo'limi faqat rahbariyatga va xodimning o'ziga ko'rinadi.</div>`}
+    <div id="prof-form">${groups}</div><div id="prof-err"></div>
+    ${d.can_edit ? `<button class="btn primary block" data-act="prof-save">${icon("check", 18)} Saqlash</button>` : `<div class="tiny">Faqat xodimning o'zi yoki rahbar/administrator tahrirlaydi.</div>`}`);
+  document.querySelectorAll("[data-prof-file]").forEach((inp) => inp.addEventListener("change", async () => {
+    const file = inp.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) return toast("Fayl 10 MB gacha bo'lsin", "bad");
+    const fd = new FormData();
+    fd.append("file", file, file.name);
+    try { await upload(`staff/${id}/profile/file/${inp.dataset.profFile}`, fd); toast("✅ Fayl saqlandi"); profileSheet(id); profRefresh(); } catch (e) { toast(e.message, "bad"); }
+  }));
+}
+
+function profCollect() {
+  const d = S.sel.prof.d, out = {};
+  for (const f of d.fields) {
+    if (!d.can_edit || ["auto", "file"].includes(f.type)) continue;
+    const el = $("#pr-" + f.key);
+    if (!el) continue;
+    if (f.type === "select") out[f.key] = el.dataset.v || null;
+    else if (f.type === "multi") out[f.key] = [...el.querySelectorAll("input:checked")].map((x) => x.value);
+    else if (f.type === "hours") { const h = {}; el.querySelectorAll("input[data-d]").forEach((x) => { h[x.dataset.d] = x.value.trim(); }); out[f.key] = h; }
+    else out[f.key] = el.value.trim();
+  }
+  return out;
+}
+
+// Profil saqlangach: yuqoridagi eslatma va Xodimlar ro'yxati yangilansin
+async function profRefresh() {
+  try { const m = await api("me"); S.me.profile = m.profile; } catch (_) { /* */ }
+  if (S.data.people !== undefined) load("people", true); else render();
 }
 
 function errorView(err) {
@@ -1091,19 +1178,21 @@ SCREENS.people = {
     const list = d.people.filter((p) => (f === "all" ? p.active : f === "off" ? !p.active : p.active && p.role === f));
     const cnt = (k) => d.people.filter((p) => (k === "all" ? p.active : k === "off" ? !p.active : p.active && p.role === k)).length;
     const chips = `<div class="chips">${roles.map(([k, n]) => `<button class="chip" data-act="filter" data-k="prole" data-v="${k}" aria-pressed="${f === k}">${n}<span class="n">${cnt(k)}</span></button>`).join("")}</div>`;
-    const sub = (p) => [p.shift ? "smena " + p.shift : "", p.role === "teacher" ? `${p.students || 0} o'quvchi` : "", p.role === "teacher" && !p.zoom ? "Zoom yo'q" : "",
+    const profPill = (p) => !p.profile ? "" : p.profile.complete ? pill("ok", "profil to'liq") : pill(p.role === "teacher" ? "bad" : "warn", `profil ${p.profile.filled}/${p.profile.total}`);
+    const sub = (p) => [p.hours ? p.hours : p.role === "teacher" ? "ish vaqti kiritilmagan" : "", p.role === "teacher" ? `${p.students || 0} o'quvchi` : "",
       p.target ? `maqsad ${coins(p.target)}` : "", p.in_bot ? "" : "botga kirmagan"].filter(Boolean).join(" · ");
     if (S.wide) {
-      return chips + (list.length ? table(["Xodim", "Rol", "Smena", "Holat", "Oxirgi faollik", ""], list.map((p) => `<tr class="click" data-act="person-open" data-id="${p.id}">
+      return chips + (list.length ? table(["Xodim", "Rol", "Ish vaqti (Toshkent)", "Profil", "Holat", "Oxirgi faollik", ""], list.map((p) => `<tr class="click" data-act="person-open" data-id="${p.id}">
         <td><div class="row" style="gap:10px"><div class="avatar xs">${esc(initials(p.name))}</div><div><b>${esc(p.name)}</b> <span class="tiny">#${p.id}</span>${p.username ? `<div class="tiny">@${esc(p.username)}</div>` : ""}</div></div></td>
-        <td>${pill(ROLE_PILL[p.role] || "grey", p.role_name)}</td><td>${esc(p.shift || "—")}</td>
-        <td>${!p.active ? pill("bad", "o'chirilgan") : p.in_bot ? pill("ok", "botda") : pill("gold", "botga kirmagan")}${p.role === "teacher" ? `<div class="tiny">${p.students || 0} o'quvchi${p.zoom ? "" : " · Zoom yo'q"}</div>` : ""}</td>
+        <td>${pill(ROLE_PILL[p.role] || "grey", p.role_name)}</td><td class="tiny" style="max-width:240px">${esc(p.hours || (p.role === "teacher" ? "kiritilmagan" : "—"))}</td>
+        <td><button class="plain-link" data-act="prof-open" data-id="${p.id}">${profPill(p)}</button></td>
+        <td>${!p.active ? pill("bad", "o'chirilgan") : p.in_bot ? pill("ok", "botda") : pill("gold", "botga kirmagan")}${p.role === "teacher" ? `<div class="tiny">${p.students || 0} o'quvchi</div>` : ""}</td>
         <td>${p.last_seen ? esc(fmtDate(p.last_seen, false)) + " " + fmtTime(p.last_seen) : "—"}</td>
         <td class="r"><button class="btn soft sm" data-act="person-open" data-id="${p.id}">Boshqarish</button></td></tr>`)) : `<div class="card">${empty("user", "Hech kim yo'q")}</div>`);
     }
     return chips + (list.length ? `<div class="card"><div class="list">${list.map((p) => `
       <div class="item click" data-act="person-open" data-id="${p.id}"><div class="avatar sm">${esc(initials(p.name))}</div>
-      <div class="grow"><div class="between"><div class="t">${esc(p.name)}</div>${pill(ROLE_PILL[p.role] || "grey", p.role_name)}</div><div class="s">${esc(sub(p) || "—")}</div></div></div>`).join("")}</div></div>`
+      <div class="grow"><div class="between"><div class="t">${esc(p.name)}</div>${pill(ROLE_PILL[p.role] || "grey", p.role_name)}</div><div class="s">${esc(sub(p) || "—")}</div><div style="margin-top:4px">${profPill(p)}</div></div></div>`).join("")}</div></div>`
       : `<div class="card">${empty("user", "Hech kim yo'q")}</div>`);
   },
 };
@@ -1136,9 +1225,10 @@ async function personSheet(id) {
   S.sel.person = p;
   const acts = p.actions.filter((a) => PERSON_ACTIONS[a] && !(a === "activate" && p.active) && !(a === "deactivate" && !p.active)
     && !(a === "unlink" && !p.in_bot) && !(a === "restore" && p.status !== "lost") && !(a === "lost" && p.status === "lost")
-    && !(a === "agree" && !["lead", "trial_scheduled", "trial_done"].includes(p.status)));
+    && !(a === "agree" && !["lead", "trial_scheduled", "trial_done"].includes(p.status))
+    && !(a === "shift" && p.role === "teacher"));  // o'qituvchi ish vaqti — «Profil» da (har kun uchun alohida)
   const info = [["Rol", p.role_name], p.status ? ["Holat", STATUS_UZ[p.status] || p.status] : null, ["Bot", !p.active ? "o'chirilgan" : p.in_bot ? "ulangan" + (p.username ? " · @" + p.username : "") : p.role === "student" && !p.can_join ? "sinovdan keyin" : "kirmagan"],
-    p.phone ? ["Telefon", p.phone] : null, p.shift ? ["Smena", p.shift] : null, ["Zona", p.tz], p.level ? ["Daraja", p.level] : null,
+    p.phone ? ["Telefon", p.phone] : null, p.hours || p.shift ? [p.role === "student" ? "Smena" : "Ish vaqti", p.hours || p.shift] : null, ["Zona", p.tz], p.level ? ["Daraja", p.level] : null,
     p.discount ? ["Chegirma", p.discount + "%"] : null, p.lost_reason ? ["Sabab", p.lost_reason] : null, p.zoom ? ["Zoom", p.zoom] : null,
     p.source ? ["Manba", p.source] : null, p.legacy_lessons ? ["Avval o'tilgan", p.legacy_lessons + " dars"] : null, p.note ? ["Izoh", p.note] : null,
     p.max_lessons_day ? ["Kunlik maksimum", p.max_lessons_day + " dars"] : null,
@@ -1147,7 +1237,8 @@ async function personSheet(id) {
   openSheet(`<h3>${esc(p.name)} <span class="tiny">#${p.id}</span></h3>
     <div class="card flat">${info.map(([k, v]) => `<div class="between"><span class="muted">${esc(k)}</span><b style="text-align:right;word-break:break-all">${esc(v)}</b></div>`).join("")}</div>
     <div class="act-list">${acts.map((a) => `<button class="method${PERSON_ACTIONS[a].danger ? " danger" : ""}" data-act="person-do" data-a="${a}">${icon(PERSON_ACTIONS[a].ic, 18)}<span class="grow">${esc(PERSON_ACTIONS[a].label)}</span></button>`).join("") || `<div class="tiny">Bu odam uchun sizda amal yo'q.</div>`}</div>
-    <div class="btns" style="margin-top:8px">${p.role === "student" ? `<button class="btn soft" data-act="st-open" data-id="${p.id}">${icon("users", 18)} O'qituvchi va jadval</button>` : ""}
+    <div class="btns" style="margin-top:8px">${p.role === "student" ? `<button class="btn soft" data-act="st-open" data-id="${p.id}">${icon("users", 18)} O'qituvchi va jadval</button>`
+      : `<button class="btn ${p.profile && !p.profile.complete ? "primary" : "soft"}" data-act="prof-open" data-id="${p.id}">${icon("user", 18)} Profil${p.profile ? ` ${p.profile.filled}/${p.profile.total}` : ""}</button>`}
       ${p.role === "expert" && LMS_EDITORS.includes(S.me.user.role) ? `<button class="btn primary" data-act="expert-courses" data-id="${p.id}">${icon("book", 18)} Biriktirilgan kurslar</button>` : ""}
       ${S.me.can_switch && !S.me.acting && (S.me.act_roles || []).includes(p.role) && p.active ? `<button class="btn plain" data-act="act-pick" data-id="${p.id}">${icon("eye", 18)} Uning ko'zi bilan</button>` : ""}</div>`);
 }
@@ -3084,7 +3175,7 @@ async function studentSheet(id) {
   S.sel.asg = { id: d.id, teacher: e?.teacher_id || null, days: e ? e.days : 3, needDays: !e };
   const teachers = d.teachers.map((x) => `<button class="method" data-act="asg-teacher" data-id="${x.id}" aria-pressed="${x.id === S.sel.asg.teacher}" style="margin-bottom:8px">
       <div class="avatar xs">${esc(initials(x.name))}</div><div class="grow"><b>${esc(x.name)}</b><div class="tiny">${x.load} o'quvchi${x.shift ? " · " + esc(x.shift) : ""}</div></div>
-      ${x.id === e?.teacher_id ? pill("ok", "hozirgi") : ""}</button>`).join("");
+      ${x.id === e?.teacher_id ? pill("ok", "hozirgi") : x.ready === false ? pill("warn", "profil to'liq emas") : ""}</button>`).join("");
   openSheet(`<h3>${esc(d.name)} <span class="tiny">#${d.id}</span></h3>
     <div class="muted">${esc([d.course || "kurs ko'rsatilmagan", d.level, STATUS_UZ[d.status] || d.status].filter(Boolean).join(" · "))}${d.phone ? ` · <a href="tel:${esc(d.phone)}">${esc(d.phone)}</a>` : ""}</div>
     <div class="card" style="margin:12px 0">
@@ -3260,6 +3351,27 @@ const A = {
     }
   },
   "person-open": (el) => personSheet(+el.dataset.id),
+  "prof-open": (el) => profileSheet(el.dataset.id === "me" ? "me" : +el.dataset.id),
+  "prof-hide": () => { S.profHide = true; render(); },
+  "prof-seg": (el) => { const seg = el.parentElement; seg.dataset.v = seg.dataset.v === el.dataset.v ? "" : el.dataset.v; seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === seg.dataset.v))); },
+  "prof-copy": () => { const rows = document.querySelectorAll(".prof-hours input[data-d]"); const v = rows[0]?.value || ""; rows.forEach((x) => { if (+x.dataset.d >= 1 && +x.dataset.d <= 5) x.value = v; }); },
+  "prof-file-view": async (el) => {
+    try {
+      const url = await authBlobUrl(`staff/${S.sel.prof.id}/profile/file/${el.dataset.k}`);
+      window.open(url, "_blank", "noopener") || toast("Brauzer oynani to'sib qo'ydi", "bad");
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) { toast(e.message, "bad"); }
+  },
+  "prof-save": async () => {
+    const id = S.sel.prof.id;
+    $("#prof-err").innerHTML = "";
+    try {
+      const r = await api(`staff/${id}/profile`, { method: "POST", body: { fields: profCollect() } });
+      toast(r.complete ? "✅ Profil to'liq" : `✅ Saqlandi (${r.filled}/${r.total})`);
+      profileSheet(id);
+      profRefresh();
+    } catch (e) { $("#prof-err").innerHTML = `<div class="banner bad">${icon("alert", 18)}<div class="grow">${esc(e.message)}</div></div>`; }
+  },
   "expert-courses": (el) => expertCourses(+el.dataset.id),
   "person-do": (el) => personDo(el.dataset.a),
   "person-new": () => {
@@ -7238,6 +7350,7 @@ function cmdItems(q) {
     !tg && { kind: "Amallar", ic: isDark() ? "sun" : "moon", label: isDark() ? "Yorug' mavzuga o'tish" : "Qorong'i mavzuga o'tish", run: () => A.theme() },
     S.wide && { kind: "Amallar", ic: "rail", label: S.rail ? "Menyuni yoyish" : "Menyuni yig'ish", run: () => A.rail() },
     S.me.can_switch && { kind: "Amallar", ic: "eye", label: actLabel(), run: () => actSheet() },
+    S.me.profile && { kind: "Amallar", ic: "user", label: "Mening profilim", run: () => profileSheet("me") },
     PANEL && { kind: "Amallar", ic: "logout", label: "Paneldan chiqish", run: () => A.logout() },
   ].filter(Boolean);
   const hit = [...nav, ...acts].filter((x) => !nq || normQ(x.label + " " + x.sub).includes(nq));

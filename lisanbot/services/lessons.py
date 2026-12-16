@@ -121,7 +121,11 @@ async def set_schedule(session: AsyncSession, ctx: Ctx, enr: Enrollment, schedul
 async def book_trial(session: AsyncSession, ctx: Ctx, student: User, teacher: User, starts_at: datetime,
                      actor: User) -> Lesson | list[Lesson]:
     from .ops import day_limit_error
+    from .profile import assign_error
 
+    err = await assign_error(session, teacher)
+    if err:
+        raise ValueError(err)
     policy = await get_policy(session)
     clash = await conflicts(session, teacher.id, student.id, [starts_at], policy.lesson_minutes)
     if clash:

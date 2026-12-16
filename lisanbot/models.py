@@ -107,6 +107,8 @@ class User(Base):
     zoom_link: Mapped[str | None] = mapped_column(String(300))
     zoom_meeting_id: Mapped[str | None] = mapped_column(String(32), index=True)
     hired_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # xodim profili (services/profile.py): shaxsiy, malaka, dars sozlamalari (yo'nalish, til, ish vaqti), hujjatlar
+    profile: Mapped[dict | None] = mapped_column(JSON)
 
     course: Mapped[Course | None] = relationship(foreign_keys=[course_id], lazy="joined")
 
@@ -822,6 +824,37 @@ class AdLink(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class TrialForm(Base):
+    """Botdagi sinov anketasi: til → raqam → kurs → daraja → shtat → vaqt (o'quvchi o'zi yoziladi)."""
+    __tablename__ = "trial_forms"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tg_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    visit_id: Mapped[int | None] = mapped_column(Integer)  # reklamadan kelgan bo'lsa — BotVisit
+    lang: Mapped[str] = mapped_column(String(2), default="uz")
+    # lang | contact | course | level | state | state_text | slots | situation | done | manager
+    step: Mapped[str] = mapped_column(String(12), default="lang", index=True)
+    course: Mapped[str | None] = mapped_column(String(16))
+    level: Mapped[str | None] = mapped_column(String(16))
+    state: Mapped[str | None] = mapped_column(String(40))  # shtat kodi yoki tugma guruhi (east/central/…)
+    tz: Mapped[str | None] = mapped_column(String(64))
+    situation: Mapped[str | None] = mapped_column(Text)  # «ingliz tili qaysi vaziyatda kerak»
+    lesson_id: Mapped[int | None] = mapped_column(ForeignKey("lessons.id"), index=True)
+    teacher_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    manager_reason: Mapped[str | None] = mapped_column(String(40))  # other_time | no_slot | other_state | teacher_no
+    booked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    teacher_ack_at: Mapped[datetime | None] = mapped_column(DateTime)
+    teacher_no_at: Mapped[datetime | None] = mapped_column(DateTime)
+    teacher_nudged_at: Mapped[datetime | None] = mapped_column(DateTime)
+    rem24_at: Mapped[datetime | None] = mapped_column(DateTime)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime)  # «Ha, kelaman»
+    rem24_task_at: Mapped[datetime | None] = mapped_column(DateTime)
+    rem1_at: Mapped[datetime | None] = mapped_column(DateTime)
+    stalled_at: Mapped[datetime | None] = mapped_column(DateTime)  # anketani tugatmadi — sotuvga vazifa ketdi
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
 
 class BotVisit(Base):

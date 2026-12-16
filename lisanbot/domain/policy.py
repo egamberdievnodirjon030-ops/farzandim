@@ -163,6 +163,19 @@ class Policy:
     # O'qituvchi kurs va kutubxona materiallarini faqat dars vaqtida (darsdan 20 daqiqa oldin va dars davomida) ochadi
     teacher_materials_lesson_only: bool = True
 
+    # ---- Xodim profili ---------------------------------------------------------------
+    # Profil (majburiy maydonlar) to'liq bo'lmaguncha o'qituvchiga yangi o'quvchi va sinov darsi biriktirilmaydi
+    teacher_profile_required: bool = True
+
+    # ---- Botda sinov darsiga o'zi yozilish -------------------------------------------
+    bot_self_booking: bool = True  # /start → til → raqam → kurs → daraja → shtat → vaqt (menejersiz)
+    trial_minutes: int = 30  # sinov darsi davomiyligi
+    trial_gap_min: int = 10  # darslar orasidagi tanaffus
+    trial_min_lead_hours: int = 3  # eng erta: hozirdan necha soat keyin
+    trial_max_days: int = 3  # eng kech: necha kun oldinga
+    trial_local_from: int = 7  # o'quvchi vaqti bilan — dan (soat)
+    trial_local_to: int = 22  # o'quvchi vaqti bilan — gacha (soat; dars shu vaqtgacha tugaydi)
+
     @classmethod
     def from_overrides(cls, overrides: dict[str, Any]) -> "Policy":
         p = cls()
@@ -194,6 +207,14 @@ POLICY_DESCRIPTIONS: dict[str, str] = {
     "video_keep_days": "Dars yozuvlarini necha kun saqlash (0 — muddatsiz; eskisi o'chiriladi)",
     "protect_materials": "Materiallar himoyasi: yuklab olish faqat Rahbarda, qolganlar faqat ko'radi (ekranda ism-ID belgisi)",
     "teacher_materials_lesson_only": "O'qituvchi kurs va kutubxona materiallarini faqat dars vaqtida ochadi",
+    "teacher_profile_required": "O'qituvchi profili to'liq bo'lmaguncha unga o'quvchi va sinov darsi biriktirilmaydi",
+    "bot_self_booking": "Botda o'quvchi sinov darsiga o'zi yoziladi (til, kurs, daraja, shtat, vaqt)",
+    "trial_minutes": "Sinov darsi davomiyligi (daqiqa)",
+    "trial_gap_min": "Darslar orasidagi tanaffus (daqiqa)",
+    "trial_min_lead_hours": "Sinov darsi eng erta — hozirdan necha soat keyin",
+    "trial_max_days": "Sinov darsi eng kech — necha kun oldinga",
+    "trial_local_from": "Sinov vaqti o'quvchi vaqti bilan — soat nechadan",
+    "trial_local_to": "Sinov vaqti o'quvchi vaqti bilan — soat nechagacha",
     "first_payment_discount_pct": "Birinchi to'lov chegirmasi (%)",
     "first_payment_window_min": "Birinchi to'lov chegirma oynasi (daqiqa)",
     "max_discount_pct": "Maksimal umumiy chegirma (%)",
