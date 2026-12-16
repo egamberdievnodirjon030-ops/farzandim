@@ -156,6 +156,12 @@ async def start(message: Message, command: CommandObject, session: AsyncSession,
                                         t("choose_lang", "en"), reply_markup=lang_kb())
         return await show_menu(message, user, session)
     if user is None:  # .env dagi egasi bo'lsa middleware allaqachon profil ochgan bo'lardi
+        from ...services import booking as bk_svc
+
+        if await people.has_owner(session) and await bk_svc.enabled(session):
+            from .booking import begin
+
+            return await begin(message, session, ctx)  # til → raqam → kurs → daraja → shtat → sinov vaqti
         if minimal() and await people.has_owner(session):
             return await ask_contact(message, lang)  # yangi o'quvchi: kontakt -> lid -> ilovada sinov darsi
         return await message.answer(await people.unregistered_text(session, ctx, tg.id, tg.username))
@@ -164,6 +170,14 @@ async def start(message: Message, command: CommandObject, session: AsyncSession,
                                       "ru": "Спасибо! Оплата проверяется — чек придёт после подтверждения.",
                                       "en": "Thank you! Your payment is being verified — the receipt will follow."}
                              .get(user.lang, ""))
+    if user.role == Role.STUDENT and REAL_ACTOR.get() is None and not arg.startswith("paid_"):
+        from ...services import booking as bk_svc
+
+        if await bk_svc.enabled(session):
+            from .booking import resume
+
+            if await resume(message, session, ctx, user):  # sinovi yo'q lid: anketani davom ettiradi
+                return None
     if minimal():
         if user.role == Role.STUDENT and not user.phone and REAL_ACTOR.get() is None:
             return await ask_contact(message, user.lang)

@@ -126,6 +126,9 @@ class Scheduler:
         from .services import adbot
 
         await self._run("adbot", adbot.flush, now)  # reklama → bot: anketani tugatmaganlar, eslatma
+        from .services import booking
+
+        await self._run("booking", booking.tick, now)  # botda yozilgan sinovlar: eslatmalar, o'qituvchi javobi
         if self._last_slow is None or now - self._last_slow >= timedelta(minutes=10):
             self._last_slow = now
             await self._run("generate", lessons.generate_all, now)

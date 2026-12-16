@@ -13,12 +13,23 @@ from ...services.people import unregistered_text
 
 
 def build_router() -> Router:
-    from . import adbot, common, management, materials, roles, staff, student, teacher
+    from . import (
+        adbot,
+        booking,
+        common,
+        management,
+        materials,
+        roles,
+        staff,
+        student,
+        teacher,
+    )
 
     root = Router(name="root")
     # roles birinchi: «Rahbar rejimiga qaytish» har qanday rol menyusida va holatda ishlashi kerak
     # adbot common'dan oldin: reklamadan kelgan odamning kontakti anketa bosqichida ushlanadi
-    for r in (roles.router, adbot.router, common.router, materials.router, management.router, staff.router, teacher.router,
+    # booking: sinovga o'zi yozilish anketasi (kontakt, matnli javoblar) — anketa ochiq bo'lsagina ushlaydi
+    for r in (roles.router, booking.router, adbot.router, common.router, materials.router, management.router, staff.router, teacher.router,
               student.router):
         if r.parent_router is not None:  # testlarda qayta yig'ish uchun
             r._parent_router = None
@@ -32,6 +43,11 @@ def build_router() -> Router:
         from ...services.people import has_owner
 
         if user is None:
+            from ...services import booking as bk_svc
+            from .booking import begin
+
+            if await has_owner(session) and await bk_svc.enabled(session):
+                return await begin(message, session, ctx)  # til tanlash → anketa → sinov darsi
             if minimal() and await has_owner(session):
                 return await ask_contact(message, guess_lang(message.from_user))
             await message.answer(await unregistered_text(session, ctx, message.from_user.id,

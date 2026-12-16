@@ -451,6 +451,11 @@ T: dict[str, dict[str, str]] = {
 
 
 # Umida/Axmadali tahrirlagan matnlar: (kalit, til) -> matn. Ishga tushganda va har tasdiqdan keyin bazadan yuklanadi.
+# Botda sinov darsiga o'zi yozilish («Sinov darsi uchun savolnoma») — alohida faylda
+from .i18n_booking import BK as _BK
+
+T.update(_BK)
+
 OVERRIDES: dict[tuple[str, str], str] = {}
 
 

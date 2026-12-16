@@ -77,6 +77,13 @@ async def ad_start(message: Message, payload: str, session: AsyncSession, ctx: C
         visit.state, visit.student_id, visit.contact_at = "dup", user.id, utcnow()
         await adbot.announce(session, ctx, visit, utcnow(), complete=True)
         return False
+    from ...services import booking as bk_svc
+
+    if await bk_svc.enabled(session):  # sinovga o'zi yozilish: til → raqam → kurs → daraja → shtat → vaqt
+        from .booking import begin
+
+        await begin(message, session, ctx, visit_id=visit.id)
+        return True
     lang = _lang(tg)
     await state.set_state(AdForm.phone)
     await state.update_data(visit=visit.id, lang=lang)
@@ -214,7 +221,7 @@ async def _record(message: Message, session: AsyncSession, ctx: Ctx, state: FSMC
 
 
 @router.callback_query(F.data.startswith("adr:"))
-async def ad_resume(cb: CallbackQuery, session: AsyncSession, state: FSMContext, user: User | None) -> None:
+async def ad_resume(cb: CallbackQuery, session: AsyncSession, ctx: Ctx, state: FSMContext, user: User | None) -> None:
     """Eslatmadagi «Davom etish»: raqam so'rovini qayta ko'rsatadi."""
     from .common import show_menu
 
@@ -225,6 +232,13 @@ async def ad_resume(cb: CallbackQuery, session: AsyncSession, state: FSMContext,
     v = await session.get(BotVisit, vid)
     if v is None or v.tg_id != cb.from_user.id:
         return None
+    from ...services import booking as bk_svc
+
+    f = await bk_svc.form_of(session, cb.from_user.id)
+    if f is not None and f.visit_id == v.id and f.step in bk_svc.OPEN_STEPS:
+        from .booking import ask_step
+
+        return await ask_step(cb.message, session, ctx, f)
     lang = _lang(cb.from_user)
     await state.set_state(AdForm.phone)
     await state.update_data(visit=v.id, lang=lang)

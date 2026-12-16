@@ -490,10 +490,15 @@ async def send_reminders(session: AsyncSession, ctx: Ctx, now: datetime | None =
 
     now = now or utcnow()
     use_app = (await get_policy(session)).video_platform != "zoom"
-    rows = await session.scalars(
+    rows = list(await session.scalars(
         select(Lesson).where(Lesson.status == "scheduled", Lesson.starts_at > now,
                              Lesson.starts_at <= now + timedelta(minutes=60))
-    )
+    ))
+    from ..models import TrialForm
+
+    # botda o'zi yozilgan sinovlar: o'quvchiga 1 soatlik eslatmani services/booking.py o'z matni bilan yuboradi
+    self_booked = set(await session.scalars(select(TrialForm.lesson_id).where(
+        TrialForm.lesson_id.in_([les.id for les in rows] or [0]))))
     n = 0
     for les in rows:
         st = les.student
@@ -527,7 +532,7 @@ async def send_reminders(session: AsyncSession, ctx: Ctx, now: datetime | None =
                                   body="O'quvchi botga kirmagan yoki ilovada qoidalarga rozilik bermagan.",
                                   group="A", kind="no_consent", student_id=les.student_id,
                                   ref=lesson_ref(les), dedup_key=f"noconsent:{les.id}", now=now)
-            else:
+            elif les.id not in self_booked:
                 text = t("rem_60_app", st.lang, when=fmt_local(les.starts_at, st.tz)) if use_app else \
                     t("rem_60", st.lang, when=fmt_local(les.starts_at, st.tz), link=link)
                 n += await notify(session, st, text, markup=st_kb, dedup=f"rem60:{les.id}")

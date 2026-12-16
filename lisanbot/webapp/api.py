@@ -15,11 +15,11 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..domain import pricing
-from ..domain.timeutil import STATE_TZ, month_key, tz_for_state, utcnow
+from ..domain.timeutil import STATE_TZ, local, month_key, tz_for_state, utcnow
 from ..models import (
     Course, Enrollment, Feedback, Lesson, Outbox, Payment, Payout, Role, StudentStatus, Task, Ticket, User,
 )
-from ..services import billing, lessons, payments, people, protect, reports, student_ops
+from ..services import billing, booking, lessons, payments, people, protect, reports, student_ops
 from ..services.core import REAL_ACTOR, Ctx, audit, get_policy, notify
 from ..services.tasks import ack_task, complete_task, create_task, open_tasks_for
 from . import panel_auth
@@ -328,7 +328,63 @@ async def student_home(session, ctx, user, request, body):
         "awaiting_payment": bool(awaiting), "ticket": {"id": ticket.id, "status": ticket.status} if ticket else None,
         "feedback_lesson_id": await _feedback_lesson(session, user),
         "now": iso(now),
+        # yangi o'quvchi (sinovgacha): botdagi anketa va band qilingan sinov — ilovadagi birinchi sahifa shundan
+        "anketa": await booking.student_card(session, user) if user.status in StudentStatus.PIPELINE else None,
     }
+
+
+async def student_trial_slots(session, ctx, user, request, body):
+    """Ilovada sinov vaqtini tanlash/o'zgartirish: bo'sh vaqtlar (o'quvchi shahri vaqtida)."""
+    f = await booking.form_of_student(session, user.id)
+    if f is None or not f.course or not f.tz or user.status not in (StudentStatus.LEAD, StudentStatus.TRIAL):
+        raise ApiError(404, "Anketa topilmadi — menejer vaqtni belgilaydi", "no_form")
+    now = utcnow()
+    slots = booking.pick_display(await booking.free_slots(session, f, now, exclude_lesson=f.lesson_id), f.tz)
+    today = local(now, f.tz).date()
+    lang = f.lang or user.lang
+    return {"tz": f.tz, "zone": booking.zone_short(f.tz),
+            "slots": [{"start": iso(x.start), "label": booking.slot_label(local(x.start, f.tz), lang, today),
+                       "day": booking.day_text(local(x.start, f.tz), lang)} for x in slots]}
+
+
+async def student_trial_book(session, ctx, user, request, body):
+    from datetime import datetime as _dt
+
+    from ..i18n import t as tr
+
+    if REAL_ACTOR.get() is not None:
+        raise ApiError(403, "Rahbar rejimida o'quvchi nomidan vaqt tanlanmaydi")
+    f = await booking.form_of_student(session, user.id)
+    if f is None or not f.course or not f.tz or user.status not in (StudentStatus.LEAD, StudentStatus.TRIAL):
+        raise ApiError(404, "Anketa topilmadi", "no_form")
+    try:
+        start = _dt.fromisoformat(str(body.get("start", ""))).replace(tzinfo=None)
+    except ValueError:
+        raise ApiError(400, "Vaqt noto'g'ri") from None
+    old = await session.get(Lesson, f.lesson_id) if f.lesson_id else None
+    if old is not None and old.status == "scheduled" and old.starts_at <= utcnow() + timedelta(minutes=30):
+        raise ApiError(400, "Darsga 30 daqiqadan kam qoldi — vaqtni o'zgartirib bo'lmaydi")
+    les = await booking.book(session, ctx, f, start, ask_situation=False)
+    lang = f.lang or user.lang
+    if les is None:
+        raise ApiError(409, tr("bk_taken", lang).split(".")[0], "taken")
+    return {"ok": True, "lesson_id": les.id, "anketa": await booking.student_card(session, user)}
+
+
+async def student_trial_other(session, ctx, user, request, body):
+    """«Boshqa vaqt kerak»: band qilingan vaqt bo'shatiladi, menejerga vazifa (qulay vaqtni kelishadi)."""
+    if REAL_ACTOR.get() is not None:
+        raise ApiError(403, "Rahbar rejimida o'quvchi nomidan so'rov yuborilmaydi")
+    f = await booking.form_of_student(session, user.id)
+    if f is None or user.status not in (StudentStatus.LEAD, StudentStatus.TRIAL):
+        raise ApiError(404, "Anketa topilmadi", "no_form")
+    old = await session.get(Lesson, f.lesson_id) if f.lesson_id else None
+    if old is not None and old.status == "scheduled":
+        if old.starts_at <= utcnow() + timedelta(minutes=30):
+            raise ApiError(400, "Darsga 30 daqiqadan kam qoldi — vaqtni o'zgartirib bo'lmaydi")
+        await booking.release(session, f)
+    await booking.to_manager(session, ctx, f, "other_time")
+    return {"ok": True, "anketa": await booking.student_card(session, user)}
 
 
 async def student_consent(session, ctx, user, request, body):
@@ -906,7 +962,6 @@ async def lesson_recordings(session, ctx, user, request, body):
 # ================================================================ dars materiallari
 async def materials_list(session, ctx, user, request, body):
     from ..services import materials
-
     from .exercise_api import exercise_counts, mat_json
 
     counts = await exercise_counts(session, user)
@@ -1607,6 +1662,9 @@ def setup(app: web.Application, ctx: Ctx) -> None:
 
     st = (Role.STUDENT,)
     add("GET", "student/home", student_home, st)
+    add("GET", "student/trial/slots", student_trial_slots, st)
+    add("POST", "student/trial/book", student_trial_book, st)
+    add("POST", "student/trial/other", student_trial_other, st)
     add("POST", "student/consent", student_consent, st)
     add("GET", "student/plans", student_plans, st)
     add("POST", "student/pay", student_pay, st)

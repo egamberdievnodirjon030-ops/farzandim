@@ -62,8 +62,11 @@ async def find_by_phone(session: AsyncSession, phone: str) -> User | None:
 
 
 async def join_by_contact(session: AsyncSession, ctx: Ctx, tg_id: int, phone: str, name: str,
-                          username: str | None, lang: str) -> tuple[User | None, str]:
-    """Botga kontakt orqali kirish. Qaytaradi (foydalanuvchi, holat): matched | new_lead | staff."""
+                          username: str | None, lang: str, quiet: bool = False) -> tuple[User | None, str]:
+    """Botga kontakt orqali kirish. Qaytaradi (foydalanuvchi, holat): matched | new_lead | staff.
+
+    ``quiet`` — botda sinovga o'zi yozilish oqimi: lid jim ochiladi (sotuvga xabar/vazifa — oqim tugaganda yoki
+    o'quvchi to'xtab qolganda, services/booking.py)."""
     from .core import users_with_role
     from .tasks import create_task
 
@@ -80,6 +83,8 @@ async def join_by_contact(session: AsyncSession, ctx: Ctx, tg_id: int, phone: st
     session.add(lead)
     await session.flush()
     await audit(session, lead, "user.self_register", "user", lead.id)
+    if quiet:
+        return lead, "new_lead"
     text = (f"🧲 <b>Yangi lid botdan</b>: {esc(lead.full_name)}"
             + (f" (@{esc(username)})" if username else "") + f"\n📞 {esc(lead.phone)}\n"
             f"Kursi va shtatini to'ldiring, so'ng sinov darsini belgilang (ilova → Lidlar).")

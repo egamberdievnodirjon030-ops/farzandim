@@ -34,13 +34,16 @@ from lisanbot.web import build_app  # noqa: E402
 
 TOKEN = "123456:PREVIEW"
 TG = {"owner": 1001, "finance": 1002, "sales": 1003, "admin": 1004, "teacher": 1005, "student": 1006, "marketing": 1007,
-      "expert": 1008}
+      "expert": 1008, "lead": 1009}
 
 
 async def demo_data(ctx: Ctx) -> None:
     now = utcnow()
     async with ctx.sessionmaker() as s:
         await put_setting(s, "fx_usd_uzs", {"rate": 12845.5, "date": "demo"})
+        from lisanbot.services.core import set_policy_value
+
+        await set_policy_value(s, "teacher_profile_required", False, None)  # demo darslari uchun; oxirida yoqiladi
         mk = {}
         for role, name, extra in [
             (Role.OWNER, "Axmadali", {}), (Role.FINANCE, "Umida", {}), (Role.SALES, "Durdona", {}),
@@ -270,6 +273,41 @@ async def demo_adbot(ctx: Ctx) -> None:
                         opts = await adbot.question_options(s, qq)
                         await adbot.answer(s, v, qq, rnd.choice(opts) if opts else rnd.choice(["Brooklyn, NY", "Chicago IL", "Texas", "Philadelphia"]))
                     await adbot.finish(s, ctx, v, t + timedelta(minutes=2))
+        await s.commit()
+
+
+async def demo_booking(ctx: Ctx) -> None:
+    """Botda anketa to'ldirib, sinov darsiga o'zi yozilgan yangi o'quvchi (ilovadagi bosh sahifa uchun)."""
+    from lisanbot.models import User
+    from lisanbot.services import booking
+    from lisanbot.services import profile as P
+
+    async with ctx.sessionmaker() as s:
+        teacher = await s.scalar(select(User).where(User.tg_id == TG["teacher"]))
+        P.apply(teacher, {"full_name": teacher.full_name, "birth_date": "1997-03-14", "phone": "+998901234567",
+                          "lang_level": "C1", "cert_type": "IELTS", "cert_score": "7.5", "cert_date": "2025-05-01",
+                          "education": "UzSWLU, ingliz filologiyasi", "exp_years": "5", "exp_text": "O'quv markazi",
+                          "results": "15 o'quvchi B2 oldi", "directions": ["general", "truck", "nursing"],
+                          "lesson_langs": ["uz", "ru"], "hours": {str(d): "00:00-24:00" for d in range(7)},
+                          "max_trials": "3", "passport": "AA1234567", "passport_by": "IIB", "passport_date": "2018-01-01",
+                          "jshshir": "12345678901234", "address": "Toshkent", "selfemp_no": "1", "selfemp_date": "2024-01-01",
+                          "payout": "Uzcard", "offer_date": "2024-02-01", "start_date": "2024-02-05"}, can_docs=True)
+        p = dict(teacher.profile or {})
+        for k in ("photo", "cert_file", "selfemp_file", "offer_file"):
+            p[k] = {"file": f"{k}.png", "name": f"{k}.png", "mime": "image/png"}
+        teacher.profile = p
+        from lisanbot.services.core import set_policy_value
+
+        await set_policy_value(s, "teacher_profile_required", True, None)
+        lead, _ = await people.create_person(s, Role.STUDENT, "Dilnoza Rahimova", None, invite=False, phone="+12145550123")
+        lead.tg_id, lead.lang = TG["lead"], "uz"
+        f = await booking.new_form(s, TG["lead"], user=lead)
+        f.lang, f.course, f.level, f.state, f.tz = "uz", "general", "beginner", "TX", "America/Chicago"
+        f.situation = "Ishda mijozlar bilan gaplashish va shifokor qabulida tushuntira olish uchun"
+        booking.touch(f, "slots")
+        slots = await booking.free_slots(s, f, utcnow())
+        if slots:
+            await booking.book(s, ctx, f, slots[min(2, len(slots) - 1)].start)
         await s.commit()
 
 
@@ -852,6 +890,7 @@ async def main() -> None:
     if not args.no_lms:
         await demo_lms(ctx)
     await demo_protect(ctx)
+    await demo_booking(ctx)
     runner = web.AppRunner(build_app(ctx))
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", args.port).start()

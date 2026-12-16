@@ -186,6 +186,7 @@ const T = {
     today: "Bugun", tomorrow: "Ertaga", done_lessons: "O'tilgan darslar", before_after: "Before/After gacha {n} dars",
     before_after_ready: "Before/After tayyorlanmoqda", level: "Daraja", not_set: "—", reschedule: "Ko'chirish", freeze: "Freeze",
     help: "Yordam", write_teacher: "O'qituvchiga", recent: "Oxirgi darslar", tab_home: "Asosiy", lead_trial: "Sinov darsi", lead_wait: "Menejer tez orada sinov darsi vaqtini belgilaydi", lead_after: "Sinov o'tdi — menejer siz bilan bog'lanadi", lead_s1: "Sinov darsi — ilovada video orqali", lead_s1d: "Vaqti kelganda «Darsga kirish» tugmasi chiqadi", lead_s2: "Qaror", lead_s2d: "Darslarda davom etasizmi — o'qituvchi va menejer bilan kelishasiz", lead_s3: "To'liq ilova", lead_s3d: "Jadval, to'lov, materiallar va mashqlar ochiladi", rules: "Qoidalar", agree: "Roziman", tab_exercises: "Mashqlar", tab_materials: "Materiallar", tab_schedule: "Jadval",
+    an_title: "Anketangiz", an_course: "Kurs", an_level: "Daraja", an_state: "Shtat", an_lang: "Dars tili", an_trial: "Sinov darsi", an_need: "Qaysi vaziyatda kerak", an_need_none: "Ko'rsatilmagan", an_goal: "Maqsad", an_s0: "Anketa to'ldirildi", an_s0d: "Javoblaringiz o'qituvchiga yuborildi", an_s1: "Sinov darsi belgilandi", an_s1_wait: "Sinov darsi vaqti", an_s1d_wait: "Vaqtni tanlang yoki menejer belgilaydi", an_change: "Vaqtni o'zgartirish", an_pick: "Sinov vaqtini tanlang", an_pick_s: "Vaqtlar sizning shahringiz vaqtida: {zone}", an_none_slots: "Hozircha bo'sh vaqt yo'q — menejer qulay vaqtni kelishadi", an_other: "Boshqa vaqt kerak", an_other_ok: "Menejer siz bilan bog'lanib, qulay vaqtni kelishadi", an_booked: "Sinov darsi belgilandi ✅", an_taken: "Bu vaqt band bo'ldi — boshqasini tanlang", an_manager: "Menejer siz bilan bog'lanib, qulay vaqtni belgilaydi", an_confirmed: "Kelishingizni tasdiqladingiz", an_expect: "Sinov darsida nima bo'ladi", an_expect1: "O'qituvchi darajangizni aniqlaydi", an_expect2: "Maqsadingizga mos o'quv reja tavsiya qilinadi", an_expect3: "Savollaringizga javob beriladi", an_min: "{n} daqiqa", an_goal_general: "Amerikada erkin muloqot: ish, do'kon, shifokor, hujjatlar", an_goal_truck: "DOT/CDL tekshiruvlari va yo'ldagi muloqot", an_goal_nursing: "NCLEX va shifoxonadagi kasbiy ingliz tili", an_goal_ged: "GED imtihonining to'rtta fani bo'yicha tayyorgarlik", an_goal_citizenship: "Fuqarolik intervyusi: civics savollari va suhbat",
     tab_pay: "To'lov", tab_profile: "Profil", upcoming: "Kelgusi darslar", history: "Tarix",
     st_done: "O'tildi", st_no_show_student: "Kelmadingiz", st_no_show_teacher: "O'qituvchi kelmadi", st_cancelled: "Bekor",
     st_scheduled: "Rejada", st_in_progress: "Jonli", first_discount: "Birinchi to'lov chegirmasi tugashiga",
@@ -230,6 +231,7 @@ const T = {
     today: "Сегодня", tomorrow: "Завтра", done_lessons: "Пройдено уроков", before_after: "До Before/After {n} ур.",
     before_after_ready: "Before/After готовится", level: "Уровень", not_set: "—", reschedule: "Перенос", freeze: "Заморозка",
     help: "Помощь", write_teacher: "Преподавателю", recent: "Последние уроки", tab_home: "Главная", lead_trial: "Пробный урок", lead_wait: "Менеджер скоро назначит время пробного урока", lead_after: "Пробный урок прошёл — менеджер свяжется с вами", lead_s1: "Пробный урок — по видео в приложении", lead_s1d: "В назначенное время появится кнопка «Войти на урок»", lead_s2: "Решение", lead_s2d: "Продолжите ли занятия — договоритесь с преподавателем и менеджером", lead_s3: "Полный доступ", lead_s3d: "Откроются расписание, оплата, материалы и задания", rules: "Правила", agree: "Согласен(на)", tab_exercises: "Задания", tab_materials: "Материалы", tab_schedule: "Расписание",
+    an_title: "Ваша анкета", an_course: "Курс", an_level: "Уровень", an_state: "Штат", an_lang: "Язык урока", an_trial: "Пробный урок", an_need: "Для чего нужно", an_need_none: "Не указано", an_goal: "Цель", an_s0: "Анкета заполнена", an_s0d: "Ваши ответы переданы преподавателю", an_s1: "Пробный урок назначен", an_s1_wait: "Время пробного урока", an_s1d_wait: "Выберите время или его назначит менеджер", an_change: "Изменить время", an_pick: "Выберите время пробного урока", an_pick_s: "Время указано по вашему городу: {zone}", an_none_slots: "Пока нет свободного времени — менеджер согласует удобное время", an_other: "Нужно другое время", an_other_ok: "Менеджер свяжется с вами и согласует удобное время", an_booked: "Пробный урок назначен ✅", an_taken: "Это время уже заняли — выберите другое", an_manager: "Менеджер свяжется с вами и назначит удобное время", an_confirmed: "Вы подтвердили участие", an_expect: "Что будет на пробном уроке", an_expect1: "Преподаватель определит ваш уровень", an_expect2: "Вам порекомендуют план под вашу цель", an_expect3: "Ответят на ваши вопросы", an_min: "{n} минут", an_goal_general: "Свободное общение в Америке: работа, магазин, врач, документы", an_goal_truck: "Проверки DOT/CDL и общение в дороге", an_goal_nursing: "NCLEX и профессиональный английский в больнице", an_goal_ged: "Подготовка по четырём предметам GED", an_goal_citizenship: "Интервью на гражданство: вопросы civics и беседа",
     tab_pay: "Оплата", tab_profile: "Профиль", upcoming: "Ближайшие уроки", history: "История",
     st_done: "Пройден", st_no_show_student: "Пропуск", st_no_show_teacher: "Не пришёл преподаватель", st_cancelled: "Отменён",
     st_scheduled: "Запланирован", st_in_progress: "Идёт", first_discount: "Скидка на первую оплату истекает через",
@@ -274,6 +276,7 @@ const T = {
     today: "Today", tomorrow: "Tomorrow", done_lessons: "Lessons done", before_after: "{n} lessons to Before/After",
     before_after_ready: "Before/After is being prepared", level: "Level", not_set: "—", reschedule: "Reschedule", freeze: "Freeze",
     help: "Help", write_teacher: "Message", recent: "Recent lessons", tab_home: "Home", lead_trial: "Trial lesson", lead_wait: "Your manager will set the trial lesson time soon", lead_after: "Trial done — your manager will contact you", lead_s1: "Trial lesson — by video in the app", lead_s1d: "A «Join» button appears when it's time", lead_s2: "Decision", lead_s2d: "Decide with your teacher and manager whether to continue", lead_s3: "Full access", lead_s3d: "Schedule, payments, materials and exercises open up", rules: "Rules", agree: "I agree", tab_exercises: "Exercises", tab_materials: "Materials", tab_schedule: "Schedule",
+    an_title: "Your questionnaire", an_course: "Course", an_level: "Level", an_state: "State", an_lang: "Lesson language", an_trial: "Trial lesson", an_need: "What you need it for", an_need_none: "Not specified", an_goal: "Goal", an_s0: "Questionnaire filled", an_s0d: "Your answers were sent to the teacher", an_s1: "Trial lesson booked", an_s1_wait: "Trial lesson time", an_s1d_wait: "Pick a time or your manager will set it", an_change: "Change time", an_pick: "Pick a trial time", an_pick_s: "Times are in your city's time: {zone}", an_none_slots: "No free times right now — your manager will agree a time with you", an_other: "I need another time", an_other_ok: "Your manager will contact you to agree on a time", an_booked: "Trial lesson booked ✅", an_taken: "That time was just taken — pick another", an_manager: "Your manager will contact you and set a convenient time", an_confirmed: "You confirmed you'll attend", an_expect: "What happens in the trial", an_expect1: "The teacher checks your level", an_expect2: "You get a study plan for your goal", an_expect3: "Your questions get answered", an_min: "{n} min", an_goal_general: "Everyday English in the US: work, shops, doctors, paperwork", an_goal_truck: "DOT/CDL inspections and on-the-road English", an_goal_nursing: "NCLEX and professional English for hospital work", an_goal_ged: "Preparation for the four GED subjects", an_goal_citizenship: "Citizenship interview: civics questions and conversation",
     tab_pay: "Payment", tab_profile: "Profile", upcoming: "Upcoming", history: "History",
     st_done: "Done", st_no_show_student: "Missed", st_no_show_teacher: "Teacher absent", st_cancelled: "Cancelled",
     st_scheduled: "Scheduled", st_in_progress: "Live", first_discount: "First-payment discount ends in",
@@ -770,8 +773,47 @@ function joinButton(les, cls, idleCls) {
     : `<button class="${idleCls}" disabled>${icon("video", 20)} ${esc(t("join_soon"))}</button>`;
 }
 
-// Lid (sinov bosqichi): faqat sinov darsi — ilovaning to'liq bo'limlari rozi bo'lgach ochiladi
+// Lid (sinov bosqichi): faqat sinov darsi — ilovaning to'liq bo'limlari rozi bo'lgach ochiladi.
+// Botda anketa to'ldirgan bo'lsa — shu anketa bo'yicha dashboard (kurs, daraja, shtat, sinov vaqti, keyingi qadamlar).
+const LESSON_LANG = { uz: "O'zbekcha", ru: "Русский", en: "English" };
+function anketaHome(h) {
+  const a = h.anketa;
+  const tr = a.trial;
+  const done = (tr && tr.status === "done") || h.recent.some((l) => l.kind === "trial" && l.status === "done");
+  const live = h.upcoming.find((l) => l.kind === "trial") || h.upcoming[0];
+  const canChange = a.can_change && tr && tr.status === "scheduled" && minsUntil(tr.starts_at) > 30;
+  const canPick = !tr && !done && !a.manager && a.course_code && a.tz;
+  const step = (n, on, title, sub) => `<div class="item"><div class="ic" style="background:${on ? "var(--ok-soft)" : "var(--surface-2)"};color:${on ? "var(--ok)" : "var(--ink-3)"}">${on ? icon("check", 18) : n}</div><div class="grow"><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div></div></div>`;
+  let hero;
+  if (live && !done) {
+    hero = heroLesson(h).replace(/<\/section>\s*$/, `${tr?.confirmed ? `<div class="meta"><span class="glass">${icon("check", 14)} ${esc(t("an_confirmed"))}</span></div>` : ""}
+      ${canChange ? `<button class="btn btn-ghost-w block" data-act="an-slots">${icon("swap", 18)} ${esc(t("an_change"))}</button>` : ""}</section>`);
+  } else {
+    const msg = done ? t("lead_after") : a.manager ? t("an_manager") : canPick ? t("an_s1d_wait") : t("lead_wait");
+    hero = `<section class="hero"><div class="label">${icon("calendar", 16)} ${esc(t("lead_trial"))}</div>
+      <div class="when" style="font-size:1.35rem">${esc(msg)}</div>
+      ${canPick ? `<button class="btn btn-white block" data-act="an-slots">${icon("calendar", 18)} ${esc(t("an_pick"))}</button>` : ""}</section>`;
+  }
+  const goal = a.course_code ? t("an_goal_" + a.course_code) : "";
+  const row = (k, v) => v ? `<dt>${esc(t(k))}</dt><dd>${esc(v)}</dd>` : "";
+  const anketa = `<div class="card"><h2 class="sec" style="margin:0 0 10px">${esc(t("an_title"))}${pill("ok", t("an_s0"))}</h2>
+    <dl class="kv" style="margin:0">${row("an_course", a.course)}${row("an_level", a.level)}${row("an_state", a.state ? `${a.state}${a.zone ? " · " + a.zone : ""}` : "")}
+      ${row("an_lang", LESSON_LANG[a.lang] || "")}${row("an_trial", tr ? `${tr.local} · ${t("an_min", { n: tr.minutes })}${tr.teacher ? " · " + tr.teacher : ""}` : "")}
+      <dt>${esc(t("an_need"))}</dt><dd>${a.situation ? esc(a.situation) : `<span class="muted">${esc(t("an_need_none"))}</span>`}</dd></dl>
+    ${goal && goal !== "an_goal_" + a.course_code ? `<div class="an-goal">${icon("star", 16)}<div><b>${esc(t("an_goal"))}</b><div class="tiny">${esc(goal)}</div></div></div>` : ""}</div>`;
+  const steps = `<div class="card"><div class="list">
+    ${step(1, true, t("an_s0"), t("an_s0d"))}
+    ${step(2, !!tr || done, tr ? t("an_s1") : t("an_s1_wait"), tr ? `${tr.local}${a.zone ? " (" + a.zone + ")" : ""}` : t("an_s1d_wait"))}
+    ${step(3, done, t("lead_s2"), t("lead_s2d"))}${step(4, false, t("lead_s3"), t("lead_s3d"))}</div></div>`;
+  const expect = done ? "" : `<h2 class="sec">${esc(t("an_expect"))}</h2><div class="card"><div class="list">
+    ${["an_expect1", "an_expect2", "an_expect3"].map((k, i) => `<div class="item"><div class="ic" style="background:var(--brand-soft);color:var(--brand)">${icon(["chart", "book", "help"][i], 18)}</div><div class="grow"><div class="t">${esc(t(k))}</div></div></div>`).join("")}</div></div>`;
+  return `<div class="cols"><div class="col">${hero}${anketa}</div>
+    <div class="col">${steps}${expect}
+    <button class="btn plain block" data-act="st-help">${icon("help", 18)} ${esc(t("help"))}</button></div></div>`;
+}
+
 function leadHome(h) {
+  if (h.anketa) return anketaHome(h);
   const trial = h.upcoming.find((l) => l.kind === "trial") || h.upcoming[0];
   const done = h.recent.find((l) => l.kind === "trial" && l.status === "done");
   const step = (n, on, title, sub) => `<div class="item"><div class="ic" style="background:${on ? "var(--ok-soft)" : "var(--surface-2)"};color:${on ? "var(--ok)" : "var(--ink-3)"}">${on ? icon("check", 18) : n}</div><div class="grow"><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div></div></div>`;
@@ -3712,6 +3754,36 @@ const A = {
         closeSheet(true);
         toast(r.ok ? t("freeze_sent") : "⛔️ " + r.reason);
       } });
+  },
+  "an-slots": async () => {
+    const r = await run(() => api("student/trial/slots"));
+    if (!r) return;
+    openSheet(`<h3>${icon("calendar", 20)} ${esc(t("an_pick"))}</h3><div class="muted">${esc(t("an_pick_s", { zone: r.zone }))}</div>
+      ${r.slots.length ? `<div class="an-slots">${r.slots.map((x) => `<button class="btn soft block" data-act="an-book" data-start="${esc(x.start)}">${icon("clock", 18)} ${esc(x.label)}</button>`).join("")}</div>`
+        : `<div class="banner"><span>${icon("clock", 18)}</span><div class="grow">${esc(t("an_none_slots"))}</div></div>`}
+      <button class="btn plain block" data-act="an-other">${icon("msg", 18)} ${esc(t("an_other"))}</button>`);
+  },
+  "an-book": async (el) => {
+    el.disabled = true;
+    try {
+      await api("student/trial/book", { method: "POST", body: { start: el.dataset.start } });
+      haptic("success");
+      closeSheet(true);
+      toast(t("an_booked"), "ok");
+      load(S.tab, true);
+    } catch (e) {
+      haptic("error");
+      if (e.status === 409) { toast(t("an_taken"), "bad"); return A["an-slots"](); }
+      el.disabled = false;
+      toast(e.message || "Xatolik", "bad");
+    }
+  },
+  "an-other": async () => {
+    const r = await run(() => api("student/trial/other", { method: "POST", body: {} }));
+    if (!r) return;
+    closeSheet(true);
+    toast(t("an_other_ok"), "ok");
+    load(S.tab, true);
   },
   "st-help": () => textSheet({ title: t("help"), placeholder: t("help_ph"), button: t("send"), async onSubmit() {
     const text = $("#sheet-text").value.trim();

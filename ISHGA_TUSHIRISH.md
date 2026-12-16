@@ -669,6 +669,81 @@ Raqami bazada bor odam kelsa — takror lid yaratilmaydi; yo'qotilgan lid qaytsa
   platforma va hamma javoblar.
 - Har kungi 9:00 hisobotida: «Reklama → bot: N bosish → M botga kirdi → K raqam berdi → L anketa to'ldirdi».
 
+## 5q. Botda sinov darsiga o'zi yozilish (anketa → vaqt tanlash, menejersiz)
+
+«Sinov darsi uchun savolnoma» bo'yicha. Yangi odam botga birinchi kirganda (oddiy `/start` yoki reklama havolasi):
+
+| Qadam | Nima bo'ladi |
+|---|---|
+| 0. Til | Ikki tilda salom va **[🇺🇿 O'zbekcha] [🇷🇺 Русский]** — keyingi hamma xabarlar shu tilda (avtomatik ruscha endi yo'q) |
+| 1. Raqam | «📱 Raqamni yuborish» (yoki yozib yuboradi) → lid **«Yangi lid»** bo'lib ochiladi, sotuvga hali vazifa chiqmaydi |
+| 2. Kurs | General · Truck (DOT/CDL) · Medical (NCLEX) · GED · Citizenship |
+| 3. Daraja | 4 variant (umuman bilmayman … erkin gaplashaman) |
+| 4. Shtat | NY, PA, OH, FL / IL, TX, TN / CO, UT / AZ (alohida — yozgi vaqtga o'tmaydi) / CA, WA va **«Boshqa shtat»**. Boshqa shtat yozilsa — bot nomidan taniydi (vaqt zonasi o'zi qo'yiladi); tanimasa — menejerga vazifa |
+| 5. Vaqt | O'quvchi **o'z shahri vaqtida** 3–6 ta bo'sh vaqtni ko'radi (kuniga 2 tagacha) va **«Boshqa vaqt kerak»** (menejerga vazifa). Tanlashi bilan vaqt **darhol band** bo'ladi; birov oldinroq olgan bo'lsa — «Bu vaqt band bo'ldi» va yangi ro'yxat |
+| 6. Vaziyat | «Ingliz tili qaysi vaziyatda kerak?» — yozadi yoki «O'tkazib yuborish». Javob o'qituvchiga boradi |
+
+Band qilinganda: lid **«Sinov darsi belgilandi»** bosqichiga o'tadi («Bog'lanildi» va «Ma'lumot berildi» o'tgan
+hisoblanadi), sotuvchiga «🤖 Bot orqali sinov darsi» xabari, eski «yangi lid» vazifasi yopiladi.
+
+**Bo'sh vaqt qanday topiladi** (hammasi Sozlamalar'da o'zgaradi):
+- o'qituvchi profilida shu **yo'nalish** (General, Truck…) va **dars tili** (o'zbekcha/ruscha) belgilangan;
+- o'qituvchi profili **to'liq** (`teacher_profile_required` yoqiq bo'lsa);
+- vaqt o'qituvchining **ish vaqti** ichida (profil → «Ish smenasi», har kun uchun), boshqa darslar bilan orasida 10 daqiqa;
+- o'quvchi vaqti bilan **07:00–22:00**; hozirdan kamida **3 soat** keyin, ko'pi bilan **3 kun** oldinga;
+- o'qituvchida o'sha kuni sinovlar soni «Kuniga eng ko'p sinov darsi» (profil, odatda 3) dan kam;
+- bir nechta bo'sh o'qituvchi bo'lsa — shu hafta sinovi eng kam bo'lganiga beriladi. Sinov darsi 30 daqiqa.
+
+> **Muhim:** o'qituvchilar profilida **yo'nalishlar, dars tillari va ish vaqti** to'ldirilmasa, bot bo'sh vaqt topa
+> olmaydi — o'quvchiga «menejer bog'lanadi» deyiladi va menejerga vazifa chiqadi (lid «Yangi lid»da qoladi).
+
+**O'qituvchiga** karta boradi (o'quvchi telefoni **yo'q**): kurs, daraja, shtat, Toshkent va o'quvchi vaqti,
+**[Qabul qildim] [Vaqt to'g'ri kelmaydi]**. Ikkinchisi — menejerga shoshilinch vazifa. 2 soatda javob bermasa —
+menejerga eslatma.
+
+**O'quvchiga:** tasdiq xabari va **[Vaqtni o'zgartirish]**; 24 soat oldin «Ertaga darsingiz bor» —
+**[Ha, kelaman] [Vaqtni o'zgartirish]** (3 soatda javob bo'lmasa — menejerga «qo'ng'iroq qiling» vazifasi);
+1 soat oldin — ilovadagi darsga kirish tugmasi (yoki Zoom havolasi). Vaqt o'zgartirilsa — eski vaqt bo'shaydi,
+o'qituvchiga «bekor» xabari boradi. Anketani boshlab tashlab ketgan odam 30 daqiqadan keyin menejerga vazifa bo'ladi.
+
+Reklama havolasidan kelganlarda ham shu anketa ishlaydi (eski «Botdagi anketa» savollari o'rniga);
+Marketing'dagi «Reklama → Telegram bot» statistikasi o'zgarmaydi.
+
+### Ilovada yangi o'quvchi bosh sahifasi
+
+Anketa to'ldirgan o'quvchi ilovani birinchi ochganda: sinov darsi (vaqtgacha sanoq, **«Vaqtni o'zgartirish»**),
+**«Anketangiz»** (kurs, daraja, shtat va vaqt zonasi, dars tili, sinov vaqti va o'qituvchi, «qaysi vaziyatda kerak»),
+kursiga mos maqsad, qadamlar (Anketa ✓ → Sinov darsi belgilandi → Qaror → To'liq ilova) va «Sinov darsida nima
+bo'ladi». Vaqt hali tanlanmagan bo'lsa — **«Sinov vaqtini tanlang»** tugmasi; ro'yxatda **«Boshqa vaqt kerak»** ham bor.
+
+### Yoqish / o'chirish
+
+Panel → **Tizim → Sozlamalar** → qoidalar ro'yxati:
+
+| Kalit | Nima |
+|---|---|
+| `bot_self_booking` | Botda o'zi yozilish. **O'chirilsa** — eski tartib: til tanlash, raqam, menejer vaqt belgilaydi |
+| `teacher_profile_required` | Profili to'liq bo'lmagan o'qituvchiga o'quvchi va sinov biriktirilmaydi. O'qituvchilar profilni to'ldirib bo'lguncha vaqtincha **o'chirib** turish mumkin |
+| `trial_minutes`, `trial_gap_min` | Sinov davomiyligi (30) va darslar orasidagi tanaffus (10) |
+| `trial_min_lead_hours`, `trial_max_days` | Eng erta (3 soat) va eng kech (3 kun) |
+| `trial_local_from`, `trial_local_to` | O'quvchi vaqti bilan oraliq (7–22) |
+
+## 5r. Xodim profili — majburiy maydonlar («O'qituvchi profili»)
+
+Har bir xodim (o'qituvchi — 30 ta, boshqalar — 17 ta maydon) profilini to'ldiradi. To'liq bo'lmaguncha panel
+tepasida **«Profilingiz to'liq emas (x/y) — To'ldirish»** chiqib turadi.
+
+- **Qayerda:** o'zi — chapdagi ism/avatar yoki Ctrl+K → «Mening profilim»; rahbar/administrator —
+  **Jamoa → Xodimlar → xodim → «Profil x/y»**. Xodimlar jadvalida «Ish vaqti (Toshkent)» va «Profil» ustunlari.
+- **Bo'limlar:** A — shaxsiy (ism, tug'ilgan sana, telefon, rasm); B — malaka (til darajasi, sertifikat va fayli,
+  ta'lim, tajriba, natijalar); C — ish (yo'nalishlar, dars tillari, haftalik ish vaqti, kuniga sinov darsi);
+  D — hujjatlar (pasport, JSHSHIR, manzil, o'zini o'zi band qilgan guvohnoma, to'lov rekvizitlari, oferta).
+- **D bo'limini** faqat xodimning o'zi, Rahbar, Administrator va Moliya ko'radi. Tahrirlash — o'zi, Rahbar yoki
+  Administrator. Fayllar: jpg, png, webp, pdf, 10 MB gacha.
+- **Ish smenasi** — har kun uchun Toshkent vaqtida (masalan `16:00-24:00, 04:00-10:00`; yarim tundan o'tsa ham bo'ladi),
+  «Dushanbadagini hamma ish kunlariga» tugmasi bor. Bot sinov vaqtini shu yerdan oladi.
+- Profili to'liq bo'lmagan o'qituvchiga o'quvchi yoki sinov biriktirilmaydi (panel nima yetishmasligini aytadi).
+
 ## 5k. IP telefoniya — Quo
 
 Quo (avvalgi nomi OpenPhone) ulangach har bir qo'ng'iroq lid kartasiga o'zi yoziladi: kim, qachon, qancha
