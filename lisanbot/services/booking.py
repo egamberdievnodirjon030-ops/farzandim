@@ -185,10 +185,10 @@ class Slot:
 async def eligible_teachers(session: AsyncSession, course: str | None, lang: str, relaxed: bool = False) -> list[User]:
     """Shu yo'nalish va dars tilida dars beradigan, faol, profili to'liq (siyosat yoqilgan bo'lsa) o'qituvchilar.
 
-    ``relaxed`` — aniq mos o'qituvchi topilmasa: profilda yo'nalish yoki dars tili hali belgilanmagan o'qituvchi
-    «hammasiga» mos hisoblanadi va profil to'liqligi talab qilinmaydi (o'quvchi baribir vaqtni o'zi tanlay olsin).
-    Belgilangan, lekin boshqa yo'nalish/til — baribir chiqarilmaydi."""
-    need_full = not relaxed and await P.required(session)
+    ``relaxed`` — aniq mos o'qituvchi topilmasa: profilda yo'nalish yoki dars tili (ixtiyoriy maydonlar) hali
+    belgilanmagan o'qituvchi «hammasiga» mos hisoblanadi. Belgilangan, lekin boshqa yo'nalish/til — chiqarilmaydi.
+    Majburiy maydonlari to'ldirilmagan o'qituvchiga sinov biriktirilmaydi (siyosat yoqilgan bo'lsa)."""
+    need_full = await P.required(session)
     rows = await session.scalars(select(User).where(User.role == Role.TEACHER, User.is_active.is_(True)))
     out = []
     for u in rows:
@@ -203,6 +203,17 @@ async def eligible_teachers(session: AsyncSession, course: str | None, lang: str
             continue
         out.append(u)
     return out
+
+
+async def eligible_teachers_any(session: AsyncSession, course: str | None, lang: str) -> bool:
+    """Yo'nalish/til bo'yicha mos o'qituvchi bormi (profil to'liqligidan qat'i nazar) — sababni aytish uchun."""
+    rows = await session.scalars(select(User).where(User.role == Role.TEACHER, User.is_active.is_(True)))
+    for u in rows:
+        d = P.data(u)
+        dirs, langs = d.get("directions") or [], d.get("lesson_langs") or []
+        if not ((dirs and course not in dirs) or (langs and lang not in langs)):
+            return True
+    return False
 
 
 def _week(d: date) -> date:
@@ -440,6 +451,9 @@ async def no_slot_reason(session: AsyncSession, f: TrialForm) -> str:
     lang = LANG_STAFF.get(f.lang, f.lang)
     teachers = await eligible_teachers(session, f.course, f.lang, relaxed=True)
     if not teachers:
+        if await P.required(session) and await eligible_teachers_any(session, f.course, f.lang):
+            return ("mos o'qituvchilarning profilida majburiy ma'lumotlar to'ldirilmagan "
+                    "(F.I.Sh, tug'ilgan sana, telefon, Telegram, sertifikat nusxasi, rasm)")
         return (f"«{course}» yo'nalishi va {lang.lower()} dars tili belgilangan o'qituvchi yo'q "
                 f"(Xodimlar → o'qituvchi → Profil → «Kurslar» va «Dars tillari»)")
     today = local(utcnow(), TZ).date()

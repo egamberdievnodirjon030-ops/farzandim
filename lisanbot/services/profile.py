@@ -1,4 +1,8 @@
-"""Xodim profili: majburiy ma'lumotlar (o'qituvchi uchun 4 guruh, boshqa xodimlar uchun 2 guruh).
+"""Xodim profili: majburiy va ixtiyoriy ma'lumotlar (o'qituvchi uchun 4 guruh, boshqa xodimlar uchun 2 guruh).
+
+Majburiy (``REQUIRED``): F.I.Sh, tug'ilgan sana, telefon, Telegram, sertifikat nusxasi (faqat o'qituvchi),
+profil rasmi. Ular to'ldirilmasa profil saqlanmaydi (``required_missing``) va o'qituvchiga o'quvchi yoki sinov
+darsi biriktirilmaydi. Qolgan hamma maydon — ixtiyoriy (keyinroq to'ldiriladi).
 
 A. Shaxsiy ma'lumot va aloqa — hamma xodim.
 B. Malaka — faqat o'qituvchi.
@@ -45,13 +49,14 @@ FIELDS: list[dict] = [
     {"key": "full_name", "g": "A", "label": "F.I.Sh. (pasportdagi lotin yozuvida)", "type": "text"},
     {"key": "birth_date", "g": "A", "label": "Tug'ilgan sana", "type": "date"},
     {"key": "phone", "g": "A", "label": "Telefon (+998…)", "type": "phone"},
-    {"key": "telegram", "g": "A", "label": "Telegram (bot orqali avtomatik)", "type": "auto"},
+    {"key": "telegram", "g": "A", "label": "Telegram", "type": "telegram",
+     "hint": "Botga kirgan bo'lsa — o'zi yoziladi; bo'lmasa @username"},
     {"key": "photo", "g": "A", "label": "Profil rasmi (yuz aniq ko'rinsin)", "type": "file", "accept": "image"},
     {"key": "lang_level", "g": "B", "label": "Til bilish darajasi", "type": "select", "options": ["C1", "C2"]},
     {"key": "cert_type", "g": "B", "label": "Sertifikat turi", "type": "select", "options": ["IELTS", "CEFR", "Boshqa"]},
     {"key": "cert_score", "g": "B", "label": "Sertifikat bali", "type": "text", "hint": "Masalan: 7.5"},
     {"key": "cert_date", "g": "B", "label": "Sertifikat olingan sana", "type": "date"},
-    {"key": "cert_file", "g": "B", "label": "Sertifikat fayli (PDF yoki rasm)", "type": "file"},
+    {"key": "cert_file", "g": "B", "label": "Sertifikat nusxasi (PDF yoki rasm)", "type": "file"},
     {"key": "education", "g": "B", "label": "Ta'lim (OTM, fakultet, kurs yoki bitirgan yil)", "type": "text"},
     {"key": "exp_years", "g": "B", "label": "Ish tajribasi (yil)", "type": "int"},
     {"key": "exp_text", "g": "B", "label": "Ish tajribasi: qayerda, kimlarga dars bergan", "type": "textarea"},
@@ -77,6 +82,9 @@ FIELDS: list[dict] = [
     {"key": "start_date", "g": "D", "label": "Xizmat boshlangan sana", "type": "date"},
 ]
 BY_KEY = {f["key"]: f for f in FIELDS}
+# Majburiy maydonlar (shu tartibda ko'rsatiladi); qolganlari ixtiyoriy
+REQUIRED = ("full_name", "birth_date", "phone", "telegram", "cert_file", "photo")
+_TG_USER = re.compile(r"^(?:https?://)?(?:t\.me/|telegram\.me/)?@?([A-Za-z][A-Za-z0-9_]{3,31})$")
 TEACHER_ONLY = ("B", "C")
 
 
@@ -99,7 +107,9 @@ def value(u: User, key: str):
     if key == "phone":
         return u.phone
     if key == "telegram":
-        return f"@{u.tg_username}" if u.tg_username else ("ulangan" if u.tg_id else None)
+        if u.tg_id:
+            return f"@{u.tg_username}" if u.tg_username else "ulangan"
+        return data(u).get("telegram")
     v = data(u).get(key)
     if key == "max_trials" and v in (None, ""):
         return BY_KEY[key]["default"]
@@ -115,19 +125,35 @@ def _filled(u: User, f: dict) -> bool:
     if f["type"] == "file":
         return bool(v and v.get("file"))
     if f["key"] == "telegram":
-        return bool(u.tg_id)
+        return bool(u.tg_id or data(u).get("telegram"))
     return v not in (None, "", [])
 
 
+def required_fields(u: User) -> list[dict]:
+    keys = {f["key"] for f in fields_for(u)}
+    return [BY_KEY[k] for k in REQUIRED if k in keys]
+
+
 def missing(u: User) -> list[dict]:
-    return [f for f in fields_for(u) if not _filled(u, f)]
+    """To'ldirilmagan MAJBURIY maydonlar (ixtiyoriylar hisobga olinmaydi)."""
+    return [f for f in required_fields(u) if not _filled(u, f)]
+
+
+def required_missing(u: User) -> str | None:
+    """Saqlashdan oldin: majburiy maydon bo'sh bo'lsa — xato matni (saqlanmaydi)."""
+    miss = missing(u)
+    if not miss:
+        return None
+    return "Majburiy maydonlar to'ldirilmagan: " + ", ".join(f["label"].split(" (")[0] for f in miss)
 
 
 def summary(u: User) -> dict:
-    fs = fields_for(u)
+    req = required_fields(u)
     miss = missing(u)
-    return {"total": len(fs), "filled": len(fs) - len(miss), "complete": not miss,
-            "missing": [f["label"] for f in miss]}
+    opt = [f for f in fields_for(u) if f["key"] not in REQUIRED]
+    return {"total": len(req), "filled": len(req) - len(miss), "complete": not miss,
+            "missing": [f["label"] for f in miss],
+            "optional_total": len(opt), "optional_filled": sum(1 for f in opt if _filled(u, f))}
 
 
 async def required(session: AsyncSession) -> bool:
@@ -144,7 +170,8 @@ async def assign_error(session: AsyncSession, teacher: User) -> str | None:
     if not miss:
         return None
     names = ", ".join(f["label"].split(" (")[0] for f in miss[:4]) + (f" va yana {len(miss) - 4} ta" if len(miss) > 4 else "")
-    return (f"{teacher.full_name}: profil to'liq emas ({len(fields_for(teacher)) - len(miss)}/{len(fields_for(teacher))}). "
+    total = len(required_fields(teacher))
+    return (f"{teacher.full_name}: profil to'liq emas — majburiy {total - len(miss)}/{total}. "
             f"Avval to'ldirilsin: {names}. Xodimlar → o'qituvchi → «Profil».")
 
 
@@ -298,6 +325,16 @@ def apply(u: User, body: dict, *, can_docs: bool) -> list[str]:
         f = allowed.get(key)
         if f is None or f["type"] in ("file", "auto") or (f["g"] == "D" and not can_docs):
             continue
+        if f["type"] == "telegram":
+            if u.tg_id:  # botga ulangan — o'zgartirilmaydi
+                continue
+            text = str(raw or "").strip()
+            m = _TG_USER.match(text) if text else None
+            if text and not m:
+                raise ValueError("Telegram: @username ko'rinishida yozing (masalan @malika_teacher)")
+            _set(u, key, f"@{m.group(1)}" if m else None)
+            changed.append(key)
+            continue
         if key == "full_name":
             name = re.sub(r"\s+", " ", str(raw or "")).strip()
             if len(name) < 3:
@@ -384,6 +421,8 @@ def to_json(u: User, *, can_docs: bool) -> dict:
             v = {"name": v.get("name"), "mime": v.get("mime")} if v else None
         out.append({**{k: f[k] for k in ("key", "label", "type") if k in f}, "group": f["g"],
                     "options": f.get("options"), "codes": f.get("codes"), "hint": f.get("hint"),
-                    "value": v, "filled": _filled(u, f)})
-    return {"fields": out, "groups": {g: GROUPS[g] for g in groups_for(u) if g != "D" or can_docs},
+                    "value": v, "filled": _filled(u, f), "req": f["key"] in REQUIRED,
+                    "linked": bool(u.tg_id) if f["key"] == "telegram" else None})
+    return {"fields": out, "required_keys": [f["key"] for f in required_fields(u)],
+            "groups": {g: GROUPS[g] for g in groups_for(u) if g != "D" or can_docs},
             **summary(u), "hours_text": hours_text(data(u).get("hours") or {})}

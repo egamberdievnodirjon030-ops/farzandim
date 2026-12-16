@@ -599,8 +599,8 @@ function actingBar() {
 function profileBar() {
   const p = S.me.profile;
   if (!p || p.complete || S.profHide || S.me.acting) return "";
-  return `<div class="banner ${p.required ? "bad" : ""} prof-bar">${icon("user", 18)}<div class="grow"><b>Profilingiz to'liq emas (${p.filled}/${p.total})</b>
-    <div class="tiny">${p.required ? "To'ldirmaguningizcha sizga yangi o'quvchi va sinov darsi biriktirilmaydi." : "Majburiy ma'lumotlarni to'ldiring."}</div></div>
+  return `<div class="banner ${p.required ? "bad" : ""} prof-bar">${icon("user", 18)}<div class="grow"><b>Majburiy ma'lumotlar to'ldirilmagan (${p.filled}/${p.total})</b>
+    <div class="tiny">${p.required ? "To'ldirmaguningizcha sizga yangi o'quvchi va sinov darsi biriktirilmaydi." : "F.I.Sh, tug'ilgan sana, telefon, Telegram, rasm va boshqalar."}</div></div>
     <button class="btn primary sm" data-act="prof-open" data-id="me">To'ldirish</button>
     <button class="btn plain sm" data-act="prof-hide" aria-label="Yopish">${icon("x", 16)}</button></div>`;
 }
@@ -608,11 +608,18 @@ function profileBar() {
 // ---- Profil (majburiy ma'lumotlar): A shaxsiy, B malaka, C dars sozlamalari, D hujjatlar
 const PROF_WD = ["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"];
 function profField(f, d) {
-  const id = "pr-" + f.key, v = f.value, dis = d.can_edit ? "" : " disabled";
-  const miss = f.filled ? "" : ` <span class="pill bad tiny-pill">to'ldirilmagan</span>`;
+  const id = "pr-" + f.key, dis = d.can_edit ? "" : " disabled";
+  const draft = S.sel.profDraft || {};
+  const v = f.key in draft && !["file", "auto"].includes(f.type) ? draft[f.key] : f.value;
+  // majburiy — qizil yulduzcha; bo'sh bo'lsa «majburiy» belgisi. Ixtiyoriy maydonda belgi yo'q
+  const miss = (f.req ? ` <span class="req" aria-hidden="true">*</span>` : "") + (f.req && !f.filled ? ` <span class="pill bad tiny-pill">majburiy</span>` : "");
   const label = `<label for="${id}">${esc(f.label)}${miss}</label>`;
   const hint = f.hint ? `<div class="tiny">${esc(f.hint)}</div>` : "";
   if (f.type === "auto") return `<div class="field"><label>${esc(f.label)}${miss}</label><div class="input ro">${esc(v || "bot orqali kirganda o'zi yoziladi")}</div></div>`;
+  if (f.type === "telegram") {
+    if (f.linked) return `<div class="field"><label>${esc(f.label)}${miss}</label><div class="input ro">${icon("check", 14)} ${esc(f.value || "ulangan")}</div><div class="tiny">Botga ulangan — o'zi yozildi</div></div>`;
+    return `<div class="field">${label}<input class="input" id="${id}" placeholder="@username" value="${esc(v || "")}"${dis}>${hint}</div>`;
+  }
   if (f.type === "textarea") return `<div class="field">${label}<textarea class="input" id="${id}" rows="3"${dis}>${esc(v || "")}</textarea>${hint}</div>`;
   if (f.type === "select") return `<div class="field">${label}<div class="seg" id="${id}" data-v="${esc(v || "")}">${f.options.map((o) => `<button type="button" data-act="prof-seg" data-v="${esc(o)}" aria-pressed="${o === v}"${dis}>${esc(o)}</button>`).join("")}</div>${hint}</div>`;
   if (f.type === "multi") {
@@ -621,8 +628,9 @@ function profField(f, d) {
   }
   if (f.type === "hours") {
     const h = v || {};
+    const hv = (x) => (Array.isArray(x) ? x.join(", ") : x || "");  // saqlangan (ro'yxat) yoki yozilgan (matn)
     return `<div class="field"><label>${esc(f.label)}${miss}</label><div class="tiny">Masalan: 16:00-24:00, 04:00-10:00 · bo'sh — dam olish kuni</div>
-      <div class="prof-hours" id="${id}">${PROF_WD.map((w, i) => `<div class="ph-row"><span>${w}</span><input class="input" data-d="${i}" value="${esc((h[String(i)] || []).join(", "))}" placeholder="dam"${dis}></div>`).join("")}</div>
+      <div class="prof-hours" id="${id}">${PROF_WD.map((w, i) => `<div class="ph-row"><span>${w}</span><input class="input" data-d="${i}" value="${esc(hv(h[String(i)]))}" placeholder="dam"${dis}></div>`).join("")}</div>
       ${d.can_edit ? `<button type="button" class="btn plain sm" data-act="prof-copy">${icon("copy", 16)} Dushanbadagini hamma ish kunlariga (Du–Sha)</button>` : ""}
       ${d.free_hours !== undefined ? `<div class="tiny">Kelgusi 7 kunda bo'sh: <b>${d.free_hours} soat</b> (darslardan tashqari, avtomatik)</div>` : ""}</div>`;
   }
@@ -635,22 +643,30 @@ function profField(f, d) {
   return `<div class="field">${label}<input class="input" id="${id}" type="${type}" ${type === "number" ? 'inputmode="numeric" min="0" max="60"' : ""} value="${esc(v ?? "")}"${dis}>${hint}</div>`;
 }
 
-async function profileSheet(id) {
+async function profileSheet(id, draft = null) {
   const d = await run(() => api(`staff/${id}/profile`));
   if (!d) return;
   S.sel.prof = { id, d };
+  S.sel.profDraft = draft;  // fayl yuklanganda yozilgan (hali saqlanmagan) matnlar yo'qolmasin
   const pct = Math.round((d.filled / Math.max(1, d.total)) * 100);
-  const groups = Object.entries(d.groups).map(([g, name]) => {
-    const fs = d.fields.filter((f) => f.group === g);
-    const miss = fs.filter((f) => !f.filled).length;
-    return `<details class="card flat prof-g" ${miss ? "open" : ""}><summary><b>${g}. ${esc(name)}</b> ${miss ? pill("warn", miss + " ta bo'sh") : pill("ok", "to'liq")}</summary>${fs.map((f) => profField(f, d)).join("")}</details>`;
+  const byKey = Object.fromEntries(d.fields.map((f) => [f.key, f]));
+  const req = (d.required_keys || []).map((k) => byKey[k]).filter(Boolean);
+  const reqHtml = `<section class="card flat prof-g prof-req"><div class="between"><b>Majburiy ma'lumotlar</b>${d.complete ? pill("ok", "to'liq") : pill("bad", `${d.total - d.filled} ta bo'sh`)}</div>
+    ${req.map((f) => profField(f, d)).join("")}</section>`;
+  const optGroups = Object.entries(d.groups).map(([g, name]) => {
+    const fs = d.fields.filter((f) => f.group === g && !f.req);
+    if (!fs.length) return "";
+    const done = fs.filter((f) => f.filled).length;
+    return `<details class="card flat prof-g"><summary><b>${g}. ${esc(name)}</b> <span class="tiny">${done}/${fs.length}</span></summary>${fs.map((f) => profField(f, d)).join("")}</details>`;
   }).join("");
   openSheet(`<h3>Profil: ${esc(d.name)}</h3>
-    <div class="row" style="gap:10px;margin:6px 0 10px"><div class="bar grow ${d.complete ? "" : "gold"}"><i style="width:${pct}%"></i></div><b>${d.filled}/${d.total}</b></div>
-    ${d.complete ? `<div class="banner ok">${icon("check", 18)}<div class="grow">Profil to'liq</div></div>`
-      : `<div class="banner ${d.required ? "bad" : ""}">${icon("alert", 18)}<div class="grow">${d.required ? "Profil to'liq bo'lmaguncha o'qituvchiga yangi o'quvchi va sinov darsi biriktirilmaydi." : "Majburiy ma'lumotlarni to'ldiring."}</div></div>`}
+    <div class="row" style="gap:10px;margin:6px 0 10px"><div class="bar grow ${d.complete ? "" : "gold"}"><i style="width:${pct}%"></i></div><b>Majburiy ${d.filled}/${d.total}</b></div>
+    ${d.complete ? `<div class="banner ok">${icon("check", 18)}<div class="grow">Majburiy ma'lumotlar to'liq</div></div>`
+      : `<div class="banner bad">${icon("alert", 18)}<div class="grow">Yulduzchali (<span class="req">*</span>) maydonlar to'ldirilmaguncha profil saqlanmaydi${d.role === "teacher" ? " va o'qituvchiga o'quvchi yoki sinov darsi biriktirilmaydi" : ""}. Avval rasm va fayllarni yuklang, keyin «Saqlash».</div></div>`}
+    <div id="prof-form">${reqHtml}
+      ${optGroups ? `<h2 class="sec" style="margin-top:14px">Qo'shimcha ma'lumotlar<small>ixtiyoriy · keyinroq to'ldirsa bo'ladi</small></h2>${optGroups}` : ""}</div>
     ${d.groups.D ? "" : `<div class="tiny" style="margin:6px 0">Hujjatlar va to'lov bo'limi faqat rahbariyatga va xodimning o'ziga ko'rinadi.</div>`}
-    <div id="prof-form">${groups}</div><div id="prof-err"></div>
+    <div id="prof-err"></div>
     ${d.can_edit ? `<button class="btn primary block" data-act="prof-save">${icon("check", 18)} Saqlash</button>` : `<div class="tiny">Faqat xodimning o'zi yoki rahbar/administrator tahrirlaydi.</div>`}`);
   document.querySelectorAll("[data-prof-file]").forEach((inp) => inp.addEventListener("change", async () => {
     const file = inp.files?.[0];
@@ -658,14 +674,15 @@ async function profileSheet(id) {
     if (file.size > 10 * 1024 * 1024) return toast("Fayl 10 MB gacha bo'lsin", "bad");
     const fd = new FormData();
     fd.append("file", file, file.name);
-    try { await upload(`staff/${id}/profile/file/${inp.dataset.profFile}`, fd); toast("✅ Fayl saqlandi"); profileSheet(id); profRefresh(); } catch (e) { toast(e.message, "bad"); }
+    const draft = d.can_edit ? profCollect() : null;
+    try { await upload(`staff/${id}/profile/file/${inp.dataset.profFile}`, fd); toast("✅ Fayl saqlandi"); profileSheet(id, draft); profRefresh(); } catch (e) { toast(e.message, "bad"); }
   }));
 }
 
 function profCollect() {
   const d = S.sel.prof.d, out = {};
   for (const f of d.fields) {
-    if (!d.can_edit || ["auto", "file"].includes(f.type)) continue;
+    if (!d.can_edit || ["auto", "file"].includes(f.type) || (f.type === "telegram" && f.linked)) continue;
     const el = $("#pr-" + f.key);
     if (!el) continue;
     if (f.type === "select") out[f.key] = el.dataset.v || null;
@@ -3590,10 +3607,13 @@ const A = {
     $("#prof-err").innerHTML = "";
     try {
       const r = await api(`staff/${id}/profile`, { method: "POST", body: { fields: profCollect() } });
-      toast(r.complete ? "✅ Profil to'liq" : `✅ Saqlandi (${r.filled}/${r.total})`);
+      toast("✅ Profil saqlandi");
       profileSheet(id);
       profRefresh();
-    } catch (e) { $("#prof-err").innerHTML = `<div class="banner bad">${icon("alert", 18)}<div class="grow">${esc(e.message)}</div></div>`; }
+    } catch (e) {
+      $("#prof-err").innerHTML = `<div class="banner bad">${icon("alert", 18)}<div class="grow"><b>Saqlanmadi.</b> ${esc(e.message)}</div></div>`;
+      $("#prof-err").scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
   },
   "expert-courses": (el) => expertCourses(+el.dataset.id),
   "person-do": (el) => personDo(el.dataset.a),

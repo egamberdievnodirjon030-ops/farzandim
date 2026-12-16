@@ -311,9 +311,13 @@ async def test_slot_rules(ctx, team):
         for sl in await B.free_slots(s, f, now):
             az = local(sl.start, "America/Phoenix")
             assert 7 * 60 <= az.hour * 60 + az.minute <= 21 * 60 + 30
-        # profil to'liq emas — aniq mos o'qituvchi yo'q, lekin o'quvchi baribir o'zi tanlay oladi (zaxira)
+        # majburiy maydon (rasm) bo'sh: siyosat yoqilgan — bu o'qituvchilarga sinov biriktirilmaydi, sababi aniq
         t1.profile = {**(t1.profile or {}), "photo": None}
         t2.profile = {**(t2.profile or {}), "photo": None}
+        assert await B.free_slots(s, f, now) == []
+        assert "majburiy" in await B.no_slot_reason(s, f)
+        # rahbar talabni o'chirsa — yana vaqt chiqadi; ixtiyoriy maydonlar esa hech qachon to'sqinlik qilmaydi
+        await set_policy_value(s, "teacher_profile_required", False, None)
         assert await B.free_slots(s, f, now)
         # profilda boshqa yo'nalish belgilangan — zaxirada ham chiqmaydi; sababi menejerga yoziladi
         f.course = "nursing"

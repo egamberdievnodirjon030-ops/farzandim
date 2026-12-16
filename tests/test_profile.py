@@ -1,4 +1,5 @@
-"""Xodim profili: majburiy maydonlar, ruxsatlar, fayllar va «profil to'liq bo'lmaguncha biriktirilmaydi»."""
+"""Xodim profili: 6 ta majburiy maydon (qolgani ixtiyoriy), ruxsatlar, fayllar va
+«majburiy ma'lumot to'ldirilmaguncha saqlanmaydi va o'quvchi/sinov biriktirilmaydi»."""
 from __future__ import annotations
 
 from dataclasses import replace
@@ -53,7 +54,14 @@ async def test_teacher_fills_own_profile(client, ctx, team, tmp_path):
     ctx.config = replace(ctx.config, materials_dir=str(tmp_path / "mat"))
     st, d = await call(client, TEACHER, "staff/me/profile")
     assert st == 200 and d["can_edit"] and d["can_docs"] and set(d["groups"]) == {"A", "B", "C", "D"}
-    assert not d["complete"] and d["total"] == 30 and d["filled"] == 3  # F.I.Sh, Telegram, kuniga sinov (standart 3)
+    # majburiy: F.I.Sh, tug'ilgan sana, telefon, Telegram, sertifikat nusxasi, rasm — qolgani ixtiyoriy
+    assert d["required_keys"] == list(P.REQUIRED)
+    assert not d["complete"] and d["total"] == 6 and d["filled"] == 2  # F.I.Sh va Telegram (botga ulangan)
+    assert d["optional_total"] == 24
+    req = {f["key"] for f in d["fields"] if f["req"]}
+    assert req == set(P.REQUIRED)
+    tg = next(f for f in d["fields"] if f["key"] == "telegram")
+    assert tg["linked"] and tg["filled"]
 
     # noto'g'ri qiymatlar — tushunarli xato, hech narsa saqlanmaydi
     for bad, msg in [({"jshshir": "123"}, "JShShIR"), ({"cert_type": "TOEFL"}, "variantdan"),
@@ -62,14 +70,25 @@ async def test_teacher_fills_own_profile(client, ctx, team, tmp_path):
         st, r = await call(client, TEACHER, f"staff/{team['teacher']}/profile", {"fields": bad})
         assert st == 400 and msg in r["error"], (bad, r)
 
+    # rasm va sertifikat nusxasi hali yuklanmagan — saqlanmaydi, nima yetishmasligi aytiladi
     st, r = await call(client, TEACHER, f"staff/{team['teacher']}/profile", {"fields": TEXT})
-    assert st == 200 and r["filled"] == 26 and not r["complete"]
-    assert r["hours_text"] == "Du 16:00–24:00, 04:00–10:00 · Se 16:00–24:00"
-    for key in ("photo", "cert_file", "selfemp_file"):
-        st, r = await _upload(client, TEACHER, team["teacher"], key, PNG, "a.png", "image/png")
-        assert st == 200, r
+    assert st == 400 and r.get("code") == "required", r
+    assert "Majburiy" in r["error"] and "Profil rasmi" in r["error"] and "Sertifikat" in r["error"]
+    async with ctx.sessionmaker() as s:
+        u = await s.get(User, team["teacher"])
+        assert u.phone is None and not (u.profile or {}).get("passport")  # hech narsa yozilmadi
     st, r = await _upload(client, TEACHER, team["teacher"], "photo", PDF, "a.pdf", "application/pdf")
     assert st == 400 and "rasm" in r["error"]  # profil rasmi — faqat rasm
+    for key in ("photo", "cert_file"):
+        st, r = await _upload(client, TEACHER, team["teacher"], key, PNG, "a.png", "image/png")
+        assert st == 200, r
+    # majburiy maydonni bo'shatib bo'lmaydi
+    st, r = await call(client, TEACHER, f"staff/{team['teacher']}/profile", {"fields": {**TEXT, "phone": ""}})
+    assert st == 400 and "Telefon" in r["error"]
+    st, r = await call(client, TEACHER, f"staff/{team['teacher']}/profile", {"fields": TEXT})
+    assert st == 200 and r["complete"] and r["filled"] == r["total"] == 6
+    assert r["optional_filled"] < r["optional_total"]  # ixtiyoriylar (oferta, YaTT fayli) bo'sh — muammo emas
+    assert r["hours_text"] == "Du 16:00–24:00, 04:00–10:00 · Se 16:00–24:00"
     st, r = await _upload(client, TEACHER, team["teacher"], "offer_file", PDF, "oferta.pdf", "application/pdf")
     assert st == 200 and r["complete"]
 
@@ -106,20 +125,58 @@ async def test_profile_permissions(client, ctx, team):
     # moliya hujjatlarni ko'radi, lekin tahrirlamaydi; administrator tahrirlaydi
     st, d = await call(client, FIN, f"staff/{team['teacher']}/profile")
     assert d["can_docs"] and not d["can_edit"]
-    st, r = await call(client, ADMIN, f"staff/{team['teacher']}/profile", {"fields": {"exp_years": 3, "jshshir": "12345678901234"}})
-    assert st == 200 and r["changed"] == ["exp_years", "jshshir"]
+    # majburiylari bo'sh profilga faqat ixtiyoriy maydon yozib bo'lmaydi
+    st, r = await call(client, ADMIN, f"staff/{team['teacher']}/profile", {"fields": {"exp_years": 3}})
+    assert st == 400 and r.get("code") == "required"
+    async with ctx.sessionmaker() as s:
+        u = await s.get(User, team["teacher"])
+        u.profile = {**(u.profile or {}), "photo": {"file": "p.png", "name": "p.png", "mime": "image/png"},
+                     "cert_file": {"file": "c.png", "name": "c.png", "mime": "image/png"}}
+        await s.commit()
+    st, r = await call(client, ADMIN, f"staff/{team['teacher']}/profile",
+                       {"fields": {"birth_date": "1998-04-12", "phone": "+998901112233", "exp_years": 3,
+                                   "jshshir": "12345678901234"}})
+    assert st == 200 and r["changed"] == ["birth_date", "phone", "exp_years", "jshshir"] and r["complete"]
     # o'qituvchi boshqa xodim profilini ochmaydi; o'quvchining profili yo'q
     st, _ = await call(client, TEACHER, f"staff/{team['sales']}/profile")
     assert st == 403
     # boshqa xodimlarda faqat A va D guruhlari
     st, d = await call(client, SALES, "staff/me/profile")
-    assert set(d["groups"]) == {"A", "D"} and d["total"] == 17 and not d["required"]
+    # boshqa xodimlarda sertifikat yo'q — majburiy 5 ta
+    assert set(d["groups"]) == {"A", "D"} and d["total"] == 5 and not d["required"]
+    assert d["required_keys"] == ["full_name", "birth_date", "phone", "telegram", "photo"]
     # «me» — ekran tepasidagi eslatma uchun
-    _, me = await call(client, TEACHER, "me")
+    _, me = await call(client, SALES, "me")
     assert me["profile"]["required"] is False and me["profile"]["complete"] is False  # testlarda siyosat o'chiq
     _, lst = await call(client, OWNER_TG, "people")
     row = next(p for p in lst["people"] if p["id"] == team["teacher"])
-    assert row["profile"]["total"] == 30 and row["hours"] == "16:00-23:00"  # eski smena — profil to'ldirilmaguncha
+    assert row["profile"]["total"] == 6 and row["hours"] == "16:00-23:00"  # eski smena — ish vaqti kiritilmaguncha
+
+
+async def test_telegram_manual_for_unlinked(client, ctx, team):
+    """Botga hali kirmagan xodim: Telegram qo'lda (@username); kirgan bo'lsa — o'zi yoziladi, o'zgartirilmaydi."""
+    async with ctx.sessionmaker() as s:
+        u = (await people.create_person(s, Role.TEACHER, "Yangi Ustoz", None))[0]
+        await s.commit()
+        uid = u.id
+    _, d = await call(client, OWNER_TG, f"staff/{uid}/profile")
+    tg = next(f for f in d["fields"] if f["key"] == "telegram")
+    assert not tg["linked"] and not tg["filled"] and tg["req"] and d["filled"] == 1  # faqat F.I.Sh
+    async with ctx.sessionmaker() as s:
+        u = await s.get(User, uid)
+        for bad in ("salom dunyo", "@ab", "https://example.com/x"):
+            try:
+                P.apply(u, {"telegram": bad}, can_docs=True)
+                raise AssertionError(bad)
+            except ValueError as e:
+                assert "@username" in str(e)
+        P.apply(u, {"telegram": "https://t.me/yangi_ustoz"}, can_docs=True)
+        assert u.profile["telegram"] == "@yangi_ustoz" and P.value(u, "telegram") == "@yangi_ustoz"
+        assert "telegram" not in P.missing(u)
+        # botga ulangan bo'lsa qo'lda yozilgani e'tiborsiz — Telegram ID asosiy
+        u.tg_id = 777001
+        P.apply(u, {"telegram": "@boshqa"}, can_docs=True)
+        assert u.profile["telegram"] == "@yangi_ustoz"
 
 
 async def test_incomplete_teacher_gets_no_students(client, ctx, team):
@@ -136,6 +193,16 @@ async def test_incomplete_teacher_gets_no_students(client, ctx, team):
     assert d["teachers"][0]["ready"] is False and "load" in d["teachers"][0]
     st, r = await call(client, OWNER_TG, f"students/{sid}/teacher", {"teacher_id": team["teacher"], "days": 3})
     assert st == 400 and "profil to'liq emas" in r["error"] and "Xodimlar" in r["error"]
+    assert "majburiy 2/6" in r["error"] and "Profil rasmi" in r["error"]
+
+    # faqat 6 ta majburiy maydon yetarli — ixtiyoriylar (yo'nalish, pasport, oferta…) bo'sh bo'lsa ham biriktiriladi
+    async with ctx.sessionmaker() as s:
+        u = await s.get(User, team["teacher"])
+        u.profile = {"birth_date": "1998-04-12", "photo": {"file": "p.png", "name": "p.png", "mime": "image/png"}}
+        u.phone = "+998901112233"
+        await s.commit()
+    st, r = await call(client, OWNER_TG, f"students/{sid}/teacher", {"teacher_id": team["teacher"], "days": 3})
+    assert st == 400 and "Sertifikat nusxasi" in r["error"] and "majburiy 5/6" in r["error"]
 
     async with ctx.sessionmaker() as s:
         fill(await s.get(User, team["teacher"]))

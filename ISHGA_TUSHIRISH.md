@@ -738,21 +738,35 @@ Panel → **Tizim → Sozlamalar** → qoidalar ro'yxati:
 | `trial_min_lead_hours`, `trial_max_days` | Eng erta (3 soat) va eng kech (3 kun) |
 | `trial_local_from`, `trial_local_to` | O'quvchi vaqti bilan oraliq (7–22) |
 
-## 5r. Xodim profili — majburiy maydonlar («O'qituvchi profili»)
+## 5r. Xodim profili — majburiy va ixtiyoriy maydonlar («O'qituvchi profili»)
 
-Har bir xodim (o'qituvchi — 30 ta, boshqalar — 17 ta maydon) profilini to'ldiradi. To'liq bo'lmaguncha panel
-tepasida **«Profilingiz to'liq emas (x/y) — To'ldirish»** chiqib turadi.
+**Majburiy — faqat 6 ta** (o'qituvchida; boshqa xodimlarda sertifikat yo'q — 5 ta):
 
+1. F.I.Sh. (pasportdagi lotin yozuvida)
+2. Tug'ilgan sana
+3. Telefon (+998…)
+4. Telegram — xodim botga kirgan bo'lsa **o'zi yoziladi**; kirmagan bo'lsa `@username` yoki `t.me/…` havola
+5. Sertifikat nusxasi (PDF yoki rasm) — faqat o'qituvchi
+6. Profil rasmi (yuz aniq ko'rinsin)
+
+**Qolgan hammasi ixtiyoriy** (til darajasi, ta'lim, tajriba, yo'nalishlar, dars tillari, ish vaqti, pasport,
+JSHSHIR, oferta, to'lov rekvizitlari …) — keyinroq to'ldirsa bo'ladi.
+
+- **Saqlash:** majburiy maydonlardan biri bo'sh bo'lsa profil **saqlanmaydi** — «Saqlanmadi. Majburiy maydonlar
+  to'ldirilmagan: Telefon, Profil rasmi» kabi aniq xabar chiqadi. Avval rasm va sertifikat faylini yuklang
+  (fayl yuklanganda yozilgan matnlar o'chib ketmaydi), keyin «Saqlash».
+- **Biriktirish:** 6 ta majburiy maydoni to'liq bo'lmagan o'qituvchiga **o'quvchi ham, sinov darsi ham
+  biriktirilmaydi** (panel «majburiy 4/6. Avval to'ldirilsin: …» deb aytadi; bot sinov vaqtini ham unga bermaydi).
+  Ixtiyoriy maydonlar bo'sh bo'lsa — to'sqinlik qilmaydi. Bu talabni Sozlamalar → `teacher_profile_required`
+  o'chiradi (o'tish davri uchun).
 - **Qayerda:** o'zi — chapdagi ism/avatar yoki Ctrl+K → «Mening profilim»; rahbar/administrator —
-  **Jamoa → Xodimlar → xodim → «Profil x/y»**. Xodimlar jadvalida «Ish vaqti (Toshkent)» va «Profil» ustunlari.
-- **Bo'limlar:** A — shaxsiy (ism, tug'ilgan sana, telefon, rasm); B — malaka (til darajasi, sertifikat va fayli,
-  ta'lim, tajriba, natijalar); C — ish (yo'nalishlar, dars tillari, haftalik ish vaqti, kuniga sinov darsi);
-  D — hujjatlar (pasport, JSHSHIR, manzil, o'zini o'zi band qilgan guvohnoma, to'lov rekvizitlari, oferta).
+  **Jamoa → Xodimlar → xodim → «Profil x/6»**. Oynada tepada **«Majburiy ma'lumotlar»** (yulduzcha `*` bilan),
+  pastda yopiq **«Qo'shimcha ma'lumotlar (ixtiyoriy)»** bo'limlari: B — malaka, C — dars sozlamalari, D — hujjatlar.
+  Majburiylar to'lmaguncha panel tepasida «Majburiy ma'lumotlar to'ldirilmagan (x/6) — To'ldirish» chiqib turadi.
 - **D bo'limini** faqat xodimning o'zi, Rahbar, Administrator va Moliya ko'radi. Tahrirlash — o'zi, Rahbar yoki
   Administrator. Fayllar: jpg, png, webp, pdf, 10 MB gacha.
-- **Ish smenasi** — har kun uchun Toshkent vaqtida (masalan `16:00-24:00, 04:00-10:00`; yarim tundan o'tsa ham bo'ladi),
-  «Dushanbadagini hamma ish kunlariga» tugmasi bor. Bot sinov vaqtini shu yerdan oladi.
-- Profili to'liq bo'lmagan o'qituvchiga o'quvchi yoki sinov biriktirilmaydi (panel nima yetishmasligini aytadi).
+- **Ish smenasi** (ixtiyoriy) — har kun uchun Toshkent vaqtida (masalan `16:00-24:00, 04:00-10:00`). Kiritilmagan
+  bo'lsa eski «smena» ishlatiladi; bot sinov vaqtini shu yerdan oladi.
 
 
 ## 5s. O'quvchi dars vaqtini o'zi belgilaydi va ko'chiradi; kurslar katalogi

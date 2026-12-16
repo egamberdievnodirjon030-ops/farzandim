@@ -64,6 +64,9 @@ async def profile_save(session, ctx, user, request, body):
         raise ApiError(403, "Faqat o'zi yoki rahbar/administrator tahrirlaydi", "forbidden")
     fields = body.get("fields") if isinstance(body.get("fields"), dict) else body
     changed = P.apply(p, fields, can_docs=can_docs)
+    err = P.required_missing(p)
+    if err:  # majburiy maydon bo'sh — hech narsa saqlanmaydi (endpoint xatoda rollback qiladi)
+        raise ApiError(400, err, "required")
     if changed:  # qiymatlar jurnalga yozilmaydi (shaxsiy ma'lumot) — faqat qaysi maydon o'zgargani
         await audit(session, user, "profile.edit", "user", p.id, {"keys": changed})
     return {"ok": True, "changed": changed, **P.summary(p), "hours_text": P.hours_text(P.data(p).get("hours") or {})}
