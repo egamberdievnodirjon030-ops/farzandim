@@ -8,8 +8,10 @@ Shuning uchun himoya qatlamlari:
 * ekranda ism + ID + vaqt belgisi (suv belgisi) — ekran ulashilsa ham, yozib olinsa ham, kim tarqatgani ko'rinadi;
 * ko'rishlar va skrinshotga urinishlar jurnali — darsdan tashqari ochilganlari belgilanadi (rahbar ko'radi).
 
-Kim himoyalanadi: o'qituvchi (o'zi yuklamagan materiallarda) va o'quvchi. Rahbar o'qituvchi sifatida kirsa —
-himoyalanmaydi (haqiqiy rol hisoblanadi). Siyosatdagi ``protect_materials`` bilan o'chiriladi.
+Kim himoyalanadi: yuklab olish faqat Rahbarda — qolgan hamma faqat ko'radi. Suv belgisi va jurnal: o'qituvchi
+va o'quvchi. O'qituvchi kurs va kutubxona materiallarini faqat dars vaqtida ochadi
+(``teacher_materials_lesson_only``). Rahbar o'qituvchi sifatida kirsa — himoyalanmaydi (haqiqiy rol hisoblanadi).
+Siyosatdagi ``protect_materials`` bilan hammasi o'chiriladi.
 """
 from __future__ import annotations
 
@@ -32,6 +34,9 @@ DEDUP = timedelta(minutes=10)  # bir xil ko'rishni qayta-qayta yozmaslik uchun
 
 # So'rov davomida: himoyalangan foydalanuvchi id (yoki None). API kirish nuqtasida o'rnatiladi.
 GUARD: ContextVar[int | None] = ContextVar("MATERIAL_GUARD", default=None)
+# So'rov davomida: yuklab olish yopiqmi (Rahbardan boshqa hamma uchun). API kirish nuqtasida o'rnatiladi.
+NO_DOWNLOAD: ContextVar[bool] = ContextVar("MATERIAL_NO_DOWNLOAD", default=False)
+LOCKED_TEXT = "Materiallar faqat dars vaqtida ochiladi (darsdan 20 daqiqa oldin va dars davomida)"
 
 
 async def enabled_for(session: AsyncSession, real: User) -> bool:
@@ -41,8 +46,27 @@ async def enabled_for(session: AsyncSession, real: User) -> bool:
     return bool((await get_policy(session)).protect_materials)
 
 
+async def downloads_closed(session: AsyncSession, real: User) -> bool:
+    """Yuklab olish faqat Rahbarda. Boshqa hamma (o'qituvchi, o'quvchi, xodimlar) — faqat ko'radi."""
+    if real.role == Role.OWNER:
+        return False
+    return bool((await get_policy(session)).protect_materials)
+
+
+async def teacher_locked(session: AsyncSession, real: User, user: User) -> bool:
+    """O'qituvchi platforma materiallarini (kurslar, kutubxona) faqat dars vaqtida ochadi."""
+    if real.role != Role.TEACHER:
+        return False
+    pol = await get_policy(session)
+    if not (pol.protect_materials and pol.teacher_materials_lesson_only):
+        return False
+    return not await in_lesson(session, user.id)
+
+
 def view_only(m: Material, uid: int | None = None) -> bool:
     """Joriy so'rovda shu material faqat ko'rish uchunmi (yuklab olish yo'q)."""
+    if NO_DOWNLOAD.get():
+        return True
     uid = GUARD.get() if uid is None else uid
     return uid is not None and m.author_id != uid
 

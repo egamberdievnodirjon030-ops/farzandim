@@ -803,7 +803,7 @@ async def board(session: AsyncSession, sc: Schema, viewer: User, *, pipeline_id:
                      "more": max(0, len(items) - per_column),
                      "leads": [card_json(sc, i, contacts.get(i.contact_id or 0), tasks.get(i.id)) for i in items[:per_column]]})
     return {"pipeline_id": p.id, "pipelines": pipelines_json(sc), "columns": cols,
-            "managers": sc.staff_options(), "courses": list(cf.options or []) if cf else [],
+            "managers": sc.staff_options(Role.SALES), "courses": list(cf.options or []) if cf else [],
             "sources": list(sf.options or []) if sf else [],
             "fids": {"course": cf.id if cf else None, "source": sf.id if sf else None}, "own_only": oo}
 

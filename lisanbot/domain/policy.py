@@ -160,6 +160,8 @@ class Policy:
     # O'qituvchi (o'zi yuklamagan material) va o'quvchi: faqat ko'radi — yuklab olish, nusxalash, chop etish yo'q,
     # ekranda ism va ID belgisi (suv belgisi), botda — himoyalangan xabar; ko'rishlar jurnalga yoziladi
     protect_materials: bool = True
+    # O'qituvchi kurs va kutubxona materiallarini faqat dars vaqtida (darsdan 20 daqiqa oldin va dars davomida) ochadi
+    teacher_materials_lesson_only: bool = True
 
     @classmethod
     def from_overrides(cls, overrides: dict[str, Any]) -> "Policy":
@@ -190,7 +192,8 @@ POLICY_DESCRIPTIONS: dict[str, str] = {
     "video_waiting_room": "Kutish zali: o'quvchini o'qituvchi qabul qiladi",
     "video_join_before_min": "Video darsga necha daqiqa oldin kirish mumkin",
     "video_keep_days": "Dars yozuvlarini necha kun saqlash (0 — muddatsiz; eskisi o'chiriladi)",
-    "protect_materials": "Materiallar himoyasi: o'qituvchi va o'quvchi faqat ko'radi (yuklab olish yo'q, ekranda ism-ID belgisi)",
+    "protect_materials": "Materiallar himoyasi: yuklab olish faqat Rahbarda, qolganlar faqat ko'radi (ekranda ism-ID belgisi)",
+    "teacher_materials_lesson_only": "O'qituvchi kurs va kutubxona materiallarini faqat dars vaqtida ochadi",
     "first_payment_discount_pct": "Birinchi to'lov chegirmasi (%)",
     "first_payment_window_min": "Birinchi to'lov chegirma oynasi (daqiqa)",
     "max_discount_pct": "Maksimal umumiy chegirma (%)",

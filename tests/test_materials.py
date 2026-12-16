@@ -104,10 +104,12 @@ async def test_app_upload_list_download_delete(client, ctx, team, tmp_path):
     assert lst["materials"][0]["title"] == "Grammar" and lst["materials"][0]["size"] == len(big)
     assert lst["materials"][0]["view_only"] is True
     mid = lst["materials"][0]["id"]
-    # himoya: o'quvchi faylni yuklab ololmaydi, muallif o'qituvchi — oladi
+    # himoya: yuklab olish faqat Rahbarda — o'quvchi ham, muallif o'qituvchi ham ololmaydi
     r = await client.get(f"/app/api/materials/{mid}/file", headers={"Authorization": "tma " + init_for(7501)})
     assert r.status == 403
     r = await client.get(f"/app/api/materials/{mid}/file", headers={"Authorization": "tma " + init_for(TEACHER_TG)})
+    assert r.status == 403
+    r = await client.get(f"/app/api/materials/{mid}/file", headers={"Authorization": "tma " + init_for(1001)})
     assert r.status == 200 and (await r.read()) == big and "grammar.pdf" in r.headers["Content-Disposition"]
     status, sent = await call(client, 7501, f"materials/{mid}/send", {})
     assert status == 200 and sent["protected"] is True

@@ -51,10 +51,13 @@ async def test_student_view_only_links_and_no_download(client, ctx, team, tmp_pa
     r = await client.get(f"/app/api/materials/{pdf}/file", headers={"Authorization": "tma " + wa.init_for(STUDENT)})
     assert r.status == 403
 
-    # muallif o'qituvchi — o'z fayli: to'liq havola, yuklab oladi
+    # yuklab olish faqat Rahbarda: muallif o'qituvchi ham o'z faylini faqat ko'radi
     own = await _mats(client, TEACHER)
-    assert not own["Grammatika"]["view_only"] and own["So'zlar"]["file_url"]
-    r = await client.get(own["Grammatika"]["file_url"] + "&dl=1")
+    assert own["Grammatika"]["view_only"]
+    assert (await client.get(own["Grammatika"]["file_url"] + "&dl=1")).status == 403
+    boss = await _mats(client, OWNER_TG)
+    assert not boss["Grammatika"]["view_only"] and boss["So'zlar"]["file_url"]
+    r = await client.get(boss["Grammatika"]["file_url"] + "&dl=1")
     assert r.status == 200 and r.headers["Content-Disposition"].startswith("attachment")
 
     # me: belgi (ism + ID) faqat himoyalangan rolda
@@ -81,14 +84,32 @@ async def test_library_file_view_only_for_teacher_but_not_owner_acting(client, c
     _, d = await call(client, OWNER_TG, "lms/library", {"upload": {"uid": "abcdef654321", "name": "Kitob.pdf",
                                                                    "mime": "application/pdf"}})
     assert d["item"]["view_only"] is False  # rahbar — himoyasiz
+    # o'qituvchi darsdan tashqarida — kutubxona yopiq
+    _, lib = await call(client, TEACHER, "lms/library")
+    assert lib["items"] == [] and "dars vaqtida" in lib["locked"]
+    # darsi boshlanishiga 10 daqiqa qoldi — ochiladi, lekin faqat ko'radi
+    sid = await student_of_teacher(ctx, team, STUDENT)
+    async with ctx.sessionmaker() as s:
+        s.add(Lesson(student_id=sid, teacher_id=team["teacher"], starts_at=utcnow() + timedelta(minutes=10),
+                     duration_min=60, status="scheduled"))
+        await s.commit()
     _, lib = await call(client, TEACHER, "lms/library")
     item = lib["items"][0]
-    assert item["view_only"] is True
+    assert item["view_only"] is True and not lib.get("locked")
     assert (await client.get(item["file_url"] + "&dl=1")).status == 403
     # rahbar o'qituvchi sifatida kirsa ham — himoyalanmaydi (haqiqiy roli hisoblanadi)
     await call(client, OWNER_TG, "as", {"id": team["teacher"]})
     _, me = await call(client, OWNER_TG, "me")
     assert me["user"]["role"] == "teacher" and me["protect"] is None
+
+
+async def test_teacher_lesson_only_can_be_switched_off(client, ctx, team, tmp_path):
+    setup(ctx, tmp_path)
+    async with ctx.sessionmaker() as s:
+        await set_policy_value(s, "teacher_materials_lesson_only", False, None)
+        await s.commit()
+    _, lib = await call(client, TEACHER, "lms/library")
+    assert not lib.get("locked")
 
 
 async def test_view_journal_outside_lesson_and_screenshot_attempts(client, ctx, team, tmp_path):

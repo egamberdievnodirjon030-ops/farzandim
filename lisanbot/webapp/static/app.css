@@ -1415,12 +1415,17 @@ html.shot body::after{content:"Lisan Academy · himoyalangan material";position:
 .st-cancelled{border-left-color:var(--ink-3);background:var(--surface-2)}
 .cal-ev.st-cancelled{opacity:.7}.cal-ev.st-cancelled b{text-decoration:line-through}
 .cal-focus{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 14px;margin:0 0 10px;border:1px solid var(--line);border-left:3px solid var(--brand);border-radius:var(--r-md);background:var(--surface)}
-.cal-focus.live{border-left-color:var(--ok)}
-.cal-focus.late{border-left-color:var(--gold)}
+.cal-focus.is-live{border-left-color:var(--ok)}
+.cal-focus.is-late{border-left-color:var(--gold)}
+.cal-focus>.grow{min-width:0}
+.cal-more{background:var(--surface-2);border-left-color:var(--ink-3);align-items:center;justify-content:center;text-align:center}
+.cal-more b{font-size:.85rem}
+.cal-more:hover{background:var(--brand-soft);border-left-color:var(--brand)}
 .cal-decide{display:flex;flex-direction:column;gap:8px;padding:12px 14px}
 .cal-dec{display:flex;align-items:center;gap:8px;padding-top:8px;border-top:1px solid var(--line)}
 .cal-dec .btn{flex:0 0 auto}
-.cal-focus .btns{margin:0}
+.cal-focus .btns{margin:0;flex:0 1 auto}
+.cal-focus .btns .btn{flex:0 0 auto}
 @media (max-width:899px){
   .cal-seg{min-width:0;flex:1 1 100%}
   .cal-tsel{flex:1 1 100%;max-width:none}
@@ -1432,3 +1437,8 @@ html.shot body::after{content:"Lisan Academy · himoyalangan material";position:
   .cal-dh .dn{width:32px;height:32px;font-size:1.1rem}
   .cal-ev{font-size:.74rem;padding:2px 4px 2px 5px}
 }
+/* Vazifalar: karta bosilsa — kerakli joyga olib boradi */
+.card.task.click{transition:border-color .15s,box-shadow .15s}
+.card.task.click:hover{border-color:var(--brand)}
+.card.task.click:active{opacity:.85}
+.task-cat{display:flex;align-items:center;gap:4px;color:var(--ink-3)}

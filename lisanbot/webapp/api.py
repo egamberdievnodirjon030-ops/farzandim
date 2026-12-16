@@ -95,6 +95,7 @@ def endpoint(ctx: Ctx, fn: Handler, roles: tuple[str, ...] | None = None,
             token = REAL_ACTOR.set(real if target else None)
             # materiallar himoyasi: o'qituvchi/o'quvchi — fayl havolalari «faqat ko'rish» bo'ladi
             gtoken = protect.GUARD.set(user.id if await protect.enabled_for(session, real) else None)
+            ntoken = protect.NO_DOWNLOAD.set(await protect.downloads_closed(session, real))
             try:
                 result = await fn(session, ctx, user, request, body)
                 await session.commit()
@@ -110,6 +111,7 @@ def endpoint(ctx: Ctx, fn: Handler, roles: tuple[str, ...] | None = None,
                 return web.json_response({"error": "Server xatosi", "code": "server"}, status=500)
             finally:
                 protect.GUARD.reset(gtoken)
+                protect.NO_DOWNLOAD.reset(ntoken)
                 REAL_ACTOR.reset(token)
         if isinstance(result, web.StreamResponse):  # fayl yuklab olish
             return result
@@ -1025,6 +1027,8 @@ async def _material(session, user, request):
     m = await session.get(Material, _int(request.match_info["id"], "id"))
     if m is None or not await materials.can_see(session, user, m):
         raise ApiError(404, "Material topilmadi")
+    if m.author_id != user.id and await protect.teacher_locked(session, REAL_ACTOR.get() or user, user):
+        raise ApiError(403, protect.LOCKED_TEXT, "locked")
     return m
 
 
@@ -1064,7 +1068,7 @@ async def material_send(session, ctx, user, request, body):
                                  protected=guard)
     if not ok:
         raise ApiError(400, "Yuborib bo'lmadi")
-    if guard:
+    if guard and protect.GUARD.get():
         await protect.log(session, user, material=m)
     return {"ok": True, "protected": guard}
 

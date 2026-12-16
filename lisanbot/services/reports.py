@@ -102,9 +102,9 @@ async def create_daily_plan(session: AsyncSession, ctx: Ctx, wd: date, now: date
     day_end = local_to_utc(wd + timedelta(days=1), time(rh, rm), ctx.tz) - timedelta(minutes=policy.day_end_tasks_before_min)
     n = 0
     items = [
-        ("Kechagi darslarni tekshirish (yozuvsiz darslar: /verify)", "verify"),
-        ("Qarzdorlar bilan ishlash (/debtors)", "debtors"),
-        ("Xavfi yuqori o'quvchilarni ko'rib chiqish (/risk)", "risk_review"),
+        ("Kechagi yozuvsiz darslarni tekshirish", "verify"),
+        ("Qarzdorlar bilan ishlash", "debtors"),
+        ("Xavfi yuqori o'quvchilarni ko'rib chiqish", "risk_review"),
     ]
     for title, kind in items:
         t = await create_task(session, ctx, title=title, group="E", kind=kind, due_at=day_end,

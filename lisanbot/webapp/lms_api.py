@@ -35,7 +35,7 @@ from ..services import lms_grading as G
 from ..services import lms_stats as LS
 from ..services import materials as MS
 from ..services import protect
-from ..services.core import audit
+from ..services.core import REAL_ACTOR, audit
 
 ED = L.EDITORS
 RV = L.REVIEWERS
@@ -592,6 +592,8 @@ async def answer_file(session, ctx, user, request, body):
 @wrap
 async def lesson_view(session, ctx, user, request, body):
     x, c = await L.require_lesson(session, user, _id(request))
+    if await protect.teacher_locked(session, REAL_ACTOR.get() or user, user):
+        raise _err(403, protect.LOCKED_TEXT)
     await L.open_lesson(session, ctx.tz, user, x, c)
     if protect.GUARD.get():  # himoyalangan rol: ko'rish jurnali (darsdan tashqari ochilgani belgilanadi)
         await protect.log(session, user, lms_lesson_id=x.id, title=f"{c.title} · {x.title}")
@@ -814,6 +816,9 @@ def lib_json(ctx, m: Material) -> dict:
 @wrap
 async def library_list(session, ctx, user, request, body):
     student = user.role == Role.STUDENT
+    if await protect.teacher_locked(session, REAL_ACTOR.get() or user, user):
+        return {"items": [], "folders": [], "locked": protect.LOCKED_TEXT, "can_upload": False, "can_add": False,
+                "max_mb": ctx.config.upload_max_mb, "chunk_mb": MS.CHUNK_MAX // 1048576}
     rows = await L.library(session, request.query.get("folder") or None, request.query.get("q", ""), public_only=student)
     return {"items": [lib_json(ctx, m) for m in rows], "folders": await L.library_folders(session, public_only=student),
             "can_upload": L.is_editor(user), "can_add": user.role in CT, "max_mb": ctx.config.upload_max_mb, "chunk_mb": MS.CHUNK_MAX // 1048576}

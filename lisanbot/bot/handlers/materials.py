@@ -155,11 +155,14 @@ async def material_get(cb: CallbackQuery, callback_data: MatCb, session: AsyncSe
     from ...services import protect
     from ...services.core import REAL_ACTOR
 
-    guard = await protect.enabled_for(session, REAL_ACTOR.get() or user) and protect.view_only(m, user.id)
+    real = REAL_ACTOR.get() or user
+    if m.author_id != user.id and await protect.teacher_locked(session, real, user):
+        return await cb.message.answer("🔒 " + protect.LOCKED_TEXT)
+    guard = await protect.downloads_closed(session, real)  # Rahbardan boshqa hamma: saqlab/uzatib bo'lmaydi
     ok = await materials.send_to(session, ctx, m, cb.message.chat.id,
                                  f"{materials.ICON.get(m.kind, '📄')} <b>{esc(m.title)}</b> · {esc(m.author.full_name)}",
                                  protected=guard)
-    if guard:
+    if guard and await protect.enabled_for(session, real):
         await protect.log(session, user, material=m)
     if not ok:
         await cb.message.answer("❌ Faylni yuborib bo'lmadi — o'qituvchidan qayta yuklashni so'rang.")
