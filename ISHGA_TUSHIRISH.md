@@ -570,6 +570,15 @@ Zapier yoki Make orqali). Jadval havolasini panelga bir marta ulaysiz — keyin 
 3. «Jadvaldagi hozirgi qatorlarni ham lid qilish» — belgilasangiz eski anketalar ham lid bo'ladi; belgilamasangiz
    faqat bundan keyingi anketalar lid bo'ladi, eskilari faqat statistikaga yoziladi. **«Ulash»**.
 
+**Jadvalning hamma varaqlari o'qiladi.** Bitta Google Sheets faylida bir nechta varaq bo'lsa (masalan, Meta lid
+formasi, «Citizenship» formasi va saytdan keladigan **«Landing»** varag'i) — hammasidan lid olinadi. Keyinroq
+jadvalga yangi varaq qo'shilsa ham o'zi topiladi: undagi oxirgi **14 kunlik** qatorlar lid bo'ladi, eskilari
+faqat statistikaga yoziladi. Har varaqning ustunlari alohida taniladi (Landing'dagi «Time (CT)» — AQSh markaziy
+vaqti, «Course», «Campaign», «Ad», «Page» havolasidagi `utm_*` va `course=`); kurs ham o'zi aniqlanadi (Truck,
+Citizenship, Nursing, General). «Lid manbalari»dagi jadval kartasida varaqlar ro'yxati va har biridagi qatorlar
+soni ko'rinadi. Muhim: havolada `#gid=…` bo'lsa — faqat o'sha bitta varaq o'qiladi; hamma varaq uchun oddiy
+havolani (`…/edit?usp=sharing`) qo'ying, ulashish esa «Havolaga ega har kim — Ko'ruvchi» bo'lib qolsin.
+
 Shundan keyin bot jadvalni **har 5 daqiqada** tekshiradi. Yangi anketa → yangi lid (manbasi «Instagram»,
 kampaniyasi bilan) → sotuv menejerlariga vazifa va xabar. Raqami bazada bor bo'lsa — takror lid yaratilmaydi;
 yo'qotilgan o'quvchi qaytib anketa to'ldirsa — menejerga «qaytdi» vazifasi chiqadi. Jadval ochilmay qolsa
@@ -845,6 +854,28 @@ CRM — platformaning alohida bo'limi, amoCRM'ga ulanmaydi va unga bog'liq emas.
 vazifa va izoh shu serverdagi bazada (kunlik backup'ga kiradi). Tuzilishi amoCRM'dagidek: **Call-Center (UZB)** va
 **Call-Center (RUSS)** voronkalari, o'sha bosqichlar (Saralanmagan → Instagram → Telegram → Yangi lead → … →
 To'lov qildi / Rad etildi) va o'sha maydonlar (kurs, manba, sinov darsi, o'qituvchi, to'lov, rad etish sababi…).
+Bulardan tashqari ikkita maxsus voronka bor (yangi lidlar ularga tushmaydi):
+
+**O'qiyotgan o'quvchilar** — bosqichlar: Yangi o'quvchi → O'qiyapti → Paket tugayapti → To'lov kutilmoqda →
+Muzlatilgan → Kursni tugatdi / Ketib qoldi. Kartalarni hech kim qo'lda ochmaydi: o'quvchi to'lov qilib faol bo'lishi
+bilan (5 daqiqa ichida) karta o'zi ochiladi — sotuv lididagi kurs, ustoz, jadval va mas'ul menejer bilan. Keyin
+o'quvchi holatiga qarab karta o'zi suriladi: birinchi darsi o'tgach — «O'qiyapti», to'langan darslari 2 ta yoki
+kam qolsa — «Paket tugayapti», to'lov qilsa — yana «O'qiyapti», to'xtatilsa — «To'lov kutilmoqda», muzlatilsa —
+«Muzlatilgan», yo'qotilsa yoki o'chirilsa — «Ketib qoldi». Xodim kartani qo'lda boshqa bosqichga qo'ysa — keyingi
+holat o'zgarishigacha shu yerda turadi. Sotuv menejerlari ham ko'radi (uzaytirish va qayta to'lov uchun).
+
+**O'qituvchilar** — o'qituvchi qidirish va ishga olish: Yangi nomzod → Suhbat belgilandi → Namunaviy dars →
+Hujjatlar va profil → Ishga olindi / Rad etildi. Faqat rahbar, Umida, administrator va dasturchi ko'radi
+(sotuvchilarga ko'rinmaydi). Kartada «O'qituvchi nomzodi» bo'limi: yo'nalishlari (4 kurs), darajasi/sertifikati,
+tajribasi, dars tillari, suhbat va namunaviy dars vaqti (shu bosqichlarga o'tishda majburiy), qayerdan topilgani,
+rezyume havolasi, rad etish sababi (rad etishda majburiy). Nomzod **«Ishga olindi»**ga o'tkazilsa — platformada
+o'qituvchi profili o'zi ochiladi (yo'nalishlari, dars tillari va tajribasi yozilgan holda) va botga kirish havolasi
+chiqadi: havolani o'qituvchiga yuborasiz, u botga kirib profilining majburiy maydonlarini to'ldiradi. Shu telefon
+raqamli o'qituvchi avvaldan bo'lsa — yangisi ochilmaydi, karta o'shanga bog'lanadi.
+
+Ikkala voronka **Voronka** sahifasining tepasidagi tablarda. CRM sozlamalarida ularning bosqich nomi va rangini
+o'zgartirish mumkin (bosqich kodlari o'zgarmaydi), keraksiz bo'lsa — yashirish (qayta yaratilmaydi). «Sotuv
+hisoboti» faqat sotuv voronkalari bo'yicha.
 
 Panelda **CRM** guruhi:
 

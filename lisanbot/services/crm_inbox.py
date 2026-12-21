@@ -31,6 +31,8 @@ from ..models import (
     CrmContact,
     CrmLead,
     CrmMessage,
+    CrmPipeline,
+    Enrollment,
     PhoneCall,
     Role,
     StudentStatus,
@@ -50,6 +52,13 @@ TG_BIZ_KEY = "crm_tg_business"
 TG_BIZ_ALL = "crm_tg_business_all"  # {ulanish id: akkaunt} — bitta botga bir nechta Telegram akkaunt
 TG_KEYWORDS_KEY = "crm_tg_keywords"  # ["Instagramdan yozyapman", …] — bo'sh bo'lsa har bir yangi suhbat murojaat
 PER_CYCLE = 50
+STUDENTS_SYNC_KEY = "crm_students_sync"  # «O'qiyotgan o'quvchilar» voronkasi oxirgi yangilangan vaqt
+STUDENTS_SYNC_EVERY = timedelta(minutes=5)
+RENEW_LESSONS = 2  # shuncha yoki kamroq to'langan dars qolsa — «Paket tugayapti»
+LIVE = (StudentStatus.ACTIVE, StudentStatus.FROZEN, StudentStatus.SUSPENDED)  # o'qiyotganlar (karta ochiladi)
+# o'quvchi kartasiga sotuv lididan ko'chiriladigan maydonlar
+STUDENT_COPY = ("gender", "age", "address", "job", "source", "course", "level", "teacher", "start_date", "weekdays",
+                "lesson_time")
 
 # platformadagi holat → voronka bosqichi (kod bo'yicha). Faqat oldinga suriladi.
 STATUS_STAGE = {StudentStatus.TRIAL: "trial_set", StudentStatus.TRIAL_DONE: "trial_done",
@@ -138,7 +147,8 @@ async def push_platform(session: AsyncSession, ctx: Ctx, sc: C.Schema) -> int:
     """Platformadagi voronka lidlari (bot, reklama, jadval, qo'lda) CRM'da ham bo'lsin."""
     from . import leadfeed
 
-    linked = exists().where(CrmLead.user_id == User.id, CrmLead.deleted.is_(False))
+    coded = select(CrmPipeline.id).where(CrmPipeline.code.is_not(None))
+    linked = exists().where(CrmLead.user_id == User.id, CrmLead.deleted.is_(False), CrmLead.pipeline_id.not_in(coded))
     rows = list(await session.scalars(select(User).where(
         User.role == Role.STUDENT, User.is_active.is_(True), User.status.in_(StudentStatus.PIPELINE), ~linked)
         .order_by(User.id).limit(PER_CYCLE)))
@@ -169,9 +179,11 @@ async def push_platform(session: AsyncSession, ctx: Ctx, sc: C.Schema) -> int:
 
 
 async def mirror_status(session: AsyncSession, ctx: Ctx, sc: C.Schema) -> int:
-    """Platformadagi holat o'zgarsa — lid bosqichi ham suriladi (faqat oldinga) va tarixga yoziladi."""
+    """Platformadagi holat o'zgarsa — lid bosqichi ham suriladi (faqat oldinga) va tarixga yoziladi.
+    Faqat sotuv voronkalarida: o'quvchilar va o'qituvchilar voronkasini ``sync_students`` / qo'lda yuritiladi."""
+    coded = [p.id for p in sc.pipelines if p.code]
     rows = await session.execute(select(CrmLead, User).join(User, User.id == CrmLead.user_id).where(
-        CrmLead.deleted.is_(False), CrmLead.user_id.is_not(None),
+        CrmLead.deleted.is_(False), CrmLead.user_id.is_not(None), CrmLead.pipeline_id.not_in(coded or [0]),
         (CrmLead.platform_status.is_(None)) | (CrmLead.platform_status != User.status)).limit(200))
     n = 0
     for lead, u in rows:
@@ -196,6 +208,151 @@ async def mirror_status(session: AsyncSession, ctx: Ctx, sc: C.Schema) -> int:
         await C.move(session, sc, None, lead, target.pipeline_id, target.id, system=True, reason=reason)
         n += 1
     return n
+
+
+# ================================================================ 1b. o'qiyotgan o'quvchilar voronkasi
+async def student_state(session: AsyncSession, u: User) -> str | None:
+    """O'quvchining hozirgi holati → «O'qiyotgan o'quvchilar» bosqichi kodi (None — o'quvchi emas, tegilmaydi)."""
+    from . import billing
+
+    if not u.is_active:
+        return "st_left"
+    simple = {StudentStatus.FROZEN: "st_frozen", StudentStatus.SUSPENDED: "st_suspended",
+              StudentStatus.ENDED: "st_ended", StudentStatus.LOST: "st_left"}
+    if u.status in simple:
+        return simple[u.status]
+    if u.status != StudentStatus.ACTIVE:
+        return None
+    enr = await session.scalar(select(Enrollment).where(
+        Enrollment.student_id == u.id, Enrollment.status.in_(("active", "pending_schedule")))
+        .order_by(Enrollment.id.desc()).limit(1))
+    if enr is None or enr.status != "active" or not await billing.charged_lessons(session, enr.id):
+        return "st_new"  # hali birinchi darsi o'tmagan (yoki jadval tanlanmagan)
+    if await billing.balance(session, enr.id) <= RENEW_LESSONS:
+        return "st_renew"
+    return "st_active"
+
+
+async def _student_values(session: AsyncSession, sc: C.Schema, u: User) -> tuple[dict, CrmLead | None]:
+    """Yangi o'quvchi kartasining maydonlari: sotuv lididan (kurs, ustoz, jadval…) + platformadagi kurs va ustoz."""
+    sale = await session.scalar(select(CrmLead).where(
+        CrmLead.user_id == u.id, CrmLead.deleted.is_(False),
+        CrmLead.pipeline_id.in_([p.id for p in sc.sales()] or [0])).order_by(CrmLead.id.desc()).limit(1))
+    vals: dict[str, Any] = {}
+    for code in STUDENT_COPY:
+        f = sc.f(code)
+        if f and sale is not None and (sale.fields or {}).get(str(f.id)) not in (None, "", []):
+            vals[str(f.id)] = sale.fields[str(f.id)]
+    if u.course:
+        C.put_text(sc, vals, "course", u.course.name)
+    enr = await session.scalar(select(Enrollment).where(Enrollment.student_id == u.id)
+                               .order_by(Enrollment.id.desc()).limit(1))
+    tf = sc.f("teacher")
+    if tf and enr is not None and enr.teacher_id in sc.people:
+        vals[str(tf.id)] = enr.teacher_id
+    sf = sc.f("start_date")
+    if sf and enr is not None and enr.start_date and str(sf.id) not in vals:
+        vals[str(sf.id)] = enr.start_date.isoformat()
+    return vals, sale
+
+
+async def sync_students(session: AsyncSession, ctx: Ctx, sc: C.Schema, now: datetime | None = None,
+                        force: bool = False) -> dict:
+    """«O'qiyotgan o'quvchilar» voronkasi: har bir o'qiyotgan o'quvchiga karta; holati o'zgarsa — karta o'zi
+    tegishli bosqichga o'tadi (o'qiyapti / paket tugayapti / to'lov kutilmoqda / muzlatilgan / tugatdi / ketdi).
+    Xodim kartani qo'lda boshqa bosqichga o'tkazsa — keyingi holat o'zgarishigacha shu yerda qoladi."""
+    p = sc.coded(C.STUDENTS)
+    if p is None:
+        return {}
+    now = now or utcnow()
+    last = await get_setting(session, STUDENTS_SYNC_KEY)
+    if not force and last:
+        try:
+            if now - datetime.fromisoformat(str(last)) < STUDENTS_SYNC_EVERY:
+                return {}
+        except ValueError:
+            pass
+    await put_setting(session, STUDENTS_SYNC_KEY, now.isoformat(timespec="seconds"))
+    cards = {x.user_id: x for x in await session.scalars(select(CrmLead).where(
+        CrmLead.pipeline_id == p.id, CrmLead.deleted.is_(False), CrmLead.user_id.is_not(None)))}
+    users = list(await session.scalars(select(User).where(User.role == Role.STUDENT).where(
+        ((User.is_active.is_(True)) & User.status.in_(LIVE)) | User.id.in_(list(cards) or [0])).order_by(User.id)))
+    made = moved = 0
+    for u in users:
+        state = await student_state(session, u)
+        if state is None:
+            continue
+        lead = cards.get(u.id)
+        target = sc.stage_by_code(p.id, state)
+        if lead is None:
+            if target is None or target.kind in C.CLOSED:
+                continue
+            vals, sale = await _student_values(session, sc, u)
+            c = await C.upsert_contact(session, name=u.full_name, phone=u.phone, telegram=u.tg_username, user_id=u.id)
+            resp = (sale.responsible_id if sale is not None else None) or u.sales_id
+            lead = await C.create_lead(session, sc, None, name=u.full_name, contact=c, pipeline_id=p.id,
+                                       stage_id=target.id, values=vals, channel="platform", user_id=u.id,
+                                       utm=sale.utm if sale is not None else None,
+                                       responsible_id=resp if resp in sc.people else None,
+                                       note=f"O'qiyotgan o'quvchi · {STATUS_TEXT.get(u.status or '', u.status or '')}")
+            lead.platform_status = state
+            made += 1
+            continue
+        if lead.platform_status == state:
+            continue
+        lead.platform_status = state
+        if target is not None and target.id != lead.stage_id:
+            await C.move(session, sc, None, lead, p.id, target.id, system=True, reason="platformadan")
+            moved += 1
+    return {"created": made, "moved": moved}
+
+
+# ================================================================ 1c. o'qituvchi nomzodi → ishga olindi
+async def hire_teacher(session: AsyncSession, ctx: Ctx, sc: C.Schema, actor: User | None, lead: CrmLead) -> dict:
+    """Nomzod «Ishga olindi» bosqichiga o'tdi → platformada o'qituvchi profili (shu telefon bilan o'qituvchi bo'lsa —
+    o'shanga bog'lanadi) va botga kirish havolasi. Yo'nalishlar, dars tillari va tajriba profilga yoziladi."""
+    from . import people, phones
+    from . import profile as P
+
+    if lead.user_id:
+        u = await session.get(User, lead.user_id)
+        if u is not None and u.role == Role.TEACHER:
+            return {"id": u.id, "name": u.full_name, "invite": None, "existing": True}
+    c = await session.get(CrmContact, lead.contact_id) if lead.contact_id else None
+    phone = (c.phones or [None])[0] if c else None
+    tail = phones.tail(phone)
+    u = None
+    if tail:
+        for t in await session.scalars(select(User).where(User.role == Role.TEACHER, User.phone.is_not(None))):
+            if phones.tail(t.phone) == tail:
+                u = t
+                break
+    inv = None
+    if u is None:
+        u, inv = await people.create_person(session, Role.TEACHER, (c.name if c and c.name else "") or lead.name, actor,
+                                            tz=ctx.tz, phone=phone,
+                                            tg_username=(c.telegram or "").lstrip("@") or None if c else None)
+    prof = P.data(u)
+    chosen = [s.casefold() for s in C.text_of(sc, lead, "cand_directions").split(", ") if s]
+    dirs = [code for code, name in P.DIRECTIONS
+            if any(code[:5] in x or name.casefold() in x for x in chosen)]
+    langs = [code for code, name in P.LESSON_LANGS if name in C.text_of(sc, lead, "cand_langs")]
+    exp = C.get_val(sc, lead, "cand_exp")
+    if dirs and not prof.get("directions"):
+        prof["directions"] = dirs
+    if langs and not prof.get("lesson_langs"):
+        prof["lesson_langs"] = langs
+    if exp not in (None, "") and not prof.get("exp_years"):
+        prof["exp_years"] = int(float(exp))
+    u.profile = prof
+    lead.user_id = u.id
+    if c and not c.user_id:
+        c.user_id = u.id
+    link = people.invite_link(ctx, inv) if inv else None
+    await C.add_note(session, actor, lead, f"Ishga olindi — o'qituvchi profili: {u.full_name} (#{u.id})."
+                     + (f"\nBotga kirish havolasi (o'qituvchiga yuboring): {link}" if link else " Profil avvaldan bor edi.")
+                     + "\nO'qituvchi botga kirib, profilining majburiy maydonlarini to'ldiradi.")
+    return {"id": u.id, "name": u.full_name, "invite": link, "existing": inv is None}
 
 
 # ================================================================ 2. Quo qo'ng'iroqlari
@@ -247,6 +404,7 @@ async def job(session: AsyncSession, ctx: Ctx, now: datetime | None = None) -> d
         await put_setting(session, SINCE_KEY, utcnow().isoformat(timespec="seconds"))
     res = {"created": await push_platform(session, ctx, sc), "hidden": await purge_private_chats(session, sc)}
     res["moved"] = await mirror_status(session, ctx, sc)
+    res["students"] = await sync_students(session, ctx, sc)
     res["calls"] = await log_calls(session, ctx, sc)
     return res
 

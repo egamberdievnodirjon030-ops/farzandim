@@ -10,19 +10,26 @@ import dataclasses
 import hashlib
 import hmac
 import json
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 from sqlalchemy import func, select
 
+from lisanbot.domain.timeutil import utcnow
 from lisanbot.models import (
+    Course,
     CrmContact,
     CrmLead,
     CrmMessage,
     CrmNote,
     CrmPipeline,
     CrmStage,
+    CrmTask,
+    Enrollment,
+    Lesson,
+    Payment,
     PhoneCall,
     Role,
     StudentStatus,
@@ -64,7 +71,9 @@ async def _notes(s, lead_id):
 async def test_default_layout_seeded(ctx):
     async with ctx.sessionmaker() as s:
         sc = await _sc(s, ctx)
-        assert [p.name for p in sc.pipelines] == ["Call-Center (UZB)", "Call-Center (RUSS)"]
+        assert [p.name for p in sc.pipelines] == ["Call-Center (UZB)", "Call-Center (RUSS)", "O'qiyotgan o'quvchilar",
+                                                  "O'qituvchilar"]
+        assert [p.name for p in sc.sales()] == ["Call-Center (UZB)", "Call-Center (RUSS)"]
         main = sc.main()
         kinds = [x.kind for x in sc.stages_of(main.id)]
         assert kinds[0] == C.UNSORTED and kinds[-2:] == [C.WON, C.LOST]
@@ -413,7 +422,9 @@ async def test_meta_webhook_messages_and_leadgen(ctx, team, client, monkeypatch)
 # ================================================================ panel API
 async def test_crm_api_flow_and_permissions(ctx, team, client):
     status, b = await call(client, OWNER_TG, "crm/board")
-    assert status == 200 and len(b["pipelines"]) == 2
+    assert status == 200 and len(b["pipelines"]) == 4 and b["code"] is None
+    status, sb = await call(client, SALES_TG, "crm/board")  # o'qituvchilar voronkasi sotuvchiga ko'rinmaydi
+    assert [p["code"] for p in sb["pipelines"]] == [None, None, C.STUDENTS]
     pid = b["pipeline_id"]
     new_st = next(c["id"] for c in b["columns"] if c["code"] == "new")
     status, r = await call(client, SALES_TG, "crm/leads", {"name": "Jasur", "phone": "+19175550144", "pipeline_id": pid,
@@ -539,7 +550,7 @@ async def test_settings_pipelines_stages_fields(ctx, team, client):
     assert status == 200 and d["can_edit"] is False
     assert d["integrations"]["form_key"] is None and d["integrations"]["meta_verify"] is None  # kalitlar yashirin
     async with ctx.sessionmaker() as s:
-        assert await s.scalar(select(func.count()).select_from(CrmPipeline)) == 3
+        assert await s.scalar(select(func.count()).select_from(CrmPipeline)) == 5
         assert (await s.get(CrmStage, sid)).color == "#87f2c0"
         assert await get_setting(s, C.OWN_ONLY_KEY, True) is True
 
@@ -583,3 +594,191 @@ async def test_meta_connect_button_sets_webhooks_and_page_subscription(ctx, team
     ctx.config = dataclasses.replace(ctx.config, meta_page_token=None)
     status, r = await call(client, OWNER_TG, "crm/settings/meta_connect", {})
     assert status == 400 and "META_PAGE_TOKEN" in r["error"]
+
+
+# ================================================================ o'qiyotgan o'quvchilar va o'qituvchilar voronkalari
+def _pay(st_id, enr_id, lessons):
+    return Payment(student_id=st_id, enrollment_id=enr_id, lessons=lessons, list_cents=lessons * 2500,
+                   amount_cents=lessons * 2500, method="zelle", status="confirmed", confirmed_at=utcnow())
+
+
+async def _charge(s, st_id, teacher_id, enr_id, n):
+    for i in range(n):
+        s.add(Lesson(student_id=st_id, teacher_id=teacher_id, enrollment_id=enr_id, kind="regular", status="done",
+                     starts_at=utcnow() - timedelta(days=10 - i), charged=True))
+
+
+async def _student_card(s, sc, uid):
+    return await s.scalar(select(CrmLead).where(CrmLead.user_id == uid,
+                                                CrmLead.pipeline_id == sc.coded(C.STUDENTS).id))
+
+
+async def test_students_pipeline_follows_platform(ctx, team, client):
+    async with ctx.sessionmaker() as s:
+        sales = await s.get(User, team["sales"])
+        course = await s.scalar(select(Course).where(Course.code == "general"))
+        st, _ = await people.create_person(s, Role.STUDENT, "Malika Karimova", sales, invite=False, course_id=course.id,
+                                           phone="+19175550131", source="Instagram", sales_id=sales.id)
+        await s.commit()
+    async with ctx.sessionmaker() as s:
+        await I.job(s, ctx)  # sotuv lidi ochiladi
+        await s.commit()
+    async with ctx.sessionmaker() as s:
+        u = await s.get(User, st.id)
+        u.status = StudentStatus.ACTIVE
+        enr = Enrollment(student_id=st.id, teacher_id=team["teacher"], course_id=u.course_id, days_per_week=3,
+                         tz="America/New_York", status="active")
+        s.add(enr)
+        await s.flush()
+        s.add(_pay(st.id, enr.id, 8))
+        await s.commit()
+        enr_id = enr.id
+    async with ctx.sessionmaker() as s:
+        sc = await _sc(s, ctx)
+        res = await I.sync_students(s, ctx, sc, force=True)
+        await s.commit()
+        assert res == {"created": 1, "moved": 0}
+        card = await _student_card(s, sc, st.id)
+        assert sc.stages[card.stage_id].code == "st_new" and card.responsible_id == team["sales"]
+        assert C.text_of(sc, card, "course") == "General English" and C.text_of(sc, card, "teacher") == "Malika Teacher"
+        assert C.card_json(sc, card, None)["badges"] == ["General English", "Ustoz: Malika Teacher"]
+        assert await I.mirror_status(s, ctx, sc) == 1  # sotuv lidi «To'lov qildi»ga o'tadi, o'quvchi kartasi — yo'q
+        sale = await s.scalar(select(CrmLead).where(CrmLead.user_id == st.id, CrmLead.id != card.id))
+        assert sc.stages[sale.stage_id].kind == C.WON and sc.stages[card.stage_id].code == "st_new"
+        assert await I.sync_students(s, ctx, sc) == {}  # 5 daqiqada bir marta
+        await s.commit()
+    # 6 dars o'tdi → 2 ta qoldi → «Paket tugayapti»; yangi to'lov → «O'qiyapti»
+    async with ctx.sessionmaker() as s:
+        await _charge(s, st.id, team["teacher"], enr_id, 6)
+        await s.commit()
+        sc = await _sc(s, ctx)
+        assert await I.sync_students(s, ctx, sc, force=True) == {"created": 0, "moved": 1}
+        await s.commit()
+        card = await _student_card(s, sc, st.id)
+        assert sc.stages[card.stage_id].code == "st_renew"
+        assert any("Paket tugayapti (platformadan)" in n for n in await _notes(s, card.id))
+        s.add(_pay(st.id, enr_id, 8))
+        await s.commit()
+        await I.sync_students(s, ctx, sc, force=True)
+        await s.commit()
+        assert sc.stages[(await _student_card(s, sc, st.id)).stage_id].code == "st_active"
+    # qo'lda surilgan karta holat o'zgarmaguncha joyida qoladi; mirror_status bu kartaga tegmaydi
+    async with ctx.sessionmaker() as s:
+        sc = await _sc(s, ctx)
+        card = await _student_card(s, sc, st.id)
+        admin = await s.get(User, team["admin"])
+        await C.move(s, sc, admin, card, card.pipeline_id, sc.stage_by_code(card.pipeline_id, "st_frozen").id)
+        await I.sync_students(s, ctx, sc, force=True)
+        assert await I.mirror_status(s, ctx, sc) == 0
+        await s.commit()
+        assert sc.stages[card.stage_id].code == "st_frozen"
+        u = await s.get(User, st.id)
+        u.status = StudentStatus.SUSPENDED
+        await s.commit()
+        await I.sync_students(s, ctx, sc, force=True)
+        assert sc.stages[card.stage_id].code == "st_suspended"
+        u.status = StudentStatus.LOST
+        await s.commit()
+        await I.sync_students(s, ctx, sc, force=True)
+        await s.commit()
+        assert sc.stages[card.stage_id].code == "st_left" and card.closed_at is not None
+        assert not [n for n in await _notes(s, card.id) if n.startswith("Platformada")]
+    # sotuvchi o'quvchilar voronkasini ko'radi (o'zinikimi — farqi yo'q), lekin unga lid qo'shilmaydi
+    async with ctx.sessionmaker() as s:
+        sc = await _sc(s, ctx)
+        assert C.target_pipeline(sc, None).code is None and sc.main().code is None
+        sid = sc.coded(C.STUDENTS).id
+    status, b = await call(client, SALES_TG, f"crm/board?pipeline={sid}")
+    assert status == 200 and b["code"] == C.STUDENTS
+    assert [c["code"] for c in b["columns"]][:3] == ["st_new", "st_active", "st_renew"]
+    status, r = await call(client, OWNER_TG, "crm/report")
+    assert [p["code"] for p in r["pipelines"]] == [None, None]
+    assert not any(x["name"] == "Ketib qoldi" for x in r["funnel"])
+
+
+async def test_teachers_pipeline_hire_creates_teacher(ctx, team, client):
+    async with ctx.sessionmaker() as s:
+        sc = await _sc(s, ctx)
+        tp = sc.coded(C.TEACHERS)
+        st = {x.code: x.id for x in sc.stages_of(tp.id)}
+        fid = {code: sc.f(code).id for code in ("cand_directions", "cand_langs", "cand_exp", "cand_interview",
+                                                "cand_reject", "course")}
+        opt = {code: {o["value"]: o["id"] for o in sc.f(code).options} for code in ("cand_directions", "cand_langs")}
+        main_new = sc.stage_by_code(sc.main().id, "new").id
+    status, r = await call(client, OWNER_TG, "crm/leads", {"name": "Nodira Saidova", "phone": "+998905550177",
+                                                           "pipeline_id": tp.id, "status_id": st["t_new"]})
+    assert status == 200 and r["ok"]
+    lid = r["id"]
+    # sotuvchi nomzodni ko'rmaydi
+    status, _ = await call(client, SALES_TG, f"crm/leads/{lid}")
+    assert status == 403
+    status, b = await call(client, SALES_TG, f"crm/board?pipeline={tp.id}")
+    assert b["code"] is None
+    # kartada faqat nomzod bo'limi; suhbatga o'tish uchun vaqt majburiy
+    status, d = await call(client, OWNER_TG, f"crm/leads/{lid}")
+    assert d["code"] == C.TEACHERS and [x["title"] for x in d["sections"]] == [C.TEACHER_SECTION]
+    assert d["platform"] is None and d["teacher"] is None
+    status, r = await call(client, OWNER_TG, f"crm/leads/{lid}/move", {"pipeline_id": tp.id, "status_id": st["t_interview"]})
+    assert r["ok"] is False and [m["code"] for m in r["missing"]] == ["cand_interview"]
+    status, r = await call(client, OWNER_TG, f"crm/leads/{lid}/move", {
+        "pipeline_id": tp.id, "status_id": st["t_interview"], "cf": {str(fid["cand_interview"]): "2026-12-23T15:00"}})
+    assert r["ok"] and "hired" not in r
+    status, r = await call(client, OWNER_TG, f"crm/leads/{lid}", {"cf": {
+        str(fid["cand_directions"]): [opt["cand_directions"]["General English"],
+                                      opt["cand_directions"]["English for truck drivers"]],
+        str(fid["cand_langs"]): [opt["cand_langs"]["O'zbekcha"]], str(fid["cand_exp"]): "3"}})
+    assert r["ok"]
+    status, b = await call(client, OWNER_TG, f"crm/board?pipeline={tp.id}")
+    card = next(x for c in b["columns"] for x in c["leads"] if x["id"] == lid)
+    assert card["badges"] == ["General English, English for truck drivers", "Suhbat: 23.12.2026 15:00"]
+    # sotuv voronkasiga o'tkazib bo'lmaydi; platformaga o'quvchi qilib qo'shilmaydi
+    status, r = await call(client, OWNER_TG, f"crm/leads/{lid}/move", {"pipeline_id": sc.main().id, "status_id": main_new})
+    assert r["ok"] is False and "voronkaga" in r["error"]
+    status, _ = await call(client, OWNER_TG, f"crm/leads/{lid}/platform", {})
+    assert status == 400
+    # Ishga olindi → o'qituvchi profili + botga havola
+    status, r = await call(client, OWNER_TG, f"crm/leads/{lid}/move", {"pipeline_id": tp.id, "status_id": st["t_hired"]})
+    assert r["ok"] and r["hired"]["invite"].startswith("https://t.me/lisan_test_bot?start=i_")
+    async with ctx.sessionmaker() as s:
+        t = await s.get(User, r["hired"]["id"])
+        assert t.role == Role.TEACHER and t.full_name == "Nodira Saidova" and t.phone == "+998905550177"
+        assert t.profile["directions"] == ["general", "truck"] and t.profile["lesson_langs"] == ["uz"]
+        assert t.profile["exp_years"] == 3
+        assert any(n.startswith("Ishga olindi") for n in await _notes(s, lid))
+    status, d = await call(client, OWNER_TG, f"crm/leads/{lid}")
+    assert d["teacher"]["id"] == r["hired"]["id"]
+    # qayta «Ishga olindi» — yangi profil ochilmaydi
+    await call(client, OWNER_TG, f"crm/leads/{lid}/move", {"pipeline_id": tp.id, "status_id": st["t_docs"]})
+    status, r2 = await call(client, OWNER_TG, f"crm/leads/{lid}/move", {"pipeline_id": tp.id, "status_id": st["t_hired"]})
+    assert r2["hired"]["existing"] is True and r2["hired"]["id"] == r["hired"]["id"]
+    async with ctx.sessionmaker() as s:
+        assert await s.scalar(select(func.count()).select_from(User).where(User.full_name == "Nodira Saidova")) == 1
+        s.add(CrmTask(lead_id=lid, text="Shartnoma", type="follow", due_at=utcnow(), responsible_id=team["admin"]))
+        await s.commit()
+    # nomzod vazifalari sotuvchining ro'yxatida ko'rinmaydi
+    status, tl = await call(client, SALES_TG, "crm/tasks")
+    assert not [x for x in tl["items"] if x["lead_id"] == lid]
+    status, tl = await call(client, OWNER_TG, "crm/tasks")
+    assert [x for x in tl["items"] if x["lead_id"] == lid]
+    assert fid["course"] not in [x["id"] for sec in d["sections"] for x in sec["items"]]
+
+
+async def test_extra_pipelines_added_to_existing_base(ctx):
+    async with ctx.sessionmaker() as s:
+        for p in await s.scalars(select(CrmPipeline).where(CrmPipeline.code.is_not(None))):
+            p.archived = True if p.code == C.STUDENTS else p.archived
+            if p.code == C.TEACHERS:
+                for x in await s.scalars(select(CrmStage).where(CrmStage.pipeline_id == p.id)):
+                    await s.delete(x)
+                await s.flush()
+                await s.delete(p)
+        await s.commit()
+    async with ctx.sessionmaker() as s:
+        assert await C.ensure_layout(s) is False
+        await s.commit()
+        codes = list(await s.scalars(select(CrmPipeline.code).where(CrmPipeline.code.is_not(None))
+                                     .order_by(CrmPipeline.id)))
+        assert codes == [C.STUDENTS, C.TEACHERS]  # arxivlangani qayta yaratilmaydi, yo'g'i qo'shiladi
+        sc = await _sc(s, ctx)
+        assert sc.coded(C.STUDENTS) is None and sc.coded(C.TEACHERS) is not None
+        assert len([f for f in sc.fields if f.code == "cand_exp"]) == 1

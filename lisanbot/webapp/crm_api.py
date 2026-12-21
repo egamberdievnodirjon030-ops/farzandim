@@ -114,7 +114,11 @@ async def lead_get(session, ctx, user, request, body):
     card["platform"] = C.platform_view(await session.get(User, lead.user_id) if lead.user_id else None)
     card["reply"] = await I.reply_info(session, ctx, lead)
     card["users"] = sc.staff_options()
-    card["pipelines"] = C.pipelines_json(sc)
+    card["pipelines"] = C.pipelines_json(sc, user)
+    if card["code"] == C.TEACHERS:  # nomzod — platforma o'quvchisi emas; ishga olinganda o'qituvchi profili
+        u = await session.get(User, lead.user_id) if lead.user_id else None
+        card["platform"] = None
+        card["teacher"] = {"id": u.id, "name": u.full_name, "tg": bool(u.tg_id)} if u else None
     card["tz"] = ctx.tz
     card["me"] = user.id
     card["can_delete"] = user.role in ADMIN
@@ -151,7 +155,11 @@ async def lead_move(session, ctx, user, request, body):
                                _cf(body))
     except C.CrmError as e:
         return _invalid(e)
-    return {"ok": True, "changed": changed}
+    out = {"ok": True, "changed": changed}
+    st = sc.stages.get(lead.stage_id)
+    if changed and st and st.code == "t_hired" and sc.code_of(lead.pipeline_id) == C.TEACHERS:
+        out["hired"] = await I.hire_teacher(session, ctx, sc, user, lead)
+    return out
 
 
 async def lead_accept(session, ctx, user, request, body):
@@ -223,6 +231,8 @@ async def lead_platform(session, ctx, user, request, body):
     lead = await _lead(session, sc, user, _id(request))
     if lead.user_id:
         return {"ok": True, "user_id": lead.user_id}
+    if sc.code_of(lead.pipeline_id):
+        raise _err(400, "Bu voronkadagi karta platformaga o'quvchi qilib qo'shilmaydi")
     c = await session.get(CrmContact, lead.contact_id) if lead.contact_id else None
     phone = (c.phones or [None])[0] if c else None
     st = await phones.find_student(session, phone) if phone else None
@@ -255,7 +265,7 @@ async def tasks(session, ctx, user, request, body):
     sc = await _sc(session, ctx)
     q = request.query
     resp = user.id if q.get("mine") == "1" else _qint(q.get("responsible"))
-    items = await C.tasks_list(session, sc, done=q.get("done") == "1", responsible=resp)
+    items = await C.tasks_list(session, sc, done=q.get("done") == "1", responsible=resp, viewer=user)
     return {"items": items, "users": sc.staff_options(), "me": user.id}
 
 
@@ -309,7 +319,7 @@ async def settings(session, ctx, user, request, body):
     counts = dict((await session.execute(select(CrmLead.stage_id, func.count()).where(CrmLead.deleted.is_(False))
                                          .group_by(CrmLead.stage_id))).all())
     pipes = [{**p, "statuses": [{**s, "leads": counts.get(s["id"], 0)} for s in p["statuses"]]}
-             for p in C.pipelines_json(sc)]
+             for p in C.pipelines_json(sc, user)]
     fields = [{"id": f.id, "code": f.code, "name": f.name, "type": f.type, "section": f.section, "role": f.role,
                "options": list(f.options or []), "required": list(f.required or [])} for f in sc.fields]
     from ..services.core import get_setting
@@ -340,6 +350,8 @@ async def set_pipeline(session, ctx, user, request, body):
                 raise _err(400, "Asosiy voronkani o'chirib bo'lmaydi")
             p.archived = True
             return {"ok": True}
+        if p.code and (body.get("main") or body.get("lang")):
+            raise _err(400, "Bu maxsus voronka — unga yangi lidlar tushmaydi (asosiy yoki til voronkasi bo'lmaydi)")
     else:
         if not name:
             raise _err(400, "Nomini yozing")

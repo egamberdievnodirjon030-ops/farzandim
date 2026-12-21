@@ -1546,3 +1546,6 @@ html.shot body::after{content:"Lisan Academy · himoyalangan material";position:
 .req{color:var(--bad);font-weight:700}
 .prof-req{border-color:var(--line-2)}
 .prof-req .field{margin-top:10px}
+.feed-tabs{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:.78rem;color:var(--ink-2);margin-top:3px}
+.feed-tabs span{white-space:nowrap}
+.feed-tabs span.off{opacity:.55;text-decoration:line-through}

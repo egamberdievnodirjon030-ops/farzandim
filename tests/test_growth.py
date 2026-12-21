@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import io
 import json
 import time
 from datetime import datetime, timedelta
@@ -200,6 +201,8 @@ def test_meta_export_utf16_and_detect():
 
 @pytest.mark.parametrize("raw,expected", [
     ("2026-12-01T14:23:11+05:00", datetime(2026, 12, 1, 9, 23, 11)),
+    ("12/15/2026, 4:55:55 PM", datetime(2026, 12, 15, 11, 55, 55)),  # Google Sheets sana formati (AM/PM)
+    ("12/16/2026, 12:39:17 AM", datetime(2026, 12, 15, 19, 39, 17)),
     ("2026-12-01T09:23:11+0000", datetime(2026, 12, 1, 9, 23, 11)),
     ("01.12.2026 14:23:11", datetime(2026, 12, 1, 9, 23, 11)),  # Toshkent vaqti
     ("12/1/2026 14:23:11", datetime(2026, 12, 1, 9, 23, 11)),  # AQSh: oy/kun
@@ -251,7 +254,8 @@ async def test_sheet_sync_creates_leads(ctx, team):
         assert (st.status, st.source, st.phone, st.sales_id) == (StudentStatus.LEAD, "Instagram", "+19175550003", None)
         row = await s.scalar(select(LeadRow).where(LeadRow.student_id == st.id))
         assert (row.campaign, row.adset, row.ad, row.platform) == ("Truck Dec", "B", "R2", "Instagram")
-        assert row.answers == {"Qaysi kurs?": "Truck"}
+        assert row.answers is None  # «Qaysi kurs?» — kurs ustuni: lidga kurs biriktirildi
+        assert (await s.get(Course, st.course_id)).code == "truck"
         assert row.submitted_at == datetime(2026, 12, 2, 6, 0)
         assert await s.scalar(select(Task).where(Task.ref == f"lead:{st.id}:new"))
         back = await s.scalar(select(Task).where(Task.kind == "lead_back"))
@@ -464,3 +468,122 @@ async def test_marketing_stats_one_lead_per_person(ctx, team):
     assert via.get("Qo'lda qo'shilgan") == 1 and sum(via.values()) == 4
     assert all(k.startswith("Jadval: ") for k in via if k != "Qo'lda qo'shilgan")
     assert {r["key"]: r["leads"] for r in st["by"]["campaign"]} == {"Camp A": 1, "Camp B": 2, "—": 1}
+
+
+# ================================================================ bir jadvalda bir nechta varaq (Meta formalari + Landing)
+def book(tabs: dict[str, list[list]]) -> bytes:
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    wb.remove(wb.active)
+    for title, rows in tabs.items():
+        ws = wb.create_sheet(title)
+        for r in rows:
+            ws.append(r)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+META_H = ["id", "created_time", "ad_name", "adset_name", "campaign_name", "form_name", "is_organic", "platform",
+          "ingliz_tili_sizga_nima_uchun_kerak?", "ismingizni_yozing", "phone_number", "lead_status"]
+LAND_H = ["Time (CT)", "Name", "Phone", "Course", "Campaign", "Ad", "Source", "Medium", "Page", "Event ID"]
+PAGE = ("https://example-landing.app/?course=citizenship&utm_source=meta&utm_medium=paid&utm_campaign=Web+Dec"
+        "&utm_term=Broad+%7C+US&utm_content=Citizenship+Motion&fbclid=abc")
+
+
+def test_sheet_links_whole_book():
+    sid = "1AbC-dEf_123"
+    assert leadfeed.xlsx_url(f"https://docs.google.com/spreadsheets/d/{sid}/edit?usp=sharing") == \
+        f"https://docs.google.com/spreadsheets/d/{sid}/export?format=xlsx"
+    assert leadfeed.xlsx_url("https://docs.google.com/spreadsheets/d/e/2PACX-x1/pubhtml") == \
+        "https://docs.google.com/spreadsheets/d/e/2PACX-x1/pub?output=xlsx"
+    assert leadfeed.xlsx_url(f"https://docs.google.com/spreadsheets/d/{sid}/edit#gid=42") is None  # bitta varaq
+    assert leadfeed.xlsx_url("https://example.com/leads.csv") is None
+    assert leadfeed.header_tz("Time (CT)", "Asia/Tashkent") == "America/Chicago"
+    assert leadfeed.header_tz("Sana", "Asia/Tashkent") == "Asia/Tashkent"
+
+
+async def test_sheet_reads_every_tab_and_new_landing_tab(ctx, team):
+    """Jadvalga keyin «Landing» (sayt formasi) varag'i qo'shildi — u ham o'qiladi, kurs va CT vaqti bilan."""
+    now = datetime(2026, 12, 20, 12, 0)
+    fid = await make_feed(ctx, team["owner"])
+    tab1 = [META_H, ["l:1", "2026-12-04T12:32:18-05:00", "TruckA", "Trucking", "Lisan | Leads | Dec",
+                     "New lead form DEC 1.0", "false", "ig", "truck_driving_uchun_", "Eski Anketa", "p:+14125550101",
+                     "CREATED"]]
+    # 1) server avval faqat birinchi varaqni o'qib kelgan (eski tartib, CSV)
+    csv_text = "\n".join(",".join(r) for r in tab1) + "\n"
+    assert (await run_sync(ctx, fid, csv_text, now - timedelta(days=10)))["history"] == 1
+
+    # 2) endi butun jadval: birinchi varaqqa yangi anketa, yangi Citizenship formasi va Landing varag'i
+    tab1.append(["l:2", "2026-12-19T10:00:00-05:00", "TruckB", "Trucking", "Lisan | Leads | Dec",
+                 "New lead form DEC 1.0", "false", "fb", "truck_driving_uchun_", "Yangi Truck", "p:+14125550102",
+                 "CREATED"])
+    cit = [META_H[:8] + ["citizenship_interview'ga_tayyorlanmoqchimisiz?", "ismingizni_yozing", "phone_number"],
+           ["l:3", "2026-12-18T18:54:29-05:00", "CitH3", "Citizenship", "Lisan | Leads | Dec",
+            "DEC CITIZENSHIP LEAD FORM 2.0", "false", "ig", "ha,_imtihonga_tayyorlanishim_kerak", "Fuqaro Lid",
+            "p:+12245550103"]]
+    land = [LAND_H,
+            [datetime(2026, 12, 15, 16, 55, 55), "Guli Test", "+14195550104", "Citizenship", "Web Dec",
+             "Citizenship Motion", "meta", "paid", PAGE, "lead_1"],
+            [datetime(2026, 12, 16, 0, 39, 17), "Muxtor Test", "+13235550105", "English for Truck Drivers", "Web Dec",
+             "Truck Motion", "meta", "paid", PAGE.replace("citizenship", "truck"), "lead_2"],
+            [datetime(2026, 11, 20, 9, 0), "Juda Eski", "+13235550106", "General English", "Web Nov", "X", "meta",
+             "paid", "", "lead_0"],
+            [datetime(2026, 12, 17, 9, 0), "Takror Truck", "+14125550102", "General English", "Web Dec", "Y", "meta",
+             "paid", "", "lead_3"]]
+    report = [["Oy", "Jami"], ["Dekabr", 34]]
+    data = book({"New lead form DEC 1.0": tab1, "DEC CITIZENSHIP LEAD FORM 2.0": cit, "Landing": land,
+                 "Hisobot": report})
+    async with ctx.sessionmaker() as s:
+        res = await leadfeed.sync(s, ctx, await s.get(LeadFeed, fid), now, data=data)
+        await s.commit()
+    assert res["ok"] and res["tabs"] == 3
+    # yangi: birinchi varaqdagi 1, Citizenship 1, Landing 2 (14 kundan eskisi — statistikaga, takror raqam — takror)
+    assert (res["new"], res["history"], res["duplicate"]) == (4, 1, 1), res
+    async with ctx.sessionmaker() as s:
+        codes = {}
+        for name in ("Yangi Truck", "Fuqaro Lid", "Guli Test", "Muxtor Test"):
+            u = await s.scalar(select(User).where(User.full_name == name))
+            codes[name] = (await s.get(Course, u.course_id)).code if u.course_id else None
+            assert await s.scalar(select(Task).where(Task.ref == f"lead:{u.id}:new"))
+        assert codes == {"Yangi Truck": "truck", "Fuqaro Lid": "citizenship", "Guli Test": "citizenship",
+                         "Muxtor Test": "truck"}
+        assert await s.scalar(select(func.count(User.id)).where(User.full_name == "Juda Eski")) == 0
+        guli = await s.scalar(select(User).where(User.full_name == "Guli Test"))
+        row = await s.scalar(select(LeadRow).where(LeadRow.student_id == guli.id))
+        assert row.submitted_at == datetime(2026, 12, 15, 22, 55, 55)  # 4:55 PM Chicago = 22:55 UTC
+        assert (row.form, row.campaign, row.ad, row.adset, row.platform) == (
+            "Landing", "Web Dec", "Citizenship Motion", "Broad | US", "Meta")
+        assert not row.answers  # sahifa havolasi, «paid» — texnik ustunlar
+        f = await s.get(LeadFeed, fid)
+        assert [(t["title"], t["ok"]) for t in f.tabs] == [
+            ("New lead form DEC 1.0", True), ("DEC CITIZENSHIP LEAD FORM 2.0", True), ("Landing", True),
+            ("Hisobot", False)]
+        j = await leadfeed.feed_json(s, f)
+        assert j["all_tabs"] and j["mapping"]["phone"] == "phone_number" and len(j["tabs"]) == 4
+    # qayta o'qilsa — hech narsa takrorlanmaydi
+    async with ctx.sessionmaker() as s:
+        res = await leadfeed.sync(s, ctx, await s.get(LeadFeed, fid), now + timedelta(minutes=5), data=data)
+        await s.commit()
+    assert res["new"] == 0 and res["duplicate"] == 0
+
+    # 3) Landing'ga keyin kelgan anketa — darhol lid (yangi varaq emas, eski sana cheklovi yo'q)
+    land.append([datetime(2026, 12, 20, 5, 0), "Kech Lid", "+13235550107", "Nursing", "Web Dec", "N", "meta", "paid",
+                 "", "lead_4"])
+    data = book({"New lead form DEC 1.0": tab1, "DEC CITIZENSHIP LEAD FORM 2.0": cit, "Landing": land})
+    async with ctx.sessionmaker() as s:
+        res = await leadfeed.sync(s, ctx, await s.get(LeadFeed, fid), now + timedelta(hours=1), data=data)
+        await s.commit()
+        u = await s.scalar(select(User).where(User.full_name == "Kech Lid"))
+        assert res["new"] == 1 and (await s.get(Course, u.course_id)).code == "nursing"
+
+
+async def test_preview_lists_tabs(ctx, team):
+    data = book({"Meta": [META_H, ["l:9", "2026-12-04T12:32:18-05:00", "A", "B", "C", "F", "false", "ig", "x", "Ali",
+                                    "p:+14125550109", "CREATED"]],
+                 "Landing": [LAND_H, [datetime(2026, 12, 15, 16, 0), "Vali", "+14195550110", "Citizenship", "W", "A",
+                                      "meta", "paid", PAGE, "e1"]]})
+    p = await leadfeed.preview("https://docs.google.com/spreadsheets/d/X/edit", data=data)
+    assert [t["title"] for t in p["tabs"]] == ["Meta", "Landing"] and p["rows"] == 2
+    assert p["mapping"]["phone"] == "phone_number" and {x["tab"] for x in p["sample"]} == {"Meta", "Landing"}

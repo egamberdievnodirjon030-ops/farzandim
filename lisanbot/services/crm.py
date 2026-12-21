@@ -116,9 +116,77 @@ DEFAULT_FIELDS: list[tuple[str, str, str, str, list | None, dict]] = [
 ]
 
 
+# ---------------------------------------------------------------- maxsus voronkalar
+STUDENTS, TEACHERS = "students", "teachers"
+HR_ROLES = (Role.OWNER, Role.FINANCE, Role.ADMIN, Role.DEVELOPER)  # o'qituvchilar voronkasini ko'radiganlar
+TEACHER_SECTION = "O'qituvchi nomzodi"
+COURSE_NAMES = ("General English", "English for truck drivers", "English for U.S. Citizenship", "English for Nursing")
+EXTRA_PIPELINES: dict[str, tuple[str, list[tuple[str, str, str, str]]]] = {
+    # O'qiyotgan o'quvchilar — kartalar platformadan o'zi ochiladi va holatga qarab o'zi suriladi
+    STUDENTS: ("O'qiyotgan o'quvchilar", [
+        ("Yangi o'quvchi", "#99ccff", OPEN, "st_new"), ("O'qiyapti", "#ccff66", OPEN, "st_active"),
+        ("Paket tugayapti", "#ffcc66", OPEN, "st_renew"), ("To'lov kutilmoqda", "#ff8f92", OPEN, "st_suspended"),
+        ("Muzlatilgan", "#c1c1c1", OPEN, "st_frozen"), ("Kursni tugatdi", "#98cbff", WON, "st_ended"),
+        ("Ketib qoldi", "#d5d8db", LOST, "st_left")]),
+    # O'qituvchilar — ishga olish: nomzod → suhbat → namunaviy dars → hujjatlar → ishga olindi
+    TEACHERS: ("O'qituvchilar", [
+        ("Yangi nomzod", "#99ccff", OPEN, "t_new"), ("Suhbat belgilandi", "#ffcc66", OPEN, "t_interview"),
+        ("Namunaviy dars", "#eb93ff", OPEN, "t_demo"), ("Hujjatlar va profil", "#ffcccc", OPEN, "t_docs"),
+        ("Ishga olindi", "#ccff66", WON, "t_hired"), ("Rad etildi", "#d5d8db", LOST, "t_rejected")]),
+}
+TEACHER_FIELDS: list[tuple[str, str, str, str, list | None, dict]] = [
+    ("cand_directions", "Yo'nalishlari", "multiselect", TEACHER_SECTION, _opts(*COURSE_NAMES), {}),
+    ("cand_level", "Ingliz tili darajasi / sertifikat", "text", TEACHER_SECTION, None, {}),
+    ("cand_exp", "Tajribasi, yil", "number", TEACHER_SECTION, None, {}),
+    ("cand_langs", "Dars tillari", "multiselect", TEACHER_SECTION, _opts("O'zbekcha", "Ruscha", "Inglizcha"), {}),
+    ("cand_interview", "Suhbat vaqti", "datetime", TEACHER_SECTION, None, {"required": ("t_interview",)}),
+    ("cand_demo", "Namunaviy dars vaqti", "datetime", TEACHER_SECTION, None, {"required": ("t_demo",)}),
+    ("cand_source", "Qayerdan topildi", "select", TEACHER_SECTION,
+     _opts("Telegram kanal", "Instagram", "HeadHunter", "Tanish orqali", "O'zi yozdi"), {}),
+    ("cand_resume", "Rezyume (havola)", "url", TEACHER_SECTION, None, {}),
+    ("cand_reject", "Rad etish sababi", "select", TEACHER_SECTION,
+     _opts("Darajasi yetarli emas", "Namunaviy dars o'tmadi", "Vaqti to'g'ri kelmadi", "Maosh kelishilmadi",
+           "O'zi voz kechdi", "Aloqaga chiqmay qo'ydi"), {"required": ("t_rejected",)}),
+]
+
+
+async def ensure_extra_pipelines(session: AsyncSession) -> list[str]:
+    """«O'qiyotgan o'quvchilar» va «O'qituvchilar» voronkalari (bor bazaga ham qo'shiladi). Arxivlangan bo'lsa —
+    qayta yaratilmaydi. Yaratilganlar kodlari qaytadi."""
+    have = set(await session.scalars(select(CrmPipeline.code).where(CrmPipeline.code.is_not(None))))
+    made = []
+    for code, (name, stages) in EXTRA_PIPELINES.items():
+        if code in have:
+            continue
+        sort = int(await session.scalar(select(func.max(CrmPipeline.sort))) or 0) + 1
+        p = CrmPipeline(name=name, sort=sort, is_main=False, code=code)
+        session.add(p)
+        await session.flush()
+        ids: dict[str, int] = {}
+        for j, (sname, color, kind, scode) in enumerate(stages):
+            st = CrmStage(pipeline_id=p.id, name=sname, color=color, sort=j * 10, kind=kind, code=scode)
+            session.add(st)
+            await session.flush()
+            ids[scode] = st.id
+        if code == TEACHERS:
+            known = set(await session.scalars(select(CrmField.code).where(CrmField.code.is_not(None))))
+            base = int(await session.scalar(select(func.max(CrmField.sort))) or 0) + 10
+            for i, (fcode, fname, ftype, section, options, extra) in enumerate(TEACHER_FIELDS):
+                if fcode in known:
+                    continue
+                req = [ids[c] for c in extra.get("required", ()) if c in ids]
+                session.add(CrmField(code=fcode, name=fname, type=ftype, section=section, sort=base + i * 10,
+                                     options=options, role=extra.get("role"), required=req or None))
+        made.append(code)
+    await session.flush()
+    return made
+
+
 async def ensure_layout(session: AsyncSession) -> bool:
-    """Birinchi ishga tushishda standart voronkalar va maydonlar yaratiladi. True — yaratildi."""
+    """Birinchi ishga tushishda standart voronkalar va maydonlar yaratiladi. True — yaratildi.
+    Maxsus voronkalar (o'quvchilar, o'qituvchilar) bor bazaga ham qo'shiladi."""
     if await session.scalar(select(CrmPipeline.id).limit(1)):
+        await ensure_extra_pipelines(session)
         return False
     codes: dict[str, list[int]] = defaultdict(list)
     for i, (name, main, lang, stages) in enumerate(DEFAULT_PIPELINES):
@@ -136,6 +204,7 @@ async def ensure_layout(session: AsyncSession) -> bool:
         session.add(CrmField(code=code, name=name, type=ftype, section=section, sort=i * 10, options=options,
                              role=extra.get("role"), required=req or None))
     await session.flush()
+    await ensure_extra_pipelines(session)
     return True
 
 
@@ -169,8 +238,26 @@ class Schema:
     def pipeline(self, pid: int | None) -> CrmPipeline | None:
         return next((p for p in self.pipelines if p.id == pid), None)
 
+    def sales(self) -> list[CrmPipeline]:
+        """Sotuv voronkalari — yangi lidlar faqat shularga tushadi."""
+        return [p for p in self.pipelines if not p.code]
+
     def main(self) -> CrmPipeline | None:
-        return next((p for p in self.pipelines if p.is_main), self.pipelines[0] if self.pipelines else None)
+        sales = self.sales()
+        return next((p for p in sales if p.is_main), sales[0] if sales else None)
+
+    def coded(self, code: str) -> CrmPipeline | None:
+        return next((p for p in self.pipelines if p.code == code), None)
+
+    def code_of(self, pipeline_id: int | None) -> str | None:
+        p = self.pipeline(pipeline_id)
+        return p.code if p else None
+
+    def can_see(self, p: CrmPipeline | None, viewer: User | None) -> bool:
+        return p is not None and (p.code != TEACHERS or viewer is None or viewer.role in HR_ROLES)
+
+    def visible(self, viewer: User | None) -> list[CrmPipeline]:
+        return [p for p in self.pipelines if self.can_see(p, viewer)]
 
     def stage_by_code(self, pipeline_id: int, code: str) -> CrmStage | None:
         return next((s for s in self.stages_of(pipeline_id) if s.code == code), None)
@@ -193,9 +280,13 @@ class Schema:
     def options(self, f: CrmField) -> list[dict]:
         return self.staff_options(f.role) if f.type == "staff" else list(f.options or [])
 
-    def sections(self) -> list[tuple[str, list[CrmField]]]:
+    def sections(self, pipeline_id: int | None = None) -> list[tuple[str, list[CrmField]]]:
+        """Kartadagi bo'limlar. O'qituvchilar voronkasida — faqat nomzod bo'limi, boshqalarida — usiz."""
+        teachers = pipeline_id is not None and self.code_of(pipeline_id) == TEACHERS
         out: dict[str, list[CrmField]] = {}
         for x in self.fields:
+            if pipeline_id is not None and (x.section == TEACHER_SECTION) != teachers:
+                continue
             out.setdefault(x.section or "Asosiy", []).append(x)
         return list(out.items())
 
@@ -376,9 +467,9 @@ def stage_json(s: CrmStage) -> dict:
             "type": 1 if s.kind == UNSORTED else 0, "closed": s.kind in CLOSED, "won": s.kind == WON}
 
 
-def pipelines_json(sc: Schema) -> list[dict]:
-    return [{"id": p.id, "name": p.name, "main": p.is_main, "lang": p.lang,
-             "statuses": [stage_json(s) for s in sc.stages_of(p.id)]} for p in sc.pipelines]
+def pipelines_json(sc: Schema, viewer: User | None = None) -> list[dict]:
+    return [{"id": p.id, "name": p.name, "main": p.is_main, "lang": p.lang, "code": p.code,
+             "statuses": [stage_json(s) for s in sc.stages_of(p.id)]} for p in sc.visible(viewer)]
 
 
 def iso(dt: datetime | None) -> str | None:
@@ -471,7 +562,7 @@ def _touch(lead: CrmLead) -> None:
 
 def target_pipeline(sc: Schema, lang: str | None) -> CrmPipeline | None:
     if lang:
-        p = next((p for p in sc.pipelines if p.lang == lang), None)
+        p = next((p for p in sc.sales() if p.lang == lang), None)
         if p:
             return p
     return sc.main()
@@ -544,6 +635,8 @@ async def move(session: AsyncSession, sc: Schema, actor: User | None, lead: CrmL
         return False
     if st.kind == UNSORTED and not system:
         raise CrmError("Saralanmagan bosqichiga qo'lda o'tkazib bo'lmaydi")
+    if st.pipeline_id != lead.pipeline_id and sc.code_of(st.pipeline_id) != sc.code_of(lead.pipeline_id) and not system:
+        raise CrmError("Lidni bu voronkaga o'tkazib bo'lmaydi")
     pending: dict[str, Any] = {}
     for fid, rv in (raw or {}).items():
         f = sc.field_by_id(fid)
@@ -715,6 +808,11 @@ async def complete_task(session: AsyncSession, actor: User | None, task: CrmTask
 
 # ================================================================ ko'rinish (panel)
 def _visible(lead: CrmLead, sc: Schema, viewer: User | None, own_only: bool) -> bool:
+    p = sc.pipeline(lead.pipeline_id)
+    if p is not None and not sc.can_see(p, viewer):
+        return False
+    if p is not None and p.code == STUDENTS:
+        return True  # o'qiyotgan o'quvchilar — hammaga (sotuvchiga ham)
     if not own_only or viewer is None or viewer.role != Role.SALES:
         return True
     st = sc.stages.get(lead.stage_id)
@@ -756,10 +854,22 @@ async def _open_tasks(session: AsyncSession, lead_ids: list[int] | None = None) 
 
 
 def card_json(sc: Schema, lead: CrmLead, c: CrmContact | None, task: dict | None = None) -> dict:
-    badges = [x for x in (text_of(sc, lead, "course"),) if x]
-    td = get_val(sc, lead, "trial_date")
-    if td:
-        badges.append("Sinov: " + display(sc, sc.f("trial_date"), td))
+    code = sc.code_of(lead.pipeline_id)
+    if code == TEACHERS:
+        badges = [x for x in (text_of(sc, lead, "cand_directions"),) if x]
+        for fc, label in (("cand_interview", "Suhbat"), ("cand_demo", "Namunaviy dars")):
+            v = get_val(sc, lead, fc)
+            if v:
+                badges.append(f"{label}: " + display(sc, sc.f(fc), v))
+    else:
+        badges = [x for x in (text_of(sc, lead, "course"),) if x]
+        if code == STUDENTS:
+            t = text_of(sc, lead, "teacher")
+            if t:
+                badges.append("Ustoz: " + t)
+        td = get_val(sc, lead, "trial_date") if code is None else None
+        if td:
+            badges.append("Sinov: " + display(sc, sc.f("trial_date"), td))
     return {"id": lead.id, "name": lead.name, "price": lead.price, "badges": badges,
             "responsible": sc.name_of(lead.responsible_id), "responsible_id": lead.responsible_id,
             "contact": c.name if c else None, "phone": (c.phones or [None])[0] if c else None,
@@ -770,6 +880,8 @@ def card_json(sc: Schema, lead: CrmLead, c: CrmContact | None, task: dict | None
 async def board(session: AsyncSession, sc: Schema, viewer: User, *, pipeline_id: int | None = None, q: str = "",
                 responsible: int | None = None, course: str = "", source: str = "", per_column: int = 150) -> dict:
     p = sc.pipeline(pipeline_id) if pipeline_id else sc.main()
+    if not sc.can_see(p, viewer):
+        p = sc.main()
     if p is None:
         return {"pipeline_id": None, "pipelines": [], "columns": []}
     since = utcnow() - timedelta(days=CLOSED_DAYS)
@@ -802,7 +914,7 @@ async def board(session: AsyncSession, sc: Schema, viewer: User, *, pipeline_id:
         cols.append({**stage_json(s), "count": len(items), "sum": sum(i.price for i in items),
                      "more": max(0, len(items) - per_column),
                      "leads": [card_json(sc, i, contacts.get(i.contact_id or 0), tasks.get(i.id)) for i in items[:per_column]]})
-    return {"pipeline_id": p.id, "pipelines": pipelines_json(sc), "columns": cols,
+    return {"pipeline_id": p.id, "code": p.code, "pipelines": pipelines_json(sc, viewer), "columns": cols,
             "managers": sc.staff_options(Role.SALES), "courses": list(cf.options or []) if cf else [],
             "sources": list(sf.options or []) if sf else [],
             "fids": {"course": cf.id if cf else None, "source": sf.id if sf else None}, "own_only": oo}
@@ -826,7 +938,7 @@ def message_json(sc: Schema, m: CrmMessage) -> dict:
 async def lead_card(session: AsyncSession, sc: Schema, lead: CrmLead) -> dict:
     vals = lead.fields or {}
     sections = [{"title": title, "readonly": False, "items": [field_json(sc, f, vals.get(str(f.id))) for f in fs]}
-                for title, fs in sc.sections()]
+                for title, fs in sc.sections(lead.pipeline_id)]
     st = sc.stages.get(lead.stage_id)
     c = await session.get(CrmContact, lead.contact_id) if lead.contact_id else None
     notes = list(await session.scalars(select(CrmNote).where(CrmNote.lead_id == lead.id)
@@ -845,6 +957,7 @@ async def lead_card(session: AsyncSession, sc: Schema, lead: CrmLead) -> dict:
                                                  .order_by(CrmLead.created_at.desc()).limit(10))]
     utm = [[k, str(v)] for k, v in (lead.utm or {}).items() if v not in (None, "")]
     return {"id": lead.id, "name": lead.name, "price": lead.price, "pipeline_id": lead.pipeline_id,
+            "code": sc.code_of(lead.pipeline_id), "user_id": lead.user_id,
             "status": stage_json(st) if st else {"id": lead.stage_id, "name": "?", "kind": OPEN, "closed": False},
             "responsible_user_id": lead.responsible_id, "responsible": sc.name_of(lead.responsible_id),
             "created_at": iso(lead.created_at), "updated_at": iso(lead.updated_at), "closed_at": iso(lead.closed_at),
@@ -863,8 +976,12 @@ def contact_json(c: CrmContact) -> dict:
             "updated_at": iso(c.updated_at)}
 
 
-async def tasks_list(session: AsyncSession, sc: Schema, *, done: bool = False, responsible: int | None = None) -> list[dict]:
+async def tasks_list(session: AsyncSession, sc: Schema, *, done: bool = False, responsible: int | None = None,
+                     viewer: User | None = None) -> list[dict]:
     q = select(CrmTask, CrmLead.name).join(CrmLead, CrmLead.id == CrmTask.lead_id).where(CrmLead.deleted.is_(False))
+    hidden = [p.id for p in sc.pipelines if not sc.can_see(p, viewer)]
+    if hidden:  # o'qituvchi nomzodlari vazifalari — faqat rahbariyat va administratorga
+        q = q.where(CrmLead.pipeline_id.not_in(hidden))
     if not done:
         q = q.where(CrmTask.done.is_(False))
     else:
@@ -961,9 +1078,11 @@ def _money(v: Any) -> float:
 
 async def report(session: AsyncSession, sc: Schema, *, pipeline_id: int | None, start: datetime | None,
                  end: datetime | None) -> dict:
-    q = select(CrmLead).where(CrmLead.deleted.is_(False))
-    if pipeline_id:
-        q = q.where(CrmLead.pipeline_id == pipeline_id)
+    sales_ids = [p.id for p in sc.sales()]  # hisobot — sotuv voronkalari bo'yicha (o'quvchilar/o'qituvchilarsiz)
+    if pipeline_id not in sales_ids:
+        pipeline_id = None
+    q = select(CrmLead).where(CrmLead.deleted.is_(False),
+                              CrmLead.pipeline_id == pipeline_id if pipeline_id else CrmLead.pipeline_id.in_(sales_ids))
     all_leads = list(await session.scalars(q))
     now = utcnow()
 
@@ -1004,7 +1123,7 @@ async def report(session: AsyncSession, sc: Schema, *, pipeline_id: int | None, 
            "unsorted": len([x for x in all_leads if kind(x) == UNSORTED])}
 
     funnel = []
-    for p in ([sc.pipeline(pipeline_id)] if pipeline_id else sc.pipelines):
+    for p in ([sc.pipeline(pipeline_id)] if pipeline_id else sc.sales()):
         if not p:
             continue
         for s in sc.stages_of(p.id):
@@ -1070,7 +1189,7 @@ async def report(session: AsyncSession, sc: Schema, *, pipeline_id: int | None, 
             "loss_reasons": [{"name": n, "count": c} for n, c in loss],
             "teachers": [{"name": n, "count": c} for n, c in teachers.most_common()],
             "upcoming_trials": upcoming, "ending": ending, "debtors": debtors[:50], "stale": stale[:50],
-            "stale_total": len(stale), "pipelines": pipelines_json(sc)}
+            "stale_total": len(stale), "pipelines": [x for x in pipelines_json(sc) if not x["code"]]}
 
 
 def platform_view(u: User | None) -> dict | None:

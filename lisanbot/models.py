@@ -781,6 +781,8 @@ class LeadFeed(Base):
     source: Mapped[str] = mapped_column(String(40), default="Instagram")  # lidning manbasi (User.source)
     mapping: Mapped[dict | None] = mapped_column(JSON)  # qo'lda tanlangan ustunlar: {"phone": "Telefon", ...}
     columns: Mapped[list | None] = mapped_column(JSON)  # jadvaldagi ustun nomlari (oxirgi o'qishda)
+    # Google jadvalning varaqlari (hammasi o'qiladi): [{"title", "rows", "first_seen", "ok", "columns"}]
+    tabs: Mapped[list | None] = mapped_column(JSON)
     import_existing: Mapped[bool] = mapped_column(Boolean, default=False)  # birinchi o'qishda eski qatorlar ham lid
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     rows_total: Mapped[int] = mapped_column(Integer, default=0)
@@ -888,13 +890,15 @@ class BotVisit(Base):
 
 # ================================================================== CRM (o'zimizning voronka — amoCRM o'rniga)
 class CrmPipeline(Base):
-    """Voronka: «Call-Center (UZB)», «Call-Center (RUSS)»."""
+    """Voronka: «Call-Center (UZB)», «Call-Center (RUSS)», «O'qiyotgan o'quvchilar», «O'qituvchilar»."""
     __tablename__ = "crm_pipelines"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(120))
     sort: Mapped[int] = mapped_column(Integer, default=0)
     is_main: Mapped[bool] = mapped_column(Boolean, default=False)
     lang: Mapped[str | None] = mapped_column(String(2))  # ru — rus tilidagi lidlar shu voronkaga tushadi
+    # maxsus voronka: students (o'qiyotgan o'quvchilar) | teachers (o'qituvchi nomzodlari); None — sotuv voronkasi
+    code: Mapped[str | None] = mapped_column(String(24))
     archived: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 

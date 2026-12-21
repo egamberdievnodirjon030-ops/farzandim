@@ -1,6 +1,11 @@
 """Lidlar jadvali: targetolog bergan Google Sheets (yoki CSV) havolasidan Instagram/Facebook anketalarini olish.
 
 - Havola: Google Sheets («Havolaga ega har kim ko'ra oladi») yoki istalgan CSV manzil. Google Docs (matn) emas.
+- Google Sheets havolasida varaq (gid) ko'rsatilmagan bo'lsa — jadvalning **hamma varaqlari** o'qiladi (Meta lid
+  formalari, sayt «Landing» formasi …). Keyin qo'shilgan yangi varaq ham o'zi topiladi: undagi oxirgi
+  ``NEW_TAB_DAYS`` kunlik anketalar lid bo'ladi, eskilari faqat statistikaga.
+- Varaq sarlavhasida vaqt zonasi bo'lsa («Time (CT)») — vaqt o'sha zonada o'qiladi. «Course» ustuni (yoki sahifa
+  havolasidagi ``?course=``, anketa javoblari) bo'yicha lidga kurs biriktiriladi.
 - Ustunlar o'zi aniqlanadi (ism, telefon, sana, kampaniya, reklama to'plami, reklama, forma, platforma);
   noto'g'ri topilsa panelda qo'lda tanlanadi.
 - Har 5 daqiqada yangi qatorlar o'qiladi: yangi raqam → yangi lid (sotuv menejerlariga vazifa va xabar),
@@ -31,6 +36,7 @@ from ..models import (
     AdSpend,
     AuditLog,
     ContactAttempt,
+    Course,
     LeadFeed,
     LeadRow,
     Lesson,
@@ -46,9 +52,12 @@ from .core import Ctx, audit, notify, users_with_role
 log = logging.getLogger(__name__)
 
 MAX_BYTES = 5 * 1024 * 1024
-FIELDS = ("name", "phone", "date", "campaign", "adset", "ad", "form", "platform", "state", "email", "id")
+MAX_XLSX = 15 * 1024 * 1024  # butun jadval (hamma varaqlar) bitta faylda
+NEW_TAB_DAYS = 14  # keyin qo'shilgan varaqdagi shuncha kunlik anketalar lid bo'ladi
+FIELDS = ("name", "phone", "date", "campaign", "adset", "ad", "form", "platform", "state", "email", "course", "id")
 LABELS = {"name": "Ism", "phone": "Telefon", "date": "Sana", "campaign": "Kampaniya", "adset": "Reklama to'plami",
-          "ad": "Reklama", "form": "Forma", "platform": "Platforma", "state": "Shtat", "email": "Email", "id": "Lid ID"}
+          "ad": "Reklama", "form": "Forma", "platform": "Platforma", "state": "Shtat", "email": "Email", "course": "Kurs",
+          "id": "Lid ID"}
 # ustun nomlari (kichik harf, faqat harf va raqam) — Meta eksporti, Google Forms, Zapier/Make va o'zbekcha/ruscha
 SYNONYMS = {
     "name": {"fullname", "name", "ism", "ismi", "ismfamiliya", "ismingiz", "fio", "fish", "toliqism", "fullnamefield",
@@ -64,12 +73,23 @@ SYNONYMS = {
     "platform": {"platform", "platforma", "платформа", "source", "utmsource", "manba"},
     "state": {"state", "shtat", "штат", "yourstate", "qaysishtat"},
     "email": {"email", "emailaddress", "pochta", "почта", "электроннаяпочта"},
-    "id": {"id", "leadid", "lead", "заявка"},
+    "course": {"course", "coursename", "kurs", "kursnomi", "qaysikurs", "курс", "program", "programma"},
+    "id": {"id", "leadid", "lead", "eventid", "submissionid", "заявка"},
 }
 # javoblar ro'yxatiga qo'shilmaydigan texnik ustunlar
-TECH = re.compile(r"(^|_)(ad|adset|campaign|form|page)_?id$|^is_?organic$|^lead_?status$|^inbox_?url$", re.IGNORECASE)
+TECH = re.compile(r"(^|_)(ad|adset|campaign|form|page)_?id$|^is_?organic$|^lead_?status$|^inbox_?url$"
+                  r"|^(page|landing|page_?url|landing_?url|url|referr?er|fbclid|gclid|medium|utm_?medium)$", re.IGNORECASE)
 PLATFORMS = {"ig": "Instagram", "instagram": "Instagram", "fb": "Facebook", "facebook": "Facebook",
-             "msg": "Messenger", "messenger": "Messenger", "wa": "WhatsApp", "an": "Audience Network"}
+             "msg": "Messenger", "messenger": "Messenger", "wa": "WhatsApp", "an": "Audience Network", "meta": "Meta"}
+# sarlavhadagi vaqt zonasi: «Time (CT)», «Sana (Toshkent)»
+TZ_HINTS = {"ct": "America/Chicago", "cst": "America/Chicago", "cdt": "America/Chicago",
+            "et": "America/New_York", "est": "America/New_York", "edt": "America/New_York",
+            "mt": "America/Denver", "mst": "America/Denver", "mdt": "America/Denver",
+            "pt": "America/Los_Angeles", "pst": "America/Los_Angeles", "pdt": "America/Los_Angeles",
+            "utc": "UTC", "gmt": "UTC", "uzt": "Asia/Tashkent", "toshkent": "Asia/Tashkent", "tashkent": "Asia/Tashkent"}
+# matndagi so'z → kurs kodi (Course.code)
+COURSE_KEYS = (("truck", "truck"), ("citizen", "citizenship"), ("nurs", "nursing"), ("sprint", "speaking"),
+               ("speaking", "speaking"), ("general", "general"))
 
 
 # ================================================================ havola
@@ -114,24 +134,55 @@ async def _public_host(host: str) -> None:
             raise ValueError("Bu manzilga ruxsat yo'q (ichki tarmoq)")
 
 
-async def fetch(url: str) -> bytes:
-    """CSV ni yuklab oladi (5 MB gacha). Jadval yopiq bo'lsa (Google kirish sahifasi) — tushunarli xato."""
+def xlsx_url(url: str) -> str | None:
+    """Google Sheets havolasida varaq (gid) tanlanmagan bo'lsa — butun jadval (hamma varaqlar) XLSX sifatida.
+
+    Varaq ko'rsatilgan (``#gid=…``) yoki Google bo'lmagan havola — None (o'sha bitta varaq CSV sifatida o'qiladi)."""
     target = csv_url(url)
+    u = urlparse(target)
+    if not (u.netloc or "").lower().endswith("docs.google.com") or "gid=" in u.query:
+        return None
+    if target.endswith("/pub?output=csv"):
+        return target[: -len("csv")] + "xlsx"
+    if target.endswith("/export?format=csv"):
+        return target[: -len("csv")] + "xlsx"
+    return None
+
+
+async def _download(target: str, limit: int) -> bytes:
     await _public_host(urlparse(target).hostname or "")
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30)) as http:
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=45)) as http:
         async with http.get(target, headers={"User-Agent": "LisanBot/1.0 (lead sheet sync)"}) as r:
             await _public_host(r.url.host or "")
             if r.status in (401, 403, 404):
                 raise ValueError(_closed_msg(target) if r.status != 404 else "Jadval topilmadi (havola eskirgan yoki o'chirilgan)")
             if r.status >= 400:
                 raise ValueError(f"Jadval ochilmadi: HTTP {r.status}")
-            data = await r.content.read(MAX_BYTES + 1)
-    if len(data) > MAX_BYTES:
-        raise ValueError("Jadval juda katta (5 MB dan ortiq)")
+            data = await r.content.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"Jadval juda katta ({limit // 1024 // 1024} MB dan ortiq)")
     head = data[:600].lstrip().lower()
     if head.startswith((b"<!doctype html", b"<html")):
         raise ValueError(_closed_msg(target))
     return data
+
+
+async def fetch(url: str) -> bytes:
+    """CSV ni yuklab oladi (5 MB gacha). Jadval yopiq bo'lsa (Google kirish sahifasi) — tushunarli xato."""
+    return await _download(csv_url(url), MAX_BYTES)
+
+
+async def fetch_book(url: str) -> bytes:
+    """Jadval: imkon bo'lsa butun kitob (XLSX, hamma varaqlar), bo'lmasa — bitta varaq (CSV)."""
+    x = xlsx_url(url)
+    if x:
+        try:
+            data = await _download(x, MAX_XLSX)
+            if data[:4] == b"PK\x03\x04":
+                return data
+        except (ValueError, aiohttp.ClientError, TimeoutError) as e:
+            log.info("lead sheet xlsx export failed, falling back to csv: %s", e)
+    return await fetch(url)
 
 
 def _closed_msg(url: str) -> str:
@@ -161,7 +212,26 @@ def parse_csv(data: bytes) -> tuple[list[str], list[dict[str, str]]]:
     except csv.Error:
         dialect = csv.excel
     reader = csv.reader(io.StringIO(text), dialect)
-    rows = [r for r in reader if any(c.strip() for c in r)]
+    return _table(list(reader))
+
+
+def _cell(v) -> str:
+    """XLSX katakchasi → CSV dagidek matn. Sana-vaqt — ISO (zona sarlavhadan yoki kompaniya zonasidan olinadi)."""
+    if v is None:
+        return ""
+    if isinstance(v, datetime):
+        return v.strftime("%Y-%m-%d %H:%M:%S")
+    if hasattr(v, "isoformat") and not isinstance(v, str):  # date / time
+        return v.isoformat()
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    return str(v).strip()
+
+
+def _table(rows: list[list[str]]) -> tuple[list[str], list[dict[str, str]]]:
+    rows = [r for r in rows if any(c.strip() for c in r)]
     if not rows:
         return [], []
     headers, seen = [], defaultdict(int)
@@ -169,10 +239,85 @@ def parse_csv(data: bytes) -> tuple[list[str], list[dict[str, str]]]:
         h = h.strip() or f"Ustun {i + 1}"
         seen[h] += 1
         headers.append(h if seen[h] == 1 else f"{h} ({seen[h]})")
-    out = []
-    for r in rows[1:]:
-        out.append({h: (r[i].strip() if i < len(r) else "") for i, h in enumerate(headers)})
+    while headers and headers[-1].startswith("Ustun ") and not any(len(r) >= len(headers) and r[len(headers) - 1].strip()
+                                                                   for r in rows[1:]):
+        headers.pop()  # o'ngdagi bo'sh ustunlar
+    out = [{h: (r[i].strip() if i < len(r) else "") for i, h in enumerate(headers)} for r in rows[1:]]
     return headers, out
+
+
+def parse_xlsx(data: bytes) -> list[tuple[str, list[str], list[dict[str, str]]]]:
+    """Butun jadval: har varaq uchun (nomi, ustunlar, qatorlar). Bo'sh varaqlar tashlab ketiladi."""
+    from openpyxl import load_workbook
+
+    wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    out = []
+    try:
+        for ws in wb.worksheets:
+            if getattr(ws, "sheet_state", "visible") != "visible":
+                continue
+            raw = [[_cell(v) for v in row] for row in ws.iter_rows(values_only=True)]
+            headers, rows = _table(raw)
+            if headers:
+                out.append((ws.title, headers, rows))
+    finally:
+        wb.close()
+    return out
+
+
+def parse_book(data: bytes) -> list[tuple[str | None, list[str], list[dict[str, str]]]]:
+    """XLSX (hamma varaqlar) yoki CSV (bitta varaq, nomi None)."""
+    if data[:4] == b"PK\x03\x04":
+        try:
+            return parse_xlsx(data)
+        except Exception as e:  # buzilgan fayl: tushunarli xato
+            raise ValueError("Jadval faylini o'qib bo'lmadi (XLSX)") from e
+    headers, rows = parse_csv(data)
+    return [(None, headers, rows)] if headers else []
+
+
+def header_tz(header: str | None, default: str) -> str:
+    """«Time (CT)» → America/Chicago. Zona yozilmagan bo'lsa — kompaniya zonasi."""
+    for m in re.finditer(r"\(([^)]{2,12})\)|\b(UTC|GMT|CT|ET|PT|MT|CST|EST|PST|MST)\b", header or ""):
+        key = (m.group(1) or m.group(2) or "").strip().lower()
+        if key in TZ_HINTS:
+            return TZ_HINTS[key]
+    return default
+
+
+def course_code(text: str | None, courses: list[Course]) -> str | None:
+    """Matndan kurs kodi: aniq nomi/kodi yoki kalit so'z (truck, citizenship, nursing …). Bir nechta bo'lsa — None."""
+    t = (text or "").strip().casefold()
+    if not t:
+        return None
+    for c in courses:
+        if t in (c.code.casefold(), c.name.casefold()):
+            return c.code
+    found = {code for key, code in COURSE_KEYS if key in t}
+    if len(found) > 1 and "general" in found:
+        found.discard("general")
+    return found.pop() if len(found) == 1 else None
+
+
+def _url_params(row: dict[str, str]) -> dict[str, str]:
+    """Sahifa havolasidagi utm_* va course= (sayt formasi «Page» ustuni)."""
+    for v in row.values():
+        if v.startswith(("http://", "https://")) and ("utm_" in v or "course=" in v):
+            q = parse_qs(urlparse(v).query)
+            return {k: vs[0] for k, vs in q.items() if vs and vs[0]}
+    return {}
+
+
+def guess_course(row: dict[str, str], m: dict[str, str], answers: dict[str, str], form: str | None,
+                 extra: tuple[str | None, ...], courses: list[Course], params: dict[str, str]) -> str | None:
+    """Kurs: «Course» ustuni → havoladagi ?course= → anketa javoblari → forma/varaq nomi → reklama nomlari."""
+    tries: list[list[str | None]] = [[row.get(m["course"], "")] if "course" in m else [], [params.get("course")],
+                                     list(answers.values()), [form], list(extra)]
+    for group in tries:
+        codes = {c for c in (course_code(x, courses) for x in group) if c}
+        if len(codes) == 1:
+            return codes.pop()
+    return None
 
 
 def _norm(h: str) -> str:
@@ -226,12 +371,18 @@ def parse_date(raw: str, tz: str) -> datetime | None:
         return d.astimezone(UTC).replace(tzinfo=None) if d.tzinfo else _from_local(d, tz)
     except ValueError:
         pass
-    m = re.match(r"^(\d{1,2})[./](\d{1,2})[./](\d{4})(?:[ ,T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?", s)
+    m = re.match(r"^(\d{1,2})[./](\d{1,2})[./](\d{4})(?:[ ,T]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp]\.?[Mm]\.?)?)?", s)
     if m:
         a, b, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
         day, mon = (a, b) if ("." in s[:6] or a > 12) else (b, a)  # 01.12.2026 — kun.oy; 12/1/2026 — oy/kun (AQSh)
+        hh = int(m.group(4) or 0)
+        ampm = (m.group(7) or "").lower()[:1]
+        if ampm == "p" and hh < 12:  # 4:55:55 PM → 16:55
+            hh += 12
+        elif ampm == "a" and hh == 12:  # 12:39 AM → 00:39
+            hh = 0
         try:
-            d = datetime(y, mon, day, int(m.group(4) or 0), int(m.group(5) or 0), int(m.group(6) or 0))
+            d = datetime(y, mon, day, hh, int(m.group(5) or 0), int(m.group(6) or 0))
         except ValueError:
             return None
         return _from_local(d, tz)
@@ -263,12 +414,12 @@ def _cut(v: str | None, n: int) -> str | None:
 # ================================================================ sinxronlash
 async def sync(session: AsyncSession, ctx: Ctx, feed: LeadFeed, now: datetime | None = None,
                data: bytes | None = None) -> dict:
-    """Jadvalni o'qib, yangi qatorlarni yozadi. ``data`` — sinov uchun (tarmoqsiz)."""
+    """Jadvalni (hamma varaqlarini) o'qib, yangi qatorlarni yozadi. ``data`` — sinov uchun (tarmoqsiz): CSV yoki XLSX."""
     now = now or utcnow()
     feed.last_sync_at = now
     try:
-        raw = data if data is not None else await fetch(feed.url)
-        headers, rows = parse_csv(raw)
+        raw = data if data is not None else await fetch_book(feed.url)
+        book = parse_book(raw)
     except (TimeoutError, ValueError, aiohttp.ClientError, UnicodeError) as e:
         msg = str(e) or e.__class__.__name__
         if isinstance(e, (aiohttp.ClientError, asyncio.TimeoutError)):
@@ -280,64 +431,101 @@ async def sync(session: AsyncSession, ctx: Ctx, feed: LeadFeed, now: datetime | 
                 await notify(session, u, f"Lidlar jadvali o'qilmayapti: <b>{esc(feed.title)}</b>\n{esc(msg)}",
                              dedup=f"feedfail:{feed.id}:{now:%Y%m%d}")
         return {"ok": False, "error": feed.last_error}
-    m = effective_mapping(feed, headers)
-    feed.columns = headers
-    if "phone" not in m and "name" not in m:
+    usable = [(t, h, r, effective_mapping(feed, h)) for t, h, r in book]
+    usable = [x for x in usable if "phone" in x[3] or "name" in x[3]]
+    if not usable:
+        feed.columns = list(dict.fromkeys(h for _, hs, _ in book for h in hs))
         feed.last_error = "Jadvalda ism yoki telefon ustuni topilmadi — ustunlarni qo'lda tanlang"
         return {"ok": False, "error": feed.last_error}
+    known = {t.get("title"): t for t in (feed.tabs or []) if isinstance(t, dict)}
+    first_feed = feed.last_ok_at is None
+    history_all = first_feed and not feed.import_existing
+    cutoff = now - timedelta(days=NEW_TAB_DAYS)
     seen = set(await session.scalars(select(LeadRow.key).where(LeadRow.feed_id == feed.id)))
     index = await phones.student_index(session)
-    history = feed.last_ok_at is None and not feed.import_existing
+    courses = list(await session.scalars(select(Course)))
+    by_code = {c.code: c for c in courses}
     stats = {"new": 0, "duplicate": 0, "history": 0, "no_phone": 0}
     created: list[User] = []
     lost_back: list[User] = []
-    for row in rows:
-        key = row_key(row, m)
-        if key in seen:
-            continue
-        seen.add(key)
-        def get(f: str, row: dict[str, str] = row) -> str:
-            return row.get(m[f], "") if f in m else ""
+    tabs_info: list[dict] = []
+    total = 0
+    for title, headers, rows, m in usable:
+        total += len(rows)
+        # keyin qo'shilgan varaq: eski anketalari faqat statistikaga (sotuvchilarga yuzlab eski lid tushmasin)
+        new_tab = title is not None and not first_feed and title not in known
+        tz = header_tz(m.get("date"), ctx.tz)
+        made = 0
+        for row in rows:
+            key = row_key(row, m)
+            if key in seen:
+                continue
+            seen.add(key)
 
-        name = _cut(get("name"), 200)
-        phone = phones.clean(get("phone"))
-        if not name and not phone:
-            continue  # bo'sh qator
-        platform_raw = get("platform").strip().lower()
-        answers = {h: v for h, v in row.items() if v and h not in m.values() and not TECH.search(h)}
-        lr = LeadRow(feed_id=feed.id, key=key, name=name, phone=phone, submitted_at=parse_date(get("date"), ctx.tz),
-                     campaign=_cut(get("campaign"), 200), adset=_cut(get("adset"), 200), ad=_cut(get("ad"), 200),
-                     form=_cut(get("form"), 200), platform=_cut(PLATFORMS.get(platform_raw, get("platform")), 20),
-                     answers=answers or None, created_at=now)
-        t = phones.tail(phone)
-        match = index.get(t) if t else None
-        if history:
-            lr.state, lr.student_id = "history", match
-        elif not phone:
-            lr.state = "no_phone"
-        elif match:
-            lr.state, lr.student_id = "duplicate", match
-            st = await session.get(User, match)
-            if st is not None and st.status == StudentStatus.LOST:
-                lost_back.append(st)
-        else:
-            state_code = get("state").strip().upper()
-            st = User(role=Role.STUDENT, full_name=name or "Anketa", phone=phone, status=StudentStatus.LEAD,
-                      source=feed.source[:40], created_at=now,
-                      state=state_code if len(state_code) == 2 else None,
-                      tz=tz_for_state(state_code) if len(state_code) == 2 else ctx.tz)
-            session.add(st)
-            await session.flush()
-            index[t] = st.id
-            lr.state, lr.student_id = "new", st.id
-            created.append(st)
-        stats[lr.state] += 1
-        session.add(lr)
-    feed.rows_total = len(rows)
+            def get(f: str, row: dict[str, str] = row, m: dict[str, str] = m) -> str:
+                return row.get(m[f], "") if f in m else ""
+
+            name = _cut(get("name"), 200)
+            phone = phones.clean(get("phone"))
+            if not name and not phone:
+                continue  # bo'sh qator
+            params = _url_params(row)
+            platform_raw = get("platform").strip().lower()
+            answers = {h: v for h, v in row.items() if v and h not in m.values() and not TECH.search(h)
+                       and not v.startswith(("http://", "https://"))}
+            form = _cut(get("form"), 200) or _cut(title, 200)
+            campaign = _cut(get("campaign") or params.get("utm_campaign"), 200)
+            adset = _cut(get("adset") or params.get("utm_term"), 200)
+            ad = _cut(get("ad") or params.get("utm_content"), 200)
+            lr = LeadRow(feed_id=feed.id, key=key, name=name, phone=phone, submitted_at=parse_date(get("date"), tz),
+                         campaign=campaign, adset=adset, ad=ad, form=form,
+                         platform=_cut(PLATFORMS.get(platform_raw, get("platform")), 20),
+                         answers=answers or None, created_at=now)
+            code = guess_course(row, m, answers, form, (adset, ad, campaign), courses, params)
+            course = by_code.get(code) if code else None
+            t = phones.tail(phone)
+            match = index.get(t) if t else None
+            if history_all or (new_tab and (lr.submitted_at is None or lr.submitted_at < cutoff)):
+                lr.state, lr.student_id = "history", match
+            elif not phone:
+                lr.state = "no_phone"
+            elif match:
+                lr.state, lr.student_id = "duplicate", match
+                st = await session.get(User, match)
+                if st is not None and course is not None and st.course_id is None \
+                        and st.status in StudentStatus.PIPELINE + (StudentStatus.LOST,):
+                    st.course_id = course.id
+                if st is not None and st.status == StudentStatus.LOST:
+                    lost_back.append(st)
+            else:
+                state_code = get("state").strip().upper()
+                st = User(role=Role.STUDENT, full_name=name or "Anketa", phone=phone, status=StudentStatus.LEAD,
+                          source=feed.source[:40], created_at=now, course_id=course.id if course else None,
+                          state=state_code if len(state_code) == 2 else None,
+                          tz=tz_for_state(state_code) if len(state_code) == 2 else ctx.tz)
+                session.add(st)
+                await session.flush()
+                index[t] = st.id
+                lr.state, lr.student_id = "new", st.id
+                created.append(st)
+                made += 1
+            stats[lr.state] += 1
+            session.add(lr)
+        if title is not None:
+            first = (known.get(title) or {}).get("first_seen") or _iso(now)
+            tabs_info.append({"title": title, "rows": len(rows), "first_seen": first, "ok": True,
+                              "columns": headers[:60], "new": made})
+    for title, headers, rows in book:  # ism/telefon ustuni yo'q varaq (masalan, hisobot) — ro'yxatda ko'rinsin
+        if title is not None and not any(title == x[0] for x in usable):
+            tabs_info.append({"title": title, "rows": len(rows), "first_seen": (known.get(title) or {}).get("first_seen")
+                              or _iso(now), "ok": False, "columns": headers[:60], "new": 0})
+    feed.tabs = tabs_info or None
+    feed.columns = list(dict.fromkeys(h for _, hs, _, _ in usable for h in hs))
+    feed.rows_total = total
     feed.last_ok_at, feed.last_error = now, None
     await session.flush()
     await _announce(session, ctx, feed, created, lost_back, now)
-    return {"ok": True, **stats, "rows": len(rows)}
+    return {"ok": True, **stats, "rows": total, "tabs": len(usable)}
 
 
 async def _announce(session: AsyncSession, ctx: Ctx, feed: LeadFeed, created: list[User], lost_back: list[User],
@@ -382,22 +570,48 @@ async def feed_json(session: AsyncSession, f: LeadFeed) -> dict:
     last = await session.scalar(select(func.max(LeadRow.created_at)).where(LeadRow.feed_id == f.id,
                                                                            LeadRow.state == "new"))
     headers = f.columns or []
+    tabs = [{k: t.get(k) for k in ("title", "rows", "first_seen", "ok", "new")} for t in (f.tabs or [])
+            if isinstance(t, dict)]
     return {"id": f.id, "title": f.title, "url": f.url, "source": f.source, "enabled": f.enabled,
-            "import_existing": f.import_existing, "columns": headers, "mapping": effective_mapping(f, headers),
+            "import_existing": f.import_existing, "columns": headers, "mapping": _book_mapping(f, f.tabs, headers),
             "manual": f.mapping or {}, "rows": f.rows_total, "counts": counts, "last_new_at": _iso(last),
-            "last_sync_at": _iso(f.last_sync_at), "last_ok_at": _iso(f.last_ok_at), "error": f.last_error}
+            "last_sync_at": _iso(f.last_sync_at), "last_ok_at": _iso(f.last_ok_at), "error": f.last_error,
+            "tabs": tabs, "all_tabs": bool(xlsx_url(f.url))}
+
+
+def _book_mapping(feed: LeadFeed | None, tabs: list | None, headers: list[str]) -> dict[str, str]:
+    """Panel uchun bitta moslashuv: har maydon uchun birinchi topilgan varaqdagi ustun."""
+    out: dict[str, str] = {}
+    for t in tabs or []:
+        cols = t.get("columns") if isinstance(t, dict) else None
+        if cols and t.get("ok", True):
+            for k, v in (effective_mapping(feed, cols) if feed else detect(cols)).items():
+                out.setdefault(k, v)
+    if not out:
+        out = effective_mapping(feed, headers) if feed else detect(headers)
+    return out
 
 
 async def preview(url: str, data: bytes | None = None) -> dict:
-    """Ulashdan oldin: havola ochiladimi, qaysi ustunlar topildi, birinchi qatorlar."""
-    raw = data if data is not None else await fetch(url)
-    headers, rows = parse_csv(raw)
-    if not headers:
+    """Ulashdan oldin: havola ochiladimi, qaysi varaq va ustunlar topildi, oxirgi anketalar."""
+    raw = data if data is not None else await fetch_book(url)
+    book = parse_book(raw)
+    if not book:
         raise ValueError("Jadval bo'sh")
-    m = detect(headers)
-    sample = [{f: r.get(h, "") for f, h in m.items()} for r in rows[-5:]][::-1]
-    return {"csv_url": csv_url(url), "columns": headers, "mapping": m, "rows": len(rows), "sample": sample,
-            "labels": LABELS, "missing": [f for f in ("name", "phone", "date") if f not in m]}
+    tabs, columns, sample, total = [], [], [], 0
+    for title, headers, rows in book:
+        m = detect(headers)
+        ok = "phone" in m or "name" in m
+        tabs.append({"title": title, "rows": len(rows), "ok": ok, "columns": headers,
+                     "missing": [f for f in ("name", "phone", "date") if f not in m]})
+        if ok:
+            total += len(rows)
+            columns += [h for h in headers if h not in columns]
+            sample += [{**{f: r.get(h, "") for f, h in m.items()}, "tab": title or ""} for r in rows[-3:]][::-1]
+    mapping = _book_mapping(None, [t for t in tabs if t["ok"]], columns)
+    return {"csv_url": csv_url(url), "columns": columns, "mapping": mapping, "rows": total, "sample": sample[:8],
+            "labels": LABELS, "missing": [f for f in ("name", "phone", "date") if f not in mapping],
+            "tabs": [{k: t[k] for k in ("title", "rows", "ok", "missing")} for t in tabs if t["title"] is not None]}
 
 
 async def feed_save(session: AsyncSession, ctx: Ctx, actor: User, body: dict, feed: LeadFeed | None = None) -> LeadFeed:
