@@ -504,6 +504,55 @@ def test_sheet_links_whole_book():
     assert leadfeed.header_tz("Sana", "Asia/Tashkent") == "Asia/Tashkent"
 
 
+async def test_sheet_download_reads_whole_streamed_file(monkeypatch):
+    """Google jadvalni bo'laklab yuboradi: fayl oxirigacha o'qilishi kerak (avval faqat 1-bo'lak olinib,
+    «Jadval faylini o'qib bo'lmadi (XLSX)» xatosi chiqardi). Kesilgan XLSX kelsa — CSV ga qaytiladi."""
+    import asyncio
+
+    from aiohttp import web
+
+    rows = [["Name", "Phone"]] + [[f"Test {i}", f"+1 555 01{i:05d}"] for i in range(6000)]
+    data = book({"Landing": rows})
+    assert len(data) > 3 * 16384
+    served = {"cut": False}
+
+    async def handler(request):
+        resp = web.StreamResponse()
+        await resp.prepare(request)
+        body = data[:20000] if served["cut"] and request.path.endswith(".xlsx") else data
+        if request.path.endswith(".csv"):
+            body = "\n".join(",".join(r) for r in rows[:3]).encode()
+        for i in range(0, len(body), 8192):
+            await resp.write(body[i:i + 8192])
+            await asyncio.sleep(0.002)
+        await resp.write_eof()
+        return resp
+
+    app = web.Application()
+    app.router.add_get("/{name}", handler)
+    server = TestServer(app)
+    await server.start_server()
+
+    async def public(host):
+        return None
+
+    monkeypatch.setattr(leadfeed, "_public_host", public)
+    try:
+        got = await leadfeed._download(str(server.make_url("/book.xlsx")), leadfeed.MAX_XLSX)
+        assert got == data
+        [(title, headers, parsed)] = leadfeed.parse_book(got)
+        assert title == "Landing" and headers == ["Name", "Phone"] and len(parsed) == 6000
+        with pytest.raises(ValueError, match="juda katta"):
+            await leadfeed._download(str(server.make_url("/book.xlsx")), 30000)
+        served["cut"] = True  # yarim XLSX — butun kitob o'rniga bitta varaq (CSV)
+        monkeypatch.setattr(leadfeed, "xlsx_url", lambda url: str(server.make_url("/book.xlsx")))
+        monkeypatch.setattr(leadfeed, "csv_url", lambda url: str(server.make_url("/sheet.csv")))
+        [(title, headers, parsed)] = leadfeed.parse_book(await leadfeed.fetch_book("https://docs.google.com/x"))
+        assert title is None and len(parsed) == 2
+    finally:
+        await server.close()
+
+
 async def test_sheet_reads_every_tab_and_new_landing_tab(ctx, team):
     """Jadvalga keyin «Landing» (sayt formasi) varag'i qo'shildi — u ham o'qiladi, kurs va CT vaqti bilan."""
     now = datetime(2026, 12, 20, 12, 0)

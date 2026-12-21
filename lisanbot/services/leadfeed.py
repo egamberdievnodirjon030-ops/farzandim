@@ -23,6 +23,7 @@ import ipaddress
 import logging
 import re
 import socket
+import zipfile
 from collections import defaultdict
 from datetime import datetime, timedelta
 from urllib.parse import parse_qs, urlparse
@@ -158,9 +159,12 @@ async def _download(target: str, limit: int) -> bytes:
                 raise ValueError(_closed_msg(target) if r.status != 404 else "Jadval topilmadi (havola eskirgan yoki o'chirilgan)")
             if r.status >= 400:
                 raise ValueError(f"Jadval ochilmadi: HTTP {r.status}")
-            data = await r.content.read(limit + 1)
-    if len(data) > limit:
-        raise ValueError(f"Jadval juda katta ({limit // 1024 // 1024} MB dan ortiq)")
+            buf = bytearray()  # content.read(n) faqat kelgan bo'lakni qaytaradi — oxirigacha o'qiymiz
+            async for chunk in r.content.iter_chunked(256 * 1024):
+                buf += chunk
+                if len(buf) > limit:
+                    raise ValueError(f"Jadval juda katta ({limit // 1024 // 1024} MB dan ortiq)")
+    data = bytes(buf)
     head = data[:600].lstrip().lower()
     if head.startswith((b"<!doctype html", b"<html")):
         raise ValueError(_closed_msg(target))
@@ -178,8 +182,9 @@ async def fetch_book(url: str) -> bytes:
     if x:
         try:
             data = await _download(x, MAX_XLSX)
-            if data[:4] == b"PK\x03\x04":
+            if data[:4] == b"PK\x03\x04" and zipfile.is_zipfile(io.BytesIO(data)):  # to'liq fayl
                 return data
+            log.info("lead sheet xlsx export is not a complete file (%s bytes), falling back to csv", len(data))
         except (ValueError, aiohttp.ClientError, TimeoutError) as e:
             log.info("lead sheet xlsx export failed, falling back to csv: %s", e)
     return await fetch(url)
