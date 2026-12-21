@@ -22,6 +22,7 @@ from sqlalchemy import select
 
 from ..domain.timeutil import utcnow
 from ..models import Course, LmsCourse, Role, Setting, User
+from . import course_packs
 from . import exode as X
 
 log = logging.getLogger(__name__)
@@ -143,11 +144,13 @@ async def _safe_run(ctx) -> None:
         await run(ctx)
     except Exception:  # bot ishlashda davom etsin
         log.exception("Exode kurslarini ko'chirishda xato")
+    await course_packs.safe_run(ctx)  # kurs paketlari Exode kurslaridan keyin: ular shu kurslarni to'ldiradi
 
 
 def start(ctx) -> asyncio.Task | None:
-    """Bot ishga tushganda: ko'chiriladigan fayl bo'lsa — fon ishini boshlaydi (panelda holati ko'rinadi)."""
-    if not BUNDLE_DIR.is_dir() or not any(BUNDLE_DIR.glob("*.json.gz")) or X.is_running(ctx):
+    """Bot ishga tushganda: ko'chiriladigan fayl yoki kurs paketi bo'lsa — fon ishini boshlaydi."""
+    bundles = BUNDLE_DIR.is_dir() and any(BUNDLE_DIR.glob("*.json.gz"))
+    if not (bundles or course_packs.available()) or X.is_running(ctx):
         return None
     task = asyncio.create_task(_safe_run(ctx))
     ctx.extra["exode_task"] = task

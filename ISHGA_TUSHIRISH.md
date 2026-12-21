@@ -1226,7 +1226,8 @@ o'qiladi** — unda tuzilma `items` ro'yxatida (modul → dars, `order` bo'yicha
 mashqlar `practices` ichida. Modulning o'zida matn yoki amaliyot bo'lsa — u modulning birinchi darsi bo'ladi
 (Exode'dagi kabi). Shu faylni 2-qadamdagidek tanlang — boshqa skript kerak emas.
 **Ikki kurs kod bilan birga keladi** (`lisanbot/data/exode/`): **ENGLISH FOR U.S CITIZENSHIP** va
-**Boshlang'ich Speaking**. `bash deploy/update.sh` dan keyin bot ishga tushganda har biri **o'zi bir marta**
+**Boshlang'ich Speaking** (11–12-unitlarning bo'sh darslari keyin paketdan to'ldiriladi — pastda «Kurs
+paketlari»). `bash deploy/update.sh` dan keyin bot ishga tushganda har biri **o'zi bir marta**
 Ta'lim bo'limiga qo'shiladi — rasm, audio va PDF'lar Exode serveridan yuklab olinadi (bir necha daqiqa; holati
 Kurslar → «Exode'dan ko'chirish»da ko'rinadi). Kurslar e'lon qilingan bo'ladi, lekin faqat o'z yo'nalishi
 o'quvchilariga ko'rinadi: ENGLISH FOR U.S CITIZENSHIP — **«English for US citizenship»**, Boshlang'ich Speaking —
@@ -1254,6 +1255,43 @@ docker compose exec bot python -m lisanbot.services.exode /app/materials/exode.j
 docker compose exec bot python -m lisanbot.services.exode /app/materials/exode.json             # ko'chirish
 # --publish — darhol e'lon; --replace — qaytadan yozish; --no-media — fayllarni yuklamasdan, havolalar bilan
 ```
+
+### Kurs paketlari: General English 11–12-unitlar va Truck English Level 0
+
+Kod bilan yana ikki **paket** keladi (`lisanbot/data/packs/`). `bash deploy/update.sh` dan keyin bot ishga
+tushganda (Exode kurslaridan keyin, o'sha fon ishida) har biri **bir marta** qo'llanadi:
+
+- **General English 11–12** (`general_units_11_12`) — «Boshlang'ich Speaking» kursining bo'sh darslari
+  to'ldiriladi: 11.3 I have no idea, 11.4 Things we keep, 11.5 Time to speak: TV memories, 12.1–12.5. Har darsda
+  matn, rasm, xabar, ajratgich bloklari va 8 ta «bo'sh joyni to'ldiring» mashqi. **Kontenti bor darsga tegilmaydi**
+  (11.1 va 11.2 Exode'dan to'liq kelgan). «Get ready», «Colorful memories», «Stop, eat, go» modullari e'lon
+  qilinadi (Exode'da qoralama edi) — kerak bo'lmasa, modul menyusidan yana yashiring.
+- **Audio hali yo'q:** 2.46–2.63 treklari yuborilgan fayllarda ham, Exode'da ham yo'q. Ular turadigan joyda
+  **o'quvchilarga yashirin bo'sh audio blok** («Audio 2.46» va h.k.) turadi — muharrirda sariq «O'quvchilarga
+  ko'rinmaydi» belgisi bilan. Audio faylni blokka tanlang va «O'quvchilarga ko'rinadi»ni yoqing.
+- **English for Truck Drivers · Level 0** (`truck_level0`) — yangi kurs: 12 unit = 12 modul, har birida 3 dars
+  va takrorlash (48 dars). Dars: maqsad, so'zlar (talaffuz bilan), iboralar, dialog, maslahat, savol-javob, rol
+  o'yini, «Yo'lda takrorlang»; amaliyot — bitta to'g'ri javobli savollar (o'zbekcha ↔ inglizcha), takrorlashda
+  «nimani qila olasiz» chek-listi. Kurs e'lon qilingan va faqat **«English for Truck Drivers»** yo'nalishi
+  o'quvchilariga ochiq. Mini-ilovadagi ovoz telefonning sun'iy ovozi edi — yozilgan audio fayllar yo'q.
+  Rasmlarning bir qismi internetdan olingan (mini-ilova README'sida yozilgan): tijoriy kurs uchun o'z rasmlaringiz
+  yoki litsenziyali rasm kerak — rasm blokini tahrirlab almashtiring.
+
+Rasmlar Ta'lim kutubxonasiga (papka — paket nomi) bir marta qo'shiladi. Paket qo'llangani `Setting["course_packs"]`
+da yoziladi: kursni yoki darsni o'chirsangiz ham qaytadan qo'shilmaydi. «Boshlang'ich Speaking» hali yo'q bo'lsa
+(Exode kursi ko'chmagan) — paket keyingi ishga tushishda yana tekshiriladi.
+
+Yangi unitlar (masalan 13–14) shu ko'rinishda kelsa — paket kompyuterda yasaladi va kod bilan yuboriladi:
+
+```bash
+python -I scripts/build_course_packs.py ge unit_13 unit_14 --out lisanbot/data/packs/general_units_13_14
+python -I scripts/build_course_packs.py truck lisan-miniapp --out lisanbot/data/packs/truck_level0
+```
+
+`ge` — `LESSON_13_1_messages_for_Exode_AI.txt` + `images/` papkalari (Tahrirchi → matn, Xabar → xabar,
+Bo'lish belgisi → ajratgich, `[IMAGE …]` → rasm, `[AUDIO …]` → yashirin audio blok, MESSAGE 2 → mashqlar);
+`--skip 13.1` — darsni o'tkazib yuborish, `--module-publish "Modul"` — yana e'lon qilinadigan modul.
+Pillow o'rnatilgan bo'lsa rasmlar JPEG'ga siqiladi (PNG 22 MB → 4 MB).
 
 ## 5p. Materiallar himoyasi — o'qituvchi materiallarni olib, boshqa joyda dars o'tmasligi uchun
 

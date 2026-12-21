@@ -1,0 +1,1862 @@
+{
+ "format": "lisan-pack",
+ "version": 1,
+ "kind": "fill",
+ "target": {
+  "source": "exode:3354"
+ },
+ "title": "General English: Unit 11, Unit 12",
+ "publish_modules": [
+  "Get ready",
+  "Colorful memories",
+  "Stop, eat, go"
+ ],
+ "modules": [
+  {
+   "title": "Colorful memories",
+   "unit": 11,
+   "lessons": [
+    {
+     "code": "11.3",
+     "n": 3,
+     "title": "I have no idea",
+     "practice": {
+      "p_enabled": true,
+      "p_mode": "learning",
+      "p_display": "list"
+     },
+     "blocks": [
+      {
+       "type": "text",
+       "data": {
+        "title": "LESSON OBJECTIVE",
+        "html": "<p>Talk about movies and actors</p>"
+       }
+      },
+      {
+       "type": "message",
+       "data": {
+        "author": "Lisan Academy",
+        "html": "<p>Film nomi yoki aktyor ismini unutib qo'ydingizmi? 🎬 Bugun aniq bilmasangiz nima deyishni (\"I have no idea\", \"I'm not sure\", \"Maybe ...\") o'rganasiz! ✨</p>",
+        "tone": "info"
+       }
+      },
+      {
+       "type": "divider",
+       "data": {
+        "title": "Functional language"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Read and listen. What does the man want to remember? Does he remember it?",
+        "caption": ""
+       },
+       "file": "media/11_3_img1_a_script.jpg"
+      },
+      {
+       "type": "audio",
+       "data": {
+        "title": "Audio 2.46",
+        "description": ""
+       },
+       "visible": false,
+       "audio": "2.46"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>actor — aktyor; theater — kinoteatr</p>"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Expressing uncertainty — ishonchsizlikni bildirish",
+        "caption": ""
+       },
+       "file": "media/11_3_img2_b_chart.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>Answers: 1 no idea; 2 not sure; 3 think; 4 Maybe</p><p>Very unsure — juda ishonchsiz:</p><p>I have no idea. — Menda hech qanday tasavvur yo'q.</p><p>I'm not sure. — Ishonchim komil emas.</p><p>I don't know. — Bilmayman.</p><p>A little unsure — biroz ishonchsiz:</p><p>Her first name is Kate, I think. — Uning ismi Keyt, shekilli.</p><p>Maybe it's Kate Hudson? — Balki bu Keyt Xadsondir?</p>"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Complete the conversations with the correct words from the box. Listen and check. Then practice with a partner.",
+        "caption": ""
+       },
+       "file": "media/11_3_img3_c_exercise.jpg"
+      },
+      {
+       "type": "audio",
+       "data": {
+        "title": "Audio 2.47",
+        "description": ""
+       },
+       "visible": false,
+       "audio": "2.47"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>Answers: 1 don't / Maybe; 2 no; 3 think; 4 not</p>"
+       }
+      },
+      {
+       "type": "divider",
+       "data": {
+        "title": "Real-world strategy"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Taking time to think",
+        "caption": ""
+       },
+       "file": "media/11_3_img4_d_strategy.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>Javob haqida o'ylash uchun vaqt kerak bo'lsa, deng: Let me think, Uh yoki Um.</p>"
+       }
+      },
+      {
+       "type": "audio",
+       "data": {
+        "title": "Audio 2.48",
+        "description": ""
+       },
+       "visible": false,
+       "audio": "2.48"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>Listen to a conversation. What is the man sure about? What isn't he sure about? Listen again. Which two expressions does the man use when he needs time to think?</p>"
+       }
+      },
+      {
+       "type": "divider",
+       "data": {
+        "title": "Pronunciation"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Saying /oʊ/ and /ɑː/ vowel sounds",
+        "caption": ""
+       },
+       "file": "media/11_3_img5_e_pronunciation.jpg"
+      },
+      {
+       "type": "audio",
+       "data": {
+        "title": "Audio 2.49",
+        "description": ""
+       },
+       "visible": false,
+       "audio": "2.49"
+      },
+      {
+       "type": "audio",
+       "data": {
+        "title": "Audio 2.50",
+        "description": ""
+       },
+       "visible": false,
+       "audio": "2.50"
+      },
+      {
+       "type": "audio",
+       "data": {
+        "title": "Audio 2.51",
+        "description": ""
+       },
+       "visible": false,
+       "audio": "2.51"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>/oʊ/ — go, no, home, don't (tilni biroz yumaloqlab) | /ɑː/ — not, on, stop, hot (og'izni keng ochib)</p><p>Answers (2.50): 1 don't A; 2 on B; 3 no A; 4 go A; 5 home A; 6 concert B</p>"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Speaking. Group work. Think of a movie. Ask other people in your group about the actors in it. Then change roles.",
+        "caption": ""
+       },
+       "file": "media/11_3_img6_f_speaking.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>Try to say your version</p>"
+       }
+      },
+      {
+       "type": "message",
+       "data": {
+        "author": "Lisan Academy",
+        "html": "<p>Endi guruhingizdan filmdagi aktyorlar haqida so'rang 🍿 Aniq bilmasangiz: \"Um, I'm not sure. Maybe ...\" Siz buni uddalaysiz! 🚀</p>",
+        "tone": "info"
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: I have ___ idea.",
+       "data": {
+        "text": "I have [no] idea.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: I'm ___ sure.",
+       "data": {
+        "text": "I'm [not] sure.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: I ___ know.",
+       "data": {
+        "text": "I [don't] know.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: I ___ her name is Kate.",
+       "data": {
+        "text": "I [think] her name is Kate.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: ___ it was in 1997?",
+       "data": {
+        "text": "[Maybe] it was in 1997?",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: ___ me think.",
+       "data": {
+        "text": "[Let] me think.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: Say Uh or ___ when you need time to think.",
+       "data": {
+        "text": "Say Uh or [Um] when you need time to think.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: It was in 2015, I ___.",
+       "data": {
+        "text": "It was in 2015, I [think].",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      }
+     ],
+     "missing_audio": [
+      "2.46",
+      "2.47",
+      "2.48",
+      "2.49",
+      "2.50",
+      "2.51"
+     ]
+    },
+    {
+     "code": "11.4",
+     "n": 4,
+     "title": "Things we keep",
+     "practice": {
+      "p_enabled": true,
+      "p_mode": "learning",
+      "p_display": "list"
+     },
+     "blocks": [
+      {
+       "type": "text",
+       "data": {
+        "title": "LESSON OBJECTIVE",
+        "html": "<p>Write an email about things you keep from your past</p>"
+       }
+      },
+      {
+       "type": "message",
+       "data": {
+        "author": "Lisan Academy",
+        "html": "<p>Bolaligingizdan qaysi narsalarni saqlab qo'ygansiz? 📦 Bugun eski narsalar haqida do'stingizga xat yozishni va har bir fikr uchun yangi abzats ochishni o'rganasiz! ✨</p>",
+        "tone": "info"
+       }
+      },
+      {
+       "type": "divider",
+       "data": {
+        "title": "Reading"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Look at the pictures. What things can you see? Are the things old or new? Do you have some of these things? Read the article. What is it about?",
+        "caption": ""
+       },
+       "file": "media/11_4_img1_a_article.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>childhood — bolalik; keep — saqlab qo'ymoq; toy car — o'yinchoq mashina; comic book — komiks</p>"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Read again. Then read these sentences from the article. What do the underlined words mean? Circle the answers.",
+        "caption": ""
+       },
+       "file": "media/11_4_img2_b_exercises.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>Answers: 1 c; 2 a; 3 c; 4 b</p><p>Pair work. What things do you keep? Why? Do you keep the same things from the article, too? Tell a partner.</p>"
+       }
+      },
+      {
+       "type": "divider",
+       "data": {
+        "title": "Writing"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Read Angie's email to her brother. What things from the past does she find in a box?",
+        "caption": ""
+       },
+       "file": "media/11_4_img3_c_email.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>(Answer: a postcard, school homework, and an old soccer ball)</p><p>autograph — avtograf; handwriting — qo'lyozma</p>"
+       }
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "Think critically and learn topic sentences",
+        "html": "<p>Why does Angie's email have three paragraphs? (Answer: each paragraph is about a different thing)</p><p>Mavzu gap (topic sentence) abzats nima haqida ekanini aytadi.</p><p>Do you remember this postcard? (= bu abzats otkritka haqida)</p><p>Underline the three topic sentences in the email. (Answers: Do you remember this postcard? / There was also a lot of homework from my school days in the box. / Your old soccer ball was in the box, too.)</p><p>Matnli xabarlarda va norasmiy xatlarda emoji ishlatish mumkin. Rasmiy xatlarda (o'qish yoki ish uchun) emoji ishlatmang.</p>"
+       }
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "Write it",
+        "html": "<p>Imagine you have a box of old things from your childhood. Write an email to a friend about two or three things in the box. Use a new paragraph for each thing. Write a topic sentence for each paragraph. You can use emojis.</p><p>Pair work. Read your partner's email. What interesting things do they write about?</p>"
+       }
+      },
+      {
+       "type": "message",
+       "data": {
+        "author": "Lisan Academy",
+        "html": "<p>Endi qutingizni oching 📦 Do'stingizga ikki-uchta eski narsa haqida yozing: har biriga yangi abzats va mavzu gap. Qani, kimning xati eng qiziq? 🏆</p>",
+        "tone": "info"
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: People keep things from their ___.",
+       "data": {
+        "text": "People keep things from their [childhood].",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: A topic sentence tells you what a ___ is about.",
+       "data": {
+        "text": "A topic sentence tells you what a [paragraph] is about.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: Use ___ in texts and informal emails.",
+       "data": {
+        "text": "Use [emojis] in texts and informal emails.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: Do not use emojis in ___ emails.",
+       "data": {
+        "text": "Do not use emojis in [formal] emails.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: Use a new paragraph for each ___.",
+       "data": {
+        "text": "Use a new paragraph for each [thing].",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: Do you ___ this postcard?",
+       "data": {
+        "text": "Do you [remember] this postcard?",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: My math homework ___ awful.",
+       "data": {
+        "text": "My math homework [was] awful.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: They were one and two years old at the ___.",
+       "data": {
+        "text": "They were one and two years old at the [time].",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      }
+     ],
+     "missing_audio": []
+    },
+    {
+     "code": "11.5",
+     "n": 5,
+     "title": "Time to speak: TV memories",
+     "practice": {
+      "p_enabled": true,
+      "p_mode": "learning",
+      "p_display": "list"
+     },
+     "blocks": [
+      {
+       "type": "text",
+       "data": {
+        "title": "LESSON OBJECTIVE",
+        "html": "<p>Talk about TV shows from your childhood</p>"
+       }
+      },
+      {
+       "type": "message",
+       "data": {
+        "author": "Lisan Academy",
+        "html": "<p>Bolaligingizda qaysi teleko'rsatuvni yoki multfilmni yaxshi ko'rardingiz? 📺 Bugun sevimli ko'rsatuvingiz haqida taqdimot tayyorlaysiz: qahramonlar, joylar va u nega mashhur edi! ✨</p>",
+        "tone": "info"
+       }
+      },
+      {
+       "type": "divider",
+       "data": {
+        "title": "Prepare, Agree, Discuss"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Follow the steps A–E",
+        "caption": ""
+       },
+       "file": "media/11_5_img1_a_tv.jpg"
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "",
+        "caption": ""
+       },
+       "file": "media/11_5_img2_b_steps.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>I remember a cartoon about a small dog. — Men kichkina it haqidagi multfilmni eslayman.</p><p>It was on TV in the evening. — U kechqurun ko'rsatilardi.</p><p>Try to say your version</p>"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Useful phrases",
+        "caption": ""
+       },
+       "file": "media/11_5_img3_c_useful_phrases.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>I remember ... from my childhood. — Bolaligimdan ... ni eslayman.</p><p>What about you? — Sizchi?</p><p>Let's talk about the characters in ... — Keling, ... dagi qahramonlar haqida gaplashaylik.</p><p>What were their names? — Ularning ismlari nima edi?</p><p>I liked that show because ... — Menga bu ko'rsatuv yoqardi, chunki ...</p><p>What do you remember? — Siz nimani eslaysiz?</p><p>A lot of people remember ... — Ko'p odamlar ... ni eslaydi.</p><p>We're talking about ... — Biz ... haqida gapiryapmiz.</p><p>Our show was really popular. — Bizning ko'rsatuvimiz juda mashhur edi.</p><p>It was on TV in (year). — U ... yilda televizorda ko'rsatilgan.</p><p>Example: Our show was a cartoon about a small dog. It was on TV in 2005. The main character was a brave puppy called Max. The places were a farm and a small town. The show was really popular because it was funny.</p>"
+       }
+      },
+      {
+       "type": "message",
+       "data": {
+        "author": "Lisan Academy",
+        "html": "<p>Endi ko'rsatuvingizni taqdim eting 🎤 \"We're talking about ...\" Qaysi ko'rsatuvni hamma eslaydi? 🏆</p>",
+        "tone": "info"
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: I ___ a cartoon from my childhood.",
+       "data": {
+        "text": "I [remember] a cartoon from my childhood.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: What were their ___?",
+       "data": {
+        "text": "What were their [names]?",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: The main ___ was a brave puppy.",
+       "data": {
+        "text": "The main [character] was a brave puppy.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: It was on TV in ___.",
+       "data": {
+        "text": "It was on TV in [2005].",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: The show was really ___.",
+       "data": {
+        "text": "The show was really [popular].",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: I liked that show ___ it was funny.",
+       "data": {
+        "text": "I liked that show [because] it was funny.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: A lot of people ___ this show.",
+       "data": {
+        "text": "A lot of people [remember] this show.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: We're ___ about our favorite show.",
+       "data": {
+        "text": "We're [talking] about our favorite show.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      }
+     ],
+     "missing_audio": []
+    }
+   ]
+  },
+  {
+   "title": "Stop, eat, go",
+   "unit": 12,
+   "lessons": [
+    {
+     "code": "12.1",
+     "n": 1,
+     "title": "Backpacking and snacking",
+     "practice": {
+      "p_enabled": true,
+      "p_mode": "learning",
+      "p_display": "list"
+     },
+     "blocks": [
+      {
+       "type": "text",
+       "data": {
+        "title": "LESSON OBJECTIVE",
+        "html": "<p>Talk about snacks and small meals</p>"
+       }
+      },
+      {
+       "type": "message",
+       "data": {
+        "author": "Lisan Academy",
+        "html": "<p>Safarda nima yeysiz? 🥪 Bugun yengil taomlar va gazaklar haqida gapirishni hamda o'tgan zamon fe'llarini (\"ate\", \"had\", \"bought\") o'rganasiz! ✨</p>",
+        "tone": "info"
+       }
+      },
+      {
+       "type": "divider",
+       "data": {
+        "title": "Vocabulary: Snacks and small meals"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Food words — ovqat so'zlari. Listen and repeat. Then choose something you want to eat now.",
+        "caption": ""
+       },
+       "file": "media/12_1_img1_a_food.jpg"
+      },
+      {
+       "type": "audio",
+       "data": {
+        "title": "Audio 2.52",
+        "description": ""
+       },
+       "visible": false,
+       "audio": "2.52"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>apple — olma; banana — banan; orange — apelsin; pineapple — ananas; coconut — kokos</p><p>potato — kartoshka; tomato — pomidor</p><p>beef — mol go'shti; chicken — tovuq; lamb — qo'y go'shti</p><p>butter — sariyog'; cheese — pishloq</p><p>bread — non; crackers — pechenye (krekerlar)</p><p>soup — sho'rva; sandwich — sendvich</p>"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Plural nouns and non-count nouns",
+        "caption": ""
+       },
+       "file": "media/12_1_img2_b_plural_note.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>Ko'plik: -s yoki -es qo'shiladi: banana → bananas; tomato → tomatoes; sandwich → sandwiches</p><p>Sanalmaydigan otlar (cheese, soup) ko'plikka ega emas.</p><p>Pair work. Look at the pictures and find: seven words for fruit and vegetables, three words for meat, two words for dairy products, two words for grain products, two words for small meals.</p><p>Answers: apple, banana, orange, pineapple, coconut, potato, tomato / beef, chicken, lamb / butter, cheese / bread, crackers / soup, sandwich</p>"
+       }
+      },
+      {
+       "type": "divider",
+       "data": {
+        "title": "Language in context"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Read the blog. Where was Tyler yesterday? Where was he last week? Then read again and check the true sentences. Correct the false ones.",
+        "caption": ""
+       },
+       "file": "media/12_1_img3_c_blog.jpg"
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "",
+        "caption": ""
+       },
+       "file": "media/12_1_img4_d_tasks.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>Answers: Yesterday he was on the bus and then in Salvador, Brazil. Last week he was in Quito, Ecuador.</p><p>1 Tyler's breakfast and lunch were big. — False. They were small.</p><p>2 There was meat in Tyler's sandwich. — True (beef).</p><p>3 There were dairy products in Tyler's breakfast, lunch, and dinner. — False. There was no dairy at lunch.</p><p>4 There are dairy products and fruit in locro. — False. There is cheese, but no fruit.</p><p>food stand — ko'chadagi ovqat peshtaxtasi; hungry — och</p>"
+       }
+      },
+      {
+       "type": "divider",
+       "data": {
+        "title": "Grammar"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Simple past statements",
+        "caption": ""
+       },
+       "file": "media/12_1_img5_e_grammar.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>O'tgan zamon (simple past) tugagan voqealar haqida gapirish uchun ishlatiladi.</p><p>Muntazam fe'llar: -ed / -d qo'shiladi: want → wanted; arrive → arrived; need → needed</p><p>Noto'g'ri fe'llar: eat → ate; drink → drank; have → had; go → went; take → took; buy → bought</p><p>Inkor: didn't + fe'lning asosiy shakli</p><p>Yesterday, I took the bus. — Kecha men avtobusda ketdim.</p><p>I didn't eat a lot for breakfast. — Men nonushtada ko'p yemadim.</p><p>Answers (A): 1 finished events; 2 the same; 3 -d or -ed; 4 didn't</p><p>Answers (B): 1 ate; 2 had; 3 buy; 4 needed; 5 arrived; 6 try</p><p>👉 Esda tuting: didn't dan keyin fe'l o'zgarmaydi.</p><p>❌ I didn't ate breakfast.</p><p>✅ I didn't eat breakfast.</p>"
+       }
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "Pair work. Complete the sentences so they're true for you. Then compare with a partner.",
+        "html": "<p>1 For breakfast, I ate ____, and I drank ____.</p><p>2 Last week, I bought ____ at the supermarket.</p><p>3 The last movie I watched was ____.</p><p>4 Last weekend, I went to ____ with ____.</p>"
+       }
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "Speaking. Talk about the food above. Say which things you like and which you don't like. Then give examples of snacks and small meals you ate last week. Ask your partner questions about what they ate.",
+        "html": "<p>A: Yesterday, I ate a sandwich for lunch.</p><p>B: Was it good?</p><p>Try to say your version</p>"
+       }
+      },
+      {
+       "type": "message",
+       "data": {
+        "author": "Lisan Academy",
+        "html": "<p>Endi o'tgan haftada nima yeganingizni aytib bering 🍎 \"Yesterday, I ate ...\" Sherigingiz so'raydi: \"Was it good?\" Siz buni uddalaysiz! 🚀</p>",
+        "tone": "info"
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: Yesterday I ___ the bus.",
+       "data": {
+        "text": "Yesterday I [took] the bus.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: I ___ a sandwich.",
+       "data": {
+        "text": "I [ate] a sandwich.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: She ___ soup for dinner.",
+       "data": {
+        "text": "She [had] soup for dinner.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: We ___ to the market.",
+       "data": {
+        "text": "We [went] to the market.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: I didn't ___ breakfast.",
+       "data": {
+        "text": "I didn't [eat] breakfast.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: They ___ some apples.",
+       "data": {
+        "text": "They [wanted] some apples.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: I ___ bread at the shop.",
+       "data": {
+        "text": "I [bought] bread at the shop.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: One tomato, two ___.",
+       "data": {
+        "text": "One tomato, two [tomatoes].",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      }
+     ],
+     "missing_audio": [
+      "2.52"
+     ]
+    },
+    {
+     "code": "12.2",
+     "n": 2,
+     "title": "What did you eat?",
+     "practice": {
+      "p_enabled": true,
+      "p_mode": "learning",
+      "p_display": "list"
+     },
+     "blocks": [
+      {
+       "type": "text",
+       "data": {
+        "title": "LESSON OBJECTIVE",
+        "html": "<p>Talk about meals in restaurants</p>"
+       }
+      },
+      {
+       "type": "message",
+       "data": {
+        "author": "Lisan Academy",
+        "html": "<p>Restoranda nima buyurtma qildingiz? 🍽️ Bugun restorandagi ovqat haqida gapirishni va \"Did you ...?\" savollarini berishni o'rganasiz! ✨</p>",
+        "tone": "info"
+       }
+      },
+      {
+       "type": "divider",
+       "data": {
+        "title": "Vocabulary: Food, drinks, and desserts"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Food and drink — ovqat va ichimliklar. Look at the pictures. Listen and repeat.",
+        "caption": ""
+       },
+       "file": "media/12_2_img1_a_food.jpg"
+      },
+      {
+       "type": "audio",
+       "data": {
+        "title": "Audio 2.53",
+        "description": ""
+       },
+       "visible": false,
+       "audio": "2.53"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>rice — guruch; steak — biftek; eggs — tuxum; fish — baliq</p><p>black beans — qora loviya; green beans — yashil loviya</p><p>pizza — pitsa; soda — gazli ichimlik</p><p>ice cream — muzqaymoq; chocolate cake — shokoladli tort</p><p>juice — sharbat; water — suv</p><p>Pair work. Which things are drinks? Which are desserts? Which do you like? Which don't you like? (Answers: drinks — soda, juice, water; desserts — ice cream, chocolate cake)</p><p>Group work. What do you usually eat and drink for breakfast, lunch, and dinner? Tell your group.</p><p>For breakfast, I usually have eggs and tea. — Nonushtada odatda tuxum va choy ichaman.</p>"
+       }
+      },
+      {
+       "type": "divider",
+       "data": {
+        "title": "Language in context"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Jackie and Yoo-ri are writing comments on a restaurant review card. Read and listen. Did they like their meal? What did Jackie and Yoo-ri eat? What did they drink?",
+        "caption": ""
+       },
+       "file": "media/12_2_img2_b_script.jpg"
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "",
+        "caption": ""
+       },
+       "file": "media/12_2_img3_c_comment_card.jpg"
+      },
+      {
+       "type": "audio",
+       "data": {
+        "title": "Audio 2.54",
+        "description": ""
+       },
+       "visible": false,
+       "audio": "2.54"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>Answers: Yes, they liked it. Jackie: steak, potatoes, green beans; water. Yoo-ri: fish, rice, black beans; soda.</p><p>Insider English: Ba'zilar erkak ofitsiantga waiter, ayol ofitsiantga waitress deydi. Hozir ko'pchilik server so'zini ishlatadi.</p>"
+       }
+      },
+      {
+       "type": "divider",
+       "data": {
+        "title": "Grammar"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Simple past questions; any",
+        "caption": ""
+       },
+       "file": "media/12_2_img4_d_grammar.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>Yes/no savollar: Did + ega + fe'lning asosiy shakli?</p><p>Did you have apple juice? — Siz olma sharbati ichdingizmi? — Yes, I did. / No, I didn't.</p><p>Axborot savollari: so'roq so'z + did + ega + fe'l</p><p>What did they eat? — Ular nima yedi?</p><p>some — darak gaplarda: I had some soup.</p><p>any — savol va inkor gaplarda: Did you have any dessert? They didn't have any juice.</p><p>Answers: 1 Did; 2 before; 3 yes/no</p><p>👉 Esda tuting: did dan keyin fe'l o'zgarmaydi.</p><p>❌ Did you had juice?</p><p>✅ Did you have juice?</p>"
+       }
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "Complete the conversations with the simple past form of the verbs in parentheses. Then practice with a partner and make the answers true for you.",
+        "html": "<p>1 A: ____ you ____ (see) the menu? B: Yes, I ____.</p><p>2 A: What ____ you ____ (order) at the restaurant? B: I ____ chicken and rice.</p><p>3 A: ____ your friends ____ (come) to the party? B: No, they ____.</p><p>4 A: What ____ your sisters ____ (cook) yesterday? B: They ____ some soup. They ____ any meat.</p><p>5 A: ____ the server ____ (bring) you any bread? B: No, he ____.</p><p>Answers: 1 Did / see / did; 2 did / order / had; 3 Did / come / didn't; 4 did / cook / cooked / didn't cook; 5 Did / bring / didn't</p>"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Speaking. You're going to ask your partner about a meal they had in a restaurant. Ask the questions from the comment card and the box. Then think of two more questions. Then pair work: ask and answer about a meal you ate last week or a favorite meal from the past.",
+        "caption": ""
+       },
+       "file": "media/12_2_img5_e_speaking.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>Try to say your version</p>"
+       }
+      },
+      {
+       "type": "message",
+       "data": {
+        "author": "Lisan Academy",
+        "html": "<p>Endi sherigingizdan so'rang 🍕 \"Where did you eat?\" \"What did you order?\" Va ikkita o'zingizning savolingizni qo'shing. Siz buni uddalaysiz! 🚀</p>",
+        "tone": "info"
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: ___ you have juice?",
+       "data": {
+        "text": "[Did] you have juice?",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: Yes, I ___.",
+       "data": {
+        "text": "Yes, I [did].",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: No, I ___.",
+       "data": {
+        "text": "No, I [didn't].",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: What ___ they eat?",
+       "data": {
+        "text": "What [did] they eat?",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: I had ___ soup.",
+       "data": {
+        "text": "I had [some] soup.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: Did you have ___ dessert?",
+       "data": {
+        "text": "Did you have [any] dessert?",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: They didn't have ___ juice.",
+       "data": {
+        "text": "They didn't have [any] juice.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: Ice cream is a ___.",
+       "data": {
+        "text": "Ice cream is a [dessert].",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      }
+     ],
+     "missing_audio": [
+      "2.53",
+      "2.54"
+     ]
+    },
+    {
+     "code": "12.3",
+     "n": 3,
+     "title": "Please pass the butter",
+     "practice": {
+      "p_enabled": true,
+      "p_mode": "learning",
+      "p_display": "list"
+     },
+     "blocks": [
+      {
+       "type": "text",
+       "data": {
+        "title": "LESSON OBJECTIVE",
+        "html": "<p>Offer and accept food and drink</p>"
+       }
+      },
+      {
+       "type": "message",
+       "data": {
+        "author": "Lisan Academy",
+        "html": "<p>Mehmonga ovqatni qanday taklif qilasiz, restoranda esa qanday buyurtma berasiz? 🍲 Bugun \"Would you like ...?\" va \"Can I have ..., please?\" iboralarini o'rganasiz! ✨</p>",
+        "tone": "info"
+       }
+      },
+      {
+       "type": "divider",
+       "data": {
+        "title": "Functional language"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Elisa has dinner in two different places on different nights. Read and listen to two conversations. What food and drink does Elisa want? What doesn't she want?",
+        "caption": ""
+       },
+       "file": "media/12_3_img1_a_script.jpg"
+      },
+      {
+       "type": "audio",
+       "data": {
+        "title": "Audio 2.55",
+        "description": ""
+       },
+       "visible": false,
+       "audio": "2.55"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>(Answers: she wants fish, bread, butter, chicken and rice, a large iced tea; she doesn't want potatoes)</p><p>iced tea — muzli choy; pass — uzatmoq</p>"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Complete the chart with expressions in bold from the conversations above.",
+        "caption": ""
+       },
+       "file": "media/12_3_img2_b_chart.jpg"
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "",
+        "caption": ""
+       },
+       "file": "media/12_3_img3_c_accuracy.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>Answers: 1 Do you want; 2 Would you like; 3 What would you like; 4 Can I have; 5 Please pass; 6 I'd like; 7 Do you have; 8 course; 9 you are; 10 right; 11 We have. Food Elisa requests with some: bread.</p><p>Offering food and drink — taklif qilish:</p><p>Do you want some more? — Yana xohlaysizmi?</p><p>Would you like some potatoes? — Kartoshka xohlaysizmi?</p><p>What would you like to eat? / to drink? — Nima yemoqchisiz? / Nima ichmoqchisiz?</p><p>Requesting food and drink — so'rash:</p><p>Can I have some bread, please? — Iltimos, biroz non olsam bo'ladimi?</p><p>Please pass the butter. — Iltimos, sariyog'ni uzating.</p><p>I'd like the chicken and rice, please. — Menga tovuq va guruch bering, iltimos.</p><p>Do you have iced tea? — Muzli choy bormi?</p><p>Responding to requests — so'rovga javob:</p><p>Of course. — Albatta.</p><p>Here you are. — Marhamat.</p><p>All right. / OK. — Xo'p.</p>"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Put the two conversations in the correct order. Listen and check. Then practice with a partner.",
+        "caption": ""
+       },
+       "file": "media/12_3_img4_d_order.jpg"
+      },
+      {
+       "type": "audio",
+       "data": {
+        "title": "Audio 2.56",
+        "description": ""
+       },
+       "visible": false,
+       "audio": "2.56"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>Answers: Conversation 1: Would you like some more chicken? / Yes, please. It's good! / And please pass the potatoes. / OK. Here you are. Conversation 2: What would you like for dessert? / Let me think. Do you have any chocolate cake? / No, sorry. / I see. OK, I'd like ice cream and coffee, please.</p>"
+       }
+      },
+      {
+       "type": "divider",
+       "data": {
+        "title": "Real-world strategy"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Using so and really to make words stronger",
+        "caption": ""
+       },
+       "file": "media/12_3_img5_e_strategy.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>So sifatdan oldin ishlatiladi: It's so good! It's so hot today!</p><p>Really ba'zi fe'llardan oldin ishlatiladi: I really like this fish.</p><p>Read the box. What adjectives does Elisa use with so? What verb does she use with really? (Answers: good, hot; like)</p><p>Listen to a conversation. What does the man ask for? Listen again. What words does he use after so and really?</p>"
+       }
+      },
+      {
+       "type": "audio",
+       "data": {
+        "title": "Audio 2.57",
+        "description": ""
+       },
+       "visible": false,
+       "audio": "2.57"
+      },
+      {
+       "type": "divider",
+       "data": {
+        "title": "Pronunciation"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Saying /h/ and /r/ sounds",
+        "caption": ""
+       },
+       "file": "media/12_3_img6_f_pronunciation.jpg"
+      },
+      {
+       "type": "audio",
+       "data": {
+        "title": "Audio 2.58",
+        "description": ""
+       },
+       "visible": false,
+       "audio": "2.58"
+      },
+      {
+       "type": "audio",
+       "data": {
+        "title": "Audio 2.59",
+        "description": ""
+       },
+       "visible": false,
+       "audio": "2.59"
+      },
+      {
+       "type": "audio",
+       "data": {
+        "title": "Audio 2.60",
+        "description": ""
+       },
+       "visible": false,
+       "audio": "2.60"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>/h/ — have, happy, hot, home (havo chiqarib) | /r/ — really, rice, red, room (tilni orqaga tortib)</p>"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Speaking. Pair work. Have a conversation. Use exercise 1C for an example. Choose one of the situations. Then group work: have your conversation again, in front of another pair.",
+        "caption": ""
+       },
+       "file": "media/12_3_img7_g_speaking.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>Try to say your version</p>"
+       }
+      },
+      {
+       "type": "message",
+       "data": {
+        "author": "Lisan Academy",
+        "html": "<p>Endi mehmonxona yoki restoran rolini o'ynang 🎭 \"Would you like some ...?\" \"Can I have ..., please?\" Siz buni uddalaysiz! 🚀</p>",
+        "tone": "info"
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: ___ you like some potatoes?",
+       "data": {
+        "text": "[Would] you like some potatoes?",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: Do you ___ some more fish?",
+       "data": {
+        "text": "Do you [want] some more fish?",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: Can I ___ some bread, please?",
+       "data": {
+        "text": "Can I [have] some bread, please?",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: Please ___ the butter.",
+       "data": {
+        "text": "Please [pass] the butter.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: Of ___. Here you are.",
+       "data": {
+        "text": "Of [course]. Here you are.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: I ___ like this fish.",
+       "data": {
+        "text": "I [really] like this fish.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: It's ___ good!",
+       "data": {
+        "text": "It's [so] good!",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: Can I have ___ bread? (not any)",
+       "data": {
+        "text": "Can I have [some] bread? (not any)",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      }
+     ],
+     "missing_audio": [
+      "2.55",
+      "2.56",
+      "2.57",
+      "2.58",
+      "2.59",
+      "2.60"
+     ]
+    },
+    {
+     "code": "12.4",
+     "n": 4,
+     "title": "What did the reviewers say?",
+     "practice": {
+      "p_enabled": true,
+      "p_mode": "learning",
+      "p_display": "list"
+     },
+     "blocks": [
+      {
+       "type": "text",
+       "data": {
+        "title": "LESSON OBJECTIVE",
+        "html": "<p>Write a restaurant review</p>"
+       }
+      },
+      {
+       "type": "message",
+       "data": {
+        "author": "Lisan Academy",
+        "html": "<p>Restoran tanlashdan oldin sharhlarni o'qiysizmi? ⭐ Bugun restoran haqida sharh yozishni va ro'yxat tuzishda vergulni to'g'ri ishlatishni o'rganasiz! ✨</p>",
+        "tone": "info"
+       }
+      },
+      {
+       "type": "divider",
+       "data": {
+        "title": "Listening"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Look at the pictures. What are the people doing? Do you use similar apps? Then listen to the conversation.",
+        "caption": ""
+       },
+       "file": "media/12_4_img1_a_phone_list.jpg"
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "",
+        "caption": ""
+       },
+       "file": "media/12_4_img2_b_listening_tasks.jpg"
+      },
+      {
+       "type": "audio",
+       "data": {
+        "title": "Audio 2.61",
+        "description": ""
+       },
+       "visible": false,
+       "audio": "2.61"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>Tasks: What food does Mara want to eat? Circle the reasons for each statement.</p>"
+       }
+      },
+      {
+       "type": "divider",
+       "data": {
+        "title": "Pronunciation"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Listening for Do you want to ...?",
+        "caption": ""
+       },
+       "file": "media/12_4_img3_c_pronunciation.jpg"
+      },
+      {
+       "type": "audio",
+       "data": {
+        "title": "Audio 2.62",
+        "description": ""
+       },
+       "visible": false,
+       "audio": "2.62"
+      },
+      {
+       "type": "audio",
+       "data": {
+        "title": "Audio 2.63",
+        "description": ""
+       },
+       "visible": false,
+       "audio": "2.63"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>Tez gapirganda \"want to\" ko'pincha \"wanna\" bo'lib eshitiladi. Norasmiy suhbatda \"wanna\" ishlatiladi. Yozuvda \"want to\" yozing.</p>"
+       }
+      },
+      {
+       "type": "divider",
+       "data": {
+        "title": "Writing"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Read two reviews of the restaurant Fish Around. What did Frank and Julieta eat? What was their favorite thing?",
+        "caption": ""
+       },
+       "file": "media/12_4_img4_d_reviews.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>(Answers: Frank — vegetable soup, fish, rice, ice cream; his favorite: the fish. Julieta — fish and potatoes, pineapple cake, coconut ice cream; her favorite: the dessert.)</p><p>dessert — shirinlik; server — ofitsiant; expensive — qimmat; cheap — arzon</p>"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Writing skills: lists",
+        "caption": ""
+       },
+       "file": "media/12_4_img5_e_register_lists.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>Ikkita narsani sanash: and bilan bog'lang, vergul kerak emas: fish and vegetables</p><p>Uch yoki undan ko'p narsani sanash: orasiga vergul qo'ying, oxirgi narsadan oldin and ishlating: vegetable soup, fish, and rice</p><p>Answers: 1 don't; 2 before</p><p>Norasmiy yozuvda ba'zan o'zingiz savol berib, o'zingiz javob berishingiz mumkin: Was the food good? Well, my friends liked it.</p>"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Write it",
+        "caption": ""
+       },
+       "file": "media/12_4_img6_f_write_it.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>Write a review of a restaurant you like. Group work. Read other people's reviews. Would you like to eat at any of the restaurants?</p>"
+       }
+      },
+      {
+       "type": "message",
+       "data": {
+        "author": "Lisan Academy",
+        "html": "<p>Endi sevimli restoraningiz haqida sharh yozing ✍️ Nima yedingiz, ovqat qanday edi, narxi qanday edi? Yulduz bering ⭐ Qani, qaysi restoranga borgingiz keladi? 🏆</p>",
+        "tone": "info"
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: Frank had vegetable soup, fish, ___ rice.",
+       "data": {
+        "text": "Frank had vegetable soup, fish, [and] rice.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: To list two things, use ___: fish and vegetables.",
+       "data": {
+        "text": "To list two things, use [and]: fish and vegetables.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: To list three or more things, put a ___ between them.",
+       "data": {
+        "text": "To list three or more things, put a [comma] between them.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: I had fish and ___.",
+       "data": {
+        "text": "I had fish and [potatoes].",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: Where do you ___ to eat?",
+       "data": {
+        "text": "Where do you [want] to eat?",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: In fast speech, \"want to\" sounds like ___.",
+       "data": {
+        "text": "In fast speech, \"want to\" sounds like [wanna].",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: I'm giving this restaurant three ___.",
+       "data": {
+        "text": "I'm giving this restaurant three [stars].",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: The servers were ___.",
+       "data": {
+        "text": "The servers were [friendly].",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      }
+     ],
+     "missing_audio": [
+      "2.61",
+      "2.62",
+      "2.63"
+     ]
+    },
+    {
+     "code": "12.5",
+     "n": 5,
+     "title": "Time to speak: Recipe for a great restaurant",
+     "practice": {
+      "p_enabled": true,
+      "p_mode": "learning",
+      "p_display": "list"
+     },
+     "blocks": [
+      {
+       "type": "text",
+       "data": {
+        "title": "LESSON OBJECTIVE",
+        "html": "<p>Create a menu for a restaurant</p>"
+       }
+      },
+      {
+       "type": "message",
+       "data": {
+        "author": "Lisan Academy",
+        "html": "<p>O'z restoraningizni ochsangiz-chi? 👩‍🍳 Bugun restoran nomini o'ylab topasiz, menyu tuzasiz va mehmonlarni kutib olasiz! ✨</p>",
+        "tone": "info"
+       }
+      },
+      {
+       "type": "divider",
+       "data": {
+        "title": "Discuss and Prepare"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Follow steps A and B",
+        "caption": ""
+       },
+       "file": "media/12_5_img4_a0_steps_AB.jpg"
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "",
+        "caption": ""
+       },
+       "file": "media/12_5_img1_a_mindmap.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>I went to a great restaurant. The food was delicious. — Men ajoyib restoranga bordim. Ovqat mazali edi.</p><p>I didn't like the restaurant. It was noisy. — Menga restoran yoqmadi. U shovqinli edi.</p><p>Try to say your version</p>"
+       }
+      },
+      {
+       "type": "divider",
+       "data": {
+        "title": "Decide, Role play, Present"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Follow steps C, D, and E",
+        "caption": ""
+       },
+       "file": "media/12_5_img2_b_steps.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>Example menu: Starters – soup $3, salad $4. Main dishes – chicken and rice $8, fish and potatoes $10. Desserts – ice cream $3, chocolate cake $4. Drinks – water $1, juice $2, tea $1.</p><p>starter — birinchi taom (yengil); menu — menyu</p>"
+       }
+      },
+      {
+       "type": "image",
+       "data": {
+        "title": "Useful phrases",
+        "caption": ""
+       },
+       "file": "media/12_5_img3_c_useful_phrases.jpg"
+      },
+      {
+       "type": "text",
+       "data": {
+        "title": "",
+        "html": "<p>OK. First, what's the name of our restaurant? — Xo'p. Avval, restoranimiz nomi nima?</p><p>What kind of food do we have? — Bizda qanday ovqatlar bor?</p><p>Welcome to our restaurant! — Restoranimizga xush kelibsiz!</p><p>What would you like to eat / drink? — Nima yemoqchisiz / ichmoqchisiz?</p><p>Do you have ...? — Sizda ... bormi?</p><p>So, you would like ... — Demak, siz ... xohlaysiz.</p><p>We went to a great restaurant. Its name was ... — Biz ajoyib restoranga bordik. Uning nomi ... edi.</p><p>Our favorite menu is ... because ... — Bizning sevimli menyumiz — ..., chunki ...</p>"
+       }
+      },
+      {
+       "type": "message",
+       "data": {
+        "author": "Lisan Academy",
+        "html": "<p>Endi restoraningizni oching 🍽️ Mehmonlarni kutib oling: \"Welcome to our restaurant!\" Qaysi menyu eng mazali? 🏆</p>",
+        "tone": "info"
+       }
+      }
+     ],
+     "tasks": [
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: ___ to our restaurant!",
+       "data": {
+        "text": "[Welcome] to our restaurant!",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: What would you ___ to eat?",
+       "data": {
+        "text": "What would you [like] to eat?",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: Do you ___ juice?",
+       "data": {
+        "text": "Do you [have] juice?",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: So, you ___ like soup and rice.",
+       "data": {
+        "text": "So, you [would] like soup and rice.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: What kind of ___ do we have?",
+       "data": {
+        "text": "What kind of [food] do we have?",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: Let's plan a great ___.",
+       "data": {
+        "text": "Let's plan a great [menu].",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: Our favorite menu is this one ___ it's interesting.",
+       "data": {
+        "text": "Our favorite menu is this one [because] it's interesting.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      },
+      {
+       "type": "fill_gaps",
+       "title": "Complete the sentences: We went to a great restaurant. Its ___ was Navat Cafe.",
+       "data": {
+        "text": "We went to a great restaurant. Its [name] was Navat Cafe.",
+        "mode": "input",
+        "extra_words": []
+       },
+       "points": 1
+      }
+     ],
+     "missing_audio": []
+    }
+   ]
+  }
+ ]
+}
