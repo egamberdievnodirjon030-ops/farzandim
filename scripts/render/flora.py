@@ -38,7 +38,7 @@ def frond(L=2.6, pairs=46, dry=0.0, seed=0, bend=1.0):
             d = (tan * math.cos(ang) + V((0, s, 0)) * math.sin(ang) + upv * lift).normalized()
             _blade(vs, fs, uv, p, d, upv, ll, 0.0145 * L / 2.6 * (1 - 0.35 * t), 0.18 + dry * 0.9 + r.uniform(0, 0.15), n=3)
     o = mesh("frond", vs, fs, leaf("#2c4d1c", "#66803a", 0.42, 0.32) if not dry else leaf("#7d5f36", "#b0905a", 0.75, 0.2), uvs=uv)
-    st = tube([tuple(p) for p in P], 0.021 * L / 2.6, plain("#7f8a45" if not dry else "#94744a", 0.55), radii=[1.5, 1.0, 0.7, 0.4, 0.15], res=2)
+    st = tube([tuple(p) for p in P], 0.021 * L / 2.6, plain("#7f8a45" if not dry else "#94744a", 0.8, spec=0.1), radii=[1.5, 1.0, 0.7, 0.4, 0.15], res=2)
     st.parent = o
     o["frond"] = 1
     return o

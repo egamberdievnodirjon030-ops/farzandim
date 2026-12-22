@@ -517,7 +517,7 @@ def leaf(c1="#33581f", c2="#6d8c37", rough=0.45, trans=0.4):
     a = n.noise(n.obj(), 3, 4, 0.5)
     f = n.math("ADD", n.math("MULTIPLY", a, 0.5), n.math("MULTIPLY", info.outputs["Random"], 0.5))
     col = n.mix(n.ramp(f, [(0.25, 0.0), (0.75, 1.0)]), c1, c2)
-    b = n.bsdf(col, rough, spec=0.4)
+    b = n.bsdf(col, max(rough, 0.58), spec=0.16)  # oy nurida barglar oqarib yaltiramasin
     tr = n.n("BsdfTranslucent", {"Color": n.mix(0.5, col, "#a9c23a")})
     return n.done(n.n("MixShader", {0: trans, 1: b.outputs[0], 2: tr.outputs[0]}))
 
