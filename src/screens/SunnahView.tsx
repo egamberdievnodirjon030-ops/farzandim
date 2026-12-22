@@ -28,7 +28,7 @@ export function HadithBlock({ h, title, art, sid }: { h: Hadith; title?: string;
   const [hint, setHint] = useState(false);
   return (
     <article class="hadith">
-      {art && (sid ? <a href={`#sunnat-${sid}`} tabIndex={-1} aria-hidden="true"><HadithArt k={art} /></a> : <HadithArt k={art} />)}
+      {art && (sid ? <a href={`#sunnat-${sid}`} tabIndex={-1}><HadithArt k={art} /></a> : <HadithArt k={art} />)}
       <div class="in">
         {title && <p class="k">{title}</p>}
         <p class="ar" lang="ar">
