@@ -812,7 +812,7 @@ export const part1: Sunnah[] = [
     ],
     dua: {
       ar: "اللَّهُ لَا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَنْ ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ",
-      tr: "Allohu laa ilaaha illaa Huval-Hayyul-Qoyyuum, laa ta'xuzuhuu sinatuv-va laa navm, lahuu maa fis-samaavaati va maa fil-arz, man zal-laziy yashfa'u 'indahuu illaa bi iznih, ya'lamu maa bayna aydiyhim va maa xolfahum, va laa yuhiytuuna bi shay'im-min 'ilmihii illaa bimaa shaa', vasi'a kursiyyuhus-samaavaati val-arz, va laa ya'uuduhuu hifzuhumaa, va Huval-'Aliyyul-'Aziym.",
+      tr: "Allohu laa ilaaha illaa Huval-Hayyul-Qoyyuum, laa ta'xuzuhuu sinatuv-va laa navm, lahuu maa fis-samaavaati va maa fil-arz, man zal-laziy yashfa'u 'indahuu illaa bi iznih, ya'lamu maa bayna aydiyhim va maa xolfahum, va laa yuhiytuuna bi shay'im-min 'ilmihii illaa bimaa shaa’, vasi'a kursiyyuhus-samaavaati val-arz, va laa ya'uuduhuu hifzuhumaa, va Huval-'Aliyyul-'Aziym.",
       uz: "Alloh — Undan o'zga iloh yo'q. U Tirik va abadiy Turuvchidir. Uni mudroq ham, uyqu ham tutmas. Osmonlardagi va yerdagi narsalar Unikidir. Uning huzurida Uning izni bilangina shafoat qila olur. U ularning oldilaridagi va ortlaridagi narsalarni bilur. Ular esa Uning ilmidan faqat U xohlagancha ihota qilurlar. Uning Kursiysi osmonlar va yerni qamragan. Ularni muhofaza qilish Uni toliqtirmas. U Oliy va Buyukdir.",
     },
     hadith: {

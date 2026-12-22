@@ -541,7 +541,7 @@ export const part3: Sunnah[] = [
     ],
     hadith: {
       ar: "قَبَّلَ رَسُولُ اللَّهِ ﷺ الْحَسَنَ بْنَ عَلِيٍّ وَعِنْدَهُ الْأَقْرَعُ بْنُ حَابِسٍ، فَقَالَ الْأَقْرَعُ: إِنَّ لِي عَشَرَةً مِنَ الْوَلَدِ مَا قَبَّلْتُ مِنْهُمْ أَحَدًا، فَنَظَرَ إِلَيْهِ رَسُولُ اللَّهِ ﷺ ثُمَّ قَالَ: مَنْ لَا يَرْحَمُ لَا يُرْحَمُ",
-      uz: "Rasululloh (s.a.v.) Hasan ibn Alini o'pdilar. Yonlarida Aqra' ibn Hobis bor edi. Aqra': «Mening o'nta farzandim bor, ulardan birortasini o'pmaganman» dedi. Rasululloh (s.a.v.) unga qarab: «Rahm qilmaganga rahm qilinmaydi» dedilar.",
+      uz: "Rasululloh (s.a.v.) Hasan ibn Alini o'pdilar. Yonlarida Aqra’ ibn Hobis bor edi. Aqra’: «Mening o'nta farzandim bor, ulardan birortasini o'pmaganman» dedi. Rasululloh (s.a.v.) unga qarab: «Rahm qilmaganga rahm qilinmaydi» dedilar.",
       by: "Abu Hurayra (r.a.)",
       refs: [["bukhari", 5997], ["muslim", 2318]],
       g: "muttafaq",
@@ -1002,7 +1002,7 @@ export const part3: Sunnah[] = [
       {
         ar: "ارْمُوا بَنِي إِسْمَاعِيلَ، فَإِنَّ أَبَاكُمْ كَانَ رَامِيًا",
         uz: "Ey Ismoil avlodlari, kamondan otinglar, chunki otangiz (Ismoil a.s.) mohir kamonchi edi.",
-        by: "Salama ibn Akva' (r.a.)",
+        by: "Salama ibn Akva’ (r.a.)",
         refs: [["bukhari", 2899]],
         g: "sahih",
       },

@@ -304,7 +304,8 @@ def _():
     T(plank_door(0.98, 2.0), (-0.5, 3.45, 0.0), (0, 0, 82))
     P(1.4, 9, 5, 4, 4)
     P(-1.6, 11, 6, 4, 7)
-    arabic("السَّلَامُ عَلَيْكُمْ", 0, (1.22, 3.16, 1.55), width=0.85, depth=0.014, bev=0.0014, m=gold(0.22))
+    arabic("السَّلَامُ عَلَيْكُمْ", 0, (0.0, 3.17, 2.235), width=1.28, depth=0.02, bev=0.002, m=metal("#f2c873", 0.34, 0.04, 0.12, "#a9742c"))
+    area((0.0, 1.9, 2.2), (0, 3.2, 2.25), 0.6, 7, "#ffe6bd")
     T(mat_rug("rug1", 1.7, 1.2, 0.006), (0.0, 1.7, 0.006))
     T(jug(0.4, "red"), (-1.2, 2.9, 0))
     T(pillow(0.6, 0.36, 0.16, fabric("#2f6650")), (1.35, 2.75, 0), (0, 0, -8))
@@ -432,10 +433,9 @@ def _():
     sleep_room(1.4, (0.7, 0.95, 0.75, 1.1), rug=None, az=12)
     T(bed(1.05, 1.95, c2="#7a4a36", rumple=0.045), (-0.15, 1.55, 0.01), (0, 0, 84))
     T(oil_lamp(power=8, s=1.4), (1.15, 2.2, 0.0), (0, 0, 200))
-    cl = hanging("rido", fabric("#efe6d2", None, 150), 0.9, 0.62, 4, 0.2)
-    T(cl, (-0.35, 1.05, 0.98), (-34, 6, 6))
+    T(folded(0.46, 0.34, 2, fabric("#e9dcc0", "#2f6650", 26), 0.022), (0.02, 1.36, 0.235), (-3, 4, 14))
     camera((0.3, -1.1, 1.3), (-0.05, 1.8, 0.55), 31, (0, 1.4, 0.3), 7)
-    return dict(fit="bed garment lamp", key=0.08, L=dict(moon=PULSE, fire="f"), fx=dict(stars=1.0, hor=0.9, dust=2.4, wind=2.2))
+    return dict(fit="bed lamp folded", key=0.085, L=dict(moon=PULSE, fire="f"), fx=dict(stars=1.0, hor=0.9, dust=2.4, wind=2.2))
 
 
 @scene("muavvizat-puflash")
