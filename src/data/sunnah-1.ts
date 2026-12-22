@@ -769,7 +769,7 @@ export const part1: Sunnah[] = [
   },
   {
     id: "namozdan-keyingi-zikr",
-    title: "Namozdan keyingi tasbehlar (33-33-33)",
+    title: "Namozdan keyingi tasbehlar (33-\u206033-\u206033)",
     cat: "namoz",
     scene: "masjid",
     min: 3,

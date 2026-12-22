@@ -30,7 +30,6 @@ const MAXTEX = 7;
 const bad = new Set<string>();
 /** Qurilma eng past sifatda ham ulgurmasa — jonlantirish to'xtaydi, tiniq surat qoladi */
 let frozen = false;
-export const isFrozen = () => frozen;
 const forced = () => {
   try {
     return localStorage.getItem("ihyo-live") === "force";
@@ -57,6 +56,8 @@ export interface View {
   ready?: boolean;
   scroll: number;
   dead?: boolean;
+  /** bitta tiniq kadr: harakat o'chirilgan yoki qurilma sekin */
+  once?: boolean;
 }
 
 const compile = (g: WebGLRenderingContext, type: number, src: string) => {
@@ -99,7 +100,7 @@ function init(): boolean {
       cache.clear();
       pending.clear();
       noise = null;
-      for (const v of views) v.ready = false;
+      redraw();
       setTimeout(() => views.size && start(), 600);
     });
     const b = gl.createBuffer();
@@ -226,7 +227,7 @@ export const n1 = (x: number) => {
 const flick = (t: number, s: number) => 0.8 + 0.16 * n1(t * 2.3 + s * 17) + 0.12 * n1(t * 7.1 + s * 31) + 0.06 * n1(t * 17 + s * 5);
 
 /** Yorug'lik egri chizig'i: "f" — alanga, son — doimiy, [t,v,t,v..] — kalit kadrlar, {k,f} — ikkalasi */
-export function level(c: Live["L"][string] | undefined, u: number, t: number, s: number): number {
+export function curve(c: Live["L"][string] | undefined, u: number, t: number, s: number): number {
   if (c == null) return 1;
   if (typeof c === "number") return c;
   if (c === "f") return flick(t, s);
@@ -275,9 +276,13 @@ function tilt() {
 
 const F3 = (c: number[] | undefined, d: [number, number, number]) => (c && c.length >= 3 ? c : d) as [number, number, number];
 
-function draw(v: View, x: Tex, now: number) {
+function draw(v: View, x: Tex, at: number) {
   const g = gl!;
   const m = v.m;
+  const still = v.once;
+  const now = still ? v.t0 : at;
+  // tiniq kadrda hamma yorug'lik to'liq yonib turadi
+  const level = still ? () => 1 : curve;
   const t = (now - v.t0) / 1000 + v.seed * 40;
   const T = m.T || 14;
   const u = ((((now - v.t0) / 1000 + T * 0.12) % T) + T) % T / T;
@@ -292,7 +297,7 @@ function draw(v: View, x: Tex, now: number) {
   g.bindTexture(g.TEXTURE_2D, x.a);
   g.activeTexture(g.TEXTURE1);
   g.bindTexture(g.TEXTURE_2D, x.d);
-  x.used = now;
+  x.used = at;
   // «cover» kesimi
   const ia = m.w / m.h;
   const va = W / H;
@@ -309,10 +314,10 @@ function draw(v: View, x: Tex, now: number) {
   g.uniform1f(U.t, t % 3600);
   const cam = m.cam || [1.035, 0.011, 0.006];
   const a = (t / 19) * Math.PI * 2;
-  const sx = Math.sin(a) * cam[1] + tiltX * 0.012;
-  const sy = Math.sin(a * 0.73 + 1) * cam[2] + tiltY * 0.009 + v.scroll * 0.012;
+  const sx = still ? 0 : Math.sin(a) * cam[1] + tiltX * 0.012;
+  const sy = still ? 0 : Math.sin(a * 0.73 + 1) * cam[2] + tiltY * 0.009 + v.scroll * 0.012;
   g.uniform3f(U.off, sx, sy, m.fz ?? 0.35);
-  g.uniform1f(U.zoom, cam[0] + 0.012 * Math.sin(a * 0.5));
+  g.uniform1f(U.zoom, still ? 1.01 : cam[0] + 0.012 * Math.sin(a * 0.5));
   g.uniform1f(U.rows, m.s.length);
   g.uniform1f(U.drows, m.n);
   g.uniform3f(U.sc, m.s[0], m.s[1] || 0, m.s[2] || 0);
@@ -365,24 +370,34 @@ function draw(v: View, x: Tex, now: number) {
   v.parts.draw(x2, W, H, t, u, { cx, cy, cw, ch });
 }
 
+/** Ishi qolmagan ko'rinish: bitta kadri chizib bo'lingan */
+const resting = (v: View) => !!v.once && !!v.ready;
+function redraw() {
+  for (const v of views) v.ready = false;
+}
+
 function frame(now: number) {
   raf = 0;
-  if (!views.size || document.hidden || frozen) return;
+  if (document.hidden || ![...views].some((v) => !resting(v) && !bad.has(v.id))) return;
   raf = requestAnimationFrame(frame);
   tiltX += (tX - tiltX) * 0.08;
   tiltY += (tY - tiltY) * 0.08;
-  if (!gl && !init()) return;
+  if (!gl && !init()) {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    return;
+  }
   let worked = false;
   const t0 = performance.now();
   for (const v of views) {
-    if (now < v.next - 4) continue;
+    if (now < v.next - 4 || resting(v)) continue;
     const x = cache.get(v.id);
     if (!x) {
       if (!pending.has(v.id) && !bad.has(v.id)) void load(v.id, v.m.base!);
       continue;
     }
     if (!size(v)) continue;
-    v.next = now + 1000 / v.fps;
+    v.next = now + (v.once ? 0 : 1000 / v.fps);
     draw(v, x, now);
     worked = true;
     if (!v.ready) {
@@ -398,7 +413,13 @@ function frame(now: number) {
     else slow = Math.max(0, slow - 0.25);
     if (slow > 14) {
       if (quality > 0.5) quality = Math.max(0.5, quality * 0.8);
-      else if (!forced()) frozen = true;
+      else if (!forced()) {
+        // jonli harakat to'xtaydi, har lavhaning oxirgi kadri to'liq aniqlikda chiziladi
+        frozen = true;
+        quality = 1;
+        for (const v of views) v.once = true;
+        redraw();
+      }
       slow = 0;
     }
     last = now;
@@ -421,18 +442,23 @@ function size(v: View) {
 }
 
 export function start() {
-  if (!raf && !frozen) raf = requestAnimationFrame(frame);
+  if (!raf) raf = requestAnimationFrame(frame);
 }
+if (typeof window !== "undefined")
+  window.addEventListener("resize", () => {
+    for (const v of views) if (v.once) v.ready = false;
+    if (views.size) start();
+  });
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => !document.hidden && views.size && start());
 
-export function addView(o: { id: string; m: Live; el: HTMLCanvasElement; focus: number; fps: number; onReady?: () => void }): View | null {
-  if (frozen || !init()) return null;
+export function addView(o: { id: string; m: Live; el: HTMLCanvasElement; focus: number; fps: number; once?: boolean; onReady?: () => void }): View | null {
+  if (!init()) return null;
   const ctx = o.el.getContext("2d", { alpha: false });
   if (!ctx) return null;
-  tilt();
+  if (!o.once) tilt();
   let s = 0;
   for (const c of o.id) s = (s * 31 + c.charCodeAt(0)) % 997;
-  const v: View = { ...o, ctx, w: 0, h: 0, t0: performance.now(), seed: s / 997, next: 0, scroll: 0, parts: new Particles(o.m, s) };
+  const v: View = { ...o, once: o.once || frozen, ctx, w: 0, h: 0, t0: performance.now(), seed: s / 997, next: 0, scroll: 0, parts: new Particles(o.m, s) };
   views.add(v);
   start();
   return v;

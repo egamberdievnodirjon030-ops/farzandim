@@ -1,6 +1,6 @@
 /**
  * Jonli lavha: avval tiniq surat ko'rinadi, so'ng ekranga kirganda ustidan jonli (WebGL) tasvir silliq ochiladi.
- * Harakat o'chirilgan, qurilma sekin yoki WebGL yo'q bo'lsa — surat o'zi qoladi.
+ * Harakat o'chirilgan yoki qurilma sekin bo'lsa — bitta tiniq kadr chiziladi; WebGL yo'q bo'lsa — surat o'zi qoladi.
  */
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Live } from "./types";
@@ -71,7 +71,7 @@ export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: 
   }, [shown, k]);
 
   useEffect(() => {
-    if (still || !vis || !motionOn()) return;
+    if (still || !vis) return;
     let dead = false;
     let view: ReturnType<Eng["addView"]> = null;
     // tez varaqlashda bekorga yuklamaslik uchun qisqa kutish
@@ -81,7 +81,7 @@ export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: 
           .then(() => {
             const m = man?.[k];
             if (dead || !m || !cv.current || !eng) return;
-            view = eng.addView({ id: k, m, el: cv.current, focus, fps, onReady: () => !dead && setOn(true) });
+            view = eng.addView({ id: k, m, el: cv.current, focus, fps, once: !motionOn(), onReady: () => !dead && setOn(true) });
           })
           .catch(() => undefined);
       },

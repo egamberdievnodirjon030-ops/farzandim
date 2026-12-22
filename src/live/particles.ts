@@ -1,5 +1,5 @@
 /** Yengil zarralar (2D tuvalda): chang, nur uchqunlari, cho'g', barglar, tomchilar, qushlar galasi */
-import { level } from "./engine";
+import { curve } from "./engine";
 import type { Live } from "./types";
 
 const sprites = new Map<string, HTMLCanvasElement>();
@@ -57,7 +57,7 @@ export class Particles {
     }
     for (const e of f.spark || []) {
       const [ex, ey, w, n, col, cur, hh = 0.42] = e;
-      const lv = cur ? level(cur, u, t, 0) : 1;
+      const lv = cur ? curve(cur, u, t, 0) : 1;
       if (lv < 0.02) continue;
       x.globalCompositeOperation = "lighter";
       const g = glow(col);

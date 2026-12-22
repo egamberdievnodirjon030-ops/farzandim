@@ -1,4 +1,4 @@
-import { useMemo, useState } from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { SUNNAHS } from "../data/index";
 import { CATEGORIES, catById } from "../data/meta";
 import type { CategoryId, Sunnah } from "../data/types";
@@ -65,6 +65,14 @@ export function Library({ cat }: { cat?: string }) {
   else if (cat) list = visible.filter((s) => s.cat === cat);
   const c = cat && cat !== "sevimli" ? catById[cat as CategoryId] : null;
 
+  const chips = useRef<HTMLDivElement>(null);
+  // tanlangan bo'lim chiziqda ko'rinib tursin
+  useLayoutEffect(() => {
+    const box = chips.current;
+    const on = box?.querySelector<HTMLElement>(".chip.on");
+    if (box && on) box.scrollLeft = Math.max(0, on.offsetLeft - box.offsetLeft - (box.clientWidth - on.offsetWidth) / 2);
+  }, [cat]);
+
   return (
     <div class="page">
       <div class="topbar">
@@ -74,13 +82,13 @@ export function Library({ cat }: { cat?: string }) {
           </button>
         ) : null}
         <h1>{c ? c.name : cat === "sevimli" ? "Sevimlilar" : "Sunnatlar"}</h1>
-        <span class="count">{cat ? list.length : visible.length} ta</span>
+        <span class="count">{cat || qq ? list.length : visible.length} ta</span>
       </div>
       <div class="search">
         <Icon n="search" s={19} />
         <input class="input" type="search" placeholder="Sunnat yoki duo izlash" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} aria-label="Qidirish" />
       </div>
-      <div class="chips" style="margin-top:12px">
+      <div class="chips" style="margin-top:12px" ref={chips}>
         <button class={`chip ${!cat ? "on" : ""}`} onClick={() => go("sunnatlar")}>
           Barchasi
         </button>
@@ -94,7 +102,6 @@ export function Library({ cat }: { cat?: string }) {
         ))}
       </div>
 
-      
       {!qq && !cat && (
         <>
           <section style="margin-top:20px">

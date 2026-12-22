@@ -893,7 +893,7 @@ export const part2: Sunnah[] = [
   },
   {
     id: "fotima-tasbehi",
-    title: "Fotima tasbehi: 33-33-34",
+    title: "Fotima tasbehi: 33-\u206033-\u206034",
     cat: "uyqu",
     scene: "sleep",
     min: 2,
