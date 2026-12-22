@@ -68,10 +68,10 @@ def _():
 def _():
     m = light("morning", warm=(2, "#ffdda4", 0.4, 10, 5), sun=(30, -128, 6, "#ffe0b0", 0.7), key=0.2)
     ground(70, 70, stone("#b9ab92", "#e2d7c2", 0.8), fn=lambda x, y: x * 0 - 0.16)
-    box(14, 9, 0.14, tiles(), 0.01, (0, 1.0, -0.07))
-    meadow(y0=5.8, y1=14, x=7, n=9000, h=0.25, flowers=40)
-    for i in range(5):
-        tree(2.6, (-4 + i * 2.0, 9 + (i % 2) * 1.5, 0), 1.0, i + 2, fruit=plain("#d9861e", 0.4, sss=0.3), nfruit=30)
+    box(15, 11, 0.14, tiles(), 0.01, (0, 0.0, -0.07))
+    meadow(y0=5.8, y1=14, x=8, n=9000, h=0.25, flowers=40)
+    for i in range(8):
+        tree(2.7, (-5.4 + i * 1.55, 8 + (i % 3) * 1.1, 0), 1.0, i + 2, fruit=plain("#d9861e", 0.4, sss=0.3), nfruit=30)
     r = random.Random(2)
     for i in range(8):
         x = -4.55 + i * 1.3
@@ -80,12 +80,12 @@ def _():
         d = plank_door(0.8, 1.9, wood("#4a2d18", "#7f5733", 1, "Z", 0.6, 0.4))
         T(d, (x - 0.4, 5.6, 0), (0, 0, 78))
         area((x, 6.4, 2.6), (x, 4.6, 0.3), 0.7, 60, "#ffe3a8", "d%d" % (i % 4))
-    T(bowl(0.2, 0.11, "white"), (0.0, 2.5, 0.0))
-    T(liquid(0.185, 0.08, "water"), (0.0, 2.5, 0.0))
-    drops(26, lambda q: (q.gauss(0, 0.3), q.gauss(2.35, 0.2)), 0, 0.003, 0.009)
+    T(bowl(0.27, 0.15, "white"), (0.0, 1.7, 0.0))
+    T(liquid(0.25, 0.11, "water"), (0.0, 1.7, 0.0))
+    drops(26, lambda q: (q.gauss(0, 0.3), q.gauss(1.5, 0.2)), 0, 0.003, 0.009)
     for s in (-1, 1):
         P(s * 5.2, 8.5, 6, 3, 4 + s)
-    camera((0, -1.7, 1.25), (0, 5, 1.32), 30, (0, 4, 1), 9)
+    camera((0, -2.9, 1.3), (0, 5, 1.3), 27, (0, 4, 1), 9)
     return merge(m, fit="bowl", T=15, L={"d%d" % i: seq(4, i, 1, 0.12) for i in range(4)}, fx=dict(water=0.8, birds=[0.12, 5, 0.7]))
 
 
@@ -410,17 +410,18 @@ def _():
 
 @scene("bomdod-sunnati")
 def _():
-    m = light("fajr", key=0.125, warm=(6, "#ffa862", 1.3, 1, 12))
+    m = light("fajr", key=0.17, warm=(6, "#ffa862", 1.3, 1, 12))
     sun(4, 10, 3, "#ffb070", 1.0, "sun")
     yard()
     T(wallpiece(12, 0.75, mudplaster(), [], n=60), (0, 4.4, 0))
     T(mat_rug("mat1", 0.95, 1.5, 0.01), (0, 2.45, 0.005), (0, 0, 0))
-    T(coins(30, 0.03, True, 0.18, 2, stack=6), (1.25, 2.9, 0))
-    T(chest(0.5, 0.3, 0.22, fill=True), (1.5, 3.4, 0), (0, 0, -24))
+    T(coins(34, 0.036, True, 0.2, 2, stack=6), (1.12, 2.72, 0.035))
+    T(chest(0.5, 0.3, 0.22, fill=True), (1.45, 3.25, 0), (0, 0, -24))
+    T(lantern(0.3, power=13), (0.8, 2.15, 0.005))
     dunes(400, 400, 340, 13, 2, (0, 230, -9))
     P(-3.4, 6.2, 5.6, 4, 3)
-    camera((0, -0.7, 1.45), (0, 5, 0.98), 31, (0, 2.6, 0.3), 8)
-    return merge(m, fit="chest coins", T=18, L=dict(sun=[0, 0, 0.5, 1, 0.85, 1, 1, 0]), fx=dict(wind=0.6, birds=[0.2, 6, 0.8]))
+    camera((0.3, -0.6, 1.55), (0.3, 5, 0.42), 31, (0, 2.6, 0.2), 8)
+    return merge(m, fit="chest coins", T=18, L=dict(fire="f", sun=[0, 0, 0.5, 1, 0.85, 1, 1, 0]), fx=dict(wind=0.6, birds=[0.2, 6, 0.8]))
 
 
 @scene("bomdod-sunnati#1")

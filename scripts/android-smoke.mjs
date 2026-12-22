@@ -122,7 +122,7 @@ async function main() {
     return [...new Set([...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replace(/"/g, "")))].join(", ");
   });
   check("Shriftlar ilova ichidan", /Onest/.test(fonts) && /Literata/.test(fonts), fonts);
-  const pics = await until(() => page.locator(".live.img img").count(), 15000);
+  const pics = await until(() => page.locator(".live img.in").count(), 15000);
   check("Lavhalar chizildi", pics > 0 && !(await page.locator(".window .live.bad").count()), `${pics} ta`);
   await shot(page, "01-bugun.png");
   screencap("01-bugun-ekran");

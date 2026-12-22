@@ -70,7 +70,8 @@ export function Progress() {
           <h2>So'nggi 7 kun</h2>
         </div>
         <div class="card">
-          <div class="bars">
+          <div class={`bars ${wv.some(Boolean) ? "" : "empty"}`}>
+            {!wv.some(Boolean) && <p>Bajargan sunnatlaringiz shu yerda ko'rinadi</p>}
             {week.map((d, i) => (
               <div key={i} class={`bar ${i === 6 ? "today" : ""}`}>
                 <span>

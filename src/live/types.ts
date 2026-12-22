@@ -47,8 +47,6 @@ export interface Live {
   fl: [number, number, number, number, number, string][];
   zn: number;
   zf: number;
-  bg: string;
-  lum: number;
   L: Record<string, Curve>;
   T?: number;
   cam?: [number, number, number];

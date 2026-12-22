@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Live } from "./types";
+import TINT from "./tint.json";
 
 export const ART = `${import.meta.env.BASE_URL}art/`;
 export const posterUrl = (k: string) => `${ART}${k.replace("#", "_")}.webp`;
@@ -42,7 +43,9 @@ export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: 
   const [vis, setVis] = useState(false);
   const [on, setOn] = useState(false);
   const [ok, setOk] = useState(true);
-  const [img, setImg] = useState(false);
+  /** yuklangan surat; yangi lavha to'liq ochilguncha ostida eskisi (prev) ko'rinib turadi */
+  const [shown, setShown] = useState<string | null>(null);
+  const [prev, setPrev] = useState<string | null>(null);
 
   useEffect(() => {
     const el = box.current;
@@ -58,7 +61,14 @@ export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: 
 
   useEffect(() => {
     setOn(false);
+    setOk(true);
   }, [k]);
+
+  useEffect(() => {
+    if (shown !== k) return;
+    const t = setTimeout(() => setPrev(k), 450);
+    return () => clearTimeout(t);
+  }, [shown, k]);
 
   useEffect(() => {
     if (still || !vis || !motionOn()) return;
@@ -84,20 +94,32 @@ export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: 
     };
   }, [k, vis, still, focus, fps]);
 
+  const pics = prev && prev !== k ? [prev, k] : [k];
+  const tint = (TINT as Record<string, string>)[k];
   return (
-    <div ref={box} class={`live ${on ? "on" : ""} ${img ? "img" : ""} ${ok ? "" : "bad"} ${cl}`} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
-      {ok && (
-        <img
-          key={k}
-          src={posterUrl(k)}
-          alt=""
-          loading={eager ? "eager" : "lazy"}
-          decoding="async"
-          draggable={false}
-          style={`object-position:50% ${focus * 100}%`}
-          onLoad={() => setImg(true)}
-          onError={() => setOk(false)}
-        />
+    <div
+      ref={box}
+      class={`live ${on ? "on" : ""} ${ok ? "" : "bad"} ${cl}`}
+      style={tint ? `background-color:#${tint}` : undefined}
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+    >
+      {pics.map((x) =>
+        x === k && !ok ? null : (
+          <img
+            key={x}
+            class={x === shown || x !== k ? "in" : ""}
+            src={posterUrl(x)}
+            alt=""
+            loading={eager ? "eager" : "lazy"}
+            decoding="async"
+            draggable={false}
+            style={`object-position:50% ${focus * 100}%`}
+            onLoad={() => x === k && setShown(k)}
+            onError={() => x === k && setOk(false)}
+          />
+        ),
       )}
       {!still && <canvas ref={cv} />}
     </div>
