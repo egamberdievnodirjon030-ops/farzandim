@@ -49,12 +49,12 @@ uniform vec3 mistc;
 uniform vec4 ring;        // to'lqin: x,y,kuch,davr
 uniform vec3 ringc;
 uniform float vig,expo;
-uniform vec3 tap;         // suvga tegilgan nuqta va o'tgan vaqt (manfiy — yo'q)
+uniform vec3 tap;         // suv tekisligida tegilgan nuqta va o'tgan vaqt (manfiy — yo'q)
+uniform vec4 hv;          // asosiy kadr: yarim burchak tangenslari va linza siljishi
+uniform vec2 pit;         // asosiy kamera egilishi: cos, sin
 #ifdef PANO
 uniform sampler2D P,Q;    // atrof: rang va ma'lumot (ekvidistant)
 uniform vec4 pa;          // rang masshtabi, kodlash darajasi, qatorlar soni, burilish ulushi
-uniform vec4 hv;          // asosiy kadr: yarim burchak tangenslari va linza siljishi
-uniform vec2 pit;         // asosiy kamera egilishi: cos, sin
 uniform mat3 rot;         // ekran nuri -> dunyo yo'nalishi
 uniform vec4 scr;         // ekran: markaz x,y va yarim o'lchamlar
 uniform vec3 pl0;uniform vec2 pl1; // atrofdagi chiroqlar darajasi
@@ -93,9 +93,44 @@ float star(vec2 p,float s){
   return step(.72,k)*pow(k,6.)*tw*smoothstep(.13*k,.0,d)*2.2;
 }
 
+/**
+ * Suv yuzasi: d — nurning dunyo yo'nalishi, k — aksning siljishi (radian), qaytargani — yaltirash.
+ * To'lqinlar gorizontal tekislikda hisoblanadi: ufqqa yaqinlashgan sari maydalashib, cho'ziladi va tinchiydi.
+ */
+float water(vec3 d,out vec2 k){
+  float dl=max(1e-3,length(d.xz)),e=max(.003,-d.y/dl),az=atan(d.x,d.z)*.15915494;
+  vec2 p=vec2(az,log(e)*.5);
+  vec4 a=nz(p*vec2(9.,1.3)+vec2(t*.017,t*.013)),b=nz(p*vec2(21.,2.9)-vec2(t*.026,t*.017));
+  k=(vec2(a.r+b.g,a.g+b.r)-1.)*vec2(.007,.015)*(.1+.9*smoothstep(0.,.24,e));
+  // quyosh yoki oy yo'lidagi mayda, yotiq yaltirashlar
+  float s=nz(p*vec2(29.,5.7)+vec2(t*.012,-t*.017)+k*3.).b*nz(p*vec2(37.,7.3)-vec2(t*.011,t*.021)).b;
+  float g=pow(smoothstep(.3,.85,s),1.6)*smoothstep(.36,.62,a.a*.6+b.r*.4)*smoothstep(.002,.02,e)*(fx.z>0.?.3:2.6);
+  vec2 P=d.xz/(e*dl);
+  // yomg'ir tomchilarining halqalari
+  if(fx.z>0.){
+    float nr=smoothstep(.07,.3,e);
+    for(int i=0;i<3;i++){
+      vec2 q=P*(5.+1.7*float(i))+float(i)*7.31,c=floor(q);
+      float h=fract(sin(dot(c,vec2(12.9898,78.233))+float(i))*43758.5453),tt=t*(.75+.5*h)+h*9.,ph=fract(tt);
+      float h2=fract(sin(dot(c+floor(tt)*1.7,vec2(39.346,11.135)))*24634.6345);
+      if(h2>.3+.5*fx.z)continue;
+      vec2 f=q-c-.5-(vec2(fract(h2*57.3),fract(h2*131.7))-.5)*.36;
+      float r=length(f)+1e-4,x=r-ph*.3,w=sin(x*78.)*exp(-abs(x)*24.)*(1.-ph)*(1.-ph)*smoothstep(0.,.08,ph)*nr;
+      k+=f/r*vec2(1.,-1.)*w*.012;g+=max(0.,w)*1.5;
+    }
+  }
+  // barmoq tekkan joydan tarqaladigan halqalar
+  if(tap.z>=0.){
+    vec2 f=(P-tap.xy)/max(.6,length(tap.xy)*.32);
+    float r=length(f)+1e-4,x=r-tap.z*.42,w=sin(x*30.)*exp(-abs(x)*(x>0.?9.:3.4))*exp(-tap.z*.85)*smoothstep(0.,.15,tap.z);
+    k+=f/r*vec2(1.,-1.)*w*.03;g+=max(0.,w)*2.2;
+  }
+  return g;
+}
+
 /** Asosiy lavha: u — lavha nuqtasi, ez — chetga yaqinlashganda siljishlarni so'ndirish */
-vec3 hero(vec2 u,float ez,out vec2 w,out vec4 q,out vec3 base,out vec3 spec){
-  spec=vec3(0.);
+vec3 hero(vec2 u,float ez,out vec2 w,out vec4 q){
+  float gl=0.;
   u=(u-.5)/mix(1.,zoom,ez)+.5;
   // jazirama
   if(fx.w>0.){vec4 q=nz(vec2(u.x*3.,u.y*5.-t*.12));float g=exp(-pow((u.y-hor-.02)/.07,2.));u+=vec2(q.r-.5,q.g-.5)*.006*fx.w*g;}
@@ -111,18 +146,11 @@ vec3 hero(vec2 u,float ez,out vec2 w,out vec4 q,out vec3 base,out vec3 spec){
   }
   float wm=drows>1.5?chan(w,0.):0.;
   if(fx.x>0.&&wm>.02){
-    vec2 g=w*vec2(asp,1.)*9.;
-    vec4 a=nz(g*.11+vec2(t*.021,t*.013)),b=nz(g*.23-vec2(t*.031,t*.017));
-    vec2 k=(vec2(a.r+b.g,a.g+b.r)-1.)*wm;
-    w+=k*.021*fx.x;
-    // barmoq tekkan joydan tarqaladigan halqalar
-    if(tap.z>=0.){
-      vec2 d=(u-tap.xy)*vec2(asp,2.1);float r=length(d)+1e-4,f=r-tap.z*.13;
-      float am=exp(-abs(f)*15.)*exp(-tap.z*.95)*smoothstep(-.02,.05,tap.z*.13+.03-f)*wm;
-      float rp=sin(f*95.);
-      w+=d/r*vec2(1.,.6)*rp*am*.02;spec+=vec3(.5)*max(0.,rp)*am;
-    }
-    spec+=vec3(pow(max(0.,b.a*a.a*2.4),5.))*wm*fx.x;
+    vec2 h=vec2(w.x-.5,.5-w.y)*2.*hv.xy+hv.zw,k;
+    gl=water(vec3(h.x,pit.x*h.y+pit.y,pit.x-pit.y*h.y),k)*wm;
+    k*=wm*min(1.6,.4+.6*fx.x)/(2.*hv.xy);
+    // aks suv chegarasidan chiqib ketmasin: ufq va qirg'oq tekis qoladi
+    w+=k*smoothstep(.2,.9,chan(w+k*1.5,0.));
   }
   // alanga tebranishi
   for(int i=0;i<4;i++){if(i>=fn)break;vec4 f=fl[i];
@@ -133,8 +161,7 @@ vec3 hero(vec2 u,float ez,out vec2 w,out vec4 q,out vec3 base,out vec3 spec){
     w.x+=s*up*up*in_*f.z*1.1/asp;
     w.y+=(nz(vec2(f.w,t*.41)).g-.5)*up*in_*f.z*.5;}
 
-  base=lay(w,0.,0.)*sc.x;
-  vec3 c=base;
+  vec3 c=lay(w,0.,0.)*sc.x;
   if(rows>1.5)c+=lay(w,1.,0.)*sc.y*li.x;
   if(rows>2.5)c+=lay(w,2.,0.)*sc.z*li.y;
   if(mn>0){
@@ -142,16 +169,16 @@ vec3 hero(vec2 u,float ez,out vec2 w,out vec4 q,out vec3 base,out vec3 spec){
     for(int i=0;i<6;i++){if(i>=mn)break;m+=pow(chan(w,m0[i].w),gam)*m0[i].rgb;}
     c+=m*ch;
   }
-  return c;
+  return c*(1.+gl*min(1.4,fx.x)*1.5);
 }
 
 float field(vec2 sp){return star(sp,46.)+star(sp+3.7,24.)*1.5+star(sp+9.1,90.)*.5;}
 
 #ifdef PANO
 /** Atrof: yo'nalish bo'yicha panorama, chiroq tebranishi, shamol va suv bilan */
-vec3 around(vec3 r,out vec4 q,out vec3 spec){
+vec3 around(vec3 r,out vec4 q){
   vec2 m=vec2(atan(r.x,r.z)*.15915494+.5,.5-asin(clamp(r.y,-1.,1.))*.31830989);
-  spec=vec3(0.);
+  float gl=0.;
   q=dq(m,0.);
   vec2 w=m*vec2(5.,3.);
   if(fx.y>0.&&q.g>.01){
@@ -162,9 +189,10 @@ vec3 around(vec3 r,out vec4 q,out vec3 spec){
   if(pa.z>1.5){
     vec4 k=dq(m,1.);
     if(fx.x>0.&&k.r>.02){
-      vec4 a=nz(w*vec2(1.,1.1)+vec2(t*.021,t*.013)),b=nz(w*vec2(2.,2.4)-vec2(t*.031,t*.017));
-      m+=(vec2(a.r+b.g,a.g+b.r)-1.)*.0045*fx.x*k.r;
-      spec=vec3(pow(max(0.,b.a*a.a*2.4),5.))*k.r*fx.x;
+      vec2 s;
+      gl=water(r,s)*k.r*min(1.4,fx.x)*1.5;
+      s*=k.r*min(1.6,.4+.6*fx.x)*vec2(.15915494,.31830989);
+      m+=s*smoothstep(.2,.9,dq(m+s*1.5,1.).r);
     }
     kk.xy=k.gb;
     float l=dot(kk.xy,pl0.xy);
@@ -175,16 +203,16 @@ vec3 around(vec3 r,out vec4 q,out vec3 spec){
       float ks=kk.x+kk.y+kk.z+kz.x+kz.y;vec3 b=dq(m,qb).rgb,W=vec3(.3,.5,.2);
       float r=max(b.r,max(b.g,b.b));
       b*=r*r*r*dot(p,W)/max(.004,dot(b,W));
-      return max(b+(p-b)*max(0.,1.+l/max(ks,.004)),0.);
+      return max(b+(p-b)*max(0.,1.+l/max(ks,.004)),0.)*(1.+gl);
     }
-    return p*max(1.+l,.02);
+    return p*max(1.+l,.02)*(1.+gl);
   }
   return c*pow(texture2D(P,vec2(m.x,clamp(m.y,.0004,.9996))).rgb,vec3(pa.y))*pa.x;
 }
 #endif
 
 void main(){
-  vec4 q;vec3 base,spec,c;vec2 w,u;
+  vec4 q;vec3 c;vec2 w,u;
 #ifdef PANO
   vec3 d3=rot*normalize(vec3(scr.xy+vec2(v.x*2.-1.,1.-v.y*2.)*scr.zw,1.));
   vec3 h=vec3(d3.x,pit.x*d3.y-pit.y*d3.z,pit.y*d3.y+pit.x*d3.z);
@@ -192,17 +220,17 @@ void main(){
   vec2 ed=min(u,1.-u)*vec2(asp,1.);
   float ins=min(ed.x,ed.y),hm=smoothstep(.004,.075,ins),ez=smoothstep(.02,.3,ins);
   float front=smoothstep(.12,.5,h.z);
-  c=vec3(0.);w=u;q=vec4(0.);base=c;spec=c;
-  if(hm<1.){c=around(d3,q,spec);base=c;}
+  c=vec3(0.);w=u;q=vec4(0.);
+  if(hm<1.)c=around(d3,q);
   if(hm>0.){
-    vec4 q2;vec3 b2,s2;vec2 w2;
-    vec3 c2=hero(u,ez,w2,q2,b2,s2);
-    c=mix(c,c2,hm);q=mix(q,q2,hm);base=mix(base,b2,hm);spec=mix(spec,s2,hm);w=mix(w,w2,hm);
+    vec4 q2;vec2 w2;
+    vec3 c2=hero(u,ez,w2,q2);
+    c=mix(c,c2,hm);q=mix(q,q2,hm);w=mix(w,w2,hm);
   }
   float el=d3.y/max(.12,length(d3.xz))/(2.*hv.y)+sh.z;
 #else
   u=crop.xy+v*crop.zw;
-  c=hero(u,1.,w,q,base,spec);
+  c=hero(u,1.,w,q);
 #endif
   // osmon: bulut va yulduz
   float sk=q.b;
@@ -249,7 +277,12 @@ void main(){
   if(ray.z*inn>0.){
     vec2 d=(w-ray.xy)*vec2(asp,1.);
     float a=atan(d.y,d.x),r=length(d);
-    float s=nz(vec2(a*.42+t*.004,t*.006)).a*nz(vec2(a*1.1-t*.005,.3)).r*3.2;
+    // burchak bo'yicha uzluksiz (3 va 7 marta takrorlanadi)
+    float s=nz(vec2(a*.4774648+t*.004,t*.006)).a*nz(vec2(a*1.1140846-t*.005,.3)).r*3.2;
+    // manbasi kadrdan tashqarida bo'lsa, nur faqat kadr tomonga tushadi va manba nuqtasi ko'rinmaydi
+    vec2 rb=min(ray.xy,1.-ray.xy);
+    float ro=smoothstep(.07,0.,min(rb.x,rb.y));
+    inn*=mix(1.,smoothstep(-.05,.6,dot(d/max(r,1e-3),normalize((vec2(.5,.56)-ray.xy)*vec2(asp,1.))))*smoothstep(.02,.42,r),ro);
     float g=nz(w*vec2(1.3,1.)+vec2(t*.006,-t*.004)).r;
     c+=inn*rayc*ray.z*pow(clamp(s,0.,1.6),2.2)*exp(-r*ray.w)*(.45+g)*(1.-.55*q.r);
   }
@@ -289,7 +322,6 @@ void main(){
       float s=smoothstep(.5,.0,abs(fract(p.x)-.5)/.09/k)*smoothstep(0.,.05,y)*smoothstep(.2+.12*r,.05,y);
       c+=vec3(.75,.85,.92)*s*(.16/k)*fx.z*(.35+r);}
   }
-  c+=spec*(base*1.6+.05);
   c=agx(c*expo);
   // vinyet va plyonka donasi
   vec2 vv=v-.5;

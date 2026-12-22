@@ -170,7 +170,8 @@ def pano(key, prev=False):
     PW = 1024 if prev else 4096
     PH = PW // 2
     s.render.resolution_x, s.render.resolution_y = PW, PH
-    s.cycles.samples = int(os.environ.get("SPP", 6 if prev else 4))
+    # xona ichida mayda barg-shox yo'q: namuna soni kamroq bo'lsa ham tiniq chiqadi
+    s.cycles.samples = int(os.environ.get("SPP", 6 if prev else 2 if kind in ("xona", "masjid", "gor") else 3))
     s.cycles.adaptive_threshold = 0.06 if prev else 0.04
     loc = cam.matrix_world.translation.copy()
     cam.data.type = "PANO"

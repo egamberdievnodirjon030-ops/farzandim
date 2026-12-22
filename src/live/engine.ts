@@ -617,13 +617,23 @@ export function tap(v: View, x: number, y: number): boolean | "out" | "lit" {
     return on ? "lit" : "out";
   }
   if (v.m.fx?.water && !v.once) {
-    v.touch = [u, w, performance.now()];
-    start();
+    // suv tekisligidagi nuqta (ko'z balandligi birligida)
+    const [p0, tw, th, sx, sy] = v.m.v ?? VIEW0;
+    const hx = (u - 0.5) * 2 * tw + sx;
+    const hy = (0.5 - w) * 2 * th + sy;
+    const down = -(Math.cos(p0) * hy + Math.sin(p0));
+    if (down > 0.004) {
+      v.touch = [hx / down, (Math.cos(p0) - Math.sin(p0) * hy) / down, performance.now()];
+      start();
+    }
   }
   return false;
 }
 
 const F3 = (c: number[] | undefined, d: [number, number, number]) => (c && c.length >= 3 ? c : d) as [number, number, number];
+
+/** Kamerasi yozilmagan sahna uchun o'rtacha ko'rinish */
+const VIEW0 = [-0.2, 0.4, 0.27, 0, 0];
 
 function draw(v: View, x: Tex, at: number, pan: Pan | null) {
   const g = gl!;
@@ -738,6 +748,9 @@ function draw(v: View, x: Tex, at: number, pan: Pan | null) {
   v.at = (nx, ny) => [(cx + (nx * 0.5 + 0.5) * cw - 0.5) / zm + 0.5, (cy + (0.5 - ny * 0.5) * ch - 0.5) / zm + 0.5, cw / zm / Math.max(1, v.el.clientWidth)];
   let crop: { cx: number; cy: number; cw: number; ch: number; away?: boolean } = { cx, cy, cw, ch };
   if (pan && turnp) crop = turnView(v, pan, W, H, crop, lev);
+  const vw = m.v ?? VIEW0;
+  g.uniform4f(U.hv, vw[1], vw[2], vw[3], vw[4]);
+  g.uniform2f(U.pit, Math.cos(vw[0]), Math.sin(vw[0]));
   g.uniform1f(U.vig, m.vig ?? 0.42);
   g.uniform1f(U.expo, 1 + 0.55 * v.dusk);
   g.drawArrays(g.TRIANGLES, 0, 3);
@@ -771,10 +784,8 @@ function turnView(v: View, pan: Pan, W: number, H: number, c: { cx: number; cy: 
   const xc = (sx + tw * (2 * c.cx + c.cw - 1)) * (1 - w);
   const yc = (sy + th * (1 - 2 * c.cy - c.ch)) * (1 - w);
   g.uniform4f(U.scr, xc, yc, hx, hy);
-  g.uniform4f(U.hv, tw, th, sx, sy);
   const cp = Math.cos(p0);
   const sp = Math.sin(p0);
-  g.uniform2f(U.pit, cp, sp);
   // markaz siljishi yo'qolganda kadr sakramasin: yo'qolgan qism burilishga qo'shiladi
   const yaw = L.yaw + Math.atan(sx + tw * (2 * c.cx + c.cw - 1)) * w;
   const pit = p0 + L.pitch + Math.atan(sy + th * (1 - 2 * c.cy - c.ch)) * w * (L.full ? 0.6 : 1);
