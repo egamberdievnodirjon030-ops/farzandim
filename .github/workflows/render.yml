@@ -1,0 +1,113 @@
+# Ihyo — 360° sahnalarni bulutda chizish.
+#
+# scripts/render/queue.txt ga sahna nomlari yozib push qilinsa, ular 20 tagacha mashinada parallel chiziladi
+# (Blender Cycles, scripts/render/pano.py), natijasi shu shoxning o'ziga qaytariladi va navbat tozalanadi.
+name: Ihyo sahna renderi
+
+on:
+  push:
+    paths:
+      - "scripts/render/queue.txt"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ihyo-render-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Navbatni bo'lish
+    if: startsWith(github.ref, 'refs/heads/claude/')
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.p.outputs.parts }}
+      of: ${{ steps.p.outputs.of }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json
+          n = len([x for x in open("scripts/render/queue.txt").read().split() if x])
+          k = min(20, n)
+          print("parts=" + json.dumps(list(range(k))))
+          print(f"of={k}")
+          PY
+
+  draw:
+    name: Chizish ${{ matrix.part }}
+    needs: plan
+    if: needs.plan.outputs.of != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Blender moduli
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1 libgomp1 >/dev/null
+          pip install -q bpy==5.3.1 numpy==2.5.5 pillow==13.0.0 OpenEXR==3.5.5
+      - name: Teksturalar
+        run: python -c "import glob;from PIL import Image;[Image.open(f).save(f[:-5]+'.png') for f in glob.glob('scripts/render/tex/*.webp')]"
+      - name: Chizish
+        env:
+          ART_OUT: ${{ github.workspace }}/out/public/art
+          META_OUT: ${{ github.workspace }}/out/scripts/render/meta
+          PART: ${{ matrix.part }}
+          OF: ${{ needs.plan.outputs.of }}
+        run: |
+          mkdir -p "$ART_OUT" "$META_OUT"
+          cd scripts/render
+          tr -s '[:space:]' '\n' < queue.txt | sed '/^$/d' | awk -v p="$PART" -v n="$OF" '(NR-1)%n==p' > ../../mine.txt
+          while read -r k; do
+            for i in 1 2; do timeout 1500 python pano.py "$k" 2>&1 | grep -E "qurish|XATO|Error" && break; done
+          done < ../../mine.txt
+          rm -f "$ART_OUT"/*.exr
+          ls -la "$ART_OUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sahna-${{ matrix.part }}
+          path: out
+          retention-days: 3
+
+  collect:
+    name: Shoxga qaytarish
+    needs: [plan, draw]
+    if: always() && needs.plan.outputs.of != '0'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sahna-*
+          path: got
+          merge-multiple: true
+      - run: |
+          cp -r got/. .
+          rm -rf got
+          python3 - <<'PY'
+          import os
+          q = "scripts/render/queue.txt"
+          a = [x for x in open(q).read().split() if x]
+          left = [k for k in a if not os.path.exists(f"scripts/render/meta/{k}.p.json")]
+          open(q, "w").write("".join(k + "\n" for k in left))
+          print(len(a) - len(left), "tayyor,", len(left), "qoldi", left)
+          PY
+          python3 scripts/render/manifest.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/art scripts/render src/live
+          git commit -m "360° atroflar: bulutda chizilgan sahnalar" || exit 0
+          for i in 1 2 3 4; do git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && break; sleep 5; done
