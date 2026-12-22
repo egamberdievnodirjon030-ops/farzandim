@@ -17,6 +17,8 @@ import things as TH
 
 OUT = os.environ.get("ART_OUT", "/tmp/art")
 os.makedirs(OUT, exist_ok=True)
+MO = os.environ.get("META_OUT", OUT)
+os.makedirs(MO, exist_ok=True)
 
 
 # ── OIDN (Blender bilan birga keladi) ───────────────────────────
@@ -184,8 +186,6 @@ oidn = None
 def render(key, prev=False):
     global oidn
     fk = key.replace("#", "_")  # fayl nomida # bo'lmasin
-    MO = os.environ.get("META_OUT", OUT)
-    os.makedirs(MO, exist_ok=True)
     t0 = time.time()
     fn, meta = SC[key]
     meta = dict(meta)
@@ -257,18 +257,36 @@ def render(key, prev=False):
     L = {g: v * ex for g, v in L.items()}
     full = full * ex
 
-    # ranglarni kodlash
-    G = 2.4
+    fl = [TH_project(cam, p.matrix_world.translation, p.matrix_world.to_scale().z) + [round(sz * p.matrix_world.to_scale().z, 2), g] for p, sz, g in TH.FLAMES]
+    k = (key, fk, W, H, base, L, full, Z, sky, IX, groups, keyv, meta, fl, prev)
+    if os.environ.get("RAW_OUT"):
+        import pickle
 
-    def enc(a, q=99.93):
-        sc = max(0.25, float(np.percentile(a.max(-1), q)))
+        f16 = lambda a: a.astype(np.float16) if a.dtype == np.float32 else a
+        pickle.dump([f16(x) if isinstance(x, np.ndarray) else {g: f16(v) for g, v in x.items()} if x is L else x for x in k], open(f"{os.environ['RAW_OUT']}/{fk}.pkl", "wb"))
+    sz = encode(*k)
+    print(f"{key}: qurish {tb - t0:.1f}s render {tr - tb:.1f}s ishlov {time.time() - tr:.1f}s, {sz} KB, guruh {groups}", flush=True)
+
+
+def encode(key, fk, W, H, base, L, full, Z, sky, IX, groups, keyv, meta, fl, prev):
+    """Yorug'lik qatlamlari, chuqurlik va posterni fayllarga yozadi"""
+    # ranglarni kodlash
+    # G=3: 8 bitda ham qorong'i joylar rangi dog'siz chiqadi; shkala mayda yorug' nuqtani (hilol, chiroq)
+    # kesmaydigan, lekin ton egri chizig'i oqqa chiqadigan joydan (12) oshmaydigan qilib olinadi
+    G = 3.0
+    top = lambda a, lo: max(lo, min(12.0, float(np.percentile(a, 99.997))))
+
+    def enc(a):
+        sc = top(a.max(-1), 0.25)
         return np.clip(a / sc, 0, 1) ** (1 / G), round(sc, 4)
 
     lay = [enc(base)]
     names = []
     color = meta.pop("color", None)
     if color is None:
-        color = [g for g in groups if g in ("fire", "sun", "sky")][:2] or groups[:1]
+        color = [g for g in groups if g in ("fire", "sun", "sky")][:2]
+        # bo'sh joyga eng kuchli guruhlar: ular ham to'liq o'lchamda va rangda saqlanadi
+        color += sorted((g for g in groups if g not in color), key=lambda g: (g != "moon", -float(L[g].mean())))[: 2 - len(color)]
     mono = [g for g in groups if g not in color]
     for g in color:
         lay.append(enc(L[g]))
@@ -299,12 +317,19 @@ def render(key, prev=False):
         chans.append(blur(dn(wat, 2), 0.8))
     else:
         chans.append(np.zeros_like(rows[0][..., 0]))
+    W3 = np.array([0.3, 0.5, 0.2], np.float32)
+    if mono:
+        # mono yorug'liklarning umumiy rangi (buyum rangi bilan) — alohida qatorda
+        tot = sum(L[g] for g in mono)
+        at = np.maximum(tot @ W3, 0)[..., None]
+        avg = (tot * at).sum((0, 1)) / max(1e-6, float((at * at).sum()))
+        hue = np.clip((tot + 0.003 * avg) / (at + 0.003), 0, 3)
     for g in mono:
-        a = L[g] @ np.array([0.3, 0.5, 0.2], np.float32)
-        sc = max(0.05, float(np.percentile(a, 99.9)))
-        # guruhning o'rtacha rangi
-        w8 = np.maximum(a, 0)[..., None]
-        tint = (L[g] * w8).sum((0, 1)) / max(1e-6, float((w8 * a[..., None]).sum()))
+        a = np.maximum(L[g] @ W3, 0)
+        sc = top(a, 0.05)
+        # guruh rangining umumiy rangga nisbati
+        w8 = a[..., None]
+        tint = (L[g] * w8).sum((0, 1)) / np.maximum(1e-6, (w8 * w8 * hue).sum((0, 1)))
         mi[g] = [len(chans), round(sc, 4), [round(float(t), 3) for t in tint]]
         chans.append(dn(np.clip(a / sc, 0, 1), 2) ** (1 / G))
     while len(chans) % 3:
@@ -312,6 +337,9 @@ def render(key, prev=False):
     if wat.any() or mono:
         for i in range(0, len(chans), 3):
             rows.append(np.stack(chans[i : i + 3], -1))
+    if mono:
+        cr = len(rows)
+        rows.append(np.sqrt(dn(hue, 2) / 3))
     dat = np.clip(np.concatenate(rows, 0), 0, 1)
     Image.fromarray((dat * 255 + 0.5).astype(np.uint8)).save(f"{OUT}/{fk}.d.avif", quality=72, speed=5, subsampling="4:4:4")
 
@@ -319,18 +347,17 @@ def render(key, prev=False):
     pim = Image.fromarray((img * 255 + 0.5).astype(np.uint8))
     pim.save(f"{OUT}/{key}.png") if prev else None
     pim.resize((W * 540 // W, H * 540 // W), Image.LANCZOS).save(f"{OUT}/{fk}.webp", quality=80, method=6)
-    fl = [TH_project(cam, p.matrix_world.translation, p.matrix_world.to_scale().z) + [round(sz * p.matrix_world.to_scale().z, 2), g] for p, sz, g in TH.FLAMES]
     fl = [f for f in fl if -0.05 < f[0] < 1.05 and -0.05 < f[1] < 1.05 and f[2] > 0]
     for f in fl:
         if f[3] * f[4] < 0.004:
             f[4] = 0
     fl = [f for f in fl if f[4]]
     small = Image.fromarray((img * 255).astype(np.uint8)).resize((1, 1), Image.BOX).getpixel((0, 0))
-    info = {"w": W, "h": H, "s": [q for _, q in lay], "c": names, "m": mi, "n": len(rows), "fl": fl, "zn": round(zn, 3), "zf": round(zf, 3),
+    info = {"w": W, "h": H, "s": [q for _, q in lay], "c": names, "m": mi, "n": len(rows), "g": G, **({"cr": cr} if mono else {}), "fl": fl, "zn": round(zn, 3), "zf": round(zf, 3),
             "bg": "#%02x%02x%02x" % small, "lum": round(float(img.mean()), 3), **{k: v for k, v in meta.items() if k != "poster"}}
     json.dump(info, open(f"{MO}/{key}.json", "w"), ensure_ascii=False)
     sz = sum(os.path.getsize(f"{OUT}/{fk}{e}") for e in (".avif", ".d.avif", ".webp")) // 1024
-    print(f"{key}: qurish {tb - t0:.1f}s render {tr - tb:.1f}s ishlov {time.time() - tr:.1f}s, {sz} KB, guruh {groups}", flush=True)
+    return sz
 
 
 def fit(cam, names, pad=0.06):

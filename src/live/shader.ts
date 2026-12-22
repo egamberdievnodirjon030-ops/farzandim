@@ -28,6 +28,7 @@ uniform float t;
 uniform vec3 off;         // kamera siljishi x,y va fokus chuqurligi
 uniform float zoom;
 uniform float rows,drows; // qatlamlar soni
+uniform float gam,hr;     // kodlash darajasi; mono yorug'liklarning rang xaritasi turgan qator
 uniform vec3 sc;          // qatlam masshtablari
 uniform vec2 li;          // rangli qatlamlar kuchi
 uniform vec4 m0[6];       // mono qatlam: rang*kuch, w=kanal (0 -> yo'q)
@@ -50,7 +51,7 @@ uniform vec3 ringc;
 uniform float vig,expo;
 
 vec4 nz(vec2 p){return texture2D(N,p);}
-vec3 dec(vec3 c){return pow(c,vec3(2.4));}
+vec3 dec(vec3 c){return pow(c,vec3(gam));}
 vec4 dat(vec2 u,float r){u=clamp(u,vec2(.002,.004),vec2(.998,.996));return texture2D(D,vec2(u.x,(u.y+r)/drows));}
 vec3 lay(vec2 u,float r,float bias){u=clamp(u,vec2(.0015,.002),vec2(.9985,.998));return dec(texture2D(A,vec2(u.x,(u.y+r)/rows),bias).rgb);}
 float chan(vec2 u,float c){float r=floor(c/3.);vec4 q=dat(u,1.+r);float k=c-r*3.;return k<.5?q.r:k<1.5?q.g:q.b;}
@@ -117,9 +118,9 @@ void main(){
   if(rows>1.5)c+=lay(w,1.,0.)*sc.y*li.x;
   if(rows>2.5)c+=lay(w,2.,0.)*sc.z*li.y;
   if(mn>0){
-    vec3 ch=base/(dot(base,vec3(.3,.5,.2))+.0006);
-    ch=mix(vec3(1.),clamp(ch,0.,2.2),.55);
-    for(int i=0;i<6;i++){if(i>=mn)break;float m=pow(chan(w,m0[i].w),2.4);c+=m*m0[i].rgb*ch;}
+    vec3 ch=dat(w,hr).rgb,m=vec3(0.);ch*=ch*3.;
+    for(int i=0;i<6;i++){if(i>=mn)break;m+=pow(chan(w,m0[i].w),gam)*m0[i].rgb;}
+    c+=m*ch;
   }
   // osmon: bulut va yulduz
   float sk=q.b;

@@ -320,6 +320,8 @@ function draw(v: View, x: Tex, at: number) {
   g.uniform1f(U.zoom, still ? 1.01 : cam[0] + 0.012 * Math.sin(a * 0.5));
   g.uniform1f(U.rows, m.s.length);
   g.uniform1f(U.drows, m.n);
+  g.uniform1f(U.gam, m.g ?? 2.4);
+  g.uniform1f(U.hr, m.cr ?? 0);
   g.uniform3f(U.sc, m.s[0], m.s[1] || 0, m.s[2] || 0);
   g.uniform2f(U.li, m.c[0] ? level(m.L[m.c[0]] ?? (m.c[0] === "fire" ? "f" : 1), u, t, v.seed) : 0, m.c[1] ? level(m.L[m.c[1]] ?? (m.c[1] === "fire" ? "f" : 1), u, t, v.seed + 1) : 0);
   const mk = Object.keys(m.m);

@@ -44,6 +44,9 @@ export interface Live {
   c: string[];
   m: Record<string, [number, number, RGB]>;
   n: number;
+  /** kodlash darajasi va mono yorug'liklarning rang xaritasi qatori */
+  g?: number;
+  cr?: number;
   fl: [number, number, number, number, number, string][];
   zn: number;
   zf: number;
