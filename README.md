@@ -22,6 +22,9 @@ Ilova o'rnatiladigan veb-ilova (PWA): telefon yoki kompyuterga o'rnatiladi va in
 - **Hadislar kutubxonasi:**
   - ilovadagi 180 dan ortiq o'zbekcha hadis (oflayn);
   - 9 ta to'plamning to'liq matni (Buxoriy, Muslim, Abu Dovud, Termiziy, Nasoiy, Ibn Moja, Muvatto, Navaviy 40 hadisi, Qudsiy), jami 36 000 dan ortiq hadis. Arabcha asl matn rus yoki ingliz tarjimasi bilan beriladi. Buxoriy va Muslim bo'lim nomlari o'zbekcha.
+- **Mushaf va tilovatni tekshirish:** 604 sahifali Hafs mushafi. «Tilovatni tekshirish» rejimida siz o'qiysiz, ilova so'zma-so'z ergashadi va boshqacha o'qilgan yoki tushib qolgan so'zlarni belgilaydi; «Yoddan o'qish»da matn berkitilib, o'qiganingiz sari ochiladi. Xohlasangiz, harflar talaffuzi (maxraj, harakat, tashdid, cho'zish) ham tekshiriladi.
+  - Ovoz qurilmaning o'zida, alohida oqimda tahlil qilinadi ([Tilawa](https://github.com/yazinsai/tilawa), MIT; `src/mushaf/voice/` — model fayllari). Ovoz ham, statistika ham hech qayerga yuborilmaydi.
+  - G'unna, qalqala va tafxim tekshirilmaydi: Husariy, Minshaviy va Alafasiy tilovatida (1022 so'z) shu uch qoida 32 ta yolg'on belgi berdi. So'z darajasida yolg'on belgi chiqmadi.
 - **Natijalar:** ketma-ket kunlar («chiroq»), haftalik va 12 haftalik faollik, bo'limlar bo'yicha statistika, 12 ta nishon.
 - Kunduzgi va tungi rejim, arabcha matn o'lchami, transliteratsiya, animatsiyani o'chirish. Ma'lumotlarni JSON zaxira faylga saqlash va tiklash mumkin. Barcha ma'lumot faqat qurilmada saqlanadi.
 

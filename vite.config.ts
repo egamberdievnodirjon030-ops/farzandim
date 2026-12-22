@@ -29,6 +29,9 @@ function uzbekTypography(): Plugin {
 // "android" rejimi: Capacitor ilovasi uchun — service worker'siz.
 export default defineConfig(({ mode }) => ({
   base: './',
+  // tilovat tahlili faqat protsessorda: og'ir WebGPU yig'masi (28 MB) kerak emas
+  resolve: { alias: { 'onnxruntime-web/all': 'onnxruntime-web/wasm' } },
+  worker: { format: 'es' },
   plugins: [
     uzbekTypography(),
     preact(),
@@ -59,8 +62,15 @@ export default defineConfig(({ mode }) => ({
         workbox: {
           // Suratlarning statik ko'rinishi (webp) oldindan, jonli qatlamlari (avif) ko'rilganda saqlanadi
           globPatterns: ['**/*.{js,css,html,svg,png,json,woff2,ttf,webp}'],
+          globIgnores: ['**/ref-v3*.json'],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           runtimeCaching: [
+            {
+              // tilovat tahlili fayllari birinchi ishlatilganda saqlanadi
+              urlPattern: /\/assets\/.*(\.onnx|\.wasm|ref-v3.*\.json)$/,
+              handler: 'CacheFirst',
+              options: { cacheName: 'tilovat', expiration: { maxEntries: 6 }, cacheableResponse: { statuses: [0, 200] } },
+            },
             {
               urlPattern: /\/art\/.*\.avif$/,
               handler: 'CacheFirst',

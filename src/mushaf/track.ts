@@ -23,7 +23,7 @@ export interface Part {
   to: number;
   /** yoddan: matn berkitiladi */
   heart: boolean;
-  /** harf talaffuzi va tajvid ham tekshiriladi */
+  /** harflar talaffuzi ham tekshiriladi */
   tajwid: boolean;
 }
 
@@ -33,6 +33,8 @@ export interface Slip {
   k: number;
   cls: string;
   note?: string;
+  /** tahlil ishonchi yetmadi: xato deb emas, qayta o'qish uchun belgilanadi */
+  soft?: boolean;
 }
 
 /** Tushib qolgan so'zlar alohida rangda */
@@ -59,11 +61,10 @@ const NAMES: Record<string, string> = {
   consonant_shin_sin: "ش va س harflarining farqi",
   missing_shadda: "Tashdid eshitilmadi",
   madd_natural: "Madd (cho'zish)",
-  tafkheem: "Harfning yo'g'on yoki ingichka o'qilishi",
-  ghunna: "G'unna",
-  qalqalah: "Qalqala",
 };
-export const slipName = (c: string) => NAMES[c] || "Qayta o'qib ko'ring";
+/** So'z darajasidagi xatolar (qolganlari — talaffuz) */
+const WORD = ["wrong_word", "omitted_word", "added_word", "skipped_passage"];
+export const slipName = (x: Slip) => (x.soft ? "Noaniq eshitildi, qayta o'qib ko'ring" : NAMES[x.cls] || "Qayta o'qib ko'ring");
 
 export class Track {
   readonly a: number;
@@ -75,7 +76,7 @@ export class Track {
   /** hali tasdiqlanmagan, lekin o'qilmay o'tib ketilgan so'zlar */
   private due = new Map<string, number>();
   private shown = new Set<number>();
-  private bad = new Map<number, "slip" | "owed">();
+  private bad = new Map<number, "slip" | "owed" | "soft">();
   private waved = new Set<string>();
 
   constructor(
@@ -124,17 +125,18 @@ export class Track {
     if (e.type !== "checker") return { changed: [] };
     const k = this.k(e.location);
     if (!this.in(k) || this.waved.has(e.id)) return { changed: [] };
-    if (e.state === "confirmed") {
+    const soft = e.state === "uncertain" && WORD.includes(e.errorClass);
+    if (e.state === "confirmed" || soft) {
       this.due.delete(e.id);
       const m = e.madd;
-      const slip: Slip = { id: e.id, k, cls: e.errorClass };
+      const slip: Slip = { id: e.id, k, cls: e.errorClass, soft };
       if (m) slip.note = m.direction === "short" ? "Kamroq cho'zildi" : "Ko'proq cho'zildi";
       if (!this.slips.some((x) => x.id === e.id)) {
         this.slips.push(slip);
         this.slips.sort((x, y) => x.k - y.k);
       }
       this.paint();
-      return { changed: [k], slip };
+      return { changed: [k], slip: soft ? undefined : slip };
     }
     if (e.state === "suspected") {
       if (!e.due) return { changed: [] };
@@ -172,7 +174,11 @@ export class Track {
   private paint() {
     this.bad.clear();
     for (const k of this.due.values()) this.bad.set(k, "owed");
-    for (const x of this.slips) if (this.bad.get(x.k) !== "slip") this.bad.set(x.k, owed(x.cls) ? "owed" : "slip");
+    for (const x of this.slips) {
+      const was = this.bad.get(x.k);
+      if (x.soft) was || this.bad.set(x.k, "soft");
+      else if (was !== "slip") this.bad.set(x.k, owed(x.cls) ? "owed" : "slip");
+    }
   }
 
   /** end — tilovat tugagan: matn to'liq ochiladi, faqat xatolar belgilanadi */

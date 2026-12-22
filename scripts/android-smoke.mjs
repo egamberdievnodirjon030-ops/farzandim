@@ -301,6 +301,58 @@ async function main() {
     return;
   }
 
+  // Tilovatni tekshirish: model ilova ichidan ochiladi, mikrofon ulanadi, haqiqiy tilovatdagi xato topiladi
+  try {
+    const setup = async () => {
+      await page.locator(".rec-open").click({ timeout: 45000 });
+      await page.locator(".rec-set .btn.block").click({ timeout: 15000 });
+    };
+    const label = () => page.locator(".rec-now").innerText().catch(() => "");
+    await page.evaluate(() => (location.hash = "quron-s112"));
+    let t0 = Date.now();
+    await setup();
+    const on = await until(() => page.locator(".rec-mic.on").count(), 90000, 300);
+    check("Tilovat: model va mikrofon tayyor", on > 0, on ? `${((Date.now() - t0) / 1000).toFixed(1)} s` : await page.locator(".mushaf").innerText());
+    await sleep(3000);
+    await shot(page, "08-tilovat.png");
+    await page.locator('.mushaf-foot [aria-label="Bekor qilish"]').click();
+
+    // Ixlos surasi, 3-oyati ataylab tashlab ketilgan (yozuv sinov paytida olinadi, repozitoriyda saqlanmaydi)
+    const say = await Promise.all(["112001", "112002", "112004"].map(async (n) => Buffer.from(await (await fetch(`https://everyayah.com/data/Husary_128kbps/${n}.mp3`, { signal: AbortSignal.timeout(30000) })).arrayBuffer()).toString("base64"))).catch(() => null);
+    if (!say) soft("Tilovat: tashlab ketilgan oyat topildi", "tilovat yozuvi yuklanmadi");
+    else {
+      await page.evaluate(async (files) => {
+        const c = new AudioContext();
+        const out = c.createMediaStreamDestination();
+        const bufs = [];
+        for (const f of files) bufs.push(await c.decodeAudioData(Uint8Array.from(atob(f), (x) => x.charCodeAt(0)).buffer));
+        navigator.mediaDevices.getUserMedia = async () => out.stream;
+        window.__say = () => {
+          let t = c.currentTime + 0.5;
+          for (const b of bufs) {
+            const s = c.createBufferSource();
+            s.buffer = b;
+            s.connect(out);
+            s.start(t);
+            t += b.duration;
+          }
+        };
+      }, say);
+      await setup();
+      await until(() => page.locator(".rec-mic.on").count(), 60000, 300);
+      t0 = Date.now();
+      await page.evaluate(() => window.__say());
+      const done = await until(() => page.locator(".rec-res").count(), 120000, 500);
+      const text = done ? (await page.locator(".rec-res").innerText()).replace(/\s+/g, " ") : await label();
+      check("Tilovat: tashlab ketilgan oyat topildi", done > 0 && text.includes("3-oyat"), `${((Date.now() - t0) / 1000).toFixed(1)} s · ${text}`);
+      await sleep(800);
+      await shot(page, "08-tilovat-natija.png");
+    }
+  } catch (e) {
+    if (alive()) check("Tilovatni tekshirish", false, e.message);
+    else soft("Tilovatni tekshirish", "emulyator to'xtadi");
+  }
+
   // Qulash bo'lmadimi
   const crash = sh("logcat -d -b crash");
   check("Ilova qulamadi", !crash.includes(PKG), crash.split("\n").slice(0, 6).join(" | "));

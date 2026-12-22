@@ -29,6 +29,7 @@ export const listen: Listen = async (p, h) => {
     if (k === a + 7) h.event(bad(a + 4, "r1", "resolved", "omitted_word"));
     if (k === a + 8) k++; // 9-so'z tashlab ketildi
     if (k === a + 11) h.event(bad(a + 9, "o1", "confirmed", "omitted_word"));
+    if (k === a + 13) h.event({ ...bad(k - 1, "u1", "resolved", "wrong_word"), state: "uncertain" } as Ev);
     if (k === a + 12 && p.tajwid) h.event(bad(k, "m1", "confirmed", "madd_natural", { madd: { held: 1, expected: { min: 4, max: 5 }, direction: "short" } }));
     k++;
     if (o.stay && k > a + 14) k = b + 1;

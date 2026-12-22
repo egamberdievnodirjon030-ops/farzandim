@@ -1,0 +1,47 @@
+TILAWA — @tilawa/core 2.5.1
+Tilovatni kuzatish dasturi va modellari:
+tilawa-v3-lite-c16-l256-int8, tilawa-v5-word-microscope-int8
+https://github.com/yazinsai/tilawa
+MIT License. Copyright (c) 2026 yazinsai
+
+ONNX RUNTIME — onnxruntime-web 1.30.0
+Modelni qurilmada hisoblovchi modul
+https://github.com/microsoft/onnxruntime
+MIT License. Copyright (c) Microsoft Corporation
+
+QURAN-TRANSCRIPT 0.6.4
+Qur'on matnining tovush yozuvi (tilovat matni shu asosda tuzilgan)
+https://github.com/obadx/quran-transcript
+MIT License. Copyright (c) obadx
+
+Uchala dastur uchun MIT litsenziyasi matni:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+TANZIL
+Tilovat matnining asosi: Tanzil loyihasi Usmoniy matni, o'zgartirishsiz.
+https://tanzil.net
+
+MODELNI O'RGATISHDA ISHLATILGAN OCHIQ TO'PLAMLAR
+tlog — Tarteel, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+tarteel-ai-everyayah-Quran, ikhlas_recitations, muaalem-annotated-v3, qdat,
+quran-recitation-errors — MIT
+quran-audio — CC0 1.0
+Quran-Ayah-Corpus, Quranic-Recitation-Data — Apache 2.0
+Model tuzilishi: k2-fsa/icefall, Zipformer — Apache 2.0

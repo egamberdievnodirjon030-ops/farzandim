@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { isNative } from "../lib/native";
 import { CITIES } from "../data/cities";
 import { SUNNAHS } from "../data/index";
@@ -44,6 +44,7 @@ export function Settings() {
   const st = useStore((s) => s);
   const [cityOpen, setCityOpen] = useState(false);
   const [offOpen, setOffOpen] = useState(false);
+  const [licOpen, setLicOpen] = useState(false);
   const p = st.profile;
   const se = st.settings;
   const set = (f: (s: State) => void) => setState(f);
@@ -509,6 +510,18 @@ export function Settings() {
                 kerak emas.
               </p>
             </div>
+            {import.meta.env.MODE !== "single" && (
+              <div class="note">
+                <Icon n="mic" s={22} />
+                <b>Tilovatni tekshirish</b>
+                <p>
+                  Tilovat «Tilawa» ochiq dasturi (MIT) bilan telefonning o'zida tahlil qilinadi: ovoz yozib olinmaydi va hech qayerga yuborilmaydi. Tilovat matni — Tanzil loyihasi (tanzil.net). Dastur yanglishishi mumkin, u ustoz o'rnini bosmaydi.{" "}
+                  <button class="link" onClick={() => setLicOpen(true)}>
+                    Litsenziyalar
+                  </button>
+                </p>
+              </div>
+            )}
             <div class="note">
               <Icon n="book" s={22} />
               <b>Manbalar</b>
@@ -523,7 +536,20 @@ export function Settings() {
 
       {cityOpen && <CitySheet onClose={() => setCityOpen(false)} />}
       {offOpen && <OffsetSheet onClose={() => setOffOpen(false)} />}
+      {licOpen && <Licenses onClose={() => setLicOpen(false)} />}
     </div>
+  );
+}
+
+function Licenses({ onClose }: { onClose: () => void }) {
+  const [t, setT] = useState("");
+  useEffect(() => {
+    void import("../data/licenses.txt?raw").then((m) => setT(m.default));
+  }, []);
+  return (
+    <Sheet title="Litsenziyalar" icon="book" onClose={onClose}>
+      <pre class="lic">{t}</pre>
+    </Sheet>
   );
 }
 

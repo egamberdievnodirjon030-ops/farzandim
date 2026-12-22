@@ -5,7 +5,7 @@ import { setState, useStore } from "../lib/store";
 import { Icon } from "../ui/icons";
 import { haptic, Seg, Sheet, toast, Toggle } from "../ui/kit";
 import type { Quran } from "./data";
-import { listen, ListenError, type Run, type Why } from "./engine";
+import { DOWNLOAD, listen, ListenError, release, warm, type Run, type Why } from "./engine";
 import { SURA } from "./names";
 import type { Look } from "./page";
 import { slipName, Track, type Part, type Slip } from "./track";
@@ -27,6 +27,7 @@ export function useRecite(d: Quran, ui: { paint(look: Look | null, pages?: numbe
   const t = useRef<Track | null>(null);
   const run = useRef<Run | null>(null);
   const gen = useRef(0);
+  const halt = useRef<AbortController | null>(null);
   const ring = useRef<HTMLSpanElement>(null);
   const dirty = useRef(new Set<number>());
   const timer = useRef(0);
@@ -56,13 +57,17 @@ export function useRecite(d: Quran, ui: { paint(look: Look | null, pages?: numbe
     quiet.current = false;
   };
 
+  const drop = () => {
+    halt.current?.abort();
+    void run.current?.stop();
+    run.current = null;
+  };
   const start = (part: Part) => {
     if (!listen) return;
     const id = ++gen.current;
-    const old = run.current;
-    run.current = null;
-    void old?.stop();
+    drop();
     hush();
+    const stop = (halt.current = new AbortController());
     const tr = (t.current = new Track(w, part));
     setLast(null);
     setLoad(0);
@@ -94,6 +99,8 @@ export function useRecite(d: Quran, ui: { paint(look: Look | null, pages?: numbe
         if (tr.done) rest.current = window.setTimeout(() => void finish(), REST);
       },
       fail: () => id === gen.current && void finish(),
+      slow: () => id === gen.current && toast("Telefon ulgurmayapti: biroz sekinroq o'qing"),
+      signal: stop.signal,
     }).then(
       (r) => {
         if (id !== gen.current) return void r.stop();
@@ -132,8 +139,7 @@ export function useRecite(d: Quran, ui: { paint(look: Look | null, pages?: numbe
   };
   const cancel = () => {
     gen.current++;
-    void run.current?.stop();
-    run.current = null;
+    drop();
     hush();
     t.current = null;
     setPhase("idle");
@@ -149,8 +155,9 @@ export function useRecite(d: Quran, ui: { paint(look: Look | null, pages?: numbe
     return () => {
       document.removeEventListener("visibilitychange", f);
       gen.current++;
-      void run.current?.stop();
+      drop();
       hush();
+      release();
     };
   }, []);
 
@@ -186,7 +193,7 @@ export function ReciteBar({ d, r }: { d: Quran; r: Recite }) {
   if (!t) return null;
   const at = t.now >= 0 ? w.at(t.now) : null;
   const on = r.phase === "on";
-  const n = t.slips.length;
+  const n = t.slips.filter((x) => !x.soft).length;
   return (
     <>
       <button class="icon-btn" onClick={r.cancel} aria-label="Bekor qilish">
@@ -236,7 +243,7 @@ export function ReciteNote({ d, r }: { d: Quran; r: Recite }) {
             {w.text[x.k]}
           </b>
           <span>
-            {slipName(x.cls)}
+            {slipName(x)}
             {x.note && <small>{x.note}</small>}
           </span>
         </>
@@ -279,6 +286,7 @@ export function ReciteSetup({ d, page, aim, onStart, onClose }: { d: Quran; page
     setState((x) => {
       x.settings[k] = v;
     });
+  useEffect(warm, []);
   const val = (e: Event) => +(e.target as HTMLSelectElement).value;
   return (
     <Sheet title="Tilovatni tekshirish" icon="mic" onClose={onClose}>
@@ -312,7 +320,7 @@ export function ReciteSetup({ d, page, aim, onStart, onClose }: { d: Quran; page
           <label class="field">
             <span>{here.length > 1 ? "Qaysi oyatdan" : `${SURA[s - 1]}, qaysi oyatdan`}</span>
             <select
-              class="input num"
+              class="input"
               value={from}
               onChange={(e) => {
                 const v = val(e);
@@ -329,7 +337,7 @@ export function ReciteSetup({ d, page, aim, onStart, onClose }: { d: Quran; page
           </label>
           <label class="field">
             <span>Qaysi oyatgacha</span>
-            <select class="input num" value={to} onChange={(e) => setTo(val(e))}>
+            <select class="input" value={to} onChange={(e) => setTo(val(e))}>
               {nums.slice(from - 1).map((n) => (
                 <option key={n} value={n}>
                   {n}-oyat
@@ -340,14 +348,15 @@ export function ReciteSetup({ d, page, aim, onStart, onClose }: { d: Quran; page
         </div>
         <div class="rec-opt">
           <span class="grow">
-            <b>Talaffuz va tajvid</b>
-            <small>Harflar maxraji, cho'zish, tashdid, g'unna va qalqala ham tekshiriladi</small>
+            <b>Harflar talaffuzi</b>
+            <small>Maxraj, harakat, tashdid va cho'zish ham tekshiriladi. G'unna, qalqala kabi nozik qoidalarni ustozga o'qib bering.</small>
           </span>
-          <Toggle on={pref.reciteTajwid} label="Talaffuz va tajvid" onChange={(v) => save("reciteTajwid", v)} />
+          <Toggle on={pref.reciteTajwid} label="Harflar talaffuzi" onChange={(v) => save("reciteTajwid", v)} />
         </div>
         <button class="btn block" onClick={() => onStart({ s, from, to, heart, tajwid: pref.reciteTajwid })}>
           <Icon n="mic" s={19} /> Boshlash
         </button>
+        {!!DOWNLOAD && <p class="tiny faint center">Birinchi marta taxminan {DOWNLOAD} MB yuklanadi, keyin internetsiz ishlaydi.</p>}
         <p class="tiny faint center">Ovozingiz faqat telefonning o'zida tahlil qilinadi: yozib olinmaydi va hech qayerga yuborilmaydi. Bu yordamchi vosita, ustoz o'rnini bosmaydi.</p>
       </div>
     </Sheet>
@@ -402,18 +411,19 @@ export function ReciteResult({ d, r, onStart, onClose }: { d: Quran; r: Recite; 
           return (
             <section key={a} class="rec-ayah">
               <header>
-                <b class="num">{a}-oyat</b>
+                <b>{a}-oyat</b>
                 <button class="btn ghost sm" onClick={() => onStart({ ...part, from: a, to: a })}>
                   <Icon n="repeat" s={16} /> Qayta o'qish
                 </button>
               </header>
               <p class="q-ar" lang="ar" dir="rtl">
                 {w.text.slice(k0, k1 + 1).map((x, i) => {
-                  const bad = xs.find((y) => y.k === k0 + i);
+                  const at = xs.filter((y) => y.k === k0 + i);
+                  const bad = at.find((y) => !y.soft) || at[0];
                   return (
                     <>
                       {i ? " " : ""}
-                      {bad ? <mark class={bad.cls === "omitted_word" || bad.cls === "skipped_passage" ? "owed" : ""}>{x}</mark> : x}
+                      {bad ? <mark class={bad.soft ? "soft" : bad.cls === "omitted_word" || bad.cls === "skipped_passage" ? "owed" : ""}>{x}</mark> : x}
                     </>
                   );
                 })}
@@ -424,7 +434,7 @@ export function ReciteResult({ d, r, onStart, onClose }: { d: Quran; r: Recite; 
                     {w.text[x.k]}
                   </b>
                   <span class="grow">
-                    {slipName(x.cls)}
+                    {slipName(x)}
                     {x.note && <small>{x.note}</small>}
                   </span>
                   <button onClick={() => r.drop(x.id)}>Xato emas</button>

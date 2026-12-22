@@ -190,11 +190,11 @@ const isMark = (t: string) => t.charCodeAt(0) === 0x06dd;
 export interface Look {
   /** yoddan o'qishda hali aytilmagan so'z */
   hide(k: number): boolean;
-  /** now — hozir o'qilayotgan, slip — xato, owed — tushib qolgan ko'rinadi */
-  tint(k: number): "read" | "now" | "slip" | "owed" | null;
+  /** now — hozir o'qilayotgan, slip — xato, owed — tushib qolgan, soft — noaniq eshitilgan */
+  tint(k: number): "read" | "now" | "slip" | "owed" | "soft" | null;
 }
-const TINT = { read: "rgba(52,122,92,.13)", now: "rgba(222,158,44,.42)", slip: "rgba(196,54,36,.2)", owed: "rgba(224,140,30,.26)" };
-const EDGE = { slip: "#b5301c", owed: "#c27a12" } as Record<string, string>;
+const TINT = { read: "rgba(52,122,92,.13)", now: "rgba(222,158,44,.42)", slip: "rgba(196,54,36,.2)", owed: "rgba(224,140,30,.26)", soft: "rgba(120,92,40,.12)" };
+const EDGE = { slip: "#b5301c", owed: "#c27a12", soft: "rgba(140,104,44,.75)" } as Record<string, string>;
 
 /** Yumaloq burchakli to'rtburchak; eski WebView'da (99 dan past) — oddiy */
 function slab(x: X, l: number, t: number, w: number, h: number, r: number) {
