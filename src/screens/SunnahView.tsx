@@ -9,7 +9,7 @@ import { useAmbience } from "../lib/ambience";
 import { sidOf, todNow } from "../lib/planner";
 import { back } from "../lib/router";
 import { getState, savePlan, toggleDone, toggleFav, uid, useStore, type State } from "../lib/store";
-import { isDarkScene, Scene, TOD_NAMES, todAware } from "../scenes";
+import { Scene, TOD_NAMES, todAware } from "../scenes";
 import { Icon } from "../ui/icons";
 import { celebrate, ChipRow, copyText, Empty, openCounter, shareText, Sheet, toast } from "../ui/kit";
 import { SoundButton } from "../ui/sound";
@@ -24,41 +24,44 @@ export function refLink([b, n]: Ref) {
   return sec ? `#kitob-${b}-${sec}-h${num}` : null;
 }
 
-export function HadithBlock({ h, title, art }: { h: Hadith; title?: string; art?: string }) {
+export function HadithBlock({ h, title, art, sid }: { h: Hadith; title?: string; art?: string; sid?: string }) {
   const [hint, setHint] = useState(false);
   return (
-    <div class={`hadith ${art ? "has-art" : ""}`}>
-      {art && <HadithArt k={art} />}
-      <span class="quote-mark">“</span>
-      {title && (
-        <div class="caps" style="color:var(--primary);margin-bottom:8px">
-          {title}
+    <article class="hadith">
+      {art && (sid ? <a href={`#sunnat-${sid}`} tabIndex={-1} aria-hidden="true"><HadithArt k={art} /></a> : <HadithArt k={art} />)}
+      <div class="in">
+        {title && <p class="k">{title}</p>}
+        <p class="ar" lang="ar">
+          {h.ar}
+        </p>
+        <p class="uz">{h.uz}</p>
+        {h.by && <p class="by">{h.by}</p>}
+        <div class="refs">
+          {h.refs.map((r, i) => {
+            const link = refLink(r);
+            return link ? (
+              <a key={i} class="tag" href={link} title="Kutubxonada asl matnini ochish">
+                <Icon n="book" s={13} /> {refLabel(r)}
+              </a>
+            ) : (
+              <span key={i} class="tag">
+                {refLabel(r)}
+              </span>
+            );
+          })}
+          <button class={`tag grade g-${h.g}`} onClick={() => setHint(!hint)} aria-expanded={hint}>
+            {GRADE_NAMES[h.g]}
+          </button>
         </div>
-      )}
-      <p class="ar" lang="ar">
-        {h.ar}
-      </p>
-      <p class="uz">{h.uz}</p>
-      {h.by && <p class="by">— {h.by}</p>}
-      <div class="refs">
-        {h.refs.map((r, i) => {
-          const link = refLink(r);
-          return link ? (
-            <a key={i} class="tag" href={link} title="Kutubxonada asl matnini ochish">
-              <Icon n="book" s={12} /> {refLabel(r)}
-            </a>
-          ) : (
-            <span key={i} class="tag">
-              {refLabel(r)}
-            </span>
-          );
-        })}
-        <button class="tag gold" onClick={() => setHint(!hint)} aria-expanded={hint}>
-          <Icon n="info" s={12} /> {GRADE_NAMES[h.g]}
-        </button>
+        {hint && <p class="small muted" style="margin-top:8px">{GRADE_HINT[h.g]}</p>}
+        {sid && (
+          <a href={`#sunnat-${sid}`} class="row small" style="margin-top:14px;padding-top:13px;border-top:1px solid var(--line);font-weight:600;color:var(--primary);gap:6px">
+            <span class="grow">{byId[sid].title}</span>
+            <Icon n="arrow-right" s={17} />
+          </a>
+        )}
       </div>
-      {hint && <p class="small muted" style="margin-top:8px">{GRADE_HINT[h.g]}</p>}
-    </div>
+    </article>
   );
 }
 
@@ -138,7 +141,6 @@ export function SunnahView({ id, tod: tod0 }: { id: string; tod?: Tod }) {
   const doneToday = Object.keys(day).some((k) => sidOf(k) === id);
   const fav = st.favs.includes(id);
   const m = SCENES[s.scene];
-  const dark = isDarkScene(s.scene, tod);
   const chips = chipsFor(s);
   const todLabel = tod && todAware(s.scene) ? chips?.find((c) => c[0] === tod)?.[1] || TOD_NAMES[tod] : "";
   const c = catById[s.cat];
@@ -166,84 +168,61 @@ export function SunnahView({ id, tod: tod0 }: { id: string; tod?: Tod }) {
 
   return (
     <div class="page flush">
-      <header class={`hero ${dark ? "dark" : ""}`} style="height:300px">
-        <Scene id={s.scene} tod={tod} top={20} label={todLabel ? `${m.name} — ${todLabel}` : m.name} />
+      <header class="hero photo shade-b shade-t">
+        <Scene id={s.scene} tod={tod} label={todLabel ? `${m.name} — ${todLabel}` : m.name} eager fps={40} />
         <div class="hero-in">
-          <div class="row">
+          <div class="row" style="gap:8px">
             <button class="icon-btn glass" onClick={() => back("sunnatlar")} aria-label="Orqaga">
-              <Icon n="chevron-left" s={21} />
+              <Icon n="chevron-left" s={22} />
             </button>
             <span class="grow" />
             <SoundButton />
-            <button class={`icon-btn glass ${fav ? "on" : ""}`} onClick={() => (toggleFav(id), toast(fav ? "Sevimlilardan olindi" : "Sevimlilarga qo'shildi"))} aria-pressed={fav} aria-label="Sevimli">
+            <button class={`icon-btn glass fav ${fav ? "on" : ""}`} onClick={() => (toggleFav(id), toast(fav ? "Sevimlilardan olindi" : "Sevimlilarga qo'shildi"))} aria-pressed={fav} aria-label="Sevimli">
               <Icon n="heart" s={20} fill={fav} />
             </button>
             <button class="icon-btn glass" onClick={share} aria-label="Ulashish">
               <Icon n="share" s={20} />
             </button>
           </div>
-          <div style="margin-top:auto">
-            <span class={`tag ${dark ? "" : "glass"}`} style={dark ? "background:rgba(255,255,255,.16);color:#fff;backdrop-filter:blur(8px)" : ""}>
-              <Icon n="palm" s={13} /> {m.name}
-              {todLabel && !chips ? ` · ${todLabel}` : ""}
-            </span>
+          <div class="hero-t">
+            <a class="k" href={`#sunnatlar-${s.cat}`}>
+              <Icon n={c.icon} s={16} /> {c.name}
+            </a>
+            <h1>{s.title}</h1>
+            {chips && <ChipRow glass value={tod} options={chips} onChange={setTod} label="Sahnani qaysi vaqtda ko'rish" />}
           </div>
         </div>
       </header>
 
       <div class="pad">
-        {chips && <ChipRow value={tod} options={chips} onChange={setTod} label="Sahnani qaysi vaqtda ko'rish" />}
-        <div class="title-block">
-          <div class="row" style="gap:6px;flex-wrap:wrap">
-            <a class="tag" href={`#sunnatlar-${s.cat}`}>
-              <Icon n={c.icon} s={13} /> {c.name}
-            </a>
-            {s.min && (
-              <span class="tag" style="background:var(--surface-2);color:var(--text-2)">
-                <Icon n="clock" s={13} /> ~{s.min} daqiqa
-              </span>
-            )}
-            {s.who && (
-              <span class="tag" style="background:var(--surface-2);color:var(--text-2)">
-                {s.who === "m" ? "Erkaklar uchun" : "Ayollar uchun"}
-              </span>
-            )}
-          </div>
-          <h1>{s.title}</h1>
+        <p class="lead">{s.short}</p>
+        <div class="facts">
+          {s.min && (
+            <span>
+              <Icon n="clock" s={16} /> {s.min} daqiqa atrofida
+            </span>
+          )}
+          {s.who && (
+            <span>
+              <Icon n="users" s={16} /> {s.who === "m" ? "Erkaklar uchun" : "Ayollar uchun"}
+            </span>
+          )}
+          {daysDone > 0 && (
+            <span class="ok">
+              <Icon n="check" s={16} w={2.4} /> {daysDone} kun bajarilgan
+            </span>
+          )}
+          {tasbih > 0 && (
+            <span class="ok">
+              <Icon n="beads" s={16} /> {tasbih} marta aytilgan
+            </span>
+          )}
         </div>
-        <p style="font-size:17px;font-weight:600;line-height:1.45;margin-top:10px;color:var(--text-2)">{s.short}</p>
-
-        {(daysDone > 0 || tasbih > 0) && (
-          <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">
-            {daysDone > 0 && (
-              <span class="tag">
-                <Icon n="check" s={12} w={2.6} /> {daysDone} kun bajarilgan
-              </span>
-            )}
-            {tasbih > 0 && (
-              <span class="tag gold">
-                <Icon n="beads" s={12} /> {tasbih} marta aytilgan
-              </span>
-            )}
-          </div>
-        )}
-
-        <section class="section">
-          <div class="info" style="background:linear-gradient(135deg,var(--accent-soft),var(--surface-2))">
-            <div class="li-ic">
-              <Icon n="palm" s={20} />
-            </div>
-            <div>
-              <b>U zot (s.a.v.) davrida · {m.name}</b>
-              <p>{m.era}</p>
-            </div>
-          </div>
-        </section>
 
         <section class="section">
           <div class="section-h">
             <h2>Qanday bajariladi</h2>
-            <span class="small faint">
+            <span class="small faint num">
               {steps.length}/{s.steps.length}
             </span>
           </div>
@@ -263,8 +242,8 @@ export function SunnahView({ id, tod: tod0 }: { id: string; tod?: Tod }) {
         {s.dua && (
           <section class="section">
             <div class="section-h">
-              <h2>Duo / zikr</h2>
-              {s.dua.n && s.dua.n > 1 && <span class="tag gold">{s.dua.n} marta</span>}
+              <h2>{s.dua.n && s.dua.n > 1 ? "Zikr" : "Duo"}</h2>
+              {s.dua.n && s.dua.n > 1 && <span class="small muted num">{s.dua.n} marta</span>}
             </div>
             <div class="dua">
               <p class="ar" lang="ar">
@@ -272,7 +251,7 @@ export function SunnahView({ id, tod: tod0 }: { id: string; tod?: Tod }) {
               </p>
               {st.settings.translit && <p class="tr">{s.dua.tr}</p>}
               <p class="uz">{s.dua.uz}</p>
-              <div class="row" style="margin-top:14px;flex-wrap:wrap">
+              <div class="row" style="margin-top:18px;justify-content:center;flex-wrap:wrap">
                 {(s.count || (s.dua.n && s.dua.n > 1)) && (
                   <button class="btn sm" onClick={() => openCounter(id)}>
                     <Icon n="tap" s={17} /> Sanash
@@ -300,44 +279,46 @@ export function SunnahView({ id, tod: tod0 }: { id: string; tod?: Tod }) {
           </div>
           <HadithBlock h={s.hadith} art={s.id} />
           {s.more?.map((h, i) => (
-            <div key={i} style="margin-top:12px">
+            <div key={i} style="margin-top:14px">
               <HadithBlock h={h} title={h.g === "quran" ? "Qur'ondan" : "Yana bir rivoyat"} art={`${s.id}#${i + 1}`} />
             </div>
           ))}
         </section>
 
         <section class="section">
-          <div class="info">
-            <div class="li-ic">
-              <Icon n="sparkle" s={20} />
-            </div>
-            <div>
+          <div class="card" style="padding:2px 18px">
+            <div class="note" style="--nc:var(--gold)">
+              <Icon n="sparkle" s={22} />
               <b>Fazilati</b>
               <p>{s.virtue}</p>
             </div>
-          </div>
-          {s.seerah && (
-            <div class="info" style="margin-top:10px">
-              <div class="li-ic">
-                <Icon n="scroll" s={20} />
-              </div>
-              <div>
-                <b>Siyratdan</b>
-                <p>{s.seerah}</p>
-              </div>
-            </div>
-          )}
-          {s.tip && (
-            <div class="info gold" style="margin-top:10px">
-              <div class="li-ic">
-                <Icon n="lamp" s={20} />
-              </div>
-              <div>
+            {s.tip && (
+              <div class="note">
+                <Icon n="leaf" s={22} />
                 <b>Oson yo'li</b>
                 <p>{s.tip}</p>
               </div>
+            )}
+            {s.seerah && (
+              <div class="note" style="--nc:var(--t-asr)">
+                <Icon n="scroll" s={22} />
+                <b>Siyratdan</b>
+                <p>{s.seerah}</p>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section class="section">
+          <a class="pcard tap" href={`#lavha-${s.scene}`}>
+            <div class="photo wide shade-b">
+              <Scene id={s.scene} still />
+              <div class="over">
+                <h3>{m.name}</h3>
+              </div>
             </div>
-          )}
+            <p class="tx muted" style="font-size:15px">{m.era}</p>
+          </a>
         </section>
 
         {related.length > 0 && (
@@ -348,18 +329,18 @@ export function SunnahView({ id, tod: tod0 }: { id: string; tod?: Tod }) {
                 Barchasi
               </a>
             </div>
-            <div class="list">
+            <div class="group">
               {related.map((x) => (
                 <SunnahCard key={x.id} s={x} />
               ))}
             </div>
           </section>
         )}
-        <div style="height:80px" />
+        <div style="height:84px" />
       </div>
 
       <div class="dock">
-        <button class="btn line" style="background:var(--surface);flex:none" onClick={() => setPlanOpen(true)} aria-label="Rejaga qo'shish">
+        <button class="btn line" onClick={() => setPlanOpen(true)} aria-label="Rejaga qo'shish">
           <Icon n="calendar" s={19} />
         </button>
         <button class={`btn grow ${doneToday ? "done" : ""}`} onClick={done}>

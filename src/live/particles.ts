@@ -160,6 +160,49 @@ export class Particles {
         x.stroke();
       }
     }
+    if (f.rainbow) {
+      const r = W * 0.86;
+      const cx = W * 0.6;
+      const cy = Y(0.78);
+      const g = x.createRadialGradient(cx, cy, r * 0.86, cx, cy, r);
+      const a = f.rainbow * (0.75 + 0.25 * Math.sin(t * 0.3));
+      const cs = ["130,90,200", "80,130,225", "80,190,190", "110,200,110", "245,220,90", "245,150,70", "235,90,80"];
+      g.addColorStop(0, "rgba(130,90,200,0)");
+      cs.forEach((q, i) => g.addColorStop(0.18 + (i / 6) * 0.66, `rgba(${q},${0.34 * a})`));
+      g.addColorStop(1, "rgba(235,90,80,0)");
+      x.globalCompositeOperation = "screen";
+      x.save();
+      x.beginPath();
+      x.rect(0, 0, W, Y(0.56));
+      x.clip();
+      x.fillStyle = g;
+      x.beginPath();
+      x.arc(cx, cy, r, Math.PI, 2 * Math.PI);
+      x.arc(cx, cy, r * 0.86, 2 * Math.PI, Math.PI, true);
+      x.fill();
+      x.restore();
+      x.globalCompositeOperation = "source-over";
+    }
+    if (f.bubble) {
+      const [bx, by, n] = f.bubble;
+      for (let i = 0; i < n; i++) {
+        const z = R(i * 4.1 + s);
+        const life = (t * (0.06 + z * 0.06) + R(i * 1.3 + s)) % 1;
+        const px = X(bx + (z - 0.5) * 0.1 + Math.sin(t * 1.4 + i * 2) * 0.012);
+        const py = Y(by - life * by * 1.05);
+        const r = (2 + 7 * z) * k * (0.7 + life * 0.7);
+        x.globalAlpha = Math.min(1, life * 6) * (1 - life) * 0.75;
+        x.strokeStyle = "rgba(205,245,245,.9)";
+        x.lineWidth = Math.max(0.7, 1.1 * k);
+        x.beginPath();
+        x.arc(px, py, r, 0, 6.3);
+        x.stroke();
+        x.fillStyle = "rgba(255,255,255,.8)";
+        x.beginPath();
+        x.arc(px - r * 0.35, py - r * 0.4, r * 0.2, 0, 6.3);
+        x.fill();
+      }
+    }
     x.globalAlpha = 1;
   }
 }

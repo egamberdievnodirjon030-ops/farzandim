@@ -183,14 +183,17 @@ oidn = None
 
 def render(key, prev=False):
     global oidn
+    fk = key.replace("#", "_")  # fayl nomida # bo'lmasin
+    MO = os.environ.get("META_OUT", OUT)
+    os.makedirs(MO, exist_ok=True)
     t0 = time.time()
     fn, meta = SC[key]
     meta = dict(meta)
     W, H = meta.pop("size", (960, 640))
-    spp = meta.pop("spp", 56)
+    spp = meta.pop("spp", 20)
     if prev:
         q = 480 / max(W, H)
-        W, H, spp = int(W * q) // 4 * 4, int(H * q) // 4 * 4, max(10, spp // 4)
+        W, H, spp = int(W * q) // 4 * 4, int(H * q) // 4 * 4, max(10, spp // 3)
     C.reset(meta.pop("seed", 7))
     TH.FLAMES.clear()
     s = setup(W, H, spp)
@@ -271,7 +274,7 @@ def render(key, prev=False):
         lay.append(enc(L[g]))
         names.append(g)
     stack = np.concatenate([a for a, _ in lay], 0)
-    Image.fromarray((stack * 255 + 0.5).astype(np.uint8)).save(f"{OUT}/{key}.avif", quality=meta.pop("q", 58), speed=5, subsampling="4:2:0")
+    Image.fromarray((stack * 255 + 0.5).astype(np.uint8)).save(f"{OUT}/{fk}.avif", quality=meta.pop("q", 66 if keyv < 0.12 else 60), speed=4, subsampling="4:2:0")
 
     # ma'lumot qatlami
     fin = np.where(sky, np.nan, Z)
@@ -310,12 +313,12 @@ def render(key, prev=False):
         for i in range(0, len(chans), 3):
             rows.append(np.stack(chans[i : i + 3], -1))
     dat = np.clip(np.concatenate(rows, 0), 0, 1)
-    Image.fromarray((dat * 255 + 0.5).astype(np.uint8)).save(f"{OUT}/{key}.d.avif", quality=72, speed=5, subsampling="4:4:4")
+    Image.fromarray((dat * 255 + 0.5).astype(np.uint8)).save(f"{OUT}/{fk}.d.avif", quality=72, speed=5, subsampling="4:4:4")
 
     img = tonemap(full)
     pim = Image.fromarray((img * 255 + 0.5).astype(np.uint8))
     pim.save(f"{OUT}/{key}.png") if prev else None
-    pim.resize((W * 540 // W, H * 540 // W), Image.LANCZOS).save(f"{OUT}/{key}.webp", quality=74, method=6)
+    pim.resize((W * 540 // W, H * 540 // W), Image.LANCZOS).save(f"{OUT}/{fk}.webp", quality=80, method=6)
     fl = [TH_project(cam, p.matrix_world.translation, p.matrix_world.to_scale().z) + [round(sz * p.matrix_world.to_scale().z, 2), g] for p, sz, g in TH.FLAMES]
     fl = [f for f in fl if -0.05 < f[0] < 1.05 and -0.05 < f[1] < 1.05 and f[2] > 0]
     for f in fl:
@@ -325,8 +328,8 @@ def render(key, prev=False):
     small = Image.fromarray((img * 255).astype(np.uint8)).resize((1, 1), Image.BOX).getpixel((0, 0))
     info = {"w": W, "h": H, "s": [q for _, q in lay], "c": names, "m": mi, "n": len(rows), "fl": fl, "zn": round(zn, 3), "zf": round(zf, 3),
             "bg": "#%02x%02x%02x" % small, "lum": round(float(img.mean()), 3), **{k: v for k, v in meta.items() if k != "poster"}}
-    json.dump(info, open(f"{OUT}/{key}.json", "w"), ensure_ascii=False)
-    sz = sum(os.path.getsize(f"{OUT}/{key}{e}") for e in (".avif", ".d.avif", ".webp")) // 1024
+    json.dump(info, open(f"{MO}/{key}.json", "w"), ensure_ascii=False)
+    sz = sum(os.path.getsize(f"{OUT}/{fk}{e}") for e in (".avif", ".d.avif", ".webp")) // 1024
     print(f"{key}: qurish {tb - t0:.1f}s render {tr - tb:.1f}s ishlov {time.time() - tr:.1f}s, {sz} KB, guruh {groups}", flush=True)
 
 

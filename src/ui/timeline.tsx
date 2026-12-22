@@ -8,7 +8,7 @@ import { getState, isDone, toggleDone, useStore } from "../lib/store";
 import { parseKey } from "../lib/dates";
 import { sunnahHref } from "../lib/router";
 import { playAdhan, type AdhanPrayer } from "../lib/adhan";
-import { isDarkScene, Scene, TOD_NAMES, todAware } from "../scenes";
+import { Scene, TOD_NAMES, todAware } from "../scenes";
 import { Icon } from "./icons";
 import { celebrate, Check, toast } from "./kit";
 
@@ -34,7 +34,7 @@ export function SunnahRow({ sid, dk, k, sub, tod }: { sid: string; dk: string; k
       <Check on={on} onClick={() => markDone(dk, k, sid)} label={`${s.title} — ${on ? "bajarilgan" : "bajarildi deb belgilash"}`} />
       <a class="sn-t" href={href}>
         <span>{s.title}</span>
-        <small>{sub || s.short}</small>
+        <small class="clamp2">{sub || s.short}</small>
       </a>
       <a href={href} class="faint" aria-hidden="true" tabIndex={-1}>
         <Icon n="chevron-right" s={18} />
@@ -65,48 +65,48 @@ export function TimelineItem({
   const complete = all > 0 && done === all;
   const show = open ? e.sunnahs : [];
   return (
-    <div class={`tl-item ${e.kind === "prayer" ? "prayer" : ""} ${state}`}>
+    <div class={`tl-item t-${e.tod} ${e.kind === "prayer" ? "prayer" : ""} ${state} ${complete ? "ok" : ""}`}>
       <div class="tl-time">
-        <div class="tl-dot">{complete ? <Icon n="check" s={18} w={2.6} /> : <Icon n={e.icon} s={18} />}</div>
         <b>{fmt(e.time)}</b>
+        <div class="tl-dot">{complete ? <Icon n="check" s={18} w={2.8} /> : <Icon n={e.icon} s={18} />}</div>
       </div>
       <div class="tl-card">
-        <button class="tl-title" style="width:100%;text-align:left" onClick={() => setOpen(!open)} aria-expanded={open}>
-          <span class="grow">{e.title}</span>
+        <button class="tl-title" onClick={() => setOpen(!open)} aria-expanded={open}>
+          <span class="grow">
+            <span class="nm">{e.title}</span>
+            {!open && all > 0 && (
+              <span class="pv">
+                {e.note || e.sunnahs.map((s) => byId[s]?.title).join(", ")}
+              </span>
+            )}
+          </span>
           {all > 0 && (
-            <span class={`tag ${complete ? "" : "gold"}`} style={complete ? "" : "background:var(--surface-3);color:var(--text-2)"}>
+            <span class={`ct ${complete ? "all" : ""}`}>
               {done}/{all}
             </span>
           )}
-          <Icon n="chevron-down" s={18} class="faint" />
+          <Icon n="chevron-down" s={18} />
         </button>
-        {e.note && <div class="tiny faint" style="margin-top:2px">{e.note}</div>}
-        {!open && all > 0 && (
-          <div class="small faint" style="margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-            {e.sunnahs
-              .slice(0, 3)
-              .map((s) => byId[s]?.title)
-              .join(" · ")}
-            {all > 3 ? ` · +${all - 3}` : ""}
-          </div>
-        )}
         {open && (
-          <div style="margin-top:6px">
+          <div class="tl-body">
+            {e.note && <p class="small muted" style="margin:-6px 0 10px">{e.note}</p>}
             {banner && <EntryScene e={e} />}
-            {e.kind === "prayer" && e.prayer && e.prayer !== "sunrise" && (
-              <button class="btn line sm" style="margin:2px 0 8px" onClick={() => void playAdhan(e.prayer as AdhanPrayer)}>
-                <Icon n="play" s={15} fill /> Azonni tinglash
-              </button>
-            )}
             {show.map((s) => (
               <SunnahRow key={s} sid={s} dk={dk} k={e.prefix + s} tod={e.tod} />
             ))}
-            {!all && <p class="small faint">Bu reja uchun sunnat tanlanmagan.</p>}
-            {onEdit && (
-              <button class="btn ghost sm" style="margin-top:8px" onClick={onEdit}>
-                <Icon n="pen" s={16} /> Tahrirlash
-              </button>
-            )}
+            {!all && <p class="small muted">Bu reja uchun sunnat tanlanmagan.</p>}
+            <div class="row" style="margin-top:8px;flex-wrap:wrap">
+              {e.kind === "prayer" && e.prayer && e.prayer !== "sunrise" && (
+                <button class="btn ghost sm" onClick={() => void playAdhan(e.prayer as AdhanPrayer)}>
+                  <Icon n="play" s={14} fill /> Azonni tinglash
+                </button>
+              )}
+              {onEdit && (
+                <button class="btn ghost sm" onClick={onEdit}>
+                  <Icon n="pen" s={16} /> Tahrirlash
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -115,26 +115,23 @@ export function TimelineItem({
 }
 
 /** Reja yoki namozning o'z vaqtidagi sahnasi */
-export function EntryScene({ e, h = 118 }: { e: Entry; h?: number }) {
+export function EntryScene({ e }: { e: Entry }) {
   const m = SCENES[e.scene];
-  const dark = isDarkScene(e.scene, e.tod);
   const first = e.sunnahs[0];
   const inner = (
     <>
-      <Scene id={e.scene} tod={e.tod} top={-56} label={`${m.name} — ${TOD_NAMES[e.tod]}`} />
-      <span class={`tag ${dark ? "" : "glass"} scene-tag`} style={dark ? "background:rgba(255,255,255,.16);color:#fff;backdrop-filter:blur(8px)" : ""}>
-        <Icon n={e.icon} s={13} /> {m.name}
-        {todAware(e.scene) ? ` · ${TOD_NAMES[e.tod]}` : ""}
+      <Scene id={e.scene} tod={e.tod} label={`${m.name} — ${TOD_NAMES[e.tod]}`} />
+      <span class="tag glass">
+        {m.name}
+        {todAware(e.scene) ? ` · ${TOD_NAMES[e.tod].toLowerCase()}` : ""}
       </span>
     </>
   );
   return first ? (
-    <a class="entry-scene" href={sunnahHref(first, e.tod)} style={`height:${h}px`}>
+    <a class="entry-scene photo" href={sunnahHref(first, e.tod)}>
       {inner}
     </a>
   ) : (
-    <div class="entry-scene" style={`height:${h}px`}>
-      {inner}
-    </div>
+    <div class="entry-scene photo">{inner}</div>
   );
 }

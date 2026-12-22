@@ -45,7 +45,7 @@ interface IhyoNativePlugin {
   requestBattery(): Promise<void>;
   stopAdhan(): Promise<void>;
   share(o: { title: string; text: string }): Promise<void>;
-  setTheme(o: { dark: boolean; color: string }): Promise<void>;
+  setTheme(o: { dark: boolean; lightIcons: boolean; color: string }): Promise<void>;
   consumeLaunch(): Promise<{ prayer?: string; playing?: boolean }>;
   saveState(o: { data: string; ts: number }): Promise<void>;
   loadState(): Promise<{ data?: string; ts?: number }>;
@@ -80,10 +80,52 @@ export async function initNative() {
   });
 }
 
-/** Tizim panellari rangini mavzuga moslash */
+let themeDark = false;
+let sent = "";
+let watching = false;
+let queued = false;
+
+/** Holat satri (soat, batareya) ostida surat yoki qorong'i oyna turibdimi */
+function photoUnderBar() {
+  const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--safe-area-inset-top")) || 0;
+  // eski WebView'da sahifa holat satridan pastda boshlanadi — u yerda faqat mavzu rangi
+  if (!top) return false;
+  return !!document.elementFromPoint(window.innerWidth / 2, top / 2)?.closest(".live, .shade-t, .shade-b, .photo, .counter, .celebrate, .sheet-wrap");
+}
+
+function syncBars() {
+  queued = false;
+  const lightIcons = themeDark || photoUnderBar();
+  const key = `${themeDark}-${lightIcons}`;
+  if (key === sent) return;
+  sent = key;
+  void Native.setTheme({ dark: themeDark, lightIcons, color: themeDark ? "#0b100e" : "#f3f5f2" }).catch(() => (sent = ""));
+}
+
+const queueBars = () => {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(syncBars);
+};
+
+/** Tizim panellari rangini mavzuga va ularning ostidagi suratga moslash */
 export function nativeTheme(dark: boolean) {
   if (!isNative) return;
-  void Native.setTheme({ dark, color: dark ? "#061c16" : "#ffffff" }).catch(() => undefined);
+  themeDark = dark;
+  sent = "";
+  queueBars();
+  if (watching) return;
+  watching = true;
+  window.addEventListener("scroll", queueBars, { passive: true, capture: true });
+  window.addEventListener("resize", queueBars);
+  // sahifa almashganda, oyna ochilib-yopilganda
+  new MutationObserver(queueBars).observe(document.body, { childList: true, subtree: true });
+  void import("@capacitor/app").then(({ App }) =>
+    App.addListener("resume", () => {
+      sent = "";
+      queueBars();
+    }),
+  );
 }
 
 /** Matnni telefonning ulashish oynasi orqali yuborish */

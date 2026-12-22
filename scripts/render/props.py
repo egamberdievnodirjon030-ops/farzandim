@@ -429,31 +429,60 @@ def wall_lantern(x, y, z, lit="fire", power=14, h=0.3):
 
 
 def whale(L=9.0):
-    """Kit silueti (chuqurda)"""
-    n = 60
+    """Ko'k kit: cho'zinchoq gavda, tomoq burmalari, ko'krak suzgichlari va keng dum. Boshi -x tomonda"""
+    tt = [0, .012, .04, .09, .16, .25, .35, .5, .65, .78, .88, .95, 1.0]
+    ww = [.002, .017, .031, .046, .058, .066, .068, .062, .046, .028, .015, .008, .006]
+    up = [.000, .006, .013, .022, .034, .045, .051, .052, .044, .032, .023, .017, .013]
+    dn = [.004, .018, .036, .055, .072, .081, .079, .062, .043, .030, .022, .016, .012]
+    n, k = 170, 150
+    bend = lambda t: 0.03 * math.sin(t * 3.4 - 0.5) + 0.10 * max(0, t - 0.55) ** 1.6
     vs, fs = [], []
-    k = 24
     for i in range(n + 1):
-        t = i / n
-        x = (t - 0.5) * L
-        r = L * 0.115 * (math.sin(math.pi * min(1, t ** 0.62)) ** 0.75) * (1 - 0.55 * t) * 1.5 + 0.02
-        zc = -0.02 * L * math.sin(t * 3.0) + 0.05 * L * max(0, t - 0.7) ** 1.2 * 3
+        t = (i / n) ** 1.25
+        w, u, d = (1.32 * float(np.interp(t, tt, q)) for q in (ww, up, dn))
         for j in range(k):
             a = 2 * math.pi * j / k
-            vs.append((x, math.cos(a) * r * 0.95, zc + math.sin(a) * r * (0.92 if math.sin(a) > 0 else 1.05)))
+            c, q = math.cos(a), math.sin(a)
+            g = 1.0
+            if q < 0.12 and 0.02 < t < 0.56:  # tomoq burmalari
+                g -= 0.028 * (0.5 + 0.5 * math.cos(a * 46)) * min(1, (0.12 - q) * 3) * min(1, (t - 0.02) * 25) * min(1, (0.56 - t) * 9)
+            sh = 1 - 0.16 * max(0, q) * abs(c)
+            vs.append(((t - 0.5) * L, c * w * L * g * sh, (bend(t) + q * (u if q > 0 else d) * g) * L))
     for i in range(n):
         for j in range(k):
             fs.append((i * k + j, i * k + (j + 1) % k, (i + 1) * k + (j + 1) % k, (i + 1) * k + j))
-    m = plain("#1d3440", 0.55, bump=0.4, bs=3)
-    b = subsurf(mesh("whale", vs, fs, m), 1)
-    ez = 0.05 * L * (0.3 ** 1.2) * 3 - 0.02 * L * math.sin(3.0)
-    fl = mesh("fluke", [(L * 0.47, 0, ez), (L * 0.56, L * 0.13, ez + 0.03 * L), (L * 0.62, L * 0.15, ez + 0.035 * L), (L * 0.545, 0.0, ez + 0.02 * L), (L * 0.62, -L * 0.15, ez + 0.035 * L), (L * 0.56, -L * 0.13, ez + 0.03 * L)], [(0, 1, 2, 3), (0, 3, 4, 5)], m)
-    solid(fl, L * 0.008)
-    subsurf(fl, 2)
-    o = [b, fl]
+    nn = N("whale")
+    v = nn.obj((1, 1, 1))
+    z = nn.n("SeparateXYZ", {"Vector": nn.n("NewGeometry").outputs["Normal"]}).outputs[2]
+    c = nn.mix(nn.ramp(nn.noise(v, 7 / L * 6, 8, 0.7), [(0.42, 0.0), (0.66, 1.0)]), "#142c38", "#3f606a")
+    c = nn.mix(nn.ramp(z, [(0.0, 1.0), (0.42, 0.0)]), c, "#86a4a6")
+    b = nn.n("BsdfPrincipled", {"Base Color": c, "Roughness": 0.42, "Specular IOR Level": 0.4})
+    m = nn.done(b)
+    o = [mesh("kit", vs, fs, m)]
+
+    def foil(name, le, ch, pos, U, V=18, th=0.010):
+        """Yupqa qanotsimon sirt: le(u) — old qirra, ch(u) — eni, pos(u) — o'rni"""
+        for sg in (1, -1):
+            a, f = [], []
+            for i in range(U + 1):
+                q = i / U
+                for j in range(V + 1):
+                    r = j / V
+                    x = le(q) + ch(q) * r
+                    y, z0 = pos(q)
+                    a.append((x * L, y * L, (z0 + sg * th * ch(q) / 0.07 * math.sin(math.pi * r ** 0.6)) * L))
+            for i in range(U):
+                for j in range(V):
+                    p = i * (V + 1) + j
+                    f.append((p, p + 1, p + V + 2, p + V + 1) if sg > 0 else (p, p + V + 1, p + V + 2, p + 1))
+            o.append(mesh(name, a, f, m))
+
+    e = bend(1.0)
+    foil("fluke", lambda q: 0.452 + 0.105 * abs(2 * q - 1) ** 1.25, lambda q: 0.0008 + (0.078 - 0.022 * math.exp(-((2 * q - 1) / 0.12) ** 2)) * max(0, 1 - abs(2 * q - 1)) ** 0.55,
+         lambda q: ((2 * q - 1) * 0.135, e + 0.012 + 0.03 * abs(2 * q - 1) ** 1.6), 60)
     for s in (-1, 1):
-        q = mesh("fin", [(-L * 0.18, s * L * 0.1, -L * 0.05), (-L * 0.1, s * L * 0.105, -L * 0.05), (-L * 0.02, s * L * 0.21, -L * 0.13), (-L * 0.06, s * L * 0.22, -L * 0.14)], [(0, 1, 2, 3)], m)
-        solid(q, L * 0.012)
-        subsurf(q, 2)
-        o.append(q)
+        foil("fin", lambda q: -0.262 + 0.115 * q ** 1.15, lambda q: 0.0008 + 0.058 * max(0, 1 - q ** 2.4) ** 0.6,
+             lambda q, s=s: (s * (0.066 + 0.17 * q), bend(0.25) - 0.055 - 0.06 * q), 30)
+    foil2 = [((0.262 + 0.05 * r + 0.018 * q) * L, 0.0025 * L * (1 - q) * math.sin(math.pi * r) * sg, (bend(0.8) + 0.034 + 0.022 * q * (1 - r) ** 0.5) * L) for sg in (1, -1) for q in (0, 0.33, 0.66, 1) for r in (0, 0.25, 0.5, 0.75, 1)]
+    o.append(mesh("dorsal", foil2, [(g + i * 5 + j, g + i * 5 + j + 1, g + i * 5 + j + 6, g + i * 5 + j + 5) for g in (0, 20) for i in range(3) for j in range(4)], m))
     return group("whale", o)

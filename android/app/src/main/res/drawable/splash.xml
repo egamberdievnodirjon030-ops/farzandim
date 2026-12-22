@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ochilish oynasi (Android 11 va undan eski): rang + belgi -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_bg" />
+    <item android:drawable="@drawable/ic_ihyo_fg" android:width="196dp" android:height="196dp" android:gravity="center" />
+</layer-list>

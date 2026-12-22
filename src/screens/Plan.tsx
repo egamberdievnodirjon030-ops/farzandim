@@ -8,7 +8,7 @@ import { fmt } from "../lib/prayer";
 import { go } from "../lib/router";
 import { savePlan, uid, useStore, type PlanItem } from "../lib/store";
 import { Icon } from "../ui/icons";
-import { Empty, Ring, Sheet, toast } from "../ui/kit";
+import { Ring, Sheet, toast } from "../ui/kit";
 import { SunnahRow, TimelineItem } from "../ui/timeline";
 import { entryStates } from "./Today";
 
@@ -84,12 +84,12 @@ export function Plan({ date }: { date?: string }) {
         })}
       </div>
 
-      <div class="card soft row" style="margin-top:14px;gap:14px">
-        <Ring v={prog.total ? prog.done / prog.total : 0} size={56} w={6}>
-          <b style="font-size:14px">{prog.done}</b>
+      <div class="row" style="margin-top:20px;gap:16px">
+        <Ring v={prog.total ? prog.done / prog.total : 0} size={60} w={6}>
+          <b class="num" style="font-size:17px">{prog.done}</b>
         </Ring>
         <div class="grow">
-          <b style="font-size:16px">{isToday ? "Bugun" : fmtLong(d)}</b>
+          <b class="display" style="font-size:19px">{isToday ? "Bugun" : fmtLong(d)}</b>
           <div class="small muted">
             {fmtHijri(h)} · {items.length} reja · {prog.total} sunnat
           </div>
@@ -97,11 +97,11 @@ export function Plan({ date }: { date?: string }) {
       </div>
 
       {hint && (
-        <div class="info gold" style="margin-top:12px">
+        <div class="info gold" style="margin-top:16px">
           <div class="li-ic">
             <Icon n="info" s={20} />
           </div>
-          <p class="small" style="align-self:center">
+          <p>
             {hint}
           </p>
         </div>
@@ -112,7 +112,7 @@ export function Plan({ date }: { date?: string }) {
           <div class="section-h">
             <h2>Shu kunning alohida sunnatlari</h2>
           </div>
-          <div class="card">
+          <div class="card" style="padding:5px 16px">
             {sp.map((s) => (
               <SunnahRow key={s.id} sid={s.id} dk={dk} k={`s:${s.id}`} sub={s.reason} />
             ))}
@@ -126,26 +126,21 @@ export function Plan({ date }: { date?: string }) {
           {items.length > 0 && <span class="small faint">namoz vaqtlari bilan</span>}
         </div>
         {!items.length && (
-          <div class="card">
-            <Empty icon="calendar" title="Reja hali yo'q" text="Kunlik ishlaringizni qo'shing — har biriga mos sunnatlar avtomatik bog'lanadi.">
-              <div class="col" style="gap:10px">
-                <button
-                  class="btn block"
-                  onClick={() => {
-                    savePlan(dk, templateDay(st));
-                    toast("Namunaviy kun tuzildi");
-                  }}
-                >
-                  <Icon n="wand" s={18} /> Namunaviy kunni qo'llash
-                </button>
-                <button class="btn line block" onClick={() => setAdding(true)}>
-                  <Icon n="plus" s={18} /> Bittalab qo'shish
-                </button>
-                <button class="btn ghost block" onClick={copyPrev}>
-                  <Icon n="copy" s={18} /> Kechagi rejani nusxalash
-                </button>
-              </div>
-            </Empty>
+          <div class="card" style="margin-bottom:18px">
+            <h3 class="display" style="font-size:20px">Reja hali yo'q</h3>
+            <p class="muted" style="margin:6px 0 16px;font-size:15px">Kunlik ishlaringizni qo'shing, har biriga mos sunnatlar o'zi bog'lanadi.</p>
+            <button
+              class="btn block"
+              onClick={() => {
+                savePlan(dk, templateDay(st));
+                toast("Namunaviy kun tuzildi");
+              }}
+            >
+              Namunaviy kunni qo'llash
+            </button>
+            <button class="btn line block" style="margin-top:10px" onClick={copyPrev}>
+              Kechagi rejani nusxalash
+            </button>
           </div>
         )}
         <div class="tl">
@@ -209,9 +204,7 @@ function AddSheet({ dk, items, gender, onClose }: { dk: string; items: PlanItem[
             if (!list.length) return null;
             return (
               <div key={g} style="margin-bottom:18px">
-                <div class="caps faint" style="margin-bottom:8px">
-                  {name}
-                </div>
+                <div class="sub-h">{name}</div>
                 <div class="acts">
                   {list.map((a) => (
                     <button key={a.id} class="act" onClick={() => pick(a)}>
@@ -241,7 +234,7 @@ function AddSheet({ dk, items, gender, onClose }: { dk: string; items: PlanItem[
           <div>
             <div class="row" style="justify-content:space-between;margin-bottom:6px">
               <b style="font-size:15px">Mos sunnatlar</b>
-              <span class="tag">{sel.length} tanlandi</span>
+              <span class="small muted num">{sel.length} tanlandi</span>
             </div>
             <SunnahPicker all={forGender(act.sunnahs, gender)} sel={sel} setSel={setSel} gender={gender} />
           </div>
@@ -272,13 +265,13 @@ function SunnahPicker({ all, sel, setSel, gender }: { all: string[]; sel: string
         const s = byId[id];
         const on = sel.includes(id);
         return (
-          <button key={id} class={`sn ${on ? "" : "done"}`} style="width:100%;text-align:left" onClick={() => toggle(id)} aria-pressed={on}>
+          <button key={id} class="sn" style="width:100%;text-align:left" onClick={() => toggle(id)} aria-pressed={on}>
             <span class={`check ${on ? "on" : ""}`}>
               <Icon n="check" s={16} w={3} />
             </span>
             <span class="sn-t">
               {s.title}
-              <small>{s.short}</small>
+              <small class="clamp2">{s.short}</small>
             </span>
           </button>
         );

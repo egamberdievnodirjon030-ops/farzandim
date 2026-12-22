@@ -14,29 +14,24 @@ function uzbekTypography(): Plugin {
     transform(code, id) {
       if (!/\/src\/.*\.(tsx?|json)$/.test(id)) return null;
       return {
-        code: code.replace(/([oOgG])'/g, '$1\u02BB').replace(/([A-Za-z\u02BB\u02BC])'([A-Za-z])/g, '$1\u02BC$2'),
+        code: code
+          .replace(/([oOgG])'/g, '$1\u02BB')
+          .replace(/([A-Za-z\u02BB\u02BC])'([A-Za-z])/g, '$1\u02BC$2')
+          // so'z boshidagi ayn: 'alaa, 'abduka
+          .replace(/(^|[\s\u00AB("`>-])'(?=[A-Za-z])/gm, '$1\u02BC'),
         map: null,
       };
     },
   };
 }
 
-/** Android ilovasida Google Fonts havolalari kerak emas — shriftlar ilova ichida */
-function localFonts(): Plugin {
-  return {
-    name: 'local-fonts',
-    transformIndexHtml: (html) => html.replace(/\s*<link[^>]+fonts\.(googleapis|gstatic)\.com[^>]*>/g, ''),
-  };
-}
-
 // "single" rejimi: service worker'siz, ko'rib chiqish (preview) uchun yig'ma.
-// "android" rejimi: Capacitor ilovasi uchun — service worker'siz, shriftlar ichida.
+// "android" rejimi: Capacitor ilovasi uchun — service worker'siz.
 export default defineConfig(({ mode }) => ({
   base: './',
   plugins: [
     uzbekTypography(),
     preact(),
-    mode === 'android' && localFonts(),
     mode !== 'single' &&
       mode !== 'android' &&
       VitePWA({
@@ -53,8 +48,8 @@ export default defineConfig(({ mode }) => ({
           scope: './',
           display: 'standalone',
           orientation: 'portrait',
-          background_color: '#ffffff',
-          theme_color: '#0f4c3a',
+          background_color: '#0b2a20',
+          theme_color: '#f3f5f2',
           icons: [
             { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
             { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -62,12 +57,14 @@ export default defineConfig(({ mode }) => ({
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,svg,png,json}'],
+          // Suratlarning statik ko'rinishi (webp) oldindan, jonli qatlamlari (avif) ko'rilganda saqlanadi
+          globPatterns: ['**/*.{js,css,html,svg,png,json,woff2,webp}'],
+          maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           runtimeCaching: [
             {
-              urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\//,
-              handler: 'StaleWhileRevalidate',
-              options: { cacheName: 'fonts', expiration: { maxEntries: 30 } },
+              urlPattern: /\/art\/.*\.avif$/,
+              handler: 'CacheFirst',
+              options: { cacheName: 'art', expiration: { maxEntries: 700 }, cacheableResponse: { statuses: [0, 200] } },
             },
             {
               urlPattern: /^https:\/\/(cdn\.jsdelivr\.net|raw\.githubusercontent\.com)\/.*hadith-api/,

@@ -152,7 +152,7 @@ def _():
 def _():
     table("lime", "#d9ccb2")
     back_wall(0.42, lime("#cdbb97", 1.4, 0.5))
-    ls = ["أ", "ل", "م"]
+    ls = ["ا", "ل", "م"]
     for i, x in enumerate((0.24, 0.0, -0.24)):
         o = calligraphy(ls[i], 0, 0.035, gold(0.2), bev=0.003, width=None if False else (0.045 if i == 0 else 0.12))
         T(o, (x, 0.14, 0.0), (90, 0, 0))
@@ -186,8 +186,8 @@ def _():
     # tomchi toshni teshadi
     m = light("morning", key=0.17, sun=(26, 74, 6, "#ffd9a0", 0.6))
     st = stone("#5f584b", "#978c78", 1.8)
-    base = T(grid(3, 3, 280, 280, lambda x, y: (fbm(x * 2, y * 2, 5, 3) - 0.5) * 0.12 + 0.12 * np.exp(-((x * x + y * y) / 0.16) ** 2) - 0.07 * np.exp(-((x * x + (y) ** 2) / 0.009) ** 2), stone("#6b6457", "#aea38e", 2.6)), (0, 0.4, 0.05))
-    T(lathe([(0, 0), (0.112, 0)], plain("#4f7f86", 0.04, coat=1.0, bump=0.05, bs=30), 48), (0, 0.4, 0.158))
+    base = T(grid(3, 3, 280, 280, lambda x, y: (fbm(x * 2, y * 2, 5, 3) - 0.5) * 0.12 + 0.12 * np.exp(-((x * x + y * y) / 0.16) ** 2) - 0.06 * np.exp(-((x * x * 0.86 + y * y * 1.1) / 0.0125) ** 2), stone("#6b6457", "#aea38e", 2.6)), (0, 0.4, 0.05))
+    T(grid(0.36, 0.36, 160, 160, lambda x, y: 0.0016 * np.sin(np.hypot(x, y) * 150) * np.exp(-np.hypot(x, y) * 14), water("#a9cdc8", 0.0, 10)), (0, 0.4, 0.148)).pass_index = 2
     meadow(y0=0.75, y1=3, x=2.2, n=9000, h=0.09, flowers=22)
     bush(0.35, (0.75, 1.1, 0.1), 3)
     bush(0.3, (-0.8, 1.2, 0.1), 5)
@@ -196,8 +196,7 @@ def _():
         x, y = r.gauss(-0.45, 0.24), r.gauss(0.75, 0.16)
         if i < 60:
             T(petal_flower("#6f8f3a", "#8aa84a", 5, 0.012, 0.006, stem=0.01, seed=i, leaves=False), (x, y, 0.09))
-    T(rock_like(0.75, None, (0, 0, 0), 5, st, 0.8), (0.1, 1.5, 0.95))
-    camera((-0.05, -0.42, 0.62), (0, 0.45, 0.14), 44, (0, 0.38, 0.13), 3.5)
+    camera((-0.05, -0.5, 0.5), (0, 0.45, 0.16), 40, (0, 0.38, 0.13), 3.5)
     return merge(m, fx=dict(water=1.2, wind=0.6, cloud=None, drop=[[0.5, 0.0, 0.57, 2.0, 8]], dust=0.5))
 
 

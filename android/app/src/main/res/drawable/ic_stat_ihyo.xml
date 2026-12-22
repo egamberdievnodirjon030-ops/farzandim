@@ -1,14 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bildirishnoma belgisi: sakkiz qirrali yulduz ichida chiroq tomchisi -->
+<!-- Bildirishnoma belgisi: mehrob ichidagi nihol -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="512"
-    android:viewportHeight="512">
-    <group android:translateX="256" android:translateY="256" android:scaleX="1.45" android:scaleY="1.45">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:fillType="evenOdd"
-            android:pathData="M0,-150l42,66 77,-17 -17,77 66,42 -66,42 17,77 -77,-17 -42,66 -42,-66 -77,17 17,-77 -66,-42 66,-42 -17,-77 77,17z M0,-62c26,35 42,60 42,86a42,42 0,0 1,-84 0c0,-26 16,-51 42,-86z" />
-    </group>
+    android:width="24dp" android:height="24dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:pathData="M24,4.5C30.5,8.8 37,14.2 37,23.5V41a2.5,2.5 0,0 1,-2.5 2.5h-21A2.5,2.5 0,0 1,11 41V23.5C11,14.2 17.5,8.8 24,4.5z"
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="3.6" android:strokeLineJoin="round" />
+    <path android:pathData="M24,37.5V25.5M24,28.5c-0.3,-4.4 -2.6,-6.6 -6.4,-7 0.2,4.4 2.4,7 6.4,7zM24,25.5c0.2,-4.8 2.6,-7.6 6.8,-8.1 0.2,5 -2.4,8 -6.800,8.100z"
+        android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.6" android:strokeLineJoin="round" android:strokeLineCap="round" />
 </vector>

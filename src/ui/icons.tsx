@@ -81,6 +81,7 @@ export const ICONS: Record<string, string> = {
   stairs: "M3 20h5v-5h5v-5h5V5h3",
   lamp: "M3.5 13.5c1.5 2.4 4.5 3.5 8 3.5 3.8 0 6.5-1.3 8-3.5zM11.5 17v2.5M8 20.5h7.5M19.5 13.5c1.3-.3 2-1.2 2-2.5M5.5 11.3c-1-1.1-1-2.6.3-4.3.5 1.6 1.7 2.3 1.3 3.7-.3 1-1 1.1-1.6.6z",
   chart: "M4 20V11M10 20V4.5M16 20v-6.5M21 20H3",
+  lock: "M7 10.5V8a5 5 0 0110 0v2.5M6.5 10.5h11a1.5 1.5 0 011.5 1.5v7a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 015 19v-7a1.5 1.5 0 011.500-1.500zM12 14.500v2.500",
   clock: `${c(12, 12, 9)}M12 7.5V12l3 2`,
   info: `${c(12, 12, 9)}M12 11v5.5M12 7.6v.01`,
   trash: "M4 7h16M10 7V4.5h4V7M6 7l1 13h10l1-13M10 11v5M14 11v5",
@@ -126,16 +127,12 @@ export function Icon({ n, s = 22, w = 1.8, class: cls, fill }: { n: string; s?: 
 }
 
 /** Ilova belgisi — sakkiz qirrali yulduz ichida chiroq nuri */
+/** Belgi: mehrob ichida unib chiqqan nihol — ihyo, tiriltirish */
 export function Logo({ s = 32 }: { s?: number }) {
   return (
     <svg width={s} height={s} viewBox="0 0 48 48" aria-hidden="true">
-      <path
-        d="M24 2l5.4 8.6L39.6 8.4l-2.2 10.2L46 24l-8.6 5.4 2.2 10.2-10.2-2.2L24 46l-5.4-8.6-10.2 2.2 2.2-10.2L2 24l8.6-5.4L8.4 8.4l10.2 2.2z"
-        fill="#135e48"
-      />
-      <path d="M24 13c3.2 4.3 5.2 7.4 5.2 10.6a5.2 5.2 0 01-10.4 0c0-3.2 2-6.3 5.2-10.6z" fill="#f3d68a" />
-      <path d="M24 20.5c1.4 1.8 2.2 3.1 2.2 4.4a2.2 2.2 0 01-4.4 0c0-1.3.8-2.6 2.2-4.4z" fill="#fff" />
-      <path d="M15.5 32.5c2.4 1.6 5.3 2.5 8.5 2.5s6.1-.9 8.5-2.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" />
+      <path d="M24 4.500C30.500 8.800 37 14.200 37 23.500V41a2.500 2.500 0 01-2.500 2.500h-21A2.500 2.500 0 0111 41V23.500C11 14.200 17.500 8.800 24 4.500z" fill="#f7ecd2" />
+      <path d="M24 38.500V25.500M24 28.500c-.300-5-3.200-7.800-8-8.200.200 5.200 3 8.200 8 8.200zM24 25.500c.200-5.800 3.200-9.300 8.600-9.900.2 6-3 9.700-8.600 9.900z" fill="#0f5c45" stroke="#0f5c45" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round" />
     </svg>
   );
 }

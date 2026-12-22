@@ -4,6 +4,7 @@ import { CATEGORIES } from "../data/meta";
 import { addDays, dkey, fmtDate, today, WEEKDAYS_SHORT } from "../lib/dates";
 import { badges, bestStreak, doneCount, streak, totals } from "../lib/stats";
 import { useStore } from "../lib/store";
+import { LiveArt } from "../live";
 import { Icon } from "../ui/icons";
 import { Empty } from "../ui/kit";
 
@@ -26,7 +27,6 @@ export function Progress() {
   const cmax = Math.max(1, ...Object.values(t.perCat).map((x) => x || 0));
   const bs = badges(st);
   const got = bs.filter((b) => b.got).length;
-  const lampGlow = Math.min(1, sk / 40);
 
   return (
     <div class="page">
@@ -34,56 +34,34 @@ export function Progress() {
         <h1>Natijalar</h1>
       </div>
 
-      <div class="card green" style="position:relative;overflow:hidden">
-        <div class="pattern" />
-        <div class="row" style="position:relative;gap:18px">
-          <div style="position:relative;width:92px;height:92px;flex:none;display:grid;place-items:center">
-            <div style={`position:absolute;inset:-10px;border-radius:50%;background:radial-gradient(circle,rgba(243,199,106,${0.25 + lampGlow * 0.45}),transparent 70%)`} class="a-glow" />
-            <svg viewBox="0 0 64 64" width="84" height="84" aria-hidden="true">
-              <path d="M8 40Q20 48 36 48Q50 48 56 38Q52 30 38 29Q24 29 16 33L8 34Z" fill="#c98b52" />
-              <path d="M55 37q8-2 6-11" stroke="#c98b52" stroke-width="3.4" fill="none" stroke-linecap="round" />
-              <ellipse cx="34" cy="31" rx="7" ry="2" fill="#7a4a24" />
-              <path d="M24 48h20v3H24z" fill="#a66b3a" />
-              <path class="a-flicker" d={`M10 34q-6-${8 + lampGlow * 8} 1-${18 + lampGlow * 10}q3 ${8 + lampGlow * 4} 6 ${12 + lampGlow * 2}q2 6-7 6z`} fill="#ffc24a" opacity={sk ? 1 : 0.35} />
-              <path class="a-flicker" d="M11 33q-2-4 1-9q1.5 4 2.5 5.5q.5 3-3.5 3.5z" fill="#fff3c4" opacity={sk ? 1 : 0.4} />
-            </svg>
+      <div class="streak photo shade-b">
+        <LiveArt k={sk ? "namozdan-keyingi-zikr" : "doimiy-amal"} />
+        <div class="on-photo">
+          <div class="n num">
+            {sk} <small>kun ketma-ket</small>
           </div>
-          <div class="grow">
-            <div class="caps" style="opacity:.75">{sk ? "Chiroq yonib turibdi" : "Bugun chiroqni yoqing"}</div>
-            <div class="display" style="font-size:44px;line-height:1">
-              {sk} <span style="font-size:18px">kun</span>
-            </div>
-            <p class="small muted" style="margin-top:4px">
-              Eng uzun: {best} kun · Faol kunlar: {t.activeDays}
-            </p>
-          </div>
+          <p style="margin-top:10px;font-size:15px;color:rgba(255,255,255,.92)">
+            {sk ? `Chirog'ingiz yonib turibdi. Eng uzun davr ${best} kun.` : "Bugun bitta sunnat bajaring — chiroq yonadi."}
+          </p>
         </div>
-        <p class="small" style="position:relative;margin-top:14px;opacity:.85">
-          «Allohga eng sevimli amal — oz bo'lsa ham, doimiy qilinganidir» (Buxoriy, 6464; Muslim, 783).
-        </p>
       </div>
+      <p class="center muted" style="font:400 16.5px/1.5 var(--f-read);margin:16px 10px 4px;text-wrap:balance">
+        «Allohga eng sevimli amal — oz bo'lsa ham, doimiy qilinganidir»
+        <span class="small faint" style="display:block;font-family:var(--f-ui);margin-top:2px">Buxoriy, 6464; Muslim, 783</span>
+      </p>
 
-      <div class="grid2" style="margin-top:12px">
-        <div class="card" style="margin:0">
-          <div class="caps faint">Jami amal</div>
-          <div class="display" style="font-size:30px;margin-top:4px">{t.total}</div>
+      <div class="stats">
+        <div>
+          <b>{t.total}</b>amal
         </div>
-        <div class="card" style="margin:0">
-          <div class="caps faint">Xil sunnat</div>
-          <div class="display" style="font-size:30px;margin-top:4px">{t.unique}</div>
+        <div>
+          <b>{t.unique}</b>xil sunnat
         </div>
-        <div class="card" style="margin:0">
-          <div class="caps faint">Zikrlar</div>
-          <div class="display" style="font-size:30px;margin-top:4px">{t.tasbih.toLocaleString("ru-RU")}</div>
+        <div>
+          <b>{t.tasbih.toLocaleString("ru-RU")}</b>zikr
         </div>
-        <div class="card" style="margin:0">
-          <div class="caps faint">Nishonlar</div>
-          <div class="display" style="font-size:30px;margin-top:4px">
-            {got}
-            <span class="faint" style="font-size:16px">
-              /{bs.length}
-            </span>
-          </div>
+        <div>
+          <b>{t.activeDays}</b>faol kun
         </div>
       </div>
 
@@ -95,8 +73,10 @@ export function Progress() {
           <div class="bars">
             {week.map((d, i) => (
               <div key={i} class={`bar ${i === 6 ? "today" : ""}`}>
-                <em>{wv[i] || ""}</em>
-                <i style={`height:${Math.max(4, (wv[i] / wmax) * 100)}%;animation-delay:${i * 0.05}s`} />
+                <span>
+                  <em>{wv[i] || ""}</em>
+                  <i class={wv[i] ? "" : "z"} style={`height:${wv[i] ? (wv[i] / wmax) * 84 : 3}%;animation-delay:${i * 0.05}s`} />
+                </span>
                 <small>{WEEKDAYS_SHORT[d.getDay()]}</small>
               </div>
             ))}
@@ -131,12 +111,15 @@ export function Progress() {
       <section class="section">
         <div class="section-h">
           <h2>Nishonlar</h2>
+          <span class="small faint num">
+            {got}/{bs.length}
+          </span>
         </div>
-        <div class="grid2 grid3" style="grid-template-columns:repeat(3,1fr)">
+        <div class="card badges">
           {bs.map((b) => (
             <div key={b.id} class={`badge ${b.got ? "" : "off"}`}>
               <div class="medal">
-                <Icon n={b.icon} s={24} w={2} />
+                <Icon n={b.got ? b.icon : "lock"} s={b.got ? 26 : 21} w={1.9} />
               </div>
               <b>{b.title}</b>
               <small>{b.desc}</small>
@@ -158,7 +141,7 @@ export function Progress() {
             {CATEGORIES.filter((c) => t.perCat[c.id]).map((c) => (
               <div key={c.id}>
                 <div class="row small" style="justify-content:space-between;margin-bottom:5px">
-                  <span class="row" style="gap:6px;font-weight:700">
+                  <span class="row" style="gap:7px;font-weight:500">
                     <Icon n={c.icon} s={15} /> {c.name}
                   </span>
                   <span class="faint">{t.perCat[c.id]}</span>
@@ -177,14 +160,16 @@ export function Progress() {
           <div class="section-h">
             <h2>Eng ko'p tiriltirilganlar</h2>
           </div>
-          <div class="list">
-            {top.map(([id, n], i) => (
-              <a key={id} class="li tap" href={`#sunnat-${id}`}>
-                <span class="num-badge">{i + 1}</span>
+          <div class="group">
+            {top.map(([id, n]) => (
+              <a key={id} class="srow tap" href={`#sunnat-${id}`}>
+                <div class="photo" style="width:76px;height:57px">
+                  <LiveArt k={id} still />
+                </div>
                 <div class="grow">
                   <h3>{byId[id]?.title}</h3>
                 </div>
-                <span class="tag">{n} kun</span>
+                <span class="small muted num" style="padding-right:6px">{n} kun</span>
               </a>
             ))}
           </div>

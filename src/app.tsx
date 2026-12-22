@@ -65,7 +65,7 @@ function useAppearance() {
       const dark = theme === "dark" || (theme === "auto" && mq.matches);
       const root = document.documentElement;
       root.dataset.theme = dark ? "dark" : "light";
-      document.querySelector(`meta[name="theme-color"]`)?.setAttribute("content", dark ? "#061c16" : "#0f4c3a");
+      document.querySelector(`meta[name="theme-color"]`)?.setAttribute("content", dark ? "#0b100e" : "#f3f5f2");
       nativeTheme(dark);
     };
     apply();
@@ -156,7 +156,9 @@ export function App() {
         </a>
         {TABS.map(([id, label, icon]) => (
           <a key={id} href={`#${id}`} class={tab === id ? "on" : ""} aria-current={tab === id ? "page" : undefined}>
-            <Icon n={icon} s={23} w={tab === id ? 2.1 : 1.8} />
+            <i class="ic">
+              <Icon n={icon} s={22} w={tab === id ? 2.1 : 1.7} />
+            </i>
             <span>{label}</span>
           </a>
         ))}

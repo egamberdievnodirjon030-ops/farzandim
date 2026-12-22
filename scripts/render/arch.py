@@ -414,10 +414,13 @@ def moonball(loc, r, phase=None, strength=6.0, g=None, img=None):
     if phase is not None:
         g2 = n.n("NewGeometry")
         dp = n.n("VectorMath", {0: g2.outputs["Normal"], 1: phase}, operation="DOT_PRODUCT").outputs["Value"]
-        lit = n.ramp(dp, [(0.0, 0.004), (0.16, 1.0)])
+        lit = n.ramp(dp, [(0.0, 0.0), (0.16, 1.0)])
         st = n.math("MULTIPLY", lit, strength)
+    # qorong'i tomoni osmon rangida qoladi (oy nuri havo ustiga qo'shiladi)
+    bk = n.n("NewGeometry").outputs["Backfacing"]
+    st = n.math("MULTIPLY", st, n.math("SUBTRACT", 1.0, bk))
     e = n.n("Emission", {"Color": col, "Strength": st})
-    n.done(e)
+    n.done(n.n("AddShader", {0: e.outputs[0], 1: n.n("BsdfTransparent").outputs[0]}))
     bm = bmesh.new()
     bmesh.ops.create_uvsphere(bm, u_segments=96, v_segments=64, radius=r)
     me = bpy.data.meshes.new("moon")

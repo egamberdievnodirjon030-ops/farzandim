@@ -6,6 +6,7 @@ import { dkey, today } from "../lib/dates";
 import { go } from "../lib/router";
 import { totals } from "../lib/stats";
 import { useStore } from "../lib/store";
+import { LiveArt } from "../live";
 import { Scene } from "../scenes";
 import { Icon } from "../ui/icons";
 import { Empty } from "../ui/kit";
@@ -24,26 +25,26 @@ function matches(s: Sunnah, q: string) {
     .every((w) => hay.includes(w));
 }
 
-export function SunnahCard({ s, n }: { s: Sunnah; n?: number }) {
+export function SunnahCard({ s, n, cat }: { s: Sunnah; n?: number; cat?: boolean }) {
   return (
-    <a class="li tap" href={`#sunnat-${s.id}`}>
-      <div class="li-thumb">
-        <Scene id={s.scene} still />
+    <a class="srow tap" href={`#sunnat-${s.id}`}>
+      <div class="photo">
+        <LiveArt k={s.id} still />
       </div>
       <div class="grow">
         <h3>{s.title}</h3>
-        <p>{s.short}</p>
-        <div class="row" style="gap:6px;margin-top:6px">
-          <span class="tag" style="background:var(--surface-2);color:var(--text-2)">
-            <Icon n={catById[s.cat].icon} s={12} /> {catById[s.cat].name}
-          </span>
-          {s.min && <span class="tag" style="background:var(--surface-2);color:var(--text-2)">~{s.min} daq</span>}
-          {!!n && (
-            <span class="tag">
-              <Icon n="check" s={12} w={2.6} /> {n}
-            </span>
-          )}
-        </div>
+        <p class="clamp2">{s.short}</p>
+        {(cat || s.min || !!n) && (
+          <div class="meta">
+            {!!n && (
+              <span class="ok">
+                <Icon n="check" s={13} w={2.6} /> {n} kun
+              </span>
+            )}
+            {cat && <span>{catById[s.cat].name}</span>}
+            {s.min && <span>{s.min} daq</span>}
+          </div>
+        )}
       </div>
     </a>
   );
@@ -73,11 +74,11 @@ export function Library({ cat }: { cat?: string }) {
           </button>
         ) : null}
         <h1>{c ? c.name : cat === "sevimli" ? "Sevimlilar" : "Sunnatlar"}</h1>
-        <span class="tag">{cat ? list.length : visible.length} ta</span>
+        <span class="count">{cat ? list.length : visible.length} ta</span>
       </div>
       <div class="search">
         <Icon n="search" s={19} />
-        <input class="input" type="search" placeholder="Sunnat, duo yoki hadis bo'yicha qidirish" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} aria-label="Qidirish" />
+        <input class="input" type="search" placeholder="Sunnat yoki duo izlash" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} aria-label="Qidirish" />
       </div>
       <div class="chips" style="margin-top:12px">
         <button class={`chip ${!cat ? "on" : ""}`} onClick={() => go("sunnatlar")}>
@@ -93,44 +94,27 @@ export function Library({ cat }: { cat?: string }) {
         ))}
       </div>
 
-      {c && <p class="muted" style="margin-top:14px">{c.desc}</p>}
-
+      
       {!qq && !cat && (
         <>
-          <a href="#lavhalar" class="card tap" style="display:block;padding:0;overflow:hidden;margin-top:18px;position:relative">
-            <div style="height:132px">
-              <Scene id="masjid" label="Ilk Masjidi Nabaviy" />
-            </div>
-            <div class="row" style="padding:12px 16px 14px">
-              <div class="grow">
-                <b style="font-size:16px" class="display">
-                  Davr lavhalari
-                </b>
-                <div class="small muted">Sunnat yashagan Madina — 25 lavha</div>
-              </div>
-              <Icon n="arrow-right" s={20} />
-            </div>
-          </a>
-          <section class="section">
-            <div class="grid2 grid3 stagger">
+          <section style="margin-top:20px">
+            <div class="cats">
               {CATEGORIES.map((x) => {
                 const all = visible.filter((s) => s.cat === x.id);
                 const got = all.filter((s) => t.perSunnah[s.id]).length;
                 return (
-                  <a key={x.id} class="cat tap" href={`#sunnatlar-${x.id}`}>
-                    <div class="li-ic">
-                      <Icon n={x.icon} s={21} />
-                    </div>
-                    <div>
+                  <a key={x.id} class="cat photo shade-b tap" href={`#sunnatlar-${x.id}`}>
+                    <LiveArt k={x.art} still />
+                    <div class="over">
                       <b>{x.name}</b>
-                      <div class="row" style="gap:8px;margin-top:6px">
-                        <small>{all.length} sunnat</small>
+                      <small>
+                        {got > 0 ? `${got}/${all.length}` : `${all.length} sunnat`}
                         {got > 0 && (
-                          <div class="hbar grow" style="height:5px">
+                          <span class="hbar">
                             <i style={`width:${(got / all.length) * 100}%`} />
-                          </div>
+                          </span>
                         )}
-                      </div>
+                      </small>
                     </div>
                   </a>
                 );
@@ -138,16 +122,27 @@ export function Library({ cat }: { cat?: string }) {
             </div>
           </section>
           <section class="section">
+            <a href="#lavhalar" class="pcard tap">
+              <div class="photo wide shade-b">
+                <Scene id="study" label="Suffa soyaboni" />
+                <div class="over">
+                  <h3>Sunnat yashagan Madina</h3>
+                  <p>25 ta jonli lavha va tarixiy izohlar</p>
+                </div>
+              </div>
+            </a>
+          </section>
+          <section class="section">
             <div class="section-h">
               <h2>Eng oson boshlanadiganlar</h2>
-              <span class="small faint">1–2 daqiqa</span>
+              <span class="small faint">bir daqiqada</span>
             </div>
-            <div class="list">
+            <div class="group">
               {visible
                 .filter((s) => (s.min || 9) <= 1)
                 .slice(0, 8)
                 .map((s) => (
-                  <SunnahCard key={s.id} s={s} n={t.perSunnah[s.id]} />
+                  <SunnahCard key={s.id} s={s} n={t.perSunnah[s.id]} cat />
                 ))}
             </div>
           </section>
@@ -155,11 +150,11 @@ export function Library({ cat }: { cat?: string }) {
       )}
 
       {(qq || cat) && (
-        <section class="section">
+        <section style="margin-top:18px">
           {list.length ? (
-            <div class="list">
+            <div class="group">
               {list.map((s) => (
-                <SunnahCard key={s.id} s={s} n={t.perSunnah[s.id]} />
+                <SunnahCard key={s.id} s={s} n={t.perSunnah[s.id]} cat={!c} />
               ))}
             </div>
           ) : cat === "sevimli" && !qq ? (

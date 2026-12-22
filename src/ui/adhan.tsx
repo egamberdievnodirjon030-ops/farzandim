@@ -131,9 +131,8 @@ export function AdhanOverlay() {
   };
   return (
     <div class="adhan" role="dialog" aria-modal="true" aria-label={p ? `${PRAYER_NAMES[p]} azoni` : "Azon"} tabIndex={-1} ref={box}>
-      <div class="adhan-hero">
-        <Scene id="masjid" tod={tod} top={40} />
-        <div class="adhan-shade" />
+      <div class="adhan-hero photo shade-t">
+        <Scene id="masjid" tod={tod} eager fps={40} />
         <button class="icon-btn glass adhan-x" onClick={closeAdhan} aria-label="Yopish">
           <Icon n="x" s={20} />
         </button>
@@ -173,12 +172,10 @@ export function AdhanOverlay() {
 
       <div class="adhan-body">
         {A.status === "error" && A.why === "blocked" && <BlockedAdhan prayer={p} play />}
-        <div class="info" style="margin-bottom:14px">
-          <div class="li-ic">
-            <Icon n="mosque" s={20} />
-          </div>
-          <p class="small">
-            Muazzin aytganini takrorlang, «Hayya 'alas-solah» va «Hayya 'alal-falah»da esa «Laa havla va laa quvvata illaa billah» deng. <b>— Muslim, 385</b>
+        <h3>Muazzin bilan birga</h3>
+        <div style="margin:6px 0 14px">
+          <p class="muted" style="font-size:15px">
+            Muazzin aytganini takrorlang, «Hayya 'alas-solah» va «Hayya 'alal-falah»da esa «Laa havla va laa quvvata illaa billah» deng (Muslim, 385).
           </p>
         </div>
         {lines.map((l, i) => (
@@ -191,7 +188,7 @@ export function AdhanOverlay() {
                 <p class="tr">{l.tr}</p>
                 <p class="small muted">{l.uz}</p>
               </div>
-              <span class="tag">×{l.n}</span>
+              <span class="small faint num">{l.n} marta</span>
             </div>
             {l.reply ? (
               <div class="adhan-reply">
@@ -200,7 +197,7 @@ export function AdhanOverlay() {
                   {l.reply.ar}
                 </p>
                 <p class="tr">{l.reply.tr}</p>
-                <p class="tiny faint">{l.reply.uz}</p>
+                <p class="small muted">{l.reply.uz}</p>
               </div>
             ) : (
               <p class="adhan-same">
@@ -210,12 +207,10 @@ export function AdhanOverlay() {
           </div>
         ))}
 
-        <h3 style="margin:22px 0 10px">Azondan so'ng</h3>
+        <h3 style="margin:28px 0 12px">Azondan so'ng</h3>
         {AFTER_ADHAN.map((d) => (
           <div class="adhan-line" key={d.title}>
-            <span class="caps" style="color:var(--primary)">
-              {d.title}
-            </span>
+            <span class="caps">{d.title}</span>
             <p class="ar" lang="ar" style="margin-top:6px">
               {d.ar}
             </p>

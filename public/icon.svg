@@ -1,15 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <radialGradient id="g" cx="50%" cy="30%" r="80%">
-      <stop offset="0" stop-color="#1d7a57"/>
-      <stop offset="1" stop-color="#072a20"/>
-    </radialGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15694f"/><stop offset="1" stop-color="#083a2b"/></linearGradient>
+    <radialGradient id="n" cx="50%" cy="70%" r="72%"><stop offset="0" stop-color="#fffaf0"/><stop offset=".55" stop-color="#fae6b8"/><stop offset="1" stop-color="#e9b860"/></radialGradient>
+    <radialGradient id="h" cx="50%" cy="54%" r="46%"><stop offset="0" stop-color="#ffd98f" stop-opacity=".34"/><stop offset="1" stop-color="#ffd98f" stop-opacity="0"/></radialGradient>
   </defs>
-  <rect width="512" height="512" fill="url(#g)"/>
-  <g transform="translate(256 256)">
-    <path d="M0 -150l42 66 77-17-17 77 66 42-66 42 17 77-77-17-42 66-42-66-77 17 17-77-66-42 66-42-17-77 77 17z" fill="none" stroke="#e0bd6a" stroke-width="10" stroke-linejoin="round" opacity=".9"/>
-    <path d="M0 -62c26 35 42 60 42 86a42 42 0 0 1-84 0c0-26 16-51 42-86z" fill="#f3d68a"/>
-    <path d="M0 0c11 14 17 25 17 35a17 17 0 0 1-34 0c0-10 6-21 17-35z" fill="#fff"/>
-    <path d="M-70 84c20 13 44 20 70 20s50-7 70-20" stroke="#fff" stroke-width="16" stroke-linecap="round" fill="none"/>
+  <rect width="512" height="512" fill="url(#b)"/>
+  <rect width="512" height="512" fill="url(#h)"/>
+  <g transform="translate(256 258) scale(7.600) translate(-24 -24)">
+    <path d="M24 4.500C30.500 8.800 37 14.200 37 23.500V41a2.500 2.500 0 01-2.500 2.500h-21A2.500 2.500 0 0111 41V23.500C11 14.200 17.500 8.800 24 4.500z" fill="url(#n)"/>
+    <path d="M24 38.500V25.500M24 28.500c-.300-5-3.200-7.800-8-8.200.200 5.200 3 8.200 8 8.200zM24 25.500c.200-5.800 3.200-9.300 8.600-9.900.2 6-3 9.700-8.600 9.900z" fill="#0f5c45" stroke="#0f5c45" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
   </g>
 </svg>

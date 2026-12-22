@@ -31,6 +31,10 @@ export interface Fx {
   drop?: [number, number, number, number, number][];
   /** cho'g': [x, y, soni] */
   ember?: [number, number, number];
+  /** kamalak kuchi */
+  rainbow?: number;
+  /** suv osti pufakchalari: [x, y, soni] */
+  bubble?: [number, number, number];
 }
 
 export interface Live {

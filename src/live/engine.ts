@@ -26,6 +26,18 @@ let last = 0;
 let quality = 1;
 let slow = 0;
 const MAXTEX = 7;
+/** yuklab bo'lmagan sahnalar — qayta-qayta so'ralmaydi */
+const bad = new Set<string>();
+/** Qurilma eng past sifatda ham ulgurmasa — jonlantirish to'xtaydi, tiniq surat qoladi */
+let frozen = false;
+export const isFrozen = () => frozen;
+const forced = () => {
+  try {
+    return localStorage.getItem("ihyo-live") === "force";
+  } catch {
+    return false;
+  }
+};
 
 export interface View {
   id: string;
@@ -77,6 +89,10 @@ function init(): boolean {
     const o: WebGLContextAttributes = { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: "low-power" };
     gl = (glc.getContext("webgl", o) || glc.getContext("experimental-webgl", o)) as WebGLRenderingContext | null;
     if (!gl) throw new Error("webgl");
+    // dasturiy (protsessorda hisoblanadigan) WebGL — telefon batareyasini yeydi, surat bilan kifoyalanamiz
+    const di = gl.getExtension("WEBGL_debug_renderer_info");
+    const rn = String(gl.getParameter(di ? di.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || "");
+    if (/swiftshader|llvmpipe|software|basic render/i.test(rn) && !forced()) throw new Error("software");
     glc.addEventListener("webglcontextlost", (e) => {
       e.preventDefault();
       gl = null;
@@ -128,16 +144,27 @@ function init(): boolean {
 
 export const liveSupported = () => init();
 
-const img = (url: string) =>
-  new Promise<HTMLImageElement>((res, rej) => {
+type Pic = HTMLImageElement | ImageBitmap;
+const img = async (url: string): Promise<Pic> => {
+  // rasm alohida oqimda ochiladi — varaqlash silliq qoladi
+  if (typeof createImageBitmap === "function") {
+    try {
+      const r = await fetch(url);
+      if (r.ok) return await createImageBitmap(await r.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+    } catch {
+      /* pastdagi usul bilan urinib ko'ramiz */
+    }
+  }
+  return new Promise<HTMLImageElement>((res, rej) => {
     const i = new Image();
     i.decoding = "async";
     i.onload = () => (i.decode ? i.decode().then(() => res(i), () => res(i)) : res(i));
     i.onerror = rej;
     i.src = url;
   });
+};
 
-function upload(unit: number, im: HTMLImageElement) {
+function upload(unit: number, im: Pic) {
   const g = gl!;
   const x = g.createTexture()!;
   g.activeTexture(unit);
@@ -149,6 +176,7 @@ function upload(unit: number, im: HTMLImageElement) {
   g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
   g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
   g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
+  if ("close" in im) im.close();
   return x;
 }
 
@@ -157,7 +185,8 @@ function load(id: string, base: string): Promise<Tex | null> {
   if (c) return Promise.resolve(c);
   let p = pending.get(id);
   if (!p) {
-    p = Promise.all([img(`${base}${id}.avif`), img(`${base}${id}.d.avif`)])
+    const f = base + id.replace("#", "_");
+    p = Promise.all([img(`${f}.avif`), img(`${f}.d.avif`)])
       .then(([a, d]) => {
         if (!gl) return null;
         const t: Tex = { a: upload(gl.TEXTURE0, a), d: upload(gl.TEXTURE1, d), used: performance.now() };
@@ -173,7 +202,10 @@ function load(id: string, base: string): Promise<Tex | null> {
         }
         return t;
       })
-      .catch(() => null)
+      .catch(() => {
+        bad.add(id);
+        return null;
+      })
       .finally(() => pending.delete(id));
     pending.set(id, p);
   }
@@ -335,7 +367,7 @@ function draw(v: View, x: Tex, now: number) {
 
 function frame(now: number) {
   raf = 0;
-  if (!views.size || document.hidden) return;
+  if (!views.size || document.hidden || frozen) return;
   raf = requestAnimationFrame(frame);
   tiltX += (tX - tiltX) * 0.08;
   tiltY += (tY - tiltY) * 0.08;
@@ -346,7 +378,7 @@ function frame(now: number) {
     if (now < v.next - 4) continue;
     const x = cache.get(v.id);
     if (!x) {
-      if (!pending.has(v.id)) void load(v.id, v.m.base!);
+      if (!pending.has(v.id) && !bad.has(v.id)) void load(v.id, v.m.base!);
       continue;
     }
     if (!size(v)) continue;
@@ -364,8 +396,9 @@ function frame(now: number) {
     const cost = performance.now() - t0;
     if (cost > 26 || (gap > 70 && gap < 400)) slow++;
     else slow = Math.max(0, slow - 0.25);
-    if (slow > 14 && quality > 0.5) {
-      quality = Math.max(0.5, quality * 0.8);
+    if (slow > 14) {
+      if (quality > 0.5) quality = Math.max(0.5, quality * 0.8);
+      else if (!forced()) frozen = true;
       slow = 0;
     }
     last = now;
@@ -388,12 +421,12 @@ function size(v: View) {
 }
 
 export function start() {
-  if (!raf) raf = requestAnimationFrame(frame);
+  if (!raf && !frozen) raf = requestAnimationFrame(frame);
 }
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => !document.hidden && views.size && start());
 
 export function addView(o: { id: string; m: Live; el: HTMLCanvasElement; focus: number; fps: number; onReady?: () => void }): View | null {
-  if (!init()) return null;
+  if (frozen || !init()) return null;
   const ctx = o.el.getContext("2d", { alpha: false });
   if (!ctx) return null;
   tilt();

@@ -121,7 +121,9 @@ async function main() {
     await document.fonts.ready;
     return [...new Set([...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replace(/"/g, "")))].join(", ");
   });
-  check("Shriftlar ilova ichidan", /Manrope Variable/.test(fonts) && /Fraunces Variable/.test(fonts), fonts);
+  check("Shriftlar ilova ichidan", /Onest/.test(fonts) && /Literata/.test(fonts), fonts);
+  const pics = await until(() => page.locator(".live.img img").count(), 15000);
+  check("Lavhalar chizildi", pics > 0 && !(await page.locator(".window .live.bad").count()), `${pics} ta`);
   await shot(page, "01-bugun.png");
   screencap("01-bugun-ekran");
 

@@ -4,7 +4,7 @@ import type { SceneId, Tod } from "../data/types";
 import { go } from "../lib/router";
 import { useStore } from "../lib/store";
 import { useState } from "preact/hooks";
-import { isDarkScene, Scene, TOD_NAMES, TOD_ORDER, todAware } from "../scenes";
+import { Scene, bestTod, TOD_ICONS, TOD_NAMES, TOD_ORDER, todAware } from "../scenes";
 import { Icon } from "../ui/icons";
 import { ChipRow } from "../ui/kit";
 import { SoundButton } from "../ui/sound";
@@ -24,46 +24,39 @@ export function Eras({ id }: { id?: string }) {
     const i = ids.indexOf(sid);
     return (
       <div class="page flush">
-        <header class={`hero ${isDarkScene(sid, tod) ? "dark" : ""}`} style="height:340px">
-          <Scene id={sid} tod={tod} top={40} label={tod ? `${m.name} — ${TOD_NAMES[tod]}` : m.name} />
+        <header class="hero photo shade-b shade-t">
+          <Scene id={sid} tod={tod} label={tod ? `${m.name} — ${TOD_NAMES[tod]}` : m.name} eager fps={40} />
           <div class="hero-in">
             <div class="row">
               <button class="icon-btn glass" onClick={() => (setTod(undefined), go("lavhalar"))} aria-label="Orqaga">
-                <Icon n="chevron-left" s={21} />
+                <Icon n="chevron-left" s={22} />
               </button>
               <span class="grow" />
               <SoundButton />
             </div>
+            <div class="hero-t">
+              <h1>{m.name}</h1>
+              {todAware(sid) && (
+                <ChipRow<Tod>
+                  glass
+                  value={tod || bestTod(sid) || "morning"}
+                  options={TOD_ORDER.map((k): [Tod, string, string] => [k, TOD_NAMES[k], TOD_ICONS[k]])}
+                  onChange={setTod}
+                  label="Kun vaqti"
+                />
+              )}
+            </div>
           </div>
         </header>
         <div class="pad">
-          {todAware(sid) && (
-            <ChipRow<Tod | undefined>
-              value={tod}
-              options={[[undefined, "Asl"], ...TOD_ORDER.map((k): [Tod, string] => [k, TOD_NAMES[k]])]}
-              onChange={setTod}
-              label="Kun vaqti"
-            />
-          )}
-          <div class="title-block">
-            <span class="caps faint">
-              Lavha {i + 1} / {ids.length}
-            </span>
-            <h1>{m.name}</h1>
-          </div>
-          <div class="info" style="margin-top:14px;background:linear-gradient(135deg,var(--accent-soft),var(--surface-2))">
-            <div class="li-ic">
-              <Icon n="palm" s={20} />
-            </div>
-            <p>{m.era}</p>
-          </div>
+          <p class="lead">{m.era}</p>
           {list.length > 0 && (
             <section class="section">
               <div class="section-h">
                 <h2>Shu lavhadagi sunnatlar</h2>
                 <span class="small faint">{list.length} ta</span>
               </div>
-              <div class="list">
+              <div class="group">
                 {list.map((s) => (
                   <SunnahCard key={s.id} s={s} />
                 ))}
@@ -88,18 +81,16 @@ export function Eras({ id }: { id?: string }) {
         <button class="icon-btn" onClick={() => go("sunnatlar")} aria-label="Orqaga">
           <Icon n="chevron-left" s={20} />
         </button>
-        <h1>Davr lavhalari</h1>
+        <h1>Madina lavhalari</h1>
       </div>
-      <p class="muted">Rasululloh (s.a.v.) yashagan Madina: xurmozorlar, Uhud tog'i, loy-g'isht uylar va xurmo tanasidan ustunli ilk masjid. Har bir lavha — sunnat qayerda va qanday yashagani haqida.</p>
-      <div class="grid2" style="margin-top:18px">
+      <p class="muted" style="margin:-4px 0 18px">Rasululloh (s.a.v.) yashagan shahar: xurmozorlar, Uhud tog'i, loy uylar va xurmo tanasidan ustunli ilk masjid.</p>
+      <div class="eras">
         {ids.map((k) => (
-          <a key={k} href={`#lavha-${k}`} class="tap" style="display:block;border-radius:var(--r-m);overflow:hidden;background:var(--surface-2)">
-            <div style="height:120px">
-              <Scene id={k} still />
-            </div>
-            <div style="padding:10px 12px 12px">
-              <b style="font-size:14px;display:block;line-height:1.25">{SCENES[k].name}</b>
-              <small class="faint">{SUNNAHS.filter((s) => s.scene === k).length} sunnat</small>
+          <a key={k} href={`#lavha-${k}`} class="era photo shade-b tap">
+            <Scene id={k} still />
+            <div class="over">
+              <b>{SCENES[k].name}</b>
+              <small>{SUNNAHS.filter((s) => s.scene === k).length} sunnat</small>
             </div>
           </a>
         ))}
@@ -107,4 +98,3 @@ export function Eras({ id }: { id?: string }) {
     </div>
   );
 }
-

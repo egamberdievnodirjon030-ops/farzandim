@@ -86,9 +86,7 @@ export function Settings() {
       </div>
 
       <section class="section" style="margin-top:8px">
-        <div class="caps faint" style="margin-bottom:8px">
-          Profil
-        </div>
+        <h2 class="sub-h">Profil</h2>
         <div class="card" style="padding:4px 16px">
           <label class="set-row">
             <div class="grow">
@@ -96,7 +94,7 @@ export function Settings() {
             </div>
             <input
               class="input"
-              style="width:52%;height:42px"
+              style="width:52%;height:44px"
               value={p.name}
               placeholder="Ism"
               onInput={(e) =>
@@ -179,12 +177,10 @@ export function Settings() {
       </section>
 
       <section class="section">
-        <div class="caps faint" style="margin-bottom:8px">
-          Namoz vaqtlari
-        </div>
+        <h2 class="sub-h">Namoz vaqtlari</h2>
         <div class="card" style="padding:4px 16px">
           <button class="set-row" onClick={() => setCityOpen(true)}>
-            <div class="li-ic" style="width:38px;height:38px;border-radius:12px">
+            <div class="li-ic">
               <Icon n="pin" s={19} />
             </div>
             <div class="grow">
@@ -199,8 +195,8 @@ export function Settings() {
           <div class="set-row" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
             {(Object.keys(t) as PrayerKey[]).map((k) => (
               <div key={k} class="center" style="padding:8px 4px;border-radius:12px;background:var(--surface-2)">
-                <div class="tiny faint" style="font-weight:700">
-                  {PRAYER_NAMES[k]}
+                <div class="small faint">
+                  {k === "sunrise" ? "Quyosh" : PRAYER_NAMES[k]}
                 </div>
                 <b style="font-variant-numeric:tabular-nums">{fmt(t[k])}</b>
               </div>
@@ -212,7 +208,7 @@ export function Settings() {
             </div>
             <select
               class="input"
-              style="width:58%;height:42px;font-size:14px"
+              style="width:58%;height:44px"
               value={se.method}
               onChange={(e) =>
                 set((s) => {
@@ -256,7 +252,7 @@ export function Settings() {
           <div class="set-row">
             <div class="grow">
               <b>Rejada namoz vaqtlari</b>
-              <small>Kun yo'l xaritasida ko'rsatish</small>
+              <small>Kun tartibida ko'rsatish</small>
             </div>
             <Toggle
               on={se.showPrayers}
@@ -269,19 +265,17 @@ export function Settings() {
             />
           </div>
         </div>
-        <p class="tiny faint" style="margin:8px 4px 0">
+        <p class="small faint" style="margin:10px 4px 0">
           Vaqtlar astronomik hisoblanadi va taxminiydir. Masjidingiz yoki rasmiy taqvim bilan solishtirib, kerak bo'lsa daqiqa tuzatishini kiriting.
         </p>
       </section>
 
       <section class="section" id="azon">
-        <div class="caps faint" style="margin-bottom:8px">
-          Azon
-        </div>
+        <h2 class="sub-h">Azon</h2>
         <div class="card" style="padding:4px 16px">
           <AdhanSettings />
         </div>
-        <p class="tiny faint" style="margin:8px 4px 0">
+        <p class="small faint" style="margin:10px 4px 0">
           {isNative
             ? "Azon namoz vaqti kirishi bilan ilova yopiq yoki telefon qulflangan bo'lsa ham yangraydi (telefon ovozsiz rejimda bo'lsa — faqat bildirishnoma). "
             : "Azon ilova ochiq (yoki fonda yonib) turganda namoz vaqti kirishi bilan yangraydi. "}
@@ -290,9 +284,7 @@ export function Settings() {
       </section>
 
       <section class="section">
-        <div class="caps faint" style="margin-bottom:8px">
-          Hijriy taqvim
-        </div>
+        <h2 class="sub-h">Hijriy taqvim</h2>
         <div class="card" style="padding:4px 16px">
           <div class="set-row">
             <div class="grow">
@@ -329,9 +321,7 @@ export function Settings() {
       </section>
 
       <section class="section">
-        <div class="caps faint" style="margin-bottom:8px">
-          Ko'rinish
-        </div>
+        <h2 class="sub-h">Ko'rinish</h2>
         <div class="card" style="padding:4px 16px">
           <div class="set-row">
             <div class="grow">
@@ -434,7 +424,7 @@ export function Settings() {
               </div>
             </div>
           )}
-          <p class="tiny faint" style="padding:2px 0 12px;line-height:1.5;border-bottom:1px solid var(--line)">
+          <p class="small faint" style="padding:2px 0 14px;line-height:1.5;border-bottom:1px solid var(--line)">
             Ovozlar qurilmaning o'zida hosil qilinadi, internet kerak emas. Musiqa va qo'ng'iroq ovozlari qo'shilmagan: «Qo'ng'iroq — shaytonning sozidir» (Muslim, 2114).
           </p>
           <div class="set-row">
@@ -461,9 +451,7 @@ export function Settings() {
       </section>
 
       <section class="section">
-        <div class="caps faint" style="margin-bottom:8px">
-          Ma'lumotlar
-        </div>
+        <h2 class="sub-h">Ma'lumotlar</h2>
         <div class="card" style="padding:4px 16px">
           <button class="set-row" onClick={exportData}>
             <Icon n="download" s={20} />
@@ -494,39 +482,28 @@ export function Settings() {
             </div>
           </button>
         </div>
-        <p class="tiny faint" style="margin:8px 4px 0">
+        <p class="small faint" style="margin:10px 4px 0">
           Barcha ma'lumotlaringiz faqat shu qurilmada saqlanadi. Hech qayerga yuborilmaydi.
         </p>
       </section>
 
       <section class="section">
-        <div class="caps faint" style="margin-bottom:8px">
-          Ilova haqida
-        </div>
+        <h2 class="sub-h">Ilova haqida</h2>
         <div class="card">
           <h3 class="display" style="font-size:22px">Ihyo — sunnatni tiriltir</h3>
           <p class="small muted" style="margin-top:6px">
             Rasululloh (s.a.v.) sunnatlarini kundalik hayotga olib kirish uchun. {SUNNAHS.length} ta amaliy sunnat — har biri sahih yoki hasan dalil, oson bajarish yo'li va siyratdan lavha bilan.
           </p>
-          <div class="info" style="margin-top:14px">
-            <div class="li-ic">
-              <Icon n="shirt" s={20} />
+          <div style="margin-top:10px">
+            <div class="note" style="--nc:var(--gold)">
+              <Icon n="sparkle" s={22} />
+              <b>Lavhalar</b>
+              <p>Madina ko'rinishlari va hadis lavhalari ilova uchun maxsus uch o'lchamda yasalgan. Odam va payg'ambarlar tasvirlanmagan.</p>
             </div>
-            <div>
-              <b>Nega oq va yashil?</b>
-              <p class="small">
-                «Oq kiyimlaringizni kiyinglar, ular kiyimlaringizning eng yaxshisidir» (Termiziy, 994; Abu Dovud, 4061). Abu Rimsa (r.a.): «Rasulullohni ikki yashil burdada ko'rdim» (Abu Dovud, 4065; Termiziy,
-                2812).
-              </p>
-            </div>
-          </div>
-          <div class="info" style="margin-top:10px">
-            <div class="li-ic">
-              <Icon n="book" s={20} />
-            </div>
-            <div>
+            <div class="note">
+              <Icon n="book" s={22} />
               <b>Manbalar</b>
-              <p class="small">
+              <p>
                 Hadis raqamlari: Buxoriy va boshqa sunanlar — sunnah.com raqamlashi; Muslim — Muhammad Fuod Abdulboqiy. Arabcha matnlar ochiq «hadith-api» bazasi bilan avtomatik solishtirilgan. Daraja — imomlar (Termiziy, Albaniy
                 va b.) hukmiga ko'ra. Shariy masalalarda o'z mazhabingiz olimlariga murojaat qiling.
               </p>

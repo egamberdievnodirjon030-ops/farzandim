@@ -9,8 +9,31 @@ import { Icon } from "../ui/icons";
 import { copyText, Empty, Seg, toast } from "../ui/kit";
 import { HadithBlock } from "./SunnahView";
 import { HadithArt } from "../art";
+import { LiveArt } from "../live";
 
 const fmtN = (n: number) => n.toLocaleString("uz-UZ").replace(/,/g, " ");
+
+/** To'plam muqovasi — har birining o'z charm rangi */
+const COVERS: Record<string, string> = {
+  bukhari: "#12573f",
+  muslim: "#7a2433",
+  abudawud: "#24386e",
+  tirmidhi: "#0e5a66",
+  nasai: "#6b4120",
+  ibnmajah: "#553064",
+  malik: "#33502a",
+  nawawi: "#8a5a12",
+  qudsi: "#2a2f38",
+};
+const BookCover = ({ id }: { id: string }) => (
+  <div class="book" style={`--bk:${COVERS[id] || "#3a4a42"}`} aria-hidden="true">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1">
+      <path d="M12 2.500 14.800 9.200 21.500 12 14.800 14.800 12 21.500 9.200 14.800 2.500 12 9.200 9.200z" />
+      <path d="M5.300 5.300 10.500 8.300M18.700 5.300 15.700 10.500M18.700 18.700 13.500 15.700M5.300 18.700 8.300 13.500" opacity=".7" />
+      <circle cx="12" cy="12" r="2.600" />
+    </svg>
+  </div>
+);
 
 export function HadithHome() {
   const bm = useStore((s) => s.bookmarks);
@@ -23,33 +46,24 @@ export function HadithHome() {
         <h1>Hadislar</h1>
       </div>
 
-      <a href="#hadislar-ilova" class="card green tap" style="display:block;position:relative;overflow:hidden">
-        <div class="pattern" />
-        <div style="position:relative">
-          <span class="tag" style="background:rgba(255,255,255,.15);color:#fff">
-            <Icon n="scroll" s={13} /> O'zbekcha · oflayn
-          </span>
-          <h2 class="display" style="font-size:24px;margin-top:10px">
-            Ilovadagi hadislar
-          </h2>
-          <p class="muted small" style="margin-top:4px">
-            {APP_HADITHS.length} ta sahih va hasan hadis — har biri tekshirilgan manba raqami bilan, o'zbek tiliga tarjima qilingan va amaliy sunnatga bog'langan.
-          </p>
-          <div class="row" style="margin-top:12px;font-weight:700">
-            O'qish <Icon n="arrow-right" s={17} />
+      <a href="#hadislar-ilova" class="pcard tap">
+        <div class="photo shade-b">
+          <LiveArt k="ilm-yoli" />
+          <div class="over">
+            <h3>O'zbekcha hadislar</h3>
+            <p>{APP_HADITHS.length} ta sahih va hasan hadis · internetsiz ochiladi</p>
           </div>
         </div>
       </a>
 
-      <a href="#hadis-lavhalari" class="li tap" style="margin-top:12px">
-        <div class="li-ic" style="width:52px;height:52px;border-radius:16px">
-          <Icon n="sparkle" s={24} />
+      <a href="#hadis-lavhalari" class="srow tap" style="margin-top:12px">
+        <div class="photo">
+          <LiveArt k="tahlil-100" still />
         </div>
         <div class="grow">
           <h3>Hadis lavhalari</h3>
-          <p>Har bir hadisga mos jonli rasm — {SUNNAH_HADITHS.length} ta</p>
+          <p>Har bir hadisning o'z jonli surati, {SUNNAH_HADITHS.length} ta</p>
         </div>
-        <Icon n="chevron-right" s={18} class="faint" />
       </a>
 
       <section class="section">
@@ -57,20 +71,20 @@ export function HadithHome() {
           <h2>To'liq to'plamlar</h2>
           <span class="small faint">{fmtN(total)} hadis</span>
         </div>
-        <p class="small muted" style="margin:-4px 0 12px">
+        <p class="small muted" style="margin:-8px 0 14px">
           Asl arabcha matn va tarjima (rus / ingliz) bilan. Ochiq manbadan internet orqali yuklanadi va o'qilgan bo'limlar qurilmada saqlanadi.
         </p>
         {blocked && <BlockedNote what="To'liq to'plamlar bu oynada ochilmaydi" />}
-        <div class="list stagger">
+        <div class="group">
           {BOOKS.map((b) => (
             <a key={b.id} href={`#kitob-${b.id}`} class="li tap">
-              <div class="li-ic" style="width:52px;height:52px;border-radius:16px">
-                <Icon n="book" s={24} />
-              </div>
+              <BookCover id={b.id} />
               <div class="grow">
                 <h3>{b.name}</h3>
                 <p>
-                  {b.author} · {fmtN(b.total)} hadis · {b.sections.length} bo'lim
+                  {b.author}
+                  <br />
+                  {fmtN(b.total)} hadis
                 </p>
               </div>
               <Icon n="chevron-right" s={18} class="faint" />
@@ -84,7 +98,7 @@ export function HadithHome() {
           <div class="section-h">
             <h2>Saqlanganlar</h2>
           </div>
-          <div class="list">
+          <div class="group">
             {bm.map((k) => {
               const [book, num] = k.split(":");
               const b = bookInfo(book);
@@ -137,7 +151,7 @@ export function AppHadiths() {
           <Icon n="chevron-left" s={20} />
         </button>
         <h1>Ilovadagi hadislar</h1>
-        <span class="tag">{list.length}</span>
+        <span class="count">{list.length} ta</span>
       </div>
       <div class="search">
         <Icon n="search" s={19} />
@@ -159,13 +173,8 @@ export function AppHadiths() {
         ))}
       </div>
       <div class="col" style="gap:14px;margin-top:18px">
-        {list.slice(0, 200).map((x, i) => (
-          <div key={i}>
-            <HadithBlock h={x.h} art={x.k} />
-            <a href={`#sunnat-${x.sid}`} class="row small" style="margin:8px 4px 0;color:var(--primary);font-weight:700;gap:6px">
-              <Icon n="leaf" s={15} /> Amalda: {byId[x.sid].title}
-            </a>
-          </div>
+        {list.map((x) => (
+          <HadithBlock key={x.k} h={x.h} art={x.k} sid={x.sid} />
         ))}
         {!list.length && <Empty icon="search" title="Topilmadi" />}
       </div>
@@ -190,7 +199,7 @@ export function Book({ book, sec, h }: { book: string; sec?: number; h?: number 
         <button class="icon-btn" onClick={() => go("hadislar")} aria-label="Orqaga">
           <Icon n="chevron-left" s={20} />
         </button>
-        <h1 style="font-size:24px">{b.name}</h1>
+        <h1>{b.name}</h1>
       </div>
       <p class="muted small">
         {b.author} · {fmtN(b.total)} hadis
@@ -212,7 +221,7 @@ export function Book({ book, sec, h }: { book: string; sec?: number; h?: number 
         </button>
       </form>
       <section class="section">
-        <div class="list">
+        <div class="group">
           {b.sections.map(([k, name, a, z, af, az]) => (
             <a key={k} class="li tap" href={`#kitob-${book}-${k}`}>
               <span class="num-badge">{k}</span>
@@ -277,10 +286,10 @@ function Reader({ book, sec, hl }: { book: string; sec: number; hl?: number }) {
           <Icon n="chevron-left" s={20} />
         </button>
         <div class="grow" style="min-width:0">
-          <div class="caps faint">
-            {b.name} · {sec}-bo'lim
+          <div class="small faint">
+            {b.name}, {sec}-bo'lim
           </div>
-          <h1 style="font-size:22px;font-family:var(--f-display);font-weight:600">{s?.[1]}</h1>
+          <h1 style="font-size:21px">{s?.[1]}</h1>
         </div>
       </div>
       <Seg
@@ -344,17 +353,16 @@ function Reader({ book, sec, hl }: { book: string; sec: number; hl?: number }) {
                 <div class="row" style="gap:8px">
                   <span class="num-badge">{n}</span>
                   {grades.slice(0, 2).map((g) => (
-                    <span key={g} class="tag gold">
+                    <span key={g} class="tag">
                       {g}
                     </span>
                   ))}
                   <span class="grow" />
-                  <button class="icon-btn" style="width:36px;height:36px;background:none" onClick={() => copyText(`${a.text}\n\n${t?.text || ""}\n\n— ${b.name}, ${n}`)} aria-label="Nusxa olish">
+                  <button class="icon-btn flat" onClick={() => copyText(`${a.text}\n\n${t?.text || ""}\n\n— ${b.name}, ${n}`)} aria-label="Nusxa olish">
                     <Icon n="copy" s={17} />
                   </button>
                   <button
-                    class="icon-btn"
-                    style={`width:36px;height:36px;background:none;${saved ? "color:var(--primary)" : ""}`}
+                    class={`icon-btn flat ${saved ? "on" : ""}`}
                     onClick={() => {
                       toggleBookmark(key);
                       toast(saved ? "Saqlanganlardan olindi" : "Saqlandi");
@@ -411,17 +419,19 @@ export function ArtGallery() {
           <Icon n="chevron-left" s={20} />
         </button>
         <h1>Hadis lavhalari</h1>
-        <span class="tag">{SUNNAH_HADITHS.length}</span>
+        <span class="count">{SUNNAH_HADITHS.length} ta</span>
       </div>
-      <p class="small muted" style="margin:0 2px 14px">
-        Har bir hadis mazmuniga mos jonli rasm. Odam tasvirlari yo'q — buyumlar, tabiat, nur va yozuv orqali. Rasmni bosib, sunnatning o'zini oching.
+      <p class="muted" style="margin:-4px 0 18px">
+        Har bir hadisning mazmuni buyum, tabiat va nur orqali ko'rsatilgan. Odam tasviri yo'q.
       </p>
       <div class="art-grid">
         {SUNNAH_HADITHS.map((x) => (
-          <a key={x.k} href={`#sunnat-${x.s.id}`} class="hadith tap has-art art-card">
+          <a key={x.k} href={`#sunnat-${x.s.id}`} class="pcard tap">
             <HadithArt k={x.k} />
-            <p class="small" style="font-weight:700;color:var(--primary)">{x.s.title}</p>
-            <p class="small muted art-q">{x.h.uz}</p>
+            <div class="tx">
+              <h3>{x.s.title}</h3>
+              <p class="muted clamp3" style="font-size:14.5px;margin-top:4px">{x.h.uz}</p>
+            </div>
           </a>
         ))}
       </div>
@@ -443,7 +453,7 @@ export function BlockedNote({ what }: { what: string }) {
           {APP_URL && (
             <>
               {" "}
-              <a href={APP_URL} target="_blank" rel="noopener" style="font-weight:700;text-decoration:underline">
+              <a href={APP_URL} target="_blank" rel="noopener" style="font-weight:600;color:var(--primary);text-decoration:underline">
                 Ilovani ochish
               </a>
             </>

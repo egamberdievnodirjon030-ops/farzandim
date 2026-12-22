@@ -257,14 +257,16 @@ public class IhyoNativePlugin extends Plugin {
     @PluginMethod
     public void setTheme(PluginCall call) {
         boolean dark = Boolean.TRUE.equals(call.getBoolean("dark", false));
-        String color = call.getString("color", dark ? "#061c16" : "#ffffff");
+        // surat ustida soat va batareya belgilari oq bo'ladi (kunduzgi mavzuda ham)
+        boolean lightIcons = Boolean.TRUE.equals(call.getBoolean("lightIcons", dark));
+        String color = call.getString("color", dark ? "#0b100e" : "#f3f5f2");
         getActivity().runOnUiThread(() -> {
             Window w = getActivity().getWindow();
             try {
                 w.getDecorView().setBackgroundColor(Color.parseColor(color));
             } catch (IllegalArgumentException ignored) {}
             WindowInsetsControllerCompat ic = WindowCompat.getInsetsController(w, w.getDecorView());
-            ic.setAppearanceLightStatusBars(!dark);
+            ic.setAppearanceLightStatusBars(!lightIcons);
             ic.setAppearanceLightNavigationBars(!dark);
         });
         call.resolve();

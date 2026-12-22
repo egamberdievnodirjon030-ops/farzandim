@@ -18,13 +18,11 @@ def main(_id, tods=TOD6):
 
             def build(t=t):
                 d = fn(t)
-                d.setdefault("size", SIZE)
-                d.setdefault("spp", 40)
                 d.setdefault("T", 16)
                 d.setdefault("noframe", True)
                 return d
 
-            scene(k)(build)
+            scene(k, size=SIZE, spp=18)(build)
         return fn
 
     return deco

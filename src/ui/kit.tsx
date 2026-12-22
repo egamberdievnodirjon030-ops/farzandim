@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { byId } from "../data/index";
 import type { Sunnah } from "../data/types";
 import { addTasbih, getState } from "../lib/store";
+import { HadithArt } from "../art";
+import { LiveArt } from "../live";
 import { Icon } from "./icons";
 
 /* ─────────── Global hodisalar (toast, bayram) ─────────── */
@@ -95,7 +97,7 @@ export function Seg<T extends string | number>({ value, options, onChange }: { v
 }
 
 /** Gorizontal tanlov tugmalari (sahna vaqti kabi); tanlangani doim ko'rinib turadi */
-export function ChipRow<T extends string | undefined>({ value, options, onChange, label }: { value: T; options: [T, string, string?][]; onChange: (v: T) => void; label: string }) {
+export function ChipRow<T extends string | undefined>({ value, options, onChange, label, glass }: { value: T; options: [T, string, string?][]; onChange: (v: T) => void; label: string; glass?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const first = useRef(true);
   useEffect(() => {
@@ -108,7 +110,7 @@ export function ChipRow<T extends string | undefined>({ value, options, onChange
     first.current = false;
   }, [value]);
   return (
-    <div class="tod-chips" role="group" aria-label={label} ref={ref}>
+    <div class={`tod-chips ${glass ? "glass" : ""}`} role="group" aria-label={label} ref={ref}>
       {options.map(([v, l, ic]) => (
         <button key={String(v)} class={`tod-chip ${v === value ? "on" : ""}`} aria-pressed={v === value} onClick={() => onChange(v)}>
           {ic && <Icon n={ic} s={14} />} {l}
@@ -164,7 +166,7 @@ export function Sheet({ title, onClose, children, icon }: { title: string; onClo
           <div class="sheet-grip" />
           <div class="sheet-h">
             {icon && (
-              <div class="li-ic" style="width:38px;height:38px;border-radius:12px">
+              <div class="li-ic">
                 <Icon n={icon} s={20} />
               </div>
             )}
@@ -228,23 +230,17 @@ export function Celebration() {
   if (!s) return null;
   const [h, p] = CHEERS[s.k % CHEERS.length];
   const sn = s.sid ? byId[s.sid] : undefined;
-  const parts = Array.from({ length: 18 }, (_, i) => {
-    const a = (i / 18) * Math.PI * 2;
-    const d = 120 + (i % 3) * 40;
-    return <i key={i} style={`--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d}px;animation-delay:${(i % 4) * 0.04}s;${i % 2 ? "background:#fff" : ""}`} />;
-  });
   return (
     <div class="celebrate" onClick={() => setS((x) => (x ? { ...x, out: true } : x))}>
-      <div class={`celebrate-card ${s.out ? "out" : ""}`} key={s.k}>
-        <div class="pattern" />
-        <div class="burst">{parts}</div>
-        <div style="position:relative">
-          <div style="width:64px;height:64px;margin:0 auto 14px;border-radius:22px;display:grid;place-items:center;background:rgba(255,255,255,.12)">
-            <Icon n="check" s={34} w={2.6} />
-          </div>
-          <h3 class="display" style="font-size:26px">{h}</h3>
-          {sn && <p style="margin-top:6px;font-weight:700;opacity:.92">{sn.title}</p>}
-          <p class="small" style="margin-top:10px;opacity:.78">{p}</p>
+      <div class={`celebrate-card ${s.out ? "out" : ""}`} key={s.k} role="status">
+        <HadithArt k={sn ? sn.id : "tahajjud"} eager />
+        <div class="seal">
+          <Icon n="check" s={32} w={2.8} />
+        </div>
+        <div class="tx">
+          <h3>{sn ? h : "Bugungi kun to'liq!"}</h3>
+          {sn && <p style="margin-top:4px;font-weight:600">{sn.title}</p>}
+          <p class="small muted" style="margin-top:8px">{sn ? p : "Rejadagi barcha sunnatlar bajarildi. Alloh qabul qilsin."}</p>
         </div>
       </div>
     </div>
@@ -318,18 +314,16 @@ function CounterView({ s, onClose }: { s: Sunnah; onClose: () => void }) {
 
   return (
     <div class="counter" role="dialog" aria-modal="true" aria-label={`${s.title} — hisoblagich`}>
-      <div class="pattern" />
-      <div class="row" style="position:relative">
-        <button class="icon-btn" style="background:rgba(255,255,255,.1);color:#fff" onClick={onClose} aria-label="Yopish">
+      <LiveArt k={s.id} class="dk" />
+      <div class="row">
+        <button class="icon-btn glass" onClick={onClose} aria-label="Yopish">
           <Icon n="x" s={20} />
         </button>
         <div class="grow center">
-          <div class="caps" style="opacity:.7">Hisoblagich</div>
-          <div style="font-weight:700;font-size:15px">{s.title}</div>
+          <div style="font-weight:600;font-size:16px">{s.title}</div>
         </div>
         <button
-          class="icon-btn"
-          style="background:rgba(255,255,255,.1);color:#fff"
+          class="icon-btn glass"
           onClick={() => {
             setStage(0);
             setN(0);
@@ -340,22 +334,22 @@ function CounterView({ s, onClose }: { s: Sunnah; onClose: () => void }) {
         </button>
       </div>
       {s.dua && (
-        <div style="position:relative;margin-top:16px;max-width:560px;align-self:center;text-align:center">
+        <div style="margin-top:18px;max-width:560px;align-self:center;text-align:center">
           <p class="ar">{s.dua.ar.length > 160 ? s.dua.ar.slice(0, 160) + "…" : s.dua.ar}</p>
-          {translit && <p class="small" style="opacity:.75;font-style:italic;margin-top:4px">{s.dua.tr.length > 140 ? s.dua.tr.slice(0, 140) + "…" : s.dua.tr}</p>}
+          {translit && <p class="small" style="opacity:.85;margin-top:4px">{s.dua.tr.length > 140 ? s.dua.tr.slice(0, 140) + "…" : s.dua.tr}</p>}
         </div>
       )}
       <div class="counter-pad" onClick={tap}>
         <button class="counter-btn" aria-label={`Sanash: ${n} / ${target}`}>
           <svg class="r" viewBox="0 0 300 300">
-            <circle cx="150" cy="150" r={r} fill="none" stroke="rgba(255,255,255,.1)" stroke-width="5" />
+            <circle cx="150" cy="150" r={r} fill="none" stroke="rgba(255,255,255,.2)" stroke-width="6" />
             <circle
               cx="150"
               cy="150"
               r={r}
               fill="none"
-              stroke="#e0bd6a"
-              stroke-width="5"
+              stroke="#ffd58a"
+              stroke-width="6"
               stroke-linecap="round"
               stroke-dasharray={C.toFixed(1)}
               stroke-dashoffset={(C * (1 - p)).toFixed(1)}
@@ -366,32 +360,32 @@ function CounterView({ s, onClose }: { s: Sunnah; onClose: () => void }) {
             {finished ? (
               <>
                 <Icon n="check" s={64} w={2.4} />
-                <div style="margin-top:8px;font-weight:700">Tamom! Barakalla</div>
+                <div style="margin-top:8px;font-weight:600;font-size:18px">Tamom! Barakalla</div>
               </>
             ) : (
               <>
                 <b key={bump} class="bump">
                   {n}
                 </b>
-                <div style="opacity:.65;font-weight:700;margin-top:6px">/ {target}</div>
-                {label && <div style="margin-top:6px;font-weight:700;color:#f0d58e">{label}</div>}
+                <div style="opacity:.8;font-size:17px;margin-top:4px">{target} tadan</div>
+                {label && <div style="margin-top:8px;font-weight:600;color:#ffd58a">{label}</div>}
               </>
             )}
           </div>
         </button>
       </div>
-      <div style="position:relative;text-align:center">
+      <div class="center">
         {stages.length > 1 && (
           <div class="row" style="justify-content:center;gap:6px;margin-bottom:10px">
             {stages.map((_, i) => (
-              <i key={i} style={`width:${i === stage ? 22 : 8}px;height:8px;border-radius:8px;background:${i < stage ? "#e0bd6a" : i === stage ? "#fff" : "rgba(255,255,255,.25)"};transition:all .3s`} />
+              <i key={i} style={`width:${i === stage ? 22 : 8}px;height:8px;border-radius:8px;background:${i < stage ? "#ffd58a" : i === stage ? "#fff" : "rgba(255,255,255,.25)"};transition:all .3s`} />
             ))}
           </div>
         )}
-        <p class="small" style="opacity:.7">
+        <p class="small" style="opacity:.86">
           {finished ? `${total} marta aytildi` : `Ekranga yoki «probel» tugmasiga bosing · jami ${doneBefore + n}/${total}`}
         </p>
-        <p class="tiny" style="opacity:.5;margin-top:6px">Rasululloh (s.a.v.) tasbehni o'ng qo'l barmoqlarida sanaganlar (Abu Dovud, 1502)</p>
+        <p class="tiny" style="opacity:.7;margin-top:6px">Rasululloh (s.a.v.) tasbehni o'ng qo'l barmoqlarida sanaganlar (Abu Dovud, 1502)</p>
       </div>
     </div>
   );
@@ -402,8 +396,8 @@ function CounterView({ s, onClose }: { s: Sunnah; onClose: () => void }) {
 export function Empty({ icon, title, text, children }: { icon: string; title: string; text?: string; children?: ComponentChildren }) {
   return (
     <div class="empty">
-      <div class="li-ic" style="width:64px;height:64px;border-radius:22px;margin:0 auto">
-        <Icon n={icon} s={30} />
+      <div class="li-ic">
+        <Icon n={icon} s={28} />
       </div>
       <h3>{title}</h3>
       {text && <p class="muted small">{text}</p>}
