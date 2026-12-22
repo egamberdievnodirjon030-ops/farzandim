@@ -161,6 +161,7 @@ async function careTest(device, page) {
     page = await livePage(device);
   };
   sh("cmd location set-location-enabled true");
+  sh("pm grant com.google.android.youtube android.permission.POST_NOTIFICATIONS");
   sh(`pm grant ${PKG} android.permission.ACCESS_BACKGROUND_LOCATION`);
   await page.evaluate((c) => {
     const s = JSON.parse(localStorage.getItem("ihyo-state-v1"));
@@ -251,12 +252,84 @@ async function careTest(device, page) {
   await page.evaluate(() => (location.hash = "eslatmalar"));
   await page.getByText("Yana joy qo").click({ timeout: 15000 });
   const map = await until(() => page.locator(".map-pin").count(), 60000);
-  await sleep(6000);
-  await shot(page, "09-xarita.png");
-  if (map) check("Joylar: xarita ochildi", true, await page.locator(".maplibregl-ctrl-attrib").innerText().catch(() => ""));
-  else soft("Joylar: xarita ochildi", await page.locator(".mapw").innerText());
+  if (!map) soft("Joylar: xarita chizildi", await page.locator(".mapw").innerText());
+  else {
+    await sleep(6000);
+    /** ekranning (0..1) qismidagi ranglar soni: bo'sh xaritada 1–2 ta bo'ladi */
+    const colors = async (name, [x, y, w, h]) => {
+      screencap(name);
+      return page.evaluate(
+        async ([b64, x, y, w, h]) => {
+          const im = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+          const c = Object.assign(document.createElement("canvas"), { width: 60, height: 60 });
+          const g = c.getContext("2d");
+          g.imageSmoothingEnabled = false;
+          g.drawImage(im, x * im.width, y * im.height, w * im.width, h * im.height, 0, 0, 60, 60);
+          const d = g.getImageData(0, 0, 60, 60).data;
+          const m = {};
+          for (let i = 0; i < d.length; i += 4) m[`${d[i]},${d[i + 1]},${d[i + 2]}`] = (m[`${d[i]},${d[i + 1]},${d[i + 2]}`] || 0) + 1;
+          return { n: Object.keys(m).length, top: Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 3).map((e) => e.join(" ×")) };
+        },
+        [fs.readFileSync(path.join(OUT, name + ".png")).toString("base64"), x, y, w, h],
+      );
+    };
+    const area = [0.05, 0.45, 0.6, 0.2];
+    const drag = async () => {
+      sh("input swipe 300 1300 420 1200 400");
+      await sleep(3500);
+    };
+    let c = await colors("09-xarita", area);
+    if (c.n < 6) {
+      await drag();
+      c = await colors("09-xarita-2", area);
+    }
+    if (c.n < 6) {
+      const info = await page.evaluate(() => {
+        const k = document.querySelector(".maplibregl-canvas");
+        const r = k.getBoundingClientRect();
+        const g = k.getContext("webgl2") || k.getContext("webgl");
+        return JSON.stringify({ w: k.width, h: k.height, r: [r.x, r.y, r.width, r.height].map(Math.round), lost: g?.isContextLost(), err: g?.getError(), ver: g?.getParameter(g.VERSION), dpr: devicePixelRatio });
+      });
+      console.log("[smoke] xarita bo'sh:", info);
+      for (const [n, css] of [
+        ["a", ".maplibregl-canvas{will-change:transform}"],
+        ["b", ".map-area,.maplibregl-map{overflow:visible!important}"],
+        ["c", ".maplibregl-canvas-container.maplibregl-interactive{transform:translateZ(0)}"],
+      ]) {
+        await page.addStyleTag({ content: css });
+        await drag();
+        console.log(`[smoke] xarita (${css}):`, JSON.stringify(await colors(`09-xarita-${n}`, area)));
+      }
+      // shu qurilmada WebGL tuvali umuman ekranga chiqadimi
+      await page.evaluate(() => {
+        [["webgl", {}], ["webgl2", {}], ["webgl2", { preserveDrawingBuffer: true }], ["webgl2", { alpha: false }], ["webgl2", { antialias: false }]].forEach(([t, o], i) => {
+          const k = Object.assign(document.createElement("canvas"), { width: 60, height: 60 });
+          k.style.cssText = `position:fixed;z-index:999;left:${i * 20}%;top:50%;width:20%;height:80px`;
+          document.body.append(k);
+          const g = k.getContext(t, o);
+          g?.clearColor(1, 0, 0, 1);
+          g?.clear(g.COLOR_BUFFER_BIT);
+        });
+      });
+      await sleep(1500);
+      for (let i = 0; i < 5; i++) console.log(`[smoke] WebGL tuval ${i}:`, JSON.stringify(await colors("09-webgl", [i * 0.2 + 0.05, 0.505, 0.1, 0.02])));
+    }
+    const ring = await page.evaluate(() => Math.round(document.querySelector(".map-ring")?.getBoundingClientRect().width || 0));
+    check("Joylar: xarita chizildi", c.n >= 6, `${c.n} xil rang · ${c.top.join(" ")} · doira ${ring}px · ${await page.locator(".maplibregl-ctrl-attrib").innerText().catch(() => "")}`);
+    check("Joylar: xarita turgan joydan ochildi", ring > 100, `doira ${ring}px`);
+  }
   await page.locator('.mapw [aria-label="Yopish"]').click();
-  sh("input keyevent 3");
+  // emulyatorda joylashuv faqat biror ilova so'rab turganda yangilanadi: haqiqiy telefonda buni xarita, taksi va shu kabi ilovalar qiladi
+  await page.evaluate(() => {
+    window.__pos = "";
+    navigator.geolocation.watchPosition((p) => (window.__pos = `${p.coords.latitude.toFixed(3)},${p.coords.longitude.toFixed(3)}`), (e) => (window.__pos = `xato ${e.code}`), { enableHighAccuracy: true });
+  });
+  for (let i = 0; i < 6; i++) {
+    execFileSync("adb", ["emu", "geo", "fix", "69.30", "41.30"]);
+    await sleep(2500);
+  }
+  console.log("[smoke] joylashuv (tashqarida):", await page.evaluate(() => window.__pos));
+  const t1 = Date.now();
   const came = await until(
     () => {
       execFileSync("adb", ["emu", "geo", "fix", "69.35", "41.35"]);
@@ -265,6 +338,7 @@ async function careTest(device, page) {
     150000,
     4000,
   );
+  console.log("[smoke] joylashuv (uyda):", await page.evaluate(() => window.__pos).catch((e) => e.message), `${Math.round((Date.now() - t1) / 1000)} s`);
   if (came) check("Joylar: yaqinlashganda bildirishnoma chiqdi", true);
   else {
     // emulyatorda Google joylashuvi har doim ham yangilanmaydi — bildirishnomaning o'zi alohida tekshiriladi

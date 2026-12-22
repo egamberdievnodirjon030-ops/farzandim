@@ -305,6 +305,7 @@ export function CareScreen() {
       {edit && PHONE && (
         <MapPicker
           place={edit === "new" ? undefined : edit}
+          locate={!!st && st.location !== "none" && st.gps}
           onClose={() => setEdit(null)}
           onSave={(x) => {
             void savePlaces([...places.filter((y) => y.id !== x.id), x]);

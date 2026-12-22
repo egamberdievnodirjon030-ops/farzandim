@@ -18,7 +18,7 @@ const px = (r: number, lat: number, zoom: number) => (r * 512 * 2 ** zoom) / (40
 /** Doira ekranga sig'adigan yaqinlik */
 const fit = (r: number, lat: number) => Math.log2((Math.min(window.innerWidth, window.innerHeight * 0.6) * 0.66) / (2 * px(r, lat, 0)));
 
-export function MapPicker({ place, onSave, onDelete, onClose }: { place?: Place; onSave: (p: Place) => void; onDelete?: () => void; onClose: () => void }) {
+export function MapPicker({ place, locate, onSave, onDelete, onClose }: { place?: Place; /** joylashuvga ruxsat bor: turgan joydan ochiladi */ locate: boolean; onSave: (p: Place) => void; onDelete?: () => void; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
   const map = useRef<GLMap | null>(null);
@@ -123,9 +123,8 @@ export function MapPicker({ place, onSave, onDelete, onClose }: { place?: Place;
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 20000 },
     );
   };
-  // yangi joy: ruxsat oldin berilgan bo'lsa, xarita turgan joydan ochiladi
   useEffect(() => {
-    if (!place) void navigator.permissions?.query({ name: "geolocation" }).then((s) => s.state === "granted" && here(), () => undefined);
+    if (!place && locate) here();
   }, []);
 
   const k = kindById[kind];
