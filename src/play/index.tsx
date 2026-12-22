@@ -145,7 +145,8 @@ function Runner() {
   const [had, setHad] = useState(false);
   const [map, setMap] = useState(false);
   /** sahnadan olingan buyumlar soni (jonli chizib bo'lmaydigan qurilmada surat almashadi) */
-  const [bare, setBare] = useState(step.bare?.[0] ?? 0);
+  const [gone, setGone] = useState({ id: step.id, n: step.bare?.[0] ?? 0 });
+  const bare = gone.id === step.id ? gone.n : (step.bare?.[0] ?? 0);
   /** shu sahnaning ishlari boshida qotiriladi: suv yoki xurmo o'zgarsa ham sahna almashib qolmaydi */
   const acts = useMemo(() => (typeof step.acts === "function" ? step.acts(ctxOf(getState())) : step.acts), [step]);
   useAmbience(step.amb[0], step.amb[1]);
@@ -154,7 +155,6 @@ function Runner() {
     const s = new Scene(root.current!);
     const f = new Fx(cv.current!);
     s.after = (now, dt) => f.frame(now, dt);
-    s.onBare = setBare;
     sc.current = s;
     fx.current = f;
     const prev = document.body.style.overflow;
@@ -173,7 +173,7 @@ function Runner() {
     const s = sc.current!;
     s.zoom = 1;
     s.takeable(step.bare);
-    setBare(step.bare?.[0] ?? 0);
+    s.onBare = (n) => setGone({ id: step.id, n });
     s.tint(step.grade, true);
     const t = setTimeout(() => setPhase((p) => (p === "title" ? "act" : p)), 2300);
     return () => clearTimeout(t);
@@ -414,7 +414,7 @@ function End() {
       <div class="kun-scroll">
         <div class="kun-end">
           <h1>Kun yakunlandi</h1>
-          <p class="kun-say">Xayrli tun. Bugun {steps.length} ta sahnada yurdingiz: bir ish ikkinchisiga yo'l ochdi.</p>
+          <p class="kun-say">Xayrli tun. Bugun {steps.length} ta sahnada yurdingiz{st.kun.links.length > 0 ? ": bir ish ikkinchisiga yo'l ochdi" : ""}.</p>
 
           {st.kun.links.length > 0 && (
             <ol class="chainlist">

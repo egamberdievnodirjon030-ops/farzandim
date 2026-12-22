@@ -141,14 +141,15 @@ export class Scene {
     for (const p of this.pins) {
       let [x, y, front] = this.where(p.at);
       const m = 46;
-      const off = !front || x < m * 0.4 || x > this.w - m * 0.4 || y < 90 || y > this.h - 150;
+      const low = Math.min(150, this.h * 0.2);
+      const off = !front || x < m * 0.4 || x > this.w - m * 0.4 || y < 90 || y > this.h - low;
       if (off && p.edge) {
         const cx = this.w / 2;
         const cy = this.h * 0.42;
         const a = Math.atan2((front ? y : cy) - cy, x - cx);
         p.el.style.setProperty("--dir", `${a}rad`);
         x = Math.max(m, Math.min(this.w - m, x));
-        y = Math.max(130, Math.min(this.h * 0.62, front ? y : cy));
+        y = Math.max(130, Math.min(this.h > 520 ? this.h * 0.62 : this.h - low - 34, front ? y : cy));
       }
       p.el.classList.toggle("off", off);
       // yozuvi ekran chetidan chiqib ketmasin

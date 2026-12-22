@@ -41,7 +41,7 @@ function Spot({ q, at, label, n = 1, got = 0, lock, edge, onTap }: { q: Kit; at:
   useEffect(() => (el.current ? q.sc.pin({ el: el.current, at, edge }) : undefined), [at.x, at.y]);
   const done = got >= n;
   return (
-    <div class={`pin ${done ? "done" : ""} ${lock ? "lock" : ""}`} ref={el}>
+    <div class={`kpin ${done ? "done" : ""} ${lock ? "lock" : ""}`} ref={el}>
       <button class="spot" onClick={() => (edge && q.sc.face(at) ? haptic(6) : onTap())} disabled={done} aria-label={label}>
         <i class="halo" />
         <i class="core">{done ? <Icon n="check" s={18} w={3} /> : n > 1 ? <b>{got}</b> : null}</i>
@@ -509,7 +509,7 @@ function RingPin({ q, at, v, label, over }: { q: Kit; at: At; v: number; label?:
   useEffect(() => (el.current ? q.sc.pin({ el: el.current, at }) : undefined), []);
   const C = 2 * Math.PI * 30;
   return (
-    <div class={`pin ringpin ${over ? "over" : ""}`} ref={el}>
+    <div class={`kpin ringpin ${over ? "over" : ""}`} ref={el}>
       <svg width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
         <circle cx="36" cy="36" r="30" />
         <circle cx="36" cy="36" r="30" stroke-dasharray={C.toFixed(1)} stroke-dashoffset={(C * (1 - Math.min(1, v))).toFixed(1)} transform="rotate(-90 36 36)" />
@@ -683,7 +683,7 @@ function Feet({ foot, onStep }: { foot: number; onStep: (f: number) => void }) {
   return (
     <div class="feet">
       {[-1, 1].map((f) => (
-        <button key={f} class={`foot ${f === foot ? "now" : ""} ${f > 0 ? "r" : "l"}`} onClick={() => onStep(f)} aria-label={f > 0 ? "O'ng qadam" : "Chap qadam"}>
+        <button key={f} class={`kstep ${f === foot ? "now" : ""} ${f > 0 ? "r" : "l"}`} onClick={() => onStep(f)} aria-label={f > 0 ? "O'ng qadam" : "Chap qadam"}>
           <svg viewBox="0 0 40 64" width="40" height="64" aria-hidden="true">
             <path d="M20 3c8 0 13 7 13 17 0 9-4 12-4 20 0 12-2 21-9 21S9 53 9 43c0-9-4-13-4-23C5 10 11 3 20 3Z" />
             <path d="M8 27h23M10 40h19" fill="none" />
@@ -951,7 +951,7 @@ function DragAct({ a, q }: P<"drag">) {
   return (
     <>
       {n < all && (
-        <div class="pin goal" ref={goal}>
+        <div class="kpin goal" ref={goal}>
           <i class="halo" />
           <span>{a.label}</span>
           <i class="way" />

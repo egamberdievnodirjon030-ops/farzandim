@@ -164,7 +164,7 @@
   padding: 0 20px calc(var(--bot) + 22px);
   pointer-events: none;
 }
-.kun-ui > :not(.pin, .kun-pad, .held, .lids, .rage, .lie, .eat, .kun-gauge) {
+.kun-ui > :not(.kpin, .kun-pad, .held, .lids, .rage, .lie, .eat, .kun-gauge) {
   width: 100%;
   max-width: 430px;
   animation: kun-up 0.5s var(--ease) both;
@@ -269,7 +269,7 @@
 }
 
 /* ─── nishonlar ─── */
-.pin {
+.kpin {
   position: absolute;
   left: 0;
   top: 0;
@@ -350,15 +350,15 @@
     opacity: 0;
   }
 }
-.pin.done .core {
+.kpin.done .core {
   background: #1d7a59;
   box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85);
 }
-.pin.done .halo,
-.pin.off .halo {
+.kpin.done .halo,
+.kpin.off .halo {
   display: none;
 }
-.pin.done span {
+.kpin.done span {
   opacity: 0;
   transition: opacity 0.4s 0.5s;
 }
@@ -366,7 +366,7 @@
 .way {
   display: none;
 }
-.pin.off .way {
+.kpin.off .way {
   display: block;
   position: absolute;
   left: 50%;
@@ -375,7 +375,7 @@
   height: 0;
   transform: rotate(var(--dir, 0rad)) translateX(28px);
 }
-.pin.off .way::before {
+.kpin.off .way::before {
   content: "";
   position: absolute;
   left: -5px;
@@ -668,7 +668,7 @@
   gap: 26px;
   margin-bottom: 18px;
 }
-.foot {
+.kstep {
   width: 104px;
   height: 104px;
   border-radius: 34px;
@@ -681,24 +681,24 @@
     transform 0.25s var(--spring),
     background 0.2s;
 }
-.foot.l svg {
+.kstep.l svg {
   transform: scaleX(-1) rotate(4deg);
 }
-.foot.r svg {
+.kstep.r svg {
   transform: rotate(4deg);
 }
-.foot svg path {
+.kstep svg path {
   fill: rgba(255, 238, 205, 0.92);
   stroke: #6b4a26;
   stroke-width: 1.6;
   stroke-linecap: round;
 }
-.foot.now {
+.kstep.now {
   opacity: 1;
   background: rgba(255, 224, 168, 0.26);
   transform: translateY(-6px);
 }
-.foot.now:active {
+.kstep.now:active {
   transform: translateY(2px) scale(0.95);
 }
 
@@ -1192,7 +1192,7 @@
     font-size: 16px;
     padding-bottom: 10px;
   }
-  .foot {
+  .kstep {
     width: 76px;
     height: 76px;
   }
