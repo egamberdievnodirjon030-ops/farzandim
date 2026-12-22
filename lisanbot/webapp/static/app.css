@@ -1549,3 +1549,25 @@ html.shot body::after{content:"Lisan Academy · himoyalangan material";position:
 .feed-tabs{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:.78rem;color:var(--ink-2);margin-top:3px}
 .feed-tabs span{white-space:nowrap}
 .feed-tabs span.off{opacity:.55;text-decoration:line-through}
+
+/* ---------- IP telefoniya oynasi (RingCentral) — faqat kompyuterdagi panelda */
+#ph{display:none}
+@media (min-width:960px){
+  #ph{display:block;position:fixed;right:20px;bottom:20px;z-index:45}
+  .ph-btn{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);
+    font:inherit;font-size:.9rem;font-weight:500;cursor:pointer;box-shadow:var(--shadow-pop)}
+  .ph-btn:hover{background:var(--surface-2)}
+  .ph-btn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+  .ph-btn .dot{background:var(--ink-3)}
+  .ph-btn.on .dot{background:var(--ok)}
+  .ph-btn.talk{background:var(--ok);border-color:transparent;color:#fff}.ph-btn.talk .dot{background:#fff}
+  .ph-win{position:absolute;right:0;bottom:56px;width:320px;height:min(560px,calc(100vh - 110px));display:flex;flex-direction:column;overflow:hidden;
+    background:var(--surface);border:1px solid var(--line-2);border-radius:14px;box-shadow:var(--shadow-pop);visibility:hidden;opacity:0;pointer-events:none;transition:opacity .15s ease}
+  #ph.open .ph-win{visibility:visible;opacity:1;pointer-events:auto}
+  .ph-who{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--brand-soft)}
+  .ph-who[hidden]{display:none}
+  .ph-who .grow{flex:1;min-width:0}
+  .ph-body{flex:1;min-height:0;background:#fff}
+  .ph-body iframe{width:100%;height:100%;border:0;display:block}
+}
+@media (prefers-reduced-motion:reduce){.ph-win{transition:none}}

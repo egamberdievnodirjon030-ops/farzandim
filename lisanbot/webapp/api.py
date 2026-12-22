@@ -19,7 +19,7 @@ from ..domain.timeutil import STATE_TZ, local, month_key, tz_for_state, utcnow
 from ..models import (
     Course, Enrollment, Feedback, Lesson, Outbox, Payment, Payout, Role, StudentStatus, Task, Ticket, User,
 )
-from ..services import billing, booking, lessons, payments, people, protect, reports, selfsched, student_ops
+from ..services import billing, booking, lessons, payments, people, protect, reports, ringcentral, selfsched, student_ops
 from ..services.core import REAL_ACTOR, Ctx, audit, get_policy, notify
 from ..services.tasks import ack_task, complete_task, create_task, open_tasks_for
 from . import panel_auth
@@ -204,6 +204,8 @@ async def me(session, ctx, user, request, body):
         "features": {"stripe": ctx.config.stripe_enabled},
         # CRM bo'limi (o'zimizning voronka): sotuvchida menyuda «Voronka» birinchi turadi
         "crm": {"on": True} if real.role != Role.STUDENT else None,
+        # IP telefoniya oynasi (RingCentral): raqam bosilsa shu yerdan qo'ng'iroq ketadi
+        "phone": ringcentral.widget_for(ctx, user),
         # materiallar himoyasi: ekranda ism-ID belgisi, nusxalash/yuklab olish/chop etish yo'q
         "protect": {"on": True, "mark": protect.mark(user)} if protect.GUARD.get() else None,
         "policy": {"resched_hours": policy.student_reschedule_min_hours,
@@ -1655,8 +1657,9 @@ def setup(app: web.Application, ctx: Ctx) -> None:
                             headers={"Content-Disposition": disp, "Cache-Control": cache, **extra})
 
     async def call_recording(request: web.Request) -> web.Response:
-        # Twilio yozuvi: imzoli (1 soatlik) havola — lid kartasidagi pleyer uchun; fayl Twilio'dan olinadi
+        # Qo'ng'iroq yozuvi: imzoli (1 soatlik) havola — lid kartasidagi pleyer uchun; fayl RingCentral/Twilio'dan olinadi
         from ..models import PhoneCall
+        from ..services import ringcentral as rc
         from ..services import twilio_voice as tw
         from .room import verify
 
@@ -1667,6 +1670,12 @@ def setup(app: web.Application, ctx: Ctx) -> None:
         async with ctx.sessionmaker() as s:
             call = await s.get(PhoneCall, int(cid))
         url = call.recording_url if call else None
+        if rc.is_recording(ctx, url):
+            got_rec = await rc.fetch_recording(ctx, url or "")
+            if got_rec is None:
+                return web.Response(status=502, text="Yozuv RingCentral'dan olinmadi")
+            return web.Response(body=got_rec[0], content_type=got_rec[1],
+                                headers={"Cache-Control": "private, max-age=3600", "X-Robots-Tag": "noindex"})
         if not url or not url.startswith(ctx.config.twilio_api_url + "/") or not ctx.config.twilio_enabled:
             return web.Response(status=404, text="Yozuv topilmadi")
         data = await tw.fetch_recording(ctx, url)

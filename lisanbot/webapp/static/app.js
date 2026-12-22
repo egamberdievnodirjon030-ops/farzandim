@@ -1545,8 +1545,9 @@ const POLICY_GROUPS = [["Chegirma va narx", /discount|price|rate|fee|bonus|fine|
 SCREENS.settings = {
   load: async () => {
     const tech = ["owner", "finance", "developer"].includes(S.me.user.role);
-    const [d, quo] = await Promise.all([api("settings"), tech ? api("quo/status").catch(() => null) : null]);
-    return { ...d, quo };
+    const [d, quo, rc] = await Promise.all([api("settings"), tech ? api("quo/status").catch(() => null) : null,
+      tech ? api("ringcentral/status").catch(() => null) : null]);
+    return { ...d, quo, rc };
   },
   view(d) {
     const group = (key) => (POLICY_GROUPS.find(([, re]) => re.test(key)) || ["Boshqa"])[0];
@@ -1572,7 +1573,8 @@ SCREENS.settings = {
         <div class="tiny" style="margin-top:6px">${Object.entries(h.flags).map(([k, v]) => `${esc(k)}: ${v ? "bor" : "—"}`).join(" · ")}</div>
         ${h.storage ? storageHtml(h.storage) : ""}
         <div class="tiny" style="margin-top:6px">${h.jobs.map((j) => `• ${esc(j.name)} ${esc(j.key || "")} (${esc(fmtDate(j.at, false))} ${fmtTime(j.at)})`).join("<br>")}</div></div>` : ""}
-      ${d.quo ? quoHtml(d.quo) : ""}`;
+      ${d.rc ? rcHtml(d.rc) : ""}
+      ${d.quo && (d.quo.api_key || d.quo.webhook_secret) ? quoHtml(d.quo) : ""}`;
   },
 };
 
@@ -1898,12 +1900,12 @@ SCREENS.marketing = {
       const cc = { out: "s1", in: "s3", missed: "s2" };
       const cchart = chartBox("mk-calls", { keys: ck, cls: cc, names: cn, h: 150, label: "Kunlik qo'ng'iroqlar", zero: "Qo'ng'iroq yo'q",
         days: d.series.map((x) => ({ day: x.day, v: C.days[x.day] || {} })) });
-      calls = `<section class="card"><div class="card-h"><b>Qo'ng'iroqlar</b><span class="tiny">Quo</span></div>
+      calls = `<section class="card"><div class="card-h"><b>Qo'ng'iroqlar</b></div>
         <div class="kpis" style="grid-template-columns:repeat(${S.wide ? 4 : 2},minmax(0,1fr))">${kpi("Jami", num(C.total))}${kpi("Chiquvchi", num(C.out))}${kpi("Javobsiz", `<span style="color:${C.missed ? "var(--bad)" : "inherit"}">${num(C.missed)}</span>`)}${kpi("Gaplashilgan vaqt", fmtTalk(C.talk_s))}</div>
         ${cchart}</section>`;
     } else {
       calls = `<section class="card"><div class="card-h"><b>Qo'ng'iroqlar</b>${pill("grey", "ulanmagan")}</div>
-        <div class="tiny">Quo ulangach, har bir qo'ng'iroq lid kartasiga o'zi yoziladi: kim, qachon, qancha gaplashdi, yozuv va qisqa xulosa. Javobsiz qo'ng'iroqqa menejerga vazifa chiqadi.</div>
+        <div class="tiny">IP telefoniya (RingCentral) ulangach, har bir qo'ng'iroq lid kartasiga o'zi yoziladi: kim, qachon, qancha gaplashdi, yozuv va qisqa xulosa. Javobsiz qo'ng'iroqqa menejerga vazifa chiqadi.</div>
         ${["owner", "finance", "developer"].includes(S.me.user.role) ? `<div class="btns"><button class="btn soft sm" data-act="tab" data-tab="settings">${icon("cog", 15)} Sozlamalarda ulash</button></div>` : ""}</section>`;
     }
     const cpl = d.spend ? kpi("Lid narxi (CPL)", d.cpl ? money(d.cpl) : "—", `xarajat ${money(d.spend)}${d.spend_auto ? " (Meta)" : ""}${d.cac ? ` · CAC ${money(d.cac)}` : ""}`)
@@ -2119,6 +2121,7 @@ SCREENS.feeds = {
 };
 
 // ---- lid kartasi ichida: qo'ng'iroqlar va anketa
+const CALL_VIA = { ringcentral: "RingCentral", quo: "Quo", twilio: "Twilio" };
 function callsHtml(calls) {
   return calls.map((c) => {
     const out = c.direction === "outgoing";
@@ -2140,6 +2143,35 @@ function originHtml(list) {
   return `<div class="card flat"><div class="between"><b>Anketa</b><span class="tiny">${esc(o.source)}${o.at ? ` · ${esc(fmtDate(o.at, false))} ${fmtTime(o.at)}` : ""}</span></div>
     ${rows.length ? `<dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : ""}
     ${list.length > 1 ? `<div class="tiny">Anketani ${list.length} marta to'ldirgan</div>` : ""}</div>`;
+}
+
+// ---- RingCentral bloki (Sozlamalar)
+const RC_REDIRECT = "https://apps.ringcentral.com/integration/ringcentral-embeddable/latest/redirect.html";
+function rcHtml(q) {
+  const line = (cls, t) => `<div class="status-line"><span class="dot ${cls}"></span><div class="grow">${t}</div></div>`;
+  const can = canFeeds(), on = q.enabled && q.widget;
+  const none = q.missing.length === 3 && !q.widget;
+  return `<h2 class="sec">IP telefoniya — RingCentral<small>${none ? "ulanmagan" : on && !q.error ? "ulangan" : "qisman ulangan"}</small></h2>
+    <section class="card">
+      ${line(q.enabled ? "ok" : "bad", q.enabled ? "Qo'ng'iroqlar tarixi: kalitlar yozilgan" : `Qo'ng'iroqlar tarixi: ${q.missing.map((k) => `<code>${k}</code>`).join(", ")} yo'q`)}
+      ${line(q.widget ? "ok" : "bad", q.widget ? "Paneldagi telefon oynasi yoqilgan" : `Paneldagi telefon oynasi: <code>RINGCENTRAL_WIDGET_CLIENT_ID</code> yo'q`)}
+      ${q.enabled ? line(q.error ? "bad" : q.ok_at ? "ok" : "", q.error ? `<span class="c-bad">${esc(q.error)}</span>` : q.ok_at ? `Oxirgi o'qish: ${esc(fmtDate(q.ok_at, false))} ${fmtTime(q.ok_at)} <span class="tiny">har 3 daqiqada</span>` : "Hali o'qilmagan — bir necha daqiqa kuting yoki «Ulanishni tekshirish» ni bosing") : ""}
+      ${q.sandbox ? line("bad", "Sinov muhiti (sandbox) yoqilgan — haqiqiy qo'ng'iroqlar ko'rinmaydi") : ""}
+      <div class="tiny">Oxirgi 30 kunda ${q.calls_30d} ta qo'ng'iroq yozildi</div>
+      <details class="more" ${none ? "open" : ""}><summary>Qanday ulanadi</summary>
+        <div class="tiny" style="margin-top:6px">RingCentral'da <b>ikkita ilova</b> ochiladi (developers.ringcentral.com → Console → <b>Register App</b> → <b>REST API App</b>). Kalitlar faqat serverdagi <code>.env</code> ga yoziladi, chatga emas.</div>
+        <ol class="crm-steps"><li><b>1-ilova — tarix va yozuvlar.</b> Auth: <b>JWT auth flow</b>. Kim ishlatadi: <b>Private</b> (faqat o'z hisobingiz). Ruxsatlar: <b>Read Accounts, Read Call Log, Read Call Recording</b>. → <code>RINGCENTRAL_CLIENT_ID</code>, <code>RINGCENTRAL_CLIENT_SECRET</code></li>
+          <li>Super Admin sifatida: ismingiz → <b>Credentials</b> → <b>Create JWT</b> → <code>RINGCENTRAL_JWT</code></li>
+          <li><b>2-ilova — panel telefoni.</b> Auth: <b>3-legged OAuth</b> → <b>Client-side web app</b>. Redirect URI — pastdagi manzil. Ruxsatlar: Call Control, Edit Message, Edit Presence, Internal Messages, Read Accounts, Read Call Log, Read Call Recording, Read Contacts, Read Messages, Read Presence, RingOut, SMS, VoIP Calling, WebSocket Subscriptions. → <code>RINGCENTRAL_WIDGET_CLIENT_ID</code></li>
+          <li>Serverda <code>bash deploy/update.sh</code>, so'ng shu yerda <b>«Ulanishni tekshirish»</b> va pastda foydalanuvchilarni xodimlarga bog'lang.</li></ol>
+        <div class="copy" style="margin-top:8px"><code>${RC_REDIRECT}</code><button class="btn soft sm" data-act="copy" data-v="${RC_REDIRECT}" aria-label="Nusxa">${icon("copy", 15)}</button></div></details>
+      <div class="btns"><button class="btn soft sm" data-act="rc-check" ${q.enabled ? "" : "disabled"}>${icon("check", 15)} Ulanishni tekshirish</button>
+        <button class="btn soft sm" data-act="rc-sync" ${q.enabled ? "" : "disabled"}>${icon("refresh", 15)} Hozir yangilash</button></div>
+    </section>
+    ${q.users.length ? `<section class="card"><div class="card-h"><b>RingCentral foydalanuvchilari → xodimlar</b><span class="tiny">qo'ng'iroq kimniki ekanini bilish uchun</span></div>
+      <div class="list">${q.users.map((x) => `<div class="item"><div class="grow"><div class="t">${esc(x.name || x.id)}</div><div class="s">${x.ext ? `ichki raqam ${esc(x.ext)}` : ""}</div></div>
+        <select class="input" style="max-width:220px" data-change="rc-map" data-id="${esc(x.id)}" aria-label="Xodim" ${can ? "" : "disabled"}><option value="">— bog'lanmagan —</option>
+          ${q.staff.map((s) => `<option value="${s.id}" ${s.id === x.staff_id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div>`).join("")}</div></section>` : ""}`;
 }
 
 // ---- Quo bloki (Sozlamalar)
@@ -3412,6 +3444,7 @@ async function actList() {
 async function restart(tab) {
   S.me = await api("me");
   wmSync();
+  phoneSync();
   S.data = {}; S.badges = {}; S.filter = {}; S.lang = S.me.user.lang || "uz"; S.tz = S.me.user.tz || "Asia/Tashkent";
   closeSheet(true);
   const tabs = navNow().map((x) => x.id);
@@ -4447,6 +4480,28 @@ const A = {
     if (!(await confirmDialog("Jadval uzilsinmi? Undan kelgan lidlar va statistika qoladi."))) return;
     if (await run(() => api(`leadfeeds/${el.dataset.id}/delete`, { method: "POST" }), "Jadval uzildi")) { closeSheet(); load(S.tab, true); }
   },
+  // ---- RingCentral
+  "rc-check": async (el) => {
+    el.disabled = true;
+    const r = await run(() => api("ringcentral/check", { method: "POST" }), (x) => `✅ RingCentral ulandi: ${x.users} ta foydalanuvchi, ${x.mapped} tasi xodimga bog'langan`);
+    el.disabled = false;
+    if (r) load("settings", true);
+  },
+  "rc-sync": async (el) => {
+    el.disabled = true;
+    const r = await run(() => api("ringcentral/sync", { method: "POST" }), (x) => (x.history ? `✅ ${x.new} ta eski qo'ng'iroq tarixga olindi` : `✅ Yangi qo'ng'iroq: ${x.new}`));
+    el.disabled = false;
+    if (r) load("settings", true);
+  },
+  "rc-map": async (el) => {
+    await run(() => api("ringcentral/users", { method: "POST", body: { id: el.dataset.id, staff_id: el.value || null } }), "Saqlandi");
+  },
+  "ph-toggle": () => phoneShow(!PH.open),
+  "ph-lead": () => {
+    const x = PH.who;
+    if (x?.lead_id) crmLeadSheet(x.lead_id);
+    else if (x?.student_id) A["st-open"]({ dataset: { id: x.student_id } });
+  },
   // ---- Quo
   "quo-check": async (el) => {
     el.disabled = true;
@@ -4486,7 +4541,7 @@ const A = {
       <div class="tiny" id="oc-hint">Gaplashilgach 1 soat ichida sinov o'qituvchisini belgilang.</div>
       <button class="btn primary block" data-act="sheet-submit">${icon("check", 18)} Saqlash</button>
       ${hist.attempts.length ? `<div class="card flat"><b>Aloqa tarixi</b><div class="list">${hist.attempts.map((a) => `<div class="item"><div class="grow"><div class="t">${esc(a.label)}</div><div class="s">${esc(fmtDate(a.at, false))} ${fmtTime(a.at)} · ${esc(a.by)}${a.note ? " · " + esc(a.note) : ""}</div></div></div>`).join("")}</div></div>` : ""}
-      ${con.calls.length ? `<div class="card flat"><div class="between"><b>Qo'ng'iroqlar</b><span class="tiny">Quo</span></div>${callsHtml(con.calls)}</div>` : ""}
+      ${con.calls.length ? `<div class="card flat"><div class="between"><b>Qo'ng'iroqlar</b><span class="tiny">${esc([...new Set(con.calls.map((c) => CALL_VIA[c.via] || ""))].filter(Boolean).join(", "))}</span></div>${callsHtml(con.calls)}</div>` : ""}
       ${originHtml(con.origin)}`);
     S.sheetSubmit = async () => {
       const o = S.sel.outcome, note = $("#oc-note").value.trim();
@@ -5267,8 +5322,8 @@ function crmSources(x) {
       ${x.form_url ? copyRow(x.form_url) : ""}
       <div class="tiny">Misol: <code>{"name": "Ali", "phone": "+1 917 555 0101", "course": "General English", "utm_source": "instagram"}</code></div>
       <div class="src-f">${n("form")}${crmAdmin() ? `<span class="grow"></span><button class="btn ghost sm" data-act="crm-rot" data-v="rotate_form" title="Eski manzil ishlamay qoladi">Manzilni yangilash</button>` : ""}</div></section>
-    <section class="card"><div class="card-h"><b>${icon("phone", 16)} Qo'ng'iroqlar (Quo)</b>${ok(x.quo)}</div>
-      <div class="tiny">Har bir qo'ng'iroq lid tarixiga yoziladi (davomiyligi, kim, AI xulosa). Notanish raqamdan kiruvchi qo'ng'iroq — yangi murojaat.</div>
+    <section class="card"><div class="card-h"><b>${icon("phone", 16)} Qo'ng'iroqlar (IP telefoniya)</b>${ok(x.telephony?.length, (x.telephony || []).join(", "))}</div>
+      <div class="tiny">Har bir qo'ng'iroq lid tarixiga yoziladi (davomiyligi, kim gaplashgani). Notanish raqamdan kiruvchi qo'ng'iroq — yangi murojaat.</div>
       <div class="src-f">${n("call")}</div></section>`;
 }
 function crmFieldSheet(f) {
@@ -7841,6 +7896,86 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "/" && !S.cmd && !S.sheet && S.wide && !e.target.closest?.("input,textarea,select,[contenteditable]")) { e.preventDefault(); cmdOpen(); }
 }, true);
 
+// ------------------------------------------------------------------ IP telefoniya oynasi (RingCentral Embeddable)
+// Rasmiy oyna alohida iframe'da turadi: panel kodiga ham, sessiyaga ham kira olmaydi. Ular faqat postMessage bilan gaplashadi.
+const PH = { box: null, frame: null, open: false, logged: false, ready: false, active: false, want: null, who: null, seen: "" };
+const phoneOn = () => PANEL && S.wide && !!S.me?.phone;
+const phoneMem = (v) => { try { if (v === undefined) return localStorage.getItem("ph-on") === "1"; localStorage.setItem("ph-on", v ? "1" : "0"); } catch (_) { /* */ } return false; };
+function phoneSync() {  // kirgandan keyin: tugma chiqadi, avval ishlatgan bo'lsa oyna orqada yuklanadi (kiruvchi qo'ng'iroq jiringlashi uchun)
+  if (!PANEL || !S.me?.phone) { PH.box?.remove(); Object.assign(PH, { box: null, frame: null, open: false, logged: false, ready: false, active: false, who: null }); return; }
+  if (!PH.box) {
+    PH.box = document.createElement("div");
+    PH.box.id = "ph";
+    PH.box.innerHTML = `<section class="ph-win" role="dialog" aria-label="Telefon — RingCentral"><div class="ph-who" hidden></div><div class="ph-body"></div></section>
+      <button class="ph-btn" data-act="ph-toggle" aria-expanded="false" title="Telefon — RingCentral">${icon("phone", 20)}<span>Telefon</span><i class="dot"></i></button>`;
+    document.body.append(PH.box);
+  }
+  if (phoneMem() && S.wide) phoneMount();
+}
+function phoneMount() {
+  if (PH.frame || !PH.box) return;
+  PH.frame = document.createElement("iframe");
+  PH.frame.title = "RingCentral";
+  PH.frame.allow = "autoplay; microphone";
+  PH.frame.src = S.me.phone.src;
+  PH.box.querySelector(".ph-body").append(PH.frame);
+}
+function phoneShow(on) {
+  if (!PH.box) return;
+  if (on) { phoneMount(); phoneMem(true); }
+  PH.open = on;
+  PH.box.classList.toggle("open", on);
+  PH.box.querySelector(".ph-btn").setAttribute("aria-expanded", String(on));
+}
+const phonePost = (m) => PH.frame?.contentWindow?.postMessage(m, S.me.phone.origin);
+function phoneDial(number) {
+  phoneShow(true);
+  PH.want = { n: number, at: Date.now() };
+  if (PH.logged && PH.ready) return phoneFlush();
+  toast("RingCentral'ga kiring — raqam tayyor turadi");
+}
+function phoneFlush() {
+  const w = PH.want;
+  if (!w || !PH.logged || !PH.ready) return;
+  PH.want = null;
+  if (Date.now() - w.at > 300000) return;
+  phonePost({ type: "rc-adapter-new-call", phoneNumber: w.n, toCall: Date.now() - w.at < 15000 });  // login uzoq cho'zilsa — faqat raqam yoziladi
+  phoneWho(w.n);
+}
+async function phoneWho(raw) {  // kim bilan gaplashilyapti: lid/o'quvchi ismi va kartasiga tugma
+  const n = String(raw || ""), el = PH.box?.querySelector(".ph-who");
+  if (!el || n.replace(/\D/g, "").length < 7) return;
+  PH.seen = n;
+  const x = await api(`ringcentral/lookup?phone=${encodeURIComponent(n)}`).catch(() => null);
+  if (!x || PH.seen !== n) return;
+  PH.who = x;
+  const sub = x.note || (x.manager ? `Menejer: ${x.manager}` : x.name ? "" : "Bazada yo'q — yangi mijoz bo'lishi mumkin");
+  el.innerHTML = `<div class="grow"><b>${esc(x.name || x.phone || n)}</b>${sub ? `<div class="tiny">${esc(sub)}</div>` : ""}</div>${x.lead_id || x.student_id ? `<button class="btn primary sm" data-act="ph-lead">Kartasi</button>` : ""}`;
+  el.hidden = false;
+}
+function phoneState() { PH.box?.querySelector(".ph-btn")?.classList.toggle("on", PH.logged); PH.box?.querySelector(".ph-btn")?.classList.toggle("talk", PH.active); }
+window.addEventListener("message", (e) => {
+  if (!PH.frame || e.origin !== S.me?.phone?.origin || e.source !== PH.frame.contentWindow || !e.data) return;
+  const d = e.data, c = d.call || {};
+  switch (d.type) {
+    case "rc-login-status-notify": PH.logged = !!d.loggedIn; phoneState(); phoneFlush(); break;
+    case "rc-dialer-status-notify": PH.ready = !!d.ready; phoneFlush(); break;
+    case "rc-call-ring-notify": phoneShow(true); phoneWho(c.from); break;
+    case "rc-call-init-notify": phoneWho(c.to); break;
+    case "rc-call-start-notify": PH.active = true; phoneState(); break;
+    case "rc-call-end-notify": PH.active = false; phoneState(); break;
+    default:
+  }
+});
+window.addEventListener("beforeunload", (e) => { if (PH.active) e.preventDefault(); });  // suhbat paytida sahifa tasodifan yopilmasin
+document.addEventListener("click", (e) => {  // panelda telefon raqami bosilsa — qo'ng'iroq RingCentral oynasidan ketadi
+  const a = phoneOn() && e.target.closest('a[href^="tel:"]');
+  if (!a) return;
+  e.preventDefault();
+  e.stopPropagation();
+  phoneDial(decodeURIComponent(a.getAttribute("href").slice(4)));
+}, true);
+
 // ------------------------------------------------------------------ hodisalar
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-act]");
@@ -8033,6 +8168,7 @@ async function boot() {
   if (start === "learn") S.filter.study = "lms";
   const home = navNow()[0].id;  // xodimlar — «Bosh sahifa»dan
   go(want && tabs.includes(want) ? want : home);
+  phoneSync();
   if (S.me.user.role === "student" && S.me.full && !S.me.consent && !S.me.acting) setTimeout(consentSheet, 400);
   const lessonParam = new URLSearchParams(location.search).get("lesson");
   if (lessonParam && A["room-join"]) A["room-join"]({ dataset: { id: lessonParam } });

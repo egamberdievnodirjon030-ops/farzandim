@@ -1,10 +1,10 @@
-"""Marketing va telefoniya API: lidlar jadvali (Google Sheets), marketing statistikasi, Quo va Twilio qo'ng'iroqlari."""
+"""Marketing va telefoniya API: lidlar jadvali (Google Sheets), marketing statistikasi, qo'ng'iroqlar (RingCentral, Quo, Twilio)."""
 from __future__ import annotations
 
 import aiohttp
 
 from ..models import LeadFeed, Role, User
-from ..services import leadfeed, quo
+from ..services import leadfeed, quo, ringcentral
 
 TOP = (Role.OWNER, Role.FINANCE)
 TECH = TOP + (Role.DEVELOPER,)
@@ -202,6 +202,36 @@ async def student_contact(session, ctx, user, request, body):
             "quo": ctx.config.quo_enabled, "twilio": ctx.config.twilio_enabled}
 
 
+# ================================================================ RingCentral
+async def rc_status(session, ctx, user, request, body):
+    return await ringcentral.status(session, ctx)
+
+
+async def rc_check(session, ctx, user, request, body):
+    res = await _call(ringcentral.check, session, ctx)
+    return {"ok": True, **res, "status": await ringcentral.status(session, ctx)}
+
+
+async def rc_sync(session, ctx, user, request, body):
+    if not ctx.config.ringcentral_enabled:
+        raise _err(400, "Avval serverdagi .env ga RINGCENTRAL_* kalitlarini yozing")
+    res = await ringcentral.sync(ctx, force=True)
+    if not res.get("ok"):
+        raise _err(502, res.get("error") or "RingCentral javob bermadi")
+    return res
+
+
+async def rc_map(session, ctx, user, request, body):
+    raw = body.get("staff_id")
+    staff_id = int(raw) if str(raw or "").isdigit() else None
+    await _call(ringcentral.map_user, session, user, str(body.get("id") or ""), staff_id)
+    return {"ok": True}
+
+
+async def rc_lookup(session, ctx, user, request, body):
+    return await ringcentral.lookup(session, ctx, user, request.query.get("phone") or "")
+
+
 # ================================================================ Twilio (panel ichidan qo'ng'iroq)
 async def twilio_token(session, ctx, user, request, body):
     from ..services import twilio_voice as tw
@@ -261,6 +291,11 @@ def register(add) -> None:
     add("POST", "quo/check", quo_check, TECH)
     add("POST", "quo/users", quo_map, TOP)
     add("GET", "students/{id}/contact", student_contact, SALESY)
+    add("GET", "ringcentral/status", rc_status, TECH)
+    add("POST", "ringcentral/check", rc_check, TECH)
+    add("POST", "ringcentral/sync", rc_sync, TECH)
+    add("POST", "ringcentral/users", rc_map, TOP)
+    add("GET", "ringcentral/lookup", rc_lookup, Role.CONTACT_VIEWERS)
     add("GET", "twilio/token", twilio_token, Role.CONTACT_VIEWERS)
     add("GET", "twilio/status", twilio_status, TECH)
     add("POST", "twilio/setup", twilio_setup, TECH)

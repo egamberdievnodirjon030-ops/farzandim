@@ -751,10 +751,10 @@ class RoomChat(Base):
 
 
 class PhoneCall(Base):
-    """Quo (sobiq OpenPhone) qo'ng'iroqlari — webhook orqali keladi, raqam bo'yicha lid/o'quvchiga bog'lanadi."""
+    """IP telefoniya qo'ng'iroqlari (RingCentral, Quo, Twilio) — raqam bo'yicha lid/o'quvchiga bog'lanadi."""
     __tablename__ = "phone_calls"
     id: Mapped[int] = mapped_column(primary_key=True)
-    quo_id: Mapped[str] = mapped_column(String(64), unique=True)  # Quo dagi qo'ng'iroq ID si (AC...)
+    quo_id: Mapped[str] = mapped_column(String(64), unique=True)  # qo'ng'iroq ID si: Quo — AC..., rc:..., tw:...
     direction: Mapped[str] = mapped_column(String(10), default="outgoing")  # incoming | outgoing
     status: Mapped[str] = mapped_column(String(20), default="completed")  # completed | missed | no-answer | ...
     our_number: Mapped[str | None] = mapped_column(String(40))

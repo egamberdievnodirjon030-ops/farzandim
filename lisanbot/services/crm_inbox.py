@@ -355,7 +355,13 @@ async def hire_teacher(session: AsyncSession, ctx: Ctx, sc: C.Schema, actor: Use
     return {"id": u.id, "name": u.full_name, "invite": link, "existing": inv is None}
 
 
-# ================================================================ 2. Quo qo'ng'iroqlari
+# ================================================================ 2. IP telefoniya qo'ng'iroqlari
+def telephony_on(ctx: Ctx) -> list[str]:
+    """Ulangan telefoniyalar nomi (panelda ko'rsatish uchun)."""
+    c = ctx.config
+    return [n for n, on in (("RingCentral", c.ringcentral_enabled), ("Quo", c.quo_enabled), ("Twilio", c.twilio_enabled)) if on]
+
+
 async def log_calls(session: AsyncSession, ctx: Ctx, sc: C.Schema) -> int:
     last = int(await get_setting(session, CALLS_KEY, 0) or 0)
     if not last:  # birinchi marta: eski qo'ng'iroqlar tarixga yozilmaydi, faqat bundan keyingilari
@@ -365,12 +371,17 @@ async def log_calls(session: AsyncSession, ctx: Ctx, sc: C.Schema) -> int:
     calls = list(await session.scalars(select(PhoneCall).where(PhoneCall.id > last).order_by(PhoneCall.id).limit(100)))
     n = 0
     hold = utcnow() - timedelta(hours=2)
+    from .ringcentral import history_before
+
+    rc_since = await history_before(session)
     for call in calls:
         if call.quo_id.startswith("tw:") and call.completed_at is None and call.started_at > hold:
             break  # Twilio qo'ng'iroq'i hali davom etyapti — tugagach yoziladi (natija va davomiyligi bilan)
         last = call.id
         if not call.client_number:
             continue
+        if call.quo_id.startswith("rc:") and rc_since and call.started_at < rc_since:
+            continue  # RingCentral ulanishidan oldingi tarix: eski qo'ng'iroqlardan yangi lid ochilmaydi
         c = await C.find_contact(session, phone=call.client_number)
         lead = await C.open_lead_of(session, c.id) if c else None
         if lead is None and c is not None:
@@ -905,6 +916,6 @@ async def integrations(session: AsyncSession, ctx: Ctx) -> dict:
                         "keywords": await get_setting(session, TG_KEYWORDS_KEY) or []},
         "feeds": [{"id": f.id, "title": f.title, "source": f.source, "ok": f.last_ok_at is not None and not f.last_error,
                    "error": f.last_error} for f in feeds],
-        "quo": ctx.config.quo_enabled, "counts": counts,
+        "quo": ctx.config.quo_enabled, "telephony": telephony_on(ctx), "counts": counts,
         "last_msg": {k: C.iso(v) for k, v in last_msg.items()},
     }

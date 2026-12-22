@@ -28,7 +28,7 @@ v1.1 hujjatdagi qarorlar asosida qurilgan. Hujjatdagi kamchiliklar va ularning y
 | Yordam | Murojaat bot ichida, administrator Reply qiladi, SLA soati birinchi javobda to'xtaydi |
 | Sinov AI | Zoom transkripti → gapirish ulushi + Claude tahlili (kontakt, 8 bosqich, narx/chegirma) → administratorga |
 | Moliya | Cho'ntaklar (marketing 20%, tizim 5%, o'qituvchi, Stripe komissiyasi), taxminiy foyda — faqat Axmadali va Umida |
-| CRM | O'zimizning voronka (amoCRM'siz): kanban, lid kartasi (maydonlar, chat, vazifa, izoh, qo'ng'iroqlar), Chatlar, kontaktlar, CRM vazifalari, sotuv hisoboti, CRM sozlamalari (bosqich, maydon, manbalar). Lidlar o'zi keladi: bot va reklama havolalari, Google jadval, platforma, Telegram biznes akkaunt, Instagram/Messenger va Meta lid formalari, sayt formasi (Tilda/Make), Quo qo'ng'iroqlari. Menyu: Ta'lim → Jamoa → CRM → Moliya → Tizim |
+| CRM | O'zimizning voronka (amoCRM'siz): kanban, lid kartasi (maydonlar, chat, vazifa, izoh, qo'ng'iroqlar), Chatlar, kontaktlar, CRM vazifalari, sotuv hisoboti, CRM sozlamalari (bosqich, maydon, manbalar). Lidlar o'zi keladi: bot va reklama havolalari, Google jadval, platforma, Telegram biznes akkaunt, Instagram/Messenger va Meta lid formalari, sayt formasi (Tilda/Make), IP telefoniya (RingCentral) qo'ng'iroqlari. Menyu: Ta'lim → Jamoa → CRM → Moliya → Tizim |
 | Ta'lim (kurslar) | Exode o'rniga, platformaning o'zida: kurs → modul → dars (sudrab tashlash, nusxa), 13 xil blok (matn, rasm, video, audio, fayl, o'qituvchi xabari, tezkor savol, chek-list, so'rovnoma, tugma, embed…), amaliyot — 9 xil topshiriq (ovozli ham), O'rganish / Test / Imtihon rejimlari, o'tish bali, urinish, vaqt, muddat, variantlar, matndan import, savollar bazasi. **Exode'dan ko'chirish** — kurslar, darslar, bloklar, mashqlar va fayllar xuddi o'shanday (ISHGA_TUSHIRISH.md, 5n). Tekshirish markazi (24 soatdan oshgani qizil, kurator faqat o'z o'quvchilarini ko'radi), statistika (qayerda to'xtashadi, eng qiyin savollar), yulduz, streak, reyting, sertifikat, kutubxona, guruh va Telegram chat |
 | Ishonchlilik | Bazaga asoslangan xabar navbati (restartda yo'qolmaydi, takrorlanmaydi), kunlik backup Nodirga, `/health` + tashqi heartbeat, audit log |
 
@@ -105,6 +105,8 @@ URL: `https://<PUBLIC_BASE_URL>/webhooks/zoom`. Hodisalar: `meeting.participant_
 «kutilmoqda» dan «tasdiqlangan» ga o'tadi; kelmasa — `/verify` da administrator tasdiqlaydi.
 
 **Claude (sinov tahlili).** `ANTHROPIC_API_KEY`. Model: `claude-opus-5-5` (`ANTHROPIC_MODEL` bilan o'zgartiriladi).
+
+**RingCentral (IP telefoniya).** `RINGCENTRAL_CLIENT_ID`, `RINGCENTRAL_CLIENT_SECRET`, `RINGCENTRAL_JWT` (qo'ng'iroqlar jurnali va yozuvlar, har 3 daqiqada), `RINGCENTRAL_WIDGET_CLIENT_ID` (paneldagi telefon oynasi) — ISHGA_TUSHIRISH.md 5k.
 
 **Quo (IP telefoniya).** `QUO_API_KEY`, `QUO_WEBHOOK_SECRET`. Webhook: `https://<PUBLIC_BASE_URL>/webhooks/quo`,
 hodisalar: `call.completed`, `call.recording.completed`, `call.summary.completed`, `call.transcript.completed`.

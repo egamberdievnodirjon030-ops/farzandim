@@ -39,6 +39,8 @@ log = logging.getLogger(__name__)
 SIG_TOLERANCE_S = 6 * 3600  # qayta yuborilgan xabar ham qabul qilinadi; takror ishlov — zararsiz (qo'ng'iroq ID si bo'yicha)
 USERS_KEY = "quo_users"  # Quo foydalanuvchisi → xodim: {"US123": {"name": "Durdona", "staff_id": 5}}
 LAST_KEY = "quo_last_event"
+RC_USERS_KEY = "ringcentral_users"  # RingCentral foydalanuvchisi → xodim (services/ringcentral.py)
+VIA = {"tw:": "twilio", "rc:": "ringcentral"}  # PhoneCall.quo_id boshidagi belgi — qaysi telefoniyadan
 MISSED = {"missed", "no-answer", "no_answer", "unanswered", "busy", "canceled", "cancelled", "failed", "abandoned"}
 TEXT_MAX = 20000
 
@@ -268,7 +270,7 @@ async def handle_event(session: AsyncSession, ctx: Ctx, event: dict, now: dateti
         call.student_id = student.id
     await session.flush()
     if kind == "call.completed":
-        await _after_call(session, ctx, call, student, staff, now)
+        await after_call(session, ctx, call, student, staff, now)
     return "created" if created else "updated"
 
 
@@ -276,8 +278,9 @@ def is_missed(call: PhoneCall) -> bool:
     return call.direction == "incoming" and (call.status in MISSED or (call.answered_at is None and not call.duration_s))
 
 
-async def _after_call(session: AsyncSession, ctx: Ctx, call: PhoneCall, student: User | None, staff: User | None,
-                      now: datetime) -> None:
+async def after_call(session: AsyncSession, ctx: Ctx, call: PhoneCall, student: User | None, staff: User | None,
+                     now: datetime, via: str = "Quo") -> None:
+    """Qo'ng'iroq tugadi (Quo, RingCentral): «birinchi aloqa» yoziladi, javobsiz bo'lsa — qayta qo'ng'iroq vazifasi."""
     from .tasks import close_by_ref, create_task
 
     if student is not None and call.direction == "outgoing" and student.status in StudentStatus.PIPELINE:
@@ -286,7 +289,7 @@ async def _after_call(session: AsyncSession, ctx: Ctx, call: PhoneCall, student:
             student.sales_id = staff.id
         if student.claimed_at is None:
             student.claimed_at = call.started_at
-            await close_by_ref(session, f"lead:{student.id}:new", staff, "Quo: qo'ng'iroq qilindi")
+            await close_by_ref(session, f"lead:{student.id}:new", staff, f"{via}: qo'ng'iroq qilindi")
         if student.contacted_at is None or call.started_at < student.contacted_at:
             student.contacted_at = call.started_at
     if not is_missed(call):
@@ -316,11 +319,14 @@ def call_json(c: PhoneCall, names: dict[int, str], quo_names: dict[str, str],
             "number": c.client_number, "at": _iso(c.started_at), "duration": c.duration_s,
             "staff": names.get(c.staff_id) or quo_names.get(c.quo_user_id or "") or None,
             "recording": link(c) if link else c.recording_url, "summary": c.summary, "transcript": c.transcript,
-            "student_id": c.student_id, "via": "twilio" if c.quo_id.startswith("tw:") else "quo"}
+            "student_id": c.student_id, "via": VIA.get(c.quo_id[:3], "quo")}
 
 
 async def quo_names(session: AsyncSession) -> dict[str, str]:
-    return {k: v.get("name") for k, v in (await get_setting(session, USERS_KEY, {}) or {}).items() if v.get("name")}
+    """Telefoniya foydalanuvchisi (Quo ID si yoki ``rc:<ID>``) → ismi: xodimga bog'lanmagan bo'lsa shu ko'rinadi."""
+    out = {k: v.get("name") for k, v in (await get_setting(session, USERS_KEY, {}) or {}).items() if v.get("name")}
+    rc = await get_setting(session, RC_USERS_KEY, {}) or {}
+    return out | {f"rc:{k}": v.get("name") for k, v in rc.items() if v.get("name")}
 
 
 async def student_calls(session: AsyncSession, student_id: int, limit: int = 30,
@@ -344,7 +350,7 @@ async def call_stats(session: AsyncSession, start: datetime, end: datetime, tz: 
         d = local(c.started_at, tz).date().isoformat()
         missed = is_missed(c)
         days[d]["missed" if missed else ("in" if c.direction == "incoming" else "out")] += 1
-        who = names.get(c.staff_id) or qn.get(c.quo_user_id or "") or ("Javobsiz" if missed else "Bog'lanmagan Quo foydalanuvchisi")
+        who = names.get(c.staff_id) or qn.get(c.quo_user_id or "") or ("Javobsiz" if missed else "Xodimga bog'lanmagan")
         p = per[who]
         p["calls"] += 1
         p["out"] += c.direction == "outgoing"

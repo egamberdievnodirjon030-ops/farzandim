@@ -355,7 +355,7 @@ async def _finish(session: AsyncSession, ctx: Ctx, call: PhoneCall, status: str,
     if first:
         student = await session.get(User, call.student_id) if call.student_id else None
         staff = await session.get(User, call.staff_id) if call.staff_id else None
-        await quo._after_call(session, ctx, call, student, staff, now)
+        await quo.after_call(session, ctx, call, student, staff, now, via="Twilio")
 
 
 def _int(v: Any) -> int:
@@ -373,7 +373,11 @@ def recording_link(ctx: Ctx, call_id: int) -> str:
 
 
 def link_for(ctx: Ctx, call: PhoneCall) -> str | None:
+    from . import ringcentral as rc
+
     url = call.recording_url or ""
+    if rc.is_recording(ctx, url):  # RingCentral yozuvi ham token bilan olinadi — xuddi shu imzoli havola orqali
+        return recording_link(ctx, call.id) if ctx.config.ringcentral_enabled else None
     if url.startswith(ctx.config.twilio_api_url + "/"):
         return recording_link(ctx, call.id) if ctx.config.twilio_enabled else None
     return url or None

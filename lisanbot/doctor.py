@@ -149,6 +149,9 @@ async def run() -> int:
     for name, on, hint in [
         ("Stripe (karta to'lovi)", cfg.stripe_enabled, "STRIPE_SECRET_KEY va STRIPE_WEBHOOK_SECRET"),
         ("Zoom (yozuv va kechikish)", cfg.zoom_enabled, "ZOOM_WEBHOOK_SECRET"),
+        ("RingCentral (IP telefoniya: qo'ng'iroqlar tarixi)", cfg.ringcentral_enabled,
+         "RINGCENTRAL_CLIENT_ID, RINGCENTRAL_CLIENT_SECRET, RINGCENTRAL_JWT"),
+        ("RingCentral (paneldagi telefon oynasi)", bool(cfg.ringcentral_widget_client_id), "RINGCENTRAL_WIDGET_CLIENT_ID"),
         ("Quo (IP telefoniya: qo'ng'iroqlar)", bool(cfg.quo_webhook_secret), "QUO_WEBHOOK_SECRET (va QUO_API_KEY)"),
         ("Twilio (panel ichidan qo'ng'iroq)", cfg.twilio_enabled,
          "TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_API_KEY, TWILIO_API_SECRET, TWILIO_NUMBER"),
@@ -170,6 +173,7 @@ async def run() -> int:
     if cfg.twilio_enabled and not (cfg.public_base_url or "").startswith("https://"):
         r.line(WARN, "Twilio: PUBLIC_BASE_URL https:// emas — Twilio webhooklari kelmaydi")
 
+    await check_ringcentral(r, cfg)
     await check_meta(r, cfg)
     await check_meta_ads(r, cfg)
 
@@ -236,6 +240,25 @@ async def check_meta(r: Report, cfg: Config) -> None:
                "Avval Debugger'da Extend Access Token, keyin me/accounts orqali sahifa tokenini qayta oling")
     else:
         r.line(OK, f"{title}: sahifa «{me.get('name')}», ilova «{app.get('name')}» — kalitlar to'g'ri")
+
+
+async def check_ringcentral(r: Report, cfg: Config) -> None:
+    """RingCentral: kalitlar to'liqmi va qo'ng'iroqlar jurnaliga ruxsat bormi."""
+    from .services import ringcentral as rc
+    from .services.core import Ctx
+
+    keys = (cfg.ringcentral_client_id, cfg.ringcentral_client_secret, cfg.ringcentral_jwt)
+    if any(keys) and not cfg.ringcentral_enabled:
+        r.line(WARN, "RingCentral: kalitlarning bir qismi yozilmagan — qo'ng'iroqlar olinmaydi",
+               "Uchtasi kerak: RINGCENTRAL_CLIENT_ID, RINGCENTRAL_CLIENT_SECRET, RINGCENTRAL_JWT")
+    if not cfg.ringcentral_enabled:
+        return
+    try:
+        n = await rc.probe(Ctx(config=cfg, sessionmaker=None))
+    except (rc.RcError, aiohttp.ClientError, TimeoutError) as e:
+        r.line(FAIL, "RingCentral: ulanib bo'lmadi", str(e)[:300] or type(e).__name__)
+    else:
+        r.line(OK, f"RingCentral: ulandi, {n} ta foydalanuvchi, qo'ng'iroqlar jurnali ochiq")
 
 
 async def check_meta_ads(r: Report, cfg: Config) -> None:

@@ -149,6 +149,12 @@ class Config:
     twilio_twiml_app_sid: str | None = None  # ixtiyoriy: qo'lda yaratilgan TwiML App (AP…); bo'lmasa panel yaratadi
     twilio_record: bool = True  # qo'ng'iroqlarni yozish (mijoz boshida «may be recorded» eshitadi)
     twilio_api_url: str = "https://api.twilio.com"
+    # RingCentral — IP telefoniya. Ikki ilova: «server» (JWT: qo'ng'iroqlar tarixi va yozuvlar) va «panel» (telefon oynasi)
+    ringcentral_client_id: str | None = None  # developers.ringcentral.com → ilova (JWT auth flow) → Client ID
+    ringcentral_client_secret: str | None = None  # o'sha ilovaning Client Secret i
+    ringcentral_jwt: str | None = None  # Developer Console → Credentials → JWT (Super Admin foydalanuvchi yaratadi)
+    ringcentral_widget_client_id: str | None = None  # ikkinchi ilova (Client-side web app) — paneldagi telefon oynasi
+    ringcentral_server_url: str = "https://platform.ringcentral.com"
     # CRM: Instagram/Messenger (Meta) — lidlar va chatlar (ixtiyoriy). Kalitlar faqat serverdagi .env da
     meta_app_secret: str | None = None  # Meta ilova → Settings → Basic → App secret (webhook imzosi)
     meta_page_token: str | None = None  # Facebook sahifa tokeni (lid formalari va Instagram javoblari)
@@ -211,6 +217,11 @@ class Config:
                     and self.twilio_api_secret and self.twilio_number)
 
     @property
+    def ringcentral_enabled(self) -> bool:
+        """Server qismi: qo'ng'iroqlar tarixi va yozuvlar (telefon oynasi alohida — ``ringcentral_widget_client_id``)."""
+        return bool(self.ringcentral_client_id and self.ringcentral_client_secret and self.ringcentral_jwt)
+
+    @property
     def meta_ads_enabled(self) -> bool:
         return bool(self.meta_ads_token and self.meta_ad_account_ids)
 
@@ -264,6 +275,11 @@ class Config:
             twilio_twiml_app_sid=g("TWILIO_TWIML_APP_SID"),
             twilio_record=(g("TWILIO_RECORD", default="1") or "1").lower() not in ("0", "false", "no", "off"),
             twilio_api_url=(g("TWILIO_API_URL", default="https://api.twilio.com") or "").rstrip("/"),
+            ringcentral_client_id=g("RINGCENTRAL_CLIENT_ID"),
+            ringcentral_client_secret=g("RINGCENTRAL_CLIENT_SECRET"),
+            ringcentral_jwt=g("RINGCENTRAL_JWT"),
+            ringcentral_widget_client_id=g("RINGCENTRAL_WIDGET_CLIENT_ID"),
+            ringcentral_server_url=(g("RINGCENTRAL_SERVER_URL", default="https://platform.ringcentral.com") or "").rstrip("/"),
             meta_app_secret=g("META_APP_SECRET"),
             meta_page_token=g("META_PAGE_TOKEN"),
             meta_graph_version=g("META_GRAPH_VERSION", default="v26.0") or "v26.0",

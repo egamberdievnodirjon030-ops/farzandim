@@ -888,7 +888,8 @@ async def stats(session: AsyncSession, ctx: Ctx, period: str = "30d", source: st
             q = q.where(AdSpend.source == source)
         spend = (spend or 0) + int(await session.scalar(q) or 0)
 
-    calls = await quo.call_stats(session, start, end, tz) if (ctx.config.quo_enabled or await _has_calls(session)) else None
+    calls = await quo.call_stats(session, start, end, tz) \
+        if (ctx.config.quo_enabled or ctx.config.ringcentral_enabled or await _has_calls(session)) else None
     feed_list = [await feed_json(session, f) for f in feeds.values() if not f.title.startswith("[o'chirilgan] ")]
     return {"period": period, "label": label, "start": _iso(start), "end": _iso(end), "source": source,
             "sources": sources, "total": total, "prev": {"leads": len(prev)},

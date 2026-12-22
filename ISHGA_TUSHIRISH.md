@@ -553,8 +553,8 @@ o'qituvchi chiqqandan keyin o'quvchi bilan 1 soatgacha gaplashish; boshqa meneje
 
 **O'quvchi** — Profil → **«Shikoyat yozish»** (faqat Axmadali va Umida ko'radi); dars yozuvini so'rash.
 
-**Hali tashqi qaror kutayotganlar:** Quo hisobini ochish va kalitlarni `.env` ga yozish (5k-bo'lim),
-Meta/WhatsApp tasdiqlari, AQSh shtatlarida qo'ng'iroq yozuviga rozilikning yuridik tekshiruvi (Quo'da yozuvni
+**Hali tashqi qaror kutayotganlar:** RingCentral ilovalarini ochish va kalitlarni `.env` ga yozish (5k-bo'lim),
+Meta/WhatsApp tasdiqlari, AQSh shtatlarida qo'ng'iroq yozuviga rozilikning yuridik tekshiruvi (RingCentral'da yozuvni
 yoqishdan oldin — ba'zi shtatlarda ikkala tomon roziligi kerak). Xodimlar ilovasidagi matnlar (o'zbekcha interfeys) kodda — tahrirlanadigan
 matnlar o'quvchiga boradigan bot/ilova xabarlari.
 
@@ -831,7 +831,51 @@ ko'chadi, o'qituvchiga xabar boradi, menejer tasdig'i kerak emas. Qoidalar: dars
 matn chiqadi. Shu yerda **kurs nomi** (botda, ilovada va panelda bir xil o'zgaradi), belgi, ikki rang va **«Katalogda ko'rsatilmasin»** (kurs ilovadan ham, botdagi anketadan ham olinadi). O'zgartirishni faqat
 Rahbar qiladi; Administrator va Moliya ko'radi. Yangi kurs qo'shilsa («Yangi kurs») — uning matnini shu yerda yozing.
 
-## 5k. IP telefoniya — Quo
+## 5k. IP telefoniya — RingCentral
+
+RingCentral ulangach:
+- panelda pastki o'ng burchakda **«Telefon»** tugmasi chiqadi. Lid, o'quvchi yoki kontaktning raqami bosilsa, qo'ng'iroq
+  shu oynadan ketadi; kiruvchi qo'ng'iroq ham shu yerda jiringlaydi va kim ekani (lid kartasiga tugma bilan) ko'rinadi;
+- har bir qo'ng'iroq lid kartasi va CRM tarixiga o'zi yoziladi: kim, qachon, qancha gaplashdi, yozuvi (bo'lsa). Jurnal har
+  3 daqiqada o'qiladi. Menejerning birinchi qo'ng'irog'i «birinchi aloqa» hisoblanadi, javobsiz kiruvchi qo'ng'iroqqa
+  15 daqiqalik vazifa chiqadi, notanish raqamdan qo'ng'iroq — yangi murojaat;
+- ulanishdan oldingi 30 kunlik qo'ng'iroqlar faqat tarix sifatida olinadi: ulardan vazifa ham, yangi lid ham ochilmaydi.
+
+**Nima kerak.** RingCentral hisobi, raqam va har bir qo'ng'iroq qiladigan xodimga alohida RingCentral foydalanuvchisi
+(login). O'zbekiston raqamlariga qo'ng'iroq uchun hisobda xalqaro qo'ng'iroqlar yoqilgan bo'lsin. Yozuvlar paydo bo'lishi
+uchun RingCentral boshqaruvida avtomatik yozib olish (Automatic Call Recording) yoqiladi.
+
+### 1-ilova: qo'ng'iroqlar tarixi va yozuvlar
+
+1. <https://developers.ringcentral.com> → **Super Admin** login bilan kiring → Console → **Register App** → **REST API App**.
+2. **Auth**: «JWT auth flow». Ilova — **Private** (faqat o'z hisobingiz uchun).
+3. **Security → Application scopes**: `Read Accounts`, `Read Call Log`, `Read Call Recording`.
+4. Yaratilgach **Client ID** va **Client Secret** → `.env`: `RINGCENTRAL_CLIENT_ID`, `RINGCENTRAL_CLIENT_SECRET`.
+5. Yuqori o'ngda ismingiz → **Credentials** → **Create JWT** (production, shu ilova uchun) → `.env`: `RINGCENTRAL_JWT`.
+   JWT ni oddiy xodim yaratsa, faqat o'zining qo'ng'iroqlari ko'rinadi — shuning uchun Super Admin yaratsin.
+
+### 2-ilova: paneldagi telefon oynasi
+
+1. Yana **Register App** → **REST API App**.
+2. **Auth**: «3-legged OAuth flow authorization code» → «Client-side web app, e.g. SPA, Javascript».
+3. **OAuth Redirect URI**: `https://apps.ringcentral.com/integration/ringcentral-embeddable/latest/redirect.html`
+4. **Scopes**: Call Control, Edit Message, Edit Presence, Internal Messages, Read Accounts, Read Call Log, Read Call Recording,
+   Read Contacts, Read Messages, Read Presence, RingOut, SMS, VoIP Calling, WebSocket Subscription.
+5. **Client ID** → `.env`: `RINGCENTRAL_WIDGET_CLIENT_ID` (bu ilovada Secret kerak emas).
+
+### Yoqish va tekshirish
+
+1. Serverda: `cd /opt/lisan`, `nano .env` — to'rtta qiymatni yozing, so'ng `bash deploy/update.sh`.
+2. Panel → **Sozlamalar** → «IP telefoniya — RingCentral» → **«Ulanishni tekshirish»**. Xato bo'lsa, nima qilish kerakligi
+   shu yerda yoziladi.
+3. Pastdagi ro'yxatda RingCentral foydalanuvchilarini xodimlarga bog'lang (ismi bir xil bo'lsa o'zi bog'lanadi).
+4. Har bir xodim panelda **«Telefon»** ni bosib, o'z RingCentral logini bilan bir marta kiradi va mikrofonga ruxsat beradi.
+   Shundan keyin panel ochiq turganda kiruvchi qo'ng'iroqlar ham jiringlaydi.
+
+Telefon oynasi faqat kompyuterdagi panelda (brauzerda) ishlaydi; telefon ekranida raqam bosilsa odatdagidek telefonning
+o'zidan qo'ng'iroq ketadi. **Client Secret va JWT ni chatga, Telegram'ga yoki skrinshotga chiqarmang** — faqat `.env` ga.
+
+## 5k-1. IP telefoniya — Quo (RingCentral o'rniga, ixtiyoriy)
 
 Quo (avvalgi nomi OpenPhone) ulangach har bir qo'ng'iroq lid kartasiga o'zi yoziladi: kim, qachon, qancha
 gaplashdi, yozuv, Quo'ning qisqa xulosasi va suhbat matni. Menejerning birinchi qo'ng'irog'i «birinchi aloqa»
@@ -903,7 +947,7 @@ yopiladi. Bir telefon / Telegram / Instagram'dan qayta murojaat kelsa — yangi 
 | **Telegram biznes akkaunt** (Whatcrm o'rniga) | quyida 1-qadam | Saralanmagan; yozishma lid kartasida, javob paneldan |
 | **Instagram Direct, Messenger, Meta lid formalari** | quyida 2-qadam | xabar — Saralanmagan, forma — Instagram bosqichi |
 | **Sayt formasi, Tilda, Make / Zapier** | quyida 3-qadam | manbaga qarab (utm_source=instagram → Instagram) |
-| **Qo'ng'iroqlar (Quo)** | 5k | har qo'ng'iroq lid tarixida; notanish raqamdan kiruvchi — yangi murojaat |
+| **Qo'ng'iroqlar (IP telefoniya)** | 5k | har qo'ng'iroq lid tarixida; notanish raqamdan kiruvchi — yangi murojaat |
 | Qo'lda | Voronka → «Yangi lid» | tanlangan bosqich |
 
 Rus tilidagi murojaatlar (bot tili, Telegram tili yoki formadagi `lang=ru`) — **RUSS** voronkasiga tushadi.
@@ -1483,7 +1527,8 @@ Rahbar — serverdagi `.env` faylidagi `OWNER_TG_IDS` qatori (Telegram ID, bir n
 - **Zoom:** Marketplace → Webhook ilova → Secret Token → `ZOOM_WEBHOOK_SECRET`; URL `https://<domen>/webhooks/zoom`;
   hodisalar `meeting.participant_joined`, `recording.completed`, `recording.transcript_completed`.
 - **Claude (sinov darsi tahlili):** `ANTHROPIC_API_KEY`.
-- **Quo (IP telefoniya):** `QUO_API_KEY`, `QUO_WEBHOOK_SECRET` — 5k-bo'lim.
+- **RingCentral (IP telefoniya):** `RINGCENTRAL_CLIENT_ID`, `RINGCENTRAL_CLIENT_SECRET`, `RINGCENTRAL_JWT`, `RINGCENTRAL_WIDGET_CLIENT_ID` — 5k-bo'lim.
+- **Quo (IP telefoniya, ixtiyoriy):** `QUO_API_KEY`, `QUO_WEBHOOK_SECRET` — 5k-1-bo'lim.
 - **Meta reklama kabineti (balans va xarajat):** `META_ADS_TOKEN`, `META_AD_ACCOUNT_IDS` — 5o-bo'lim.
 - **Monitoring:** healthchecks.io'da check yarating → `HEALTHCHECK_URL`. Bot to'xtasa Nodirga SMS/email keladi.
 
