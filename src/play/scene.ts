@@ -66,7 +66,12 @@ export class Scene {
   left(n: number) {
     if (this.bare[0] !== n) this.onBare?.(n);
     this.bare[0] = n;
-    if (this.v) [this.v.bare, this.v.bares] = this.bare;
+    const v = this.v;
+    if (!v || v.bare === n) return;
+    [v.bare, v.bares] = this.bare;
+    // harakatsiz rejimda ham yangi holat bir marta qayta chiziladi
+    if (v.once) v.ready = false;
+    this.eng?.start();
   }
   tint(g?: number[], now = false) {
     this.grade = g || [1, 1, 1];
