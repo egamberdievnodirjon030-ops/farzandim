@@ -26,7 +26,7 @@ def _():
     P(-2.6, 1.6, 4.4, 5, 5, 28)
     bush(0.35, (1.35, 2.7, 0.15), 3)
     camera((-0.1, 0.35, 1.05), (0.02, 2.5, 0.58), 40, (0, 2.45, 0.5), 5)
-    return merge(m, fit="jug bowl tarnov", fx=dict(water=1, wind=0.9, drop=[[0.43, 0.58, 0.607, 1.7, 6]], cloud=None))
+    return merge(m, fit="jug bowl tarnov", fx=dict(water=1, wind=0.9, drop=[[0.43, 0.607, 0.607, 1.3, 5], [0.43, 0.607, 0.607, 1.8, 4]], cloud=None))
 
 
 @scene("sunnatga-muvofiq-tahorat#1")

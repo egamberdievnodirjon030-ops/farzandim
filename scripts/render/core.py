@@ -572,10 +572,10 @@ def clearwater(wave=0.03, sc=30.0):
     bp = n.bump(n.math("ADD", n.noise(v, sc, 3, 0.45, 0.6), n.math("MULTIPLY", n.noise(v, sc * 2.7, 2, 0.4), 0.35)), wave, 0.05)
     fr = n.n("LayerWeight", {"Blend": 0.3, "Normal": bp}).outputs[0]
     t = n.n("BsdfTransparent", {"Color": srgb("#e2efec")}).outputs[0]
-    d = n.n("BsdfDiffuse", {"Color": srgb("#d3ebe8"), "Normal": bp}).outputs[0]
+    d = n.n("BsdfDiffuse", {"Color": srgb("#bfe0de"), "Normal": bp}).outputs[0]
     g = n.n("BsdfGlossy", {"Color": srgb("#ffffff"), "Roughness": 0.03, "Normal": bp}).outputs[0]
-    body = n.n("MixShader", {0: 0.42, 1: t, 2: d}).outputs[0]
-    return n.done(n.n("MixShader", {0: n.math("ADD", n.math("MULTIPLY", fr, 0.8), 0.05), 1: body, 2: g}))
+    body = n.n("MixShader", {0: 0.27, 1: t, 2: d}).outputs[0]
+    return n.done(n.n("MixShader", {0: n.math("ADD", n.math("MULTIPLY", fr, 0.5), 0.03), 1: body, 2: g}))
 
 
 @mat

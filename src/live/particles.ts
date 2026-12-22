@@ -131,6 +131,7 @@ export class Particles {
       const a = X(dx);
       const r = sz * k;
       if (p < 0.32) {
+        if (y0 === y1) continue; // oqim tushayotgan joy: tomchisiz, faqat halqalar
         const q = p / 0.32;
         const y = Y(y0 + (y1 - y0) * q * q);
         const g = x.createRadialGradient(a - r * 0.3, y - r * 0.4, r * 0.1, a, y, r * 1.2);
