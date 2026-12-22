@@ -239,6 +239,7 @@ export const liveSupported = () => init();
 
 type Pic = HTMLImageElement | ImageBitmap;
 const img = async (url: string): Promise<Pic> => {
+  if (import.meta.env.MODE === "single") return createImageBitmap(await (await import("./pack")).packed(url), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
   // rasm alohida oqimda ochiladi — varaqlash silliq qoladi
   if (typeof createImageBitmap === "function") {
     try {

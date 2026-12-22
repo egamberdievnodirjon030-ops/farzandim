@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:single": "vite build --mode single",
+    "build:single": "vite build --mode single && node scripts/pack-web.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "verify:hadith": "node scripts/verify-hadith.mjs",
