@@ -45,6 +45,10 @@ export interface Settings {
   muezzin: string;
   fajrMuezzin: string;
   adhanVol: number;
+  /** tasbeh donalari: zaytun yog'ochi, aqiq, kahrabo, feruza */
+  stone: "yogoch" | "aqiq" | "kahrabo" | "feruza";
+  /** dona urilgan ovoz */
+  beadSound: boolean;
 }
 
 export interface State {
@@ -95,6 +99,8 @@ export const defaultState = (): State => ({
     muezzin: "alafasy",
     fajrMuezzin: "fajr-chebae",
     adhanVol: 1,
+    stone: "yogoch",
+    beadSound: true,
   },
   plans: {},
   done: {},
