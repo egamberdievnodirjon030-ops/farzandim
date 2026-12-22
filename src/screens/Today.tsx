@@ -190,7 +190,7 @@ export function Today() {
           <div class="grow">
             <h2>{msg}</h2>
             <p class="small muted" style="margin-top:2px">
-              {prog.total ? `Bugun ${prog.total} ta sunnat` : "Har ishingizga mos sunnat topiladi"}
+              {!prog.total ? "Har ishingizga mos sunnat topiladi" : prog.total > 15 && ratio < 1 ? `${prog.total} ta imkoniyat bor, hammasi shart emas` : `Bugun ${prog.total} ta sunnat`}
             </p>
           </div>
           <a href="#natija" class="lampbox" aria-label={`Ketma-ket ${sk} kun`}>

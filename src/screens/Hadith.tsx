@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { APP_HADITHS, byId, GRADE_NAMES, SUNNAHS } from "../data/index";
+import { APP_HADITHS, byId, GRADE_NAMES, refLabel, SUNNAHS } from "../data/index";
 import type { Grade } from "../data/types";
 import { BOOKS, bookInfo, gradeUz, loadSection, normAr, sectionOf, type ApiHadith } from "../lib/hadith-api";
 import { APP_URL, NET_TEXT, probeNet, useBlocked, whyFailed, type NetFail } from "../lib/net";
@@ -142,8 +142,16 @@ export function HadithHome() {
 export function AppHadiths() {
   const [q, setQ] = useState("");
   const [g, setG] = useState<"all" | Grade>("all");
-  const qq = q.trim().toLowerCase().replace(/[ʻʼ'‘’`]/g, "");
-  const list = APP_HADITHS.filter((x) => (g === "all" || x.h.g === g || (g === "sahih" && x.h.g === "muttafaq")) && (!qq || (x.h.uz + " " + (x.h.by || "") + " " + byId[x.sid].title).toLowerCase().replace(/[ʻʼ'‘’`]/g, "").includes(qq) || normAr(x.h.ar).includes(normAr(q.trim()))));
+  const plain = (x: string) => x.toLowerCase().replace(/[ʻʼ'‘’`,;]/g, "");
+  const words = plain(q).split(/\s+/).filter(Boolean);
+  const ar = normAr(q.trim());
+  // so'z, roviy, sunnat nomi yoki manba («Buxoriy 6464») bo'yicha
+  const list = APP_HADITHS.filter((x) => {
+    if (g !== "all" && x.h.g !== g && !(g === "sahih" && x.h.g === "muttafaq")) return false;
+    if (!words.length) return true;
+    const hay = plain(`${x.h.uz} ${x.h.by || ""} ${x.h.refs.map(refLabel).join(" ")} ${byId[x.sid].title}`);
+    return words.every((w) => hay.includes(w)) || normAr(x.h.ar).includes(ar);
+  });
   return (
     <div class="page">
       <div class="topbar">
@@ -155,7 +163,7 @@ export function AppHadiths() {
       </div>
       <div class="search">
         <Icon n="search" s={19} />
-        <input class="input" type="search" placeholder="O'zbekcha yoki arabcha qidirish" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+        <input class="input" type="search" placeholder="So'z yoki manba: Buxoriy 6464" aria-label="Hadis qidirish" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
       </div>
       <div class="chips" style="margin-top:12px">
         {(
