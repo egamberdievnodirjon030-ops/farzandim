@@ -47,7 +47,7 @@ def plate(r=0.15, h=0.024, kind="red", m=None, t=0.006):
     return lathe(shell(p, t), m or clay(*CLAYS[kind]), 128, "plate", wob=0.004)
 
 
-def cup(r=0.036, h=0.075, kind="red", m=None, fill=None, lv=0.75):
+def cup(r=0.036, h=0.075, kind="red", m=None, fill=None, lv=0.86):
     p = spline([(0, 0), (r * 0.72, 0), (r * 0.8, h * 0.05), (r * 0.94, h * 0.45), (r, h)], 8)
     o = [lathe(shell(p, 0.0035), m or clay(*CLAYS[kind]), 80, "cup", wob=0.006)]
     if fill:
@@ -56,12 +56,10 @@ def cup(r=0.036, h=0.075, kind="red", m=None, fill=None, lv=0.75):
 
 
 def liquid(r, z, kind="water", ripple=0.0):
-    m = {"water": lambda: water("#bfe0dc", 0.02, 30, 6.0), "milk": lambda: plain("#fbf6ea", 0.12, sss=0.5, ssss=0.02, coat=0.3), "honey": lambda: plain("#a85a08", 0.05, coat=1.0, sss=0.4),
+    m = {"water": lambda: clearwater(), "milk": lambda: plain("#fbf6ea", 0.12, sss=0.5, ssss=0.02, coat=0.3), "honey": lambda: plain("#a85a08", 0.05, coat=1.0, sss=0.4),
          "soup": lambda: plain("#a4622a", 0.12, bump=0.4, bs=60, coat=0.6), "nabiz": lambda: plain("#5a1c14", 0.06, coat=1.0)}[kind]()
     # menisk
     o = lathe([(0, 0), (r * 0.6, 0), (r * 0.93, 0.0002), (r, 0.0016)], m, 80, "liquid")
-    if kind == "water":
-        solid(o, 0.012)
     for v in o.data.vertices:
         v.co.z += z
     return o

@@ -556,7 +556,7 @@ def stream(p0, p1, r=0.005, m=None, seed=1):
 def drops(n, area_, z=0.0, a=0.001, b=0.004, seed=3, flat=0.55):
     """Yuzadagi suv tomchilari"""
     r = random.Random(seed)
-    m = water("#eefaf8", 0.0, 10)
+    m = wet("#e9efec")
     base = lathe([(0, 0), (1, 0), (0.93, 0.36), (0.68, 0.72), (0.35, 0.95), (0, 1.0)], m, 24)
     o = []
     for i in range(n):
@@ -572,7 +572,7 @@ def puddle(r=0.1, seed=1, z=0.001, sq=0.7):
     vs = [(x, y, 0) for x, y in pts] + [(x * 0.94, y * 0.94, 0.0016) for x, y in pts] + [(0, 0, 0.0018)]
     n = len(pts)
     fs = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)] + [(n + i, n + (i + 1) % n, 2 * n) for i in range(n)]
-    return T(mesh("puddle", vs, fs, water("#dff0ee", 0.01, 12)), (0, 0, z))
+    return T(mesh("puddle", vs, fs, wet("#e0ded6", 0.03)), (0, 0, z))
 
 
 def seq(n, i, on=1.0, off=0.03, hold=0.86, end=True):

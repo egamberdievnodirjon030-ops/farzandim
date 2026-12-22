@@ -565,6 +565,30 @@ def water(c="#cfe9e6", wave=0.06, sc=14.0, dens=0.0, rough=0.0):
 
 
 @mat
+def clearwater(wave=0.03, sc=30.0):
+    """Idishdagi tiniq suv: tubi ko'rinadi, yuzi osmonni aks ettiradi, sal havorang"""
+    n = N("water")
+    v = n.obj()
+    bp = n.bump(n.math("ADD", n.noise(v, sc, 3, 0.45, 0.6), n.math("MULTIPLY", n.noise(v, sc * 2.7, 2, 0.4), 0.35)), wave, 0.05)
+    fr = n.n("LayerWeight", {"Blend": 0.3, "Normal": bp}).outputs[0]
+    t = n.n("BsdfTransparent", {"Color": srgb("#e2efec")}).outputs[0]
+    d = n.n("BsdfDiffuse", {"Color": srgb("#d3ebe8"), "Normal": bp}).outputs[0]
+    g = n.n("BsdfGlossy", {"Color": srgb("#ffffff"), "Roughness": 0.03, "Normal": bp}).outputs[0]
+    body = n.n("MixShader", {0: 0.42, 1: t, 2: d}).outputs[0]
+    return n.done(n.n("MixShader", {0: n.math("ADD", n.math("MULTIPLY", fr, 0.8), 0.05), 1: body, 2: g}))
+
+
+@mat
+def wet(c="#dfe6e2", rough=0.02):
+    """Yupqa suv: tagini sal to'qartiradi, chetida osmonni aks ettiradi (shisha emas — qora dog' bo'lmaydi)"""
+    n = N("wet")
+    fr = n.n("LayerWeight", {"Blend": 0.22}).outputs[0]
+    g = n.n("BsdfGlossy", {"Color": srgb("#ffffff"), "Roughness": rough}).outputs[0]
+    t = n.n("BsdfTransparent", {"Color": srgb(c)}).outputs[0]
+    return n.done(n.n("MixShader", {0: n.math("ADD", n.math("MULTIPLY", fr, 0.75), 0.05), 1: t, 2: g}))
+
+
+@mat
 def emit(c="#ffb14a", s=10.0):
     n = N("emit")
     return n.done(n.n("Emission", {"Color": srgb(c), "Strength": s}))

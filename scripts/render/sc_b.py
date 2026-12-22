@@ -1,5 +1,5 @@
 """Tahorat, azon, masjid va namoz"""
-from sets import *
+from props import *
 
 
 def ariq(y0=0.6, w=0.5, m=None):
@@ -17,14 +17,16 @@ def _():
     box(1.5, 0.62, 0.34, stone("#988b78", "#cdbfa8", 1.4), 0.03, (0, 2.55, 0.17))
     T(bowl(0.24, 0.13, m=metal("#b8783c", 0.28, 0.25, 0.5)), (-0.12, 2.45, 0.34))
     T(liquid(0.222, 0.092, "water"), (-0.12, 2.45, 0.34))
-    T(jug(0.42, "red"), (0.42, 2.48, 0.62), (0, -56, 0))
-    stream((0.1, 2.47, 0.78), (-0.05, 2.45, 0.43), 0.007)
+    st_ = stone("#8d8172", "#cdbfa9", 2.2)
+    box(0.62, 0.16, 0.62, st_, 0.02, (-0.12, 3.12, 0.92))
+    tarnov(-0.12, 3.05, 0.94, 0.44, 0.062, 0.94 - 0.434, st_, 0.0115)
+    T(jug(0.44, "red"), (0.42, 2.6, 0.34), (0, 0, 205))
     drops(60, lambda r: (r.gauss(-0.1, 0.32), r.uniform(2.27, 2.7)), 0.342, 0.002, 0.007)
     T(folded(0.34, 0.24, 3, fabric("#f7f2e6"), 0.018), (-0.56, 2.52, 0.34), (0, 0, 8))
     P(-2.6, 1.6, 4.4, 5, 5, 28)
     bush(0.35, (1.35, 2.7, 0.15), 3)
     camera((-0.1, 0.35, 1.05), (0.02, 2.5, 0.58), 40, (0, 2.45, 0.5), 5)
-    return merge(m, fit="jug bowl", fx=dict(water=1, wind=0.9, drop=[[0.46, 0.45, 0.6, 1.7, 6]], cloud=None))
+    return merge(m, fit="jug bowl tarnov", fx=dict(water=1, wind=0.9, drop=[[0.43, 0.58, 0.607, 1.7, 6]], cloud=None))
 
 
 @scene("sunnatga-muvofiq-tahorat#1")

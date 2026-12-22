@@ -528,3 +528,51 @@ def whale(L=9.0):
     foil2 = [((0.262 + 0.05 * r + 0.018 * q) * L, 0.0025 * L * (1 - q) * math.sin(math.pi * r) * sg, (bend(0.8) + 0.034 + 0.022 * q * (1 - r) ** 0.5) * L) for sg in (1, -1) for q in (0, 0.33, 0.66, 1) for r in (0, 0.25, 0.5, 0.75, 1)]
     o.append(mesh("dorsal", foil2, [(g + i * 5 + j, g + i * 5 + j + 1, g + i * 5 + j + 6, g + i * 5 + j + 5) for g in (0, 20) for i in range(3) for j in range(4)], m))
     return group("whale", o)
+
+
+def tarnov(x, y, z, L=0.3, r=0.05, fall=0.4, m=None, st=0.011, seed=1):
+    """Devordan chiqqan tosh novdan oqib tushayotgan suv. (x, y, z) — novning devordagi o'rta nuqtasi, uchi -y tomonda; fall — suv tushadigan balandlik"""
+    m = m or stone("#8d8172", "#c9bba6", 5)
+    a = [math.pi + math.pi * i / 16 for i in range(17)]
+    ring = [(math.cos(q) * r, math.sin(q) * r) for q in a] + [(math.cos(q) * r * 0.72, math.sin(q) * r * 0.72) for q in reversed(a)]
+    vs, fs, K, n = [], [], 14, len(ring)
+    for j in range(K + 1):
+        t = j / K
+        k = 1.0 + 0.16 * (1 - t) ** 2 + (0.07 if j == K else 0)
+        for u, v in ring:
+            w = 1 + 0.02 * mnoise.noise(V((u * 40, t * 9, v * 40 + seed)))
+            vs.append((x + u * k * w, y - L * t, z + v * k * w - 0.035 * t))
+    for j in range(K):
+        for i in range(n):
+            fs.append((j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i))
+    fs += [tuple(range(n))[::-1], tuple(K * n + i for i in range(n))]
+    o = [mesh("tarnov", vs, fs, m)]
+    # nov ichidagi suv
+    wz, ww = z - r * 0.34, r * 0.66
+    pv = [(x + ww * (2 * i / 6 - 1), y - (L + 0.004) * j / 12, wz - 0.035 * j / 12 - (0.0035 if j == 12 else 0)) for j in range(13) for i in range(7)]
+    pf = [(j * 7 + i, j * 7 + i + 1, j * 7 + i + 8, j * 7 + i + 7) for j in range(12) for i in range(6)]
+    w = mesh("suv", pv, pf, water("#dff1ee", 0.12, 40))
+    w.pass_index = 2
+    o.append(w)
+    # sharsharacha: parabola bo'ylab, pastga ingichkalashadi
+    rn = random.Random(seed)
+    z0, y0, N_ = wz - 0.035, y - L + 0.006, 26
+    for q in range(3):
+        dx, ph = (0, -0.5, 0.45)[q] * st, rn.uniform(0, 6)
+        pts, rad = [], []
+        for i in range(N_ + 1):
+            t = i / N_
+            pts.append((x + dx * (1 - 0.6 * t) + 0.0012 * math.sin(t * 17 + ph), y0 - 0.075 * math.sqrt(t) * (fall / 0.4) ** 0.5, z0 - (fall - (z - z0) + 0.0) * t))
+            rad.append((1.5 - 0.95 * t ** 0.6) * (1 + 0.16 * math.sin(t * 31 + ph) * t) * (1, 0.62, 0.55)[q])
+        s_ = tube(pts, st, water("#eaf7f5", 0.25, 90), radii=rad, res=6)
+        s_.pass_index = 2
+        o.append(s_)
+    # ko'pik halqasi
+    fy = y0 - 0.075 * (fall / 0.4) ** 0.5
+    fm = plain("#eef6f4", 0.25, coat=0.4)
+    for i in range(46):
+        q, d = rn.uniform(0, 6.283), abs(rn.gauss(0, st * 1.7)) + st * 0.7
+        b = lathe([(0, 0), (1, 0.0), (0.9, 0.35), (0.5, 0.75), (0, 0.85)], fm if i % 3 else wet(), 14)
+        T(b, (x + math.cos(q) * d, fy + math.sin(q) * d, z - fall), (0, 0, 0), rn.uniform(0.0012, 0.0034))
+        o.append(b)
+    return group("tarnov", o)
