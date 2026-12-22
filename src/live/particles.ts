@@ -26,6 +26,23 @@ const R = (n: number) => {
   return x - Math.floor(x);
 };
 
+let moteC: HTMLCanvasElement | null = null;
+/** Fokusdan tashqari chang donasi: yumshoq chetli tekis disk */
+function mote() {
+  if (moteC) return moteC;
+  const c = (moteC = document.createElement("canvas"));
+  c.width = c.height = 32;
+  const g = c.getContext("2d")!;
+  const q = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  q.addColorStop(0, "rgba(255,238,212,.85)");
+  q.addColorStop(0.5, "rgba(255,236,208,.7)");
+  q.addColorStop(0.78, "rgba(255,232,200,.3)");
+  q.addColorStop(1, "rgba(255,230,196,0)");
+  g.fillStyle = q;
+  g.fillRect(0, 0, 32, 32);
+  return c;
+}
+
 export class Particles {
   constructor(
     private m: Live,
@@ -41,16 +58,17 @@ export class Particles {
     const s = this.s;
     if (f.dust) {
       x.globalCompositeOperation = "lighter";
-      const g = glow("255,236,205");
-      const n = Math.round(26 * f.dust);
+      // chang: yaqindagisi katta va xira (fokusdan tashqari), uzoqdagisi mayda nuqta; nurga kirganda yaltiraydi
+      const g = mote();
+      const n = Math.round(38 * f.dust);
       for (let i = 0; i < n; i++) {
         const a = R(i + s);
         const b = R(i * 3.1 + s);
-        const z = R(i * 7.7 + s);
-        const px = (a + Math.sin(t * (0.05 + z * 0.06) + i) * 0.05 + t * 0.004 * (z - 0.4) + 10) % 1;
-        const py = (b - t * (0.004 + z * 0.008) + 100) % 1;
-        const al = Math.max(0, Math.sin(t * (0.25 + z * 0.5) + i * 2.4)) * (0.1 + 0.34 * z);
-        const r = (3 + z * z * 13) * k;
+        const z = R(i * 7.7 + s) ** 2.2;
+        const px = (a + Math.sin(t * (0.05 + z * 0.06) + i) * 0.05 + t * 0.004 * (z - 0.3) + 10) % 1;
+        const py = (b - t * (0.003 + z * 0.01) + Math.sin(t * 0.13 + i * 1.7) * 0.012 + 100) % 1;
+        const al = Math.max(0, Math.sin(t * (0.2 + (1 - z) * 0.4) + i * 2.4)) * (0.34 - 0.24 * z);
+        const r = (1.5 + z * 11) * k;
         x.globalAlpha = al * Math.min(1, f.dust);
         x.drawImage(g, px * W - r, py * H - r, r * 2, r * 2);
       }
