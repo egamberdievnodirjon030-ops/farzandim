@@ -363,6 +363,7 @@ def meadow(water_=False, seed=2, y0=0.0, y1=13, x=6, n=15000, h=0.15, flowers=30
     # flat=(x, y, r): shu joy atrofida yer tekis — to'shalgan narsa muallaq turmasin
     w = (lambda a, b: np.clip(1.6 - np.hypot(a - flat[0], b + 28 - flat[1]) / flat[2], 0, 1)) if flat else (lambda a, b: 0.0)
     T(grid(60, 60, 400, 400, lambda a, b: (fbm(a * 0.2, b * 0.2, 4, seed) - 0.5) * 0.25 * (1 - w(a, b)) + 0.056 * w(a, b), m), (0, 28, -0.06))
+    T(grid(3600, 1500, 3, 3, lambda a, b: a * 0, m), (0, 795, -0.32))  # ufqqacha maysazor — tog' etagida osmon ko'rinib qolmasin
     ok = keep or (lambda a, b: True)
 
     def ar(q):

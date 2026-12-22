@@ -327,7 +327,7 @@ def _(tod):
     H(-4.0, 8.0, 4.6, 4, 2.9, 16, 1, windows=1, lit="fire", stairs=True)
     P(2.9, 7.4, 5.8, 7, 3)
     P(-1.4, 13, 6.2, 5, 8)
-    moonball((-7.5, 80, 45), 4.2, (0.78, 0.5, 0.36), 12, "moon")
+    moonball((-6.0, 80, 59), 4.2, (0.78, 0.5, 0.36), 12, "moon")
     stones(70, -8, 8, 1, 9)
     cam(0.1, -1.7, 1.6, 0.1, 0.19)
     return merge(m, L=dict(fire="f", moon=[0, 0.7, 0.5, 1, 1, 0.7]), fx=dict(wind=0.5, stars=0.7, hor=0.45))
