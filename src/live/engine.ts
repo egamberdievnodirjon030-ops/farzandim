@@ -4,6 +4,7 @@
  */
 import { FRAG, NOISE, VERT } from "./shader";
 import { Particles } from "./particles";
+import { heading, listen } from "./turn";
 import type { Live } from "./types";
 
 type U = Record<string, WebGLUniformLocation | null>;
@@ -13,9 +14,23 @@ interface Tex {
   used: number;
 }
 
+/** 360° atrof teksturalari */
+interface Pan {
+  p: WebGLTexture;
+  q: WebGLTexture;
+  used: number;
+}
+
 let gl: WebGLRenderingContext | null = null;
 let glc: HTMLCanvasElement | null = null;
 let U: U = {};
+/** asosiy dastur va 360° dasturi (birinchi burilishda tuziladi) */
+let main: { p: WebGLProgram; U: U } | null = null;
+let turnp: { p: WebGLProgram; U: U } | null = null;
+let turnBusy: Promise<boolean> | null = null;
+const pans = new Map<string, Pan>();
+const panWait = new Map<string, Promise<Pan | null>>();
+const panBad = new Set<string>();
 let noise: WebGLTexture | null = null;
 let failed = false;
 const cache = new Map<string, Tex>();
@@ -58,7 +73,40 @@ export interface View {
   dead?: boolean;
   /** bitta tiniq kadr: harakat o'chirilgan yoki qurilma sekin */
   once?: boolean;
+  /** 360°: burilish holati (radian) */
+  look: Look;
 }
+
+export interface Look {
+  /** barmoq bilan surilgan burilish */
+  dy: number;
+  dp: number;
+  /** ko'rinayotgan (silliqlangan) burilish */
+  yaw: number;
+  pitch: number;
+  /** datchikning boshlang'ich holati */
+  ry: number | null;
+  rp: number;
+  /** panorama tayyor bo'lgach 0 dan 1 ga ochiladi */
+  k: number;
+  /** barmoq ekranda */
+  hold: boolean;
+  vy: number;
+  vp: number;
+  calm: number;
+  /** to'liq ekranli "atrofga qarash": kengroq burchak, o'zi markazga qaytmaydi */
+  full: boolean;
+  /** kattalashtirish (1 — odatiy) */
+  zoom: number;
+  wide: number;
+  /** datchik bilan boshqarilsin */
+  sense: boolean;
+  onTurn?: (yaw: number, pitch: number) => void;
+  told: number;
+  /** ekranning bir nuqtasi necha radian */
+  pp: number;
+}
+const newLook = (full: boolean): Look => ({ dy: 0, dp: 0, yaw: 0, pitch: 0, ry: null, rp: 0, k: 0, hold: false, vy: 0, vp: 0, calm: 0, full, zoom: 1, wide: 0, sense: true, told: 0, pp: 0.002 });
 
 const compile = (g: WebGLRenderingContext, type: number, src: string) => {
   const s = g.createShader(type)!;
@@ -70,6 +118,21 @@ const compile = (g: WebGLRenderingContext, type: number, src: string) => {
     throw new Error("shader");
   }
   return s;
+};
+const uniforms = (g: WebGLRenderingContext, p: WebGLProgram) => {
+  const o: U = {};
+  g.useProgram(p);
+  const n = g.getProgramParameter(p, g.ACTIVE_UNIFORMS) as number;
+  for (let i = 0; i < n; i++) {
+    const nm = g.getActiveUniform(p, i)!.name;
+    o[nm.replace("[0]", "")] = g.getUniformLocation(p, nm);
+  }
+  g.uniform1i(o.A, 0);
+  g.uniform1i(o.D, 1);
+  g.uniform1i(o.N, 2);
+  if (o.P) g.uniform1i(o.P, 3);
+  if (o.Q) g.uniform1i(o.Q, 4);
+  return o;
 };
 const program = (g: WebGLRenderingContext, f: string) => {
   const p = g.createProgram()!;
@@ -99,6 +162,10 @@ function init(): boolean {
       gl = null;
       cache.clear();
       pending.clear();
+      pans.clear();
+      panWait.clear();
+      main = turnp = null;
+      turnBusy = null;
       noise = null;
       redraw();
       setTimeout(() => views.size && start(), 600);
@@ -125,16 +192,8 @@ function init(): boolean {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     const p = program(gl, FRAG);
-    gl.useProgram(p);
-    U = {};
-    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number;
-    for (let i = 0; i < n; i++) {
-      const nm = gl.getActiveUniform(p, i)!.name;
-      U[nm.replace("[0]", "")] = gl.getUniformLocation(p, nm);
-    }
-    gl.uniform1i(U.A, 0);
-    gl.uniform1i(U.D, 1);
-    gl.uniform1i(U.N, 2);
+    main = { p, U: uniforms(gl, p) };
+    U = main.U;
     return true;
   } catch {
     failed = true;
@@ -213,6 +272,204 @@ function load(id: string, base: string): Promise<Tex | null> {
   return p;
 }
 
+/** 360° dasturini fonda tuzadi: tayyor bo'lguncha sahna oddiy ko'rinishda ishlayveradi */
+function buildTurn(): Promise<boolean> {
+  if (turnp) return Promise.resolve(true);
+  turnBusy ||= new Promise<boolean>((done) => {
+    const g = gl;
+    if (!g) return done(false);
+    const ext = g.getExtension("KHR_parallel_shader_compile") as { COMPLETION_STATUS_KHR: number } | null;
+    const p = g.createProgram()!;
+    const sh = ([[g.VERTEX_SHADER, VERT], [g.FRAGMENT_SHADER, "#define PANO\n" + FRAG]] as const).map(([k, src]) => {
+      const q = g.createShader(k)!;
+      g.shaderSource(q, src);
+      g.compileShader(q);
+      g.attachShader(p, q);
+      return q;
+    });
+    g.bindAttribLocation(p, 0, "p");
+    g.linkProgram(p);
+    const end = () => {
+      if (g !== gl) return done(false);
+      if (!g.getProgramParameter(p, g.LINK_STATUS)) {
+        console.warn("Ihyo 360:", sh.map((q) => g.getShaderInfoLog(q)).join(" "), g.getProgramInfoLog(p));
+        return done(false);
+      }
+      turnp = { p, U: uniforms(g, p) };
+      if (main) g.useProgram(main.p);
+      done(true);
+    };
+    const wait = () => (ext && !g.isContextLost() && !g.getProgramParameter(p, ext.COMPLETION_STATUS_KHR) ? setTimeout(wait, 40) : end());
+    setTimeout(wait, ext ? 40 : 0);
+  });
+  return turnBusy;
+}
+
+const tick = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+
+/** Katta panoramani bo'laklab yuklaydi — kadrlar uzilib qolmasin */
+async function uploadBig(unit: number, im: Pic, repeat: boolean): Promise<WebGLTexture | null> {
+  const g = gl;
+  if (!g) return null;
+  const max = g.getParameter(g.MAX_TEXTURE_SIZE) as number;
+  let w = im.width;
+  let h = im.height;
+  let src: Pic = im;
+  if (w > max) {
+    h = Math.round((h * max) / w);
+    w = max;
+    src = await createImageBitmap(im as ImageBitmap, { resizeWidth: w, resizeHeight: h, resizeQuality: "high" });
+  }
+  const x = g.createTexture()!;
+  const bind = () => {
+    g.activeTexture(unit);
+    g.bindTexture(g.TEXTURE_2D, x);
+    g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, 0);
+    g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, 0);
+  };
+  bind();
+  g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, repeat && !(w & (w - 1)) && !(h & (h - 1)) ? g.REPEAT : g.CLAMP_TO_EDGE);
+  g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
+  g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
+  g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
+  const rows = 256;
+  if (h <= 1024 || typeof createImageBitmap !== "function" || !(src instanceof ImageBitmap)) g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, src);
+  else {
+    g.texImage2D(g.TEXTURE_2D, 0, g.RGB, w, h, 0, g.RGB, g.UNSIGNED_BYTE, null);
+    for (let y = 0; y < h; y += rows) {
+      const cut = await createImageBitmap(src, 0, y, w, Math.min(rows, h - y), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+      await tick();
+      if (g !== gl) return null;
+      bind();
+      g.texSubImage2D(g.TEXTURE_2D, 0, 0, y, g.RGB, g.UNSIGNED_BYTE, cut);
+      cut.close();
+    }
+  }
+  if ("close" in src) src.close();
+  return x;
+}
+
+function loadPan(v: View): Promise<Pan | null> {
+  const id = v.id;
+  const c = pans.get(id);
+  if (c) return Promise.resolve(c);
+  let w = panWait.get(id);
+  if (!w) {
+    const f = v.m.base! + id.replace("#", "_");
+    w = Promise.all([img(`${f}.p.avif`), img(`${f}.q.avif`), buildTurn()])
+      .then(async ([a, b, ok]) => {
+        if (!ok || !gl) return null;
+        const p = await uploadBig(gl.TEXTURE3, a, true);
+        const q = gl && (await uploadBig(gl.TEXTURE4, b, false));
+        if (!p || !q || !gl) return null;
+        const t: Pan = { p, q, used: performance.now() };
+        pans.set(id, t);
+        // panorama katta: ikkitadan ortig'i xotirada turmaydi
+        const live = new Set([...views].filter((x) => x.look.k > 0).map((x) => x.id));
+        for (const [k, x] of [...pans].filter(([k]) => k !== id && !live.has(k)).sort((x, y) => x[1].used - y[1].used).slice(0, Math.max(0, pans.size - 2))) {
+          gl.deleteTexture(x.p);
+          gl.deleteTexture(x.q);
+          pans.delete(k);
+        }
+        return t;
+      })
+      .catch(() => {
+        panBad.add(id);
+        return null;
+      })
+      .finally(() => panWait.delete(id));
+    panWait.set(id, w);
+  }
+  return w;
+}
+
+/** ekran markaziga eng yaqin yirik sahna */
+let lead: View | null = null;
+let leadAt = 0;
+const mixn = (a: number, b: number, k: number) => a + (b - a) * k;
+const sst = (a: number, b: number, x: number) => {
+  const q = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return q * q * (3 - 2 * q);
+};
+export const wrap = (a: number) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
+
+/** Sahna aylana oladimi (panoramasi bormi) */
+export const canTurn = (m: Live) => !!(m.v && m.p) && !failed;
+
+/** Burilishni yangilaydi. Qaytaradi: panorama bilan chizish kerakmi */
+function steer(v: View, now: number, dt: number): Pan | null {
+  const L = v.look;
+  const m = v.m;
+  if (!canTurn(m) || panBad.has(v.id)) return null;
+  const s = L.sense && (!v.once || L.full) ? heading() : null;
+  let ty = L.dy;
+  let tp = L.dp;
+  if (s) {
+    if (L.ry == null) {
+      L.ry = s.yaw;
+      L.rp = s.pitch;
+    }
+    ty += wrap(s.yaw - L.ry);
+    tp += s.pitch - L.rp;
+  }
+  // barmoq qo'yib yuborilgach inersiya bilan aylanadi
+  if (!L.hold && (Math.abs(L.vy) > 1e-4 || Math.abs(L.vp) > 1e-4)) {
+    L.dy += L.vy * dt;
+    L.dp += L.vp * dt;
+    const f = Math.exp(-dt * 3.2);
+    L.vy *= f;
+    L.vp *= f;
+  }
+  // tik burchak: tepa va oyoq ostigacha
+  const p0 = m.v![0];
+  const lim = 1.46;
+  const over = p0 + tp > lim ? lim - p0 - tp : p0 + tp < -lim ? -lim - p0 - tp : 0;
+  if (over) {
+    L.dp += over;
+    tp += over;
+  }
+  const big = Math.hypot(wrap(ty), tp);
+  // lentada: qo'l tinch tursa sahna asta o'z ko'rinishiga qaytadi
+  const quiet = !L.hold && (!s || s.speed < 0.08) && Math.abs(L.vy) + Math.abs(L.vp) < 0.02;
+  L.calm = quiet ? L.calm + dt : 0;
+  if (!L.full && L.calm > (big < 0.3 ? 1.2 : 7)) {
+    const k = Math.min(1, dt * (big < 0.3 ? 0.35 : 0.9));
+    L.dy -= wrap(ty) * k;
+    L.dp -= tp * k;
+  }
+  if (big > (L.k > 0 ? 0.012 : 0.04) || L.full) {
+    const x = pans.get(v.id);
+    if (!x || !turnp) {
+      // bir ekranda bir nechta sahna bo'lsa, atrofi faqat asosiysiniki yuklanadi
+      if (L.full || L.hold || Math.abs(L.dy) > 0.05 || (lead === v && now - leadAt > 450)) void loadPan(v);
+      return null;
+    }
+    x.used = now;
+    L.k = Math.min(1, L.k + dt * 1.8);
+    const e = sst(0, 1, L.k);
+    const q = Math.min(1, dt * (L.hold ? 26 : 13));
+    L.yaw += wrap(ty * e - L.yaw) * q;
+    L.pitch += (tp * e - L.pitch) * q;
+    if (Math.abs(L.yaw - L.told) > 0.02) {
+      L.told = L.yaw || 1e-6;
+      L.onTurn?.(wrap(L.yaw), L.pitch);
+    }
+    return x;
+  }
+  if (L.k > 0) {
+    // markazga qaytdi: oddiy ko'rinishga o'tamiz
+    const q = Math.min(1, dt * 10);
+    L.yaw -= wrap(L.yaw) * q;
+    L.pitch -= L.pitch * q;
+    if (Math.abs(wrap(L.yaw)) + Math.abs(L.pitch) < 0.002) {
+      L.k = L.yaw = L.pitch = 0;
+      if (L.told) L.onTurn?.((L.told = 0), 0);
+    }
+    return pans.get(v.id) || null;
+  }
+  return null;
+}
+
 /** Bir o'lchovli silliq shovqin 0..1 */
 const h1 = (n: number) => {
   const x = Math.sin(n * 127.1) * 43758.5453;
@@ -276,9 +533,14 @@ function tilt() {
 
 const F3 = (c: number[] | undefined, d: [number, number, number]) => (c && c.length >= 3 ? c : d) as [number, number, number];
 
-function draw(v: View, x: Tex, at: number) {
+function draw(v: View, x: Tex, at: number, pan: Pan | null) {
   const g = gl!;
   const m = v.m;
+  const kit = pan && turnp ? turnp : main!;
+  if (U !== kit.U) {
+    g.useProgram(kit.p);
+    U = kit.U;
+  }
   const still = v.once;
   const now = still ? v.t0 : at;
   // tiniq kadrda hamma yorug'lik to'liq yonib turadi
@@ -362,6 +624,9 @@ function draw(v: View, x: Tex, at: number) {
   const rg = f.ring;
   g.uniform4f(U.ring, rg ? rg[0] : 0, rg ? rg[1] : 0, rg ? rg[2] * (rg[5] ? level(rg[5] as unknown as number[], u, t, 0) : 1) : 0, rg ? rg[3] : 3);
   g.uniform3fv(U.ringc, F3(rg?.[4], [1, 0.82, 0.5]));
+  if (m.v) v.look.pp = (2 * m.v[1] * cw) / Math.max(1, v.el.clientWidth);
+  let crop: { cx: number; cy: number; cw: number; ch: number; away?: boolean } = { cx, cy, cw, ch };
+  if (pan && turnp) crop = turnView(v, pan, W, H, crop, level, u, t);
   g.uniform1f(U.vig, m.vig ?? 0.42);
   g.uniform1f(U.expo, 1);
   g.drawArrays(g.TRIANGLES, 0, 3);
@@ -369,11 +634,74 @@ function draw(v: View, x: Tex, at: number) {
   x2.globalCompositeOperation = "source-over";
   x2.globalAlpha = 1;
   x2.drawImage(glc!, 0, glc!.height - H, W, H, 0, 0, W, H);
-  v.parts.draw(x2, W, H, t, u, { cx, cy, cw, ch });
+  v.parts.draw(x2, W, H, t, u, crop);
+}
+
+/** 360° kadr: ekran nurlarini dunyo yo'nalishiga buradi. Zarralar uchun asosiy kadrning ekrandagi o'rnini qaytaradi */
+function turnView(v: View, pan: Pan, W: number, H: number, c: { cx: number; cy: number; cw: number; ch: number }, level: typeof curve, u: number, t: number) {
+  const g = gl!;
+  const m = v.m;
+  const L = v.look;
+  const [p0, tw, th, sx, sy] = m.v!;
+  g.activeTexture(g.TEXTURE3);
+  g.bindTexture(g.TEXTURE_2D, pan.p);
+  g.activeTexture(g.TEXTURE4);
+  g.bindTexture(g.TEXTURE_2D, pan.q);
+  const big = Math.hypot(wrap(L.yaw), L.pitch);
+  // burilgan sari ko'rish burchagi kengayadi, asosiy ko'rinishga qaytsa — avvalgi kadr
+  const far = sst(0.03, 0.6, big);
+  L.wide += (((L.full ? 1 : 0) - L.wide) * 0.09);
+  const w = Math.max(far, L.wide);
+  const hy0 = th * c.ch;
+  const goal = (L.full ? Math.max(0.84, hy0) : Math.max(0.56, hy0)) / L.zoom;
+  const hy = mixn(hy0, goal, w);
+  const hx = (hy * W) / H;
+  L.pp = (2 * hx) / Math.max(1, v.el.clientWidth);
+  const xc = (sx + tw * (2 * c.cx + c.cw - 1)) * (1 - w);
+  const yc = (sy + th * (1 - 2 * c.cy - c.ch)) * (1 - w);
+  g.uniform4f(U.scr, xc, yc, hx, hy);
+  g.uniform4f(U.hv, tw, th, sx, sy);
+  const cp = Math.cos(p0);
+  const sp = Math.sin(p0);
+  g.uniform2f(U.pit, cp, sp);
+  // markaz siljishi yo'qolganda kadr sakramasin: yo'qolgan qism burilishga qo'shiladi
+  const yaw = L.yaw + Math.atan(sx + tw * (2 * c.cx + c.cw - 1)) * w;
+  const pit = p0 + L.pitch + Math.atan(sy + th * (1 - 2 * c.cy - c.ch)) * w * (L.full ? 0.6 : 1);
+  const a = Math.cos(yaw);
+  const b = Math.sin(yaw);
+  const e = Math.cos(pit);
+  const f = Math.sin(pit);
+  // ustunlar: o'ng, tepa, oldinga
+  g.uniformMatrix3fv(U.rot, false, [a, 0, -b, -f * b, e, -f * a, e * b, f, e * a]);
+  const P = m.p!;
+  g.uniform4f(U.pa, P.s, P.g, P.n, w);
+  const lv = P.l.map((k, i) => level(m.L[k] ?? (k === "fire" ? "f" : 1), u, t, v.seed + i) - 1);
+  g.uniform3f(U.pl0, lv[0] || 0, lv[1] || 0, lv[2] || 0);
+  g.uniform2f(U.pl1, lv[3] || 0, lv[4] || 0);
+  const hor = m.fx?.hor ?? 0.6;
+  const real = 0.5 - 0.5 * ((Math.tan(-p0) - sy) / th);
+  g.uniform3f(U.sh, wrap(L.yaw) / (2 * tw), -L.pitch / (2 * th), (hor - real) * (1 - w));
+  // zarralar: ekran markazidagi nur asosiy kadrning qayeriga tushadi
+  const ray = (nx: number, ny: number) => {
+    const X = xc + nx * hx;
+    const Y = yc + ny * hy;
+    const wx = a * X - f * b * Y + e * b;
+    const wy = e * Y + f;
+    const wz = -b * X - f * a * Y + e * a;
+    const hz = sp * wy + cp * wz;
+    return [0.5 + (0.5 * (wx / hz - sx)) / tw, 0.5 - (0.5 * ((cp * wy - sp * wz) / hz - sy)) / th, hz];
+  };
+  const o = ray(0, 0);
+  const dx = ray(0.2, 0);
+  const dy = ray(0, 0.2);
+  if (o[2] < 0.35 || dx[2] < 0.2 || dy[2] < 0.2) return { ...c, away: true };
+  const nw = Math.abs(dx[0] - o[0]) * 10;
+  const nh = Math.abs(dy[1] - o[1]) * 10;
+  return { cx: o[0] - nw / 2, cy: o[1] - nh / 2, cw: nw, ch: nh };
 }
 
 /** Ishi qolmagan ko'rinish: bitta kadri chizib bo'lingan */
-const resting = (v: View) => !!v.once && !!v.ready;
+const resting = (v: View) => !!v.once && !!v.ready && !v.look.full && !v.look.hold && !v.look.k && Math.abs(v.look.dy) < 0.002;
 function redraw() {
   for (const v of views) v.ready = false;
 }
@@ -389,6 +717,12 @@ function frame(now: number) {
     raf = 0;
     return;
   }
+  let best: View | null = null;
+  for (const v of views) if (v.el.clientHeight > 150 && (!best || Math.abs(v.scroll) < Math.abs(best.scroll))) best = v;
+  if (best !== lead) {
+    lead = best;
+    leadAt = now;
+  }
   let worked = false;
   const t0 = performance.now();
   for (const v of views) {
@@ -399,8 +733,12 @@ function frame(now: number) {
       continue;
     }
     if (!size(v)) continue;
-    v.next = now + (v.once ? 0 : 1000 / v.fps);
-    draw(v, x, now);
+    const dt = Math.min(0.1, Math.max(0.001, (now - (v.w || now - 33)) / 1000));
+    v.w = now;
+    const pan = steer(v, now, dt);
+    // burilayotganda harakat silliq bo'lsin
+    v.next = now + (v.once && !v.look.full ? 0 : 1000 / (pan ? 60 : v.fps));
+    draw(v, x, now, pan);
     worked = true;
     if (!v.ready) {
       v.ready = true;
@@ -434,7 +772,7 @@ function size(v: View) {
   const vh = window.innerHeight || 800;
   v.scroll = Math.max(-1, Math.min(1, (r.top + r.height / 2 - vh / 2) / vh));
   const d = Math.min(2, window.devicePixelRatio || 1) * quality;
-  const w = Math.min(1100, Math.round(r.width * d));
+  const w = Math.min(v.look.full ? 1280 : 1100, Math.round(r.width * d));
   const h = Math.round((w * r.height) / r.width);
   if (v.el.width !== w || v.el.height !== h) {
     v.el.width = w;
@@ -453,17 +791,26 @@ if (typeof window !== "undefined")
   });
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => !document.hidden && views.size && start());
 
-export function addView(o: { id: string; m: Live; el: HTMLCanvasElement; focus: number; fps: number; once?: boolean; onReady?: () => void }): View | null {
+export function addView(o: { id: string; m: Live; el: HTMLCanvasElement; focus: number; fps: number; once?: boolean; full?: boolean; onReady?: () => void }): View | null {
   if (!init()) return null;
   const ctx = o.el.getContext("2d", { alpha: false });
   if (!ctx) return null;
   if (!o.once) tilt();
+  if (!o.once || o.full) listen();
   let s = 0;
   for (const c of o.id) s = (s * 31 + c.charCodeAt(0)) % 997;
-  const v: View = { ...o, once: o.once || frozen, ctx, w: 0, h: 0, t0: performance.now(), seed: s / 997, next: 0, scroll: 0, parts: new Particles(o.m, s) };
+  const v: View = { ...o, look: newLook(!!o.full), once: o.once || frozen, ctx, w: 0, h: 0, t0: performance.now(), seed: s / 997, next: 0, scroll: 0, parts: new Particles(o.m, s) };
   views.add(v);
   start();
   return v;
+}
+/** Asosiy ko'rinishga qaytish: qayerga qarab turilgan bo'lsa, shu yer "oldinga" bo'ladi */
+export function recenter(v: View) {
+  const L = v.look;
+  L.dy = L.dp = L.vy = L.vp = 0;
+  L.ry = null;
+  L.yaw = wrap(L.yaw);
+  start();
 }
 export function removeView(v: View) {
   v.dead = true;

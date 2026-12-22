@@ -622,3 +622,23 @@ def tiles(c1="#cfc3ac", c2="#b7a98f", k=1.7, gap="#8a7d68"):
     col = n.mix(g, gap, col)
     n.done(n.bsdf(col, n.math("ADD", 0.42, n.math("MULTIPLY", ns, 0.3)), n.bump(n.math("ADD", g, n.math("MULTIPLY", ns, 0.3)), 0.5, 0.006), spec=0.35))
     return n.m
+
+
+# ── 360° uchun: sahna qaysi muhitda qurilganini eslab qoladi (surround.py shunga qarab orqa tomonni quradi) ──
+CALLS = []
+
+
+def _rec(name, f):
+    import functools
+
+    @functools.wraps(f)
+    def w(*a, **k):
+        r = f(*a, **k)
+        CALLS.append((name, a, k, r))
+        return r
+
+    return w
+
+
+for _n in ("hall", "room", "table", "ground", "yard", "meadow", "village", "back_wall", "win_wall", "niche_wall", "wallpiece", "dunes", "light", "soft", "night_amb"):
+    globals()[_n] = _rec(_n, globals()[_n])

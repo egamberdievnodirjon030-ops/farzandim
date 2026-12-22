@@ -61,4 +61,8 @@ export interface Live {
   vig?: number;
   fx?: Fx;
   base?: string;
+  /** asosiy kameraning ko'rish burchagi: egilish, yarim tangenslar (x, y), linza siljishi (x, y), qiyshayish */
+  v?: number[];
+  /** 360° atrof: rang masshtabi, kodlash darajasi, ma'lumot qatorlari, chiroq guruhlari */
+  p?: { s: number; g: number; n: number; l: string[] };
 }

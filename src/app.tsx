@@ -7,6 +7,7 @@ import { sceneForNow } from "./lib/planner";
 import { Icon, Logo } from "./ui/icons";
 import { Celebration, Counter, Toasts } from "./ui/kit";
 import { AdhanOverlay } from "./ui/adhan";
+import { LookView } from "./live/look";
 import { useAdhanClock } from "./lib/adhan";
 import { Eras } from "./screens/Eras";
 import { AppHadiths, ArtGallery, Book, HadithHome } from "./screens/Hadith";
@@ -170,6 +171,7 @@ export function App() {
       <Celebration />
       <Counter />
       <AdhanOverlay />
+      <LookView />
     </div>
   );
 }

@@ -69,7 +69,7 @@ export async function initNative() {
   const { App } = await import("@capacitor/app");
   await App.addListener("backButton", ({ canGoBack }) => {
     // Ochiq oyna (varaq, azon oynasi) bo'lsa — avval uni yopamiz
-    if (document.querySelector(".sheet-wrap, .adhan[aria-modal]")) {
+    if (document.querySelector(".sheet-wrap, .adhan[aria-modal], [data-esc]")) {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
       return;
     }

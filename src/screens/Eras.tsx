@@ -4,10 +4,11 @@ import type { SceneId, Tod } from "../data/types";
 import { go } from "../lib/router";
 import { useStore } from "../lib/store";
 import { useState } from "preact/hooks";
-import { Scene, bestTod, TOD_ICONS, TOD_NAMES, TOD_ORDER, todAware } from "../scenes";
+import { Scene, sceneKey, bestTod, TOD_ICONS, TOD_NAMES, TOD_ORDER, todAware } from "../scenes";
 import { Icon } from "../ui/icons";
 import { ChipRow } from "../ui/kit";
 import { SoundButton } from "../ui/sound";
+import { LookButton } from "../live/look";
 import { useAmbience } from "../lib/ambience";
 import { SunnahCard } from "./Library";
 
@@ -32,6 +33,7 @@ export function Eras({ id }: { id?: string }) {
                 <Icon n="chevron-left" s={22} />
               </button>
               <span class="grow" />
+              <LookButton k={sceneKey(sid, tod)} title={m.name} />
               <SoundButton />
             </div>
             <div class="hero-t">

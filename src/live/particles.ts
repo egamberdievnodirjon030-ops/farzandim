@@ -49,7 +49,7 @@ export class Particles {
     private s: number,
   ) {}
 
-  draw(x: CanvasRenderingContext2D, W: number, H: number, t: number, u: number, c: { cx: number; cy: number; cw: number; ch: number }) {
+  draw(x: CanvasRenderingContext2D, W: number, H: number, t: number, u: number, c: { cx: number; cy: number; cw: number; ch: number; away?: boolean }) {
     const f = this.m.fx;
     if (!f) return;
     const X = (a: number) => ((a - c.cx) / c.cw) * W;
@@ -73,7 +73,8 @@ export class Particles {
         x.drawImage(g, px * W - r, py * H - r, r * 2, r * 2);
       }
     }
-    for (const e of f.spark || []) {
+    // asosiy kadrga bog'langan zarralar undan yuz o'girilganda chizilmaydi
+    for (const e of c.away ? [] : f.spark || []) {
       const [ex, ey, w, n, col, cur, hh = 0.42] = e;
       const lv = cur ? curve(cur, u, t, 0) : 1;
       if (lv < 0.02) continue;
@@ -90,7 +91,7 @@ export class Particles {
         x.drawImage(g, X(px) - r, Y(py) - r, r * 2, r * 2);
       }
     }
-    if (f.ember) {
+    if (f.ember && !c.away) {
       const [ex, ey, n] = f.ember;
       x.globalCompositeOperation = "lighter";
       const g = glow("255,140,48");
@@ -126,7 +127,7 @@ export class Particles {
         x.restore();
       }
     }
-    for (const [dx, y0, y1, per, sz] of f.drop || []) {
+    for (const [dx, y0, y1, per, sz] of c.away ? [] : f.drop || []) {
       const p = (t / per) % 1;
       const a = X(dx);
       const r = sz * k;
@@ -157,7 +158,7 @@ export class Particles {
         }
       }
     }
-    if (f.birds) {
+    if (f.birds && !c.away) {
       const [by, n, sz] = f.birds;
       const per = 34;
       const q = ((t + s) % per) / per;
@@ -179,9 +180,9 @@ export class Particles {
         x.stroke();
       }
     }
-    if (f.rainbow) {
+    if (f.rainbow && !c.away) {
       const r = W * 0.86;
-      const cx = W * 0.6;
+      const cx = X(0.6);
       const cy = Y(0.78);
       const g = x.createRadialGradient(cx, cy, r * 0.86, cx, cy, r);
       const a = f.rainbow * (0.75 + 0.25 * Math.sin(t * 0.3));
@@ -202,7 +203,7 @@ export class Particles {
       x.restore();
       x.globalCompositeOperation = "source-over";
     }
-    if (f.bubble) {
+    if (f.bubble && !c.away) {
       const [bx, by, n] = f.bubble;
       for (let i = 0; i < n; i++) {
         const z = R(i * 4.1 + s);

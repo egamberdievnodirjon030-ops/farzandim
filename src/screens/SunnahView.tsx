@@ -9,7 +9,8 @@ import { useAmbience } from "../lib/ambience";
 import { sidOf, todNow } from "../lib/planner";
 import { back } from "../lib/router";
 import { getState, savePlan, toggleDone, toggleFav, uid, useStore, type State } from "../lib/store";
-import { Scene, TOD_NAMES, todAware } from "../scenes";
+import { Scene, sceneKey, TOD_NAMES, todAware } from "../scenes";
+import { LookButton } from "../live/look";
 import { Icon } from "../ui/icons";
 import { celebrate, ChipRow, copyText, Empty, openCounter, shareText, Sheet, toast } from "../ui/kit";
 import { SoundButton } from "../ui/sound";
@@ -176,6 +177,7 @@ export function SunnahView({ id, tod: tod0 }: { id: string; tod?: Tod }) {
               <Icon n="chevron-left" s={22} />
             </button>
             <span class="grow" />
+            <LookButton k={sceneKey(s.scene, tod)} title={m.name} />
             <SoundButton />
             <button class={`icon-btn glass fav ${fav ? "on" : ""}`} onClick={() => (toggleFav(id), toast(fav ? "Sevimlilardan olindi" : "Sevimlilarga qo'shildi"))} aria-pressed={fav} aria-label="Sevimli">
               <Icon n="heart" s={20} fill={fav} />

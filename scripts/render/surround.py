@@ -1,0 +1,500 @@
+"""360° ko'rinish uchun sahnaning orqa va yon tomonlari.
+
+Asosiy sahna (kamera oldidagi) o'zgarmaydi: yorug'lik bog'lash (light linking) tufayli atrofdagi yangi devor va
+uylar unga soya ham, aks ham tushirmaydi. Atrofning o'zi esa o'sha chiroqlarning nusxasi bilan to'liq yoritiladi."""
+from sets import *
+import sets as S
+
+OLD = set()
+
+
+def begin():
+    S.CALLS.clear()
+
+
+def calls(name):
+    return [c for c in S.CALLS if c[0] == name]
+
+
+def _arg(c, i, k, d):
+    return c[2].get(k, c[1][i] if len(c[1]) > i else d)
+
+
+def ring(fn, m, cam, half, r0=0.02, r1=140, na=300, nr=130, up=-0.03, dz=None):
+    """Kamera atrofidagi yer. Sahnaning o'z yeridan sal pastda yotadi: faqat o'sha yer tugagan joyda ko'rinadi"""
+    cx, cy = cam.location.x, cam.location.y
+    a = np.radians(np.linspace(0, 360, na))
+    r = r0 * (r1 / r0) ** np.linspace(0, 1, nr)
+    A, Q = np.meshgrid(a, r)
+    x, y = cx + np.sin(A) * Q, cy + np.cos(A) * Q
+    z = np.asarray(fn(x, y)) + up
+    if dz:
+        z = z + dz(x, y)
+    vs = np.stack([x, y, z], -1).reshape(-1, 3)
+    f = [(j * na + i, j * na + i + 1, (j + 1) * na + i + 1, (j + 1) * na + i) for j in range(nr - 1) for i in range(na - 1)]
+    o = mesh("ringground", vs, f, m)
+    return o
+
+
+def side(cam, half, r):
+    """Ko'rinishdan tashqaridagi tasodifiy burchak (radian, 0 = oldinga)"""
+    return math.radians(r.uniform(half + 16, 360 - half - 16))
+
+
+def door(x, y, z0, h=1.95, w=0.95, rot=0):
+    d = plank_door(w, h)
+    fr = arch_frame(w + 0.06, h + 0.06, 0.09, 0.12, wood("#3a2413", "#6b482a", 1.0, "Z", 0.6), 0.0)
+    return group("sdoor", [d, fr], (x, y, z0), (0, 0, rot))
+
+
+def shelf(w=1.1, kind="kitob", seed=1):
+    """Devordagi yog'och tokcha, ustida buyumlar"""
+    r = random.Random(seed)
+    wd = wood("#4a2e19", "#85592f", 1.0, "X", 0.5)
+    o = [box(w, 0.24, 0.035, wd, 0.004, (0, 0, 0))]
+    for s in (-1, 1):
+        o.append(box(0.03, 0.18, 0.14, wd, 0.004, (s * w * 0.4, 0.01, -0.08)))
+    x = -w / 2 + 0.12
+    while x < w / 2 - 0.1:
+        q = r.random()
+        if kind == "kitob" and q < 0.7:
+            c = r.choice(["#5a2414", "#1f4636", "#3a2a50", "#6b4a1e", "#23405a"])
+            o.append(T(book(0.15, 0.21, 0.035, c, seed=int(q * 99)), (x, 0, 0.0195 + 0.105), (90, 0, 90)))
+            x += 0.045
+        else:
+            j = jug(r.uniform(0.16, 0.24), r.choice(["red", "buff"]), seed=int(q * 50)) if q > 0.35 else bowl(0.08, 0.05, "red")
+            o.append(T(j, (x + 0.07, 0, 0.018)))
+            x += 0.26
+    return group("shelf", o)
+
+
+def cushions(x, y, z, rot, seed=0):
+    c = ["#2f6650", "#7c3527", "#c39b4f", "#e6d8bc", "#23405a"]
+    o = [T(mat_rug(random.Random(seed).choice(["mat1", "mat2", "mat3"]), 1.0, 1.7), (0, 0, 0.0))]
+    for k in range(3):
+        o.append(T(pillow(0.5, 0.34, 0.14, fabric(c[(k + seed) % 5], None, 150), seed=k + seed), ((k - 1) * 0.56, 0.72, 0.09), (18, 0, random.Random(k + seed).uniform(-6, 6))))
+    return group("cush", o, (x, y, z), (0, 0, rot))
+
+
+def shell_room(cam, half, x0, x1, yf, z0, h, m, fl, dark=False, front=False, yb=None, seed=1, ceil=True, sides_from=None, floor_from=None, roof_from=None):
+    """Xonaning ko'rinmagan qismi: orqa devor (eshik, tokcha), yon devorlar, pol va shift. yf — oldingi devor"""
+    r = random.Random(seed)
+    cy = cam.location.y
+    yb = yb if yb is not None else cy - 2.6
+    w = x1 - x0
+    xc = (x0 + x1) / 2
+    o = []
+    th = 0.3
+    # orqa devor — eshik va derazacha o'rni ochiq
+    dx = w * 0.16
+    cuts = [(-dx, 0.0, 0.98, 2.0, 0.0), (w * 0.24, 1.15, 0.62, 0.86, 0.38)]
+    b = wallpiece(w + 1.0, h, m, cuts, t=th, seed=seed + 4)
+    T(b, (xc, yb, z0), (0, 0, 180))
+    o.append(b)
+    o.append(door(xc + dx, yb - 0.12, z0, rot=180))
+    la = lattice(0.62, 0.86, wood("#3b2413", "#6e4a2b", 1.0, "Z", 0.6), k=6, t=0.018)
+    o.append(T(la, (xc - w * 0.24, yb - 0.14, z0 + 1.15), (0, 0, 180)))
+    # yon devorlar
+    ys = sides_from if sides_from is not None else yf + 0.2
+    L = ys - yb + 0.2
+    for s in (-1, 1):
+        q = wallpiece(L, h, m, [(0.0, 1.0, 0.55, 0.8, 0.4)] if L > 2.4 else [], t=th, seed=seed + 7 + s)
+        T(q, (x1 if s > 0 else x0, (ys + yb) / 2, z0), (0, 0, -90 * s))
+        o.append(q)
+        if L > 2.4:
+            o.append(box(0.04, 0.8, 1.1, m, 0, ((x1 + 0.24) if s > 0 else (x0 - 0.24), (ys + yb) / 2, z0 + 1.4)))
+            o.append(T(jug(0.3, "red" if s > 0 else "buff", seed=seed + s), ((x1 + 0.1) if s > 0 else (x0 - 0.1), (ys + yb) / 2, z0 + 1.0)))
+    yfl = floor_from if floor_from is not None else yf
+    o.append(box(w + 0.6, yfl - yb + 0.3, 0.08, fl, 0, (xc, (yfl + yb) / 2, z0 - 0.04)))
+    if ceil:
+        yr = roof_from if roof_from is not None else yf
+        q = beams(w + 0.2, yr - yb, h)
+        T(q, (xc, yb, z0))
+        o.append(q)
+    # yorug'lik: tunda sandiq ustidagi fonus va osma qandil, kunduzi derazadan tushgan kun nuri
+    if dark:
+        o.append(T(lantern(0.3, power=14, lit="fire"), (x1 - 0.42, yb + 0.62, z0 + 0.36)))
+        o.append(T(mosque_lamp("fire", power=16), (xc, (cy + yb) / 2, z0 + h - 0.95)))
+    else:
+        area((xc - w * 0.24, yb - 0.05, z0 + 1.6), (xc, yf, z0 + 0.4), 0.7, 52, "#e6edf5")
+        area((xc, (cy + yb) / 2, z0 + h - 0.25), (xc, (cy + yb) / 2, z0), 1.6, 34, "#ffeacb")
+    # jihoz
+    o.append(cushions(x0 + 0.75, min(cy - 0.2, (ys + yb) / 2 - 0.2), z0 + 0.004, 90, seed))
+    o.append(T(shelf(1.2, "kitob", seed), (x1 - 0.17, (ys + yb) / 2 - 1.15, z0 + 1.42), (0, 0, -90)))
+    o.append(T(chest(0.72, 0.42, 0.34, 0, False), (x1 - 0.42, yb + 1.0, z0), (0, 0, -90)))
+    o.append(T(folded(0.42, 0.3, 4, seed=seed), (x1 - 0.42, yb + 1.0, z0 + 0.5), (0, 0, -90)))
+    o.append(T(jug(0.52, "red", seed=seed), (xc + dx + 0.95, yb + 0.38, z0)))
+    o.append(T(jug(0.36, "buff", seed=seed + 1), (xc + dx + 1.3, yb + 0.34, z0)))
+    o.append(T(basket(0.2, 0.17), (xc - w * 0.24, yb + 0.42, z0)))
+    o.append(T(mat_rug("mat2", 0.9, 1.5), (xc + dx * 0.4, yb + 1.25, z0 + 0.004), (0, 0, 90)))
+    return o
+
+
+def indoor(cam, half, seed, dark):
+    """Xona yoki stol usti: nimaga qurilganiga qarab yetishmagan devorlarni to'ldiradi"""
+    rm = calls("room")
+    if rm:
+        c = rm[-1]
+        w, d, h = _arg(c, 0, "w", 4.2), _arg(c, 1, "d", 3.2), _arg(c, 2, "h", 2.7)
+        m = _arg(c, 3, "m", None) or lime("#e9d9ba", 1.0, 0.5)
+        fk = c[2].get("floor", "mat")
+        fm = {"mat": lambda: palm_mat(), "clay": lambda: mudplaster("#9a734b", "#c39e70"), "wood": lambda: wood("#4b2e18", "#8a5f37", 0.9, "Y", 0.45), "lime": lambda: lime("#d8cbb3", 2), "stone": lambda: stone("#9d9181", "#cbbfac", 1.2)}[fk]()
+        yb = min(cam.location.y - 1.5, -2.6)
+        return shell_room(cam, half, -w / 2, w / 2, d, 0.0, h + 0.05, m, fm, yb=yb, seed=seed, dark=dark, ceil=c[2].get("ceil", True), sides_from=-0.95, floor_from=-2.1, roof_from=-0.5)
+    # devor bormi
+    yf, W, H_, m, z0 = 1.25, 6.0, 2.8, None, None
+    for n in ("back_wall", "win_wall", "niche_wall"):
+        for c in calls(n):
+            if n == "back_wall":
+                yf, m, W = _arg(c, 0, "y", 1.2), _arg(c, 1, "m", None), _arg(c, 2, "w", 6)
+            elif n == "win_wall":
+                yf, m, W = c[2].get("y", 0.0), c[2].get("m"), _arg(c, 1, "w", 5)
+            else:
+                yf, m, W = c[2].get("y", 0.0), _arg(c, 3, "m", None) or c[2].get("m"), 5.4
+    tb = calls("table")
+    floorlike = (not tb) or _arg(tb[-1], 0, "kind", "wood") in ("mat", "sand", "clay", "stone")
+    if tb:
+        z0 = 0.0 if _arg(tb[-1], 0, "kind", "wood") == "mat" else -0.7
+    else:
+        z0 = min(0.0, cam.location.z - 1.15) if cam.location.z < 0.9 else 0.0
+    m = m or lime("#d9c9ad", 1.0, 0.5)
+    W = max(4.4, min(6.0, W))
+    H_ = 2.8
+    if tb and z0 < -0.5 and _arg(tb[-1], 0, "kind", "wood") in ("wood", "dark", "lime"):
+        # stol tomoshabinning oldida tugaydi: pastga qaralsa cheti, narida pol ko'rinadi
+        t = tb[-1][3]
+        for q in t.data.vertices:
+            w = t.matrix_world @ q.co
+            if w.y < -0.4:
+                w.y = min(-0.35, cam.location.y - 0.06)
+            w.x = max(-1.25, min(1.25, w.x))
+            q.co = t.matrix_world.inverted() @ w
+        lg = wood("#2e1c10", "#5c3b22", 1.0, "Z", 0.5)
+        ye = min(-0.35, cam.location.y - 0.06)
+        for sx in (-1.12, 1.12):
+            for yy in (ye + 0.14, yf - 0.15):
+                o_leg = box(0.09, 0.09, 0.64, lg, 0.008, (sx, yy, -0.4))
+    o = shell_room(cam, half, -W / 2, W / 2, yf, z0 - (0.004 if z0 == 0 else 0), H_, m, palm_mat(), yb=min(cam.location.y - 1.7, -2.6), seed=seed, dark=dark, sides_from=yf + 0.1)
+    # oldingi devorning ko'rinmay qolgan qismi
+    if calls("back_wall") or calls("win_wall") or calls("niche_wall"):
+        o.append(box(W + 0.8, 0.1, max(0.05, 0.6 + (0 - z0)), m, 0, (0, yf + 0.12, z0 + (0.6 - z0) / 2 - 0.3)))
+    else:
+        o.append(T(wallpiece(W + 0.8, H_, m, [], seed=seed), (0, yf, z0)))
+    return o
+
+
+def facade(a, r0, cam, seed, lit=None, **k):
+    """Kamera atrofida a burchakda (radian) turgan, kameraga qaragan uy"""
+    x, y = cam.location.x + math.sin(a) * r0, cam.location.y + math.cos(a) * r0
+    r = random.Random(seed)
+    return H(x, y, r.uniform(4.0, 5.4), 3.8, r.uniform(2.6, 3.3), -math.degrees(a) + r.uniform(-14, 14), seed, windows=k.pop("windows", r.randint(1, 2)), lit=lit, **k)
+
+
+def clone(o, M, parent=None):
+    """Obyektni bolalari bilan nusxalaydi (to'r umumiy qoladi)"""
+    q = o.copy()
+    bpy.context.scene.collection.objects.link(q)
+    if parent is None:
+        q.parent = None
+        q.matrix_world = M @ o.matrix_world
+    else:
+        q.parent = parent
+        q.matrix_parent_inverse = o.matrix_parent_inverse.copy()
+        q.matrix_basis = o.matrix_basis.copy()
+    for c in o.children:
+        clone(c, M, q)
+    return q
+
+
+def span(o):
+    """Obyekt (bolalari bilan) ning dunyodagi chegarasi"""
+    P_ = []
+    for x in [o] + list(o.children_recursive):
+        if x.type in ("MESH", "CURVE"):
+            P_ += [x.matrix_world @ V(c) for c in x.bound_box]
+    if not P_:
+        return None
+    a = np.array(P_)
+    return a.min(0), a.max(0)
+
+
+def mirror(cam, keep, x0=None):
+    """Ko'cha, ariq kabi cho'zilgan sahnalar: oldingi tomon kamera atrofida 180° burilib, orqada davom etadi"""
+    c = cam.matrix_world.translation.copy()
+    c.x = c.x if x0 is None else x0
+    M = Matrix.Translation((c.x, c.y, 0)) @ Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Translation((-c.x, -c.y, 0))
+    n = 0
+    for o in [q for q in bpy.context.scene.objects if q.parent is None and q.type in ("MESH", "CURVE", "EMPTY") and not q.hide_render]:
+        b = span(o)
+        if b is None or max(b[1] - b[0]) > 40 or not keep(o, *b):
+            continue
+        clone(o, M)
+        n += 1
+    return n
+
+
+MIRROR = {
+    "m-road": lambda o, a, b: b[1] < 32,
+    "m-market": lambda o, a, b: b[1] < 13,
+    "m-garden": lambda o, a, b: b[1] < 32 and not (b[1] - a[1] < 1 and a[1] < 4.2),
+    "m-rain": lambda o, a, b: b[0] - a[0] > 12 or "grass" in o.name,
+}
+
+
+def outdoors(cam, half, seed, lit, kind, key=""):
+    r = random.Random(seed)
+    o = []
+    cx, cy = cam.location.x, cam.location.y
+    pol = lambda a, d: (cx + math.sin(a) * d, cy + math.cos(a) * d)
+    mir = MIRROR.get(key.split("--")[0])
+    if mir:
+        mirror(cam, mir, 0.2 if "garden" in key else None)
+    gm_ = calls("ground")[-1][2].get("m") or (calls("ground")[-1][1][2] if len(calls("ground")[-1][1]) > 2 else None) if calls("ground") else None
+    gfn = calls("ground")[-1][2].get("fn") if calls("ground") else None
+    if kind == "maysa":
+        ms = calls("meadow")[-1][2].get("seed", 2)
+        ariq = lambda x: -0.34 * np.exp(-(((x - 0.2) / 0.62) ** 6)) if mir else x * 0
+        for g_ in [q for q in bpy.data.objects if q.type == "MESH" and 50 < q.dimensions.x < 70 and mir]:
+            for q in g_.data.vertices:  # ariq ostida maysa bo'rtib chiqmasin
+                if abs(q.co.x - 0.2) < 1.2:
+                    q.co.z += float(ariq(np.float64(q.co.x)))
+        o.append(ring(lambda x, y: -0.03 + (fbm(x * 0.2, (y - 28) * 0.2, 4, ms) - 0.5) * 0.25 * np.clip(1.6 - np.hypot(x, y) / 60, 0, 1), sand("#4f5f2c", "#7a8a45", 0.0, 1.5), cam, half, r1=500, dz=lambda x, y: ariq(x) - 0.5 * np.clip((y + 1.9) / 0.4, 0, 1)))
+        gm = leaf("#3f6a22", "#8fae48", 0.5, 0.45)
+        ban = (lambda x: abs(x - 0.2) < 0.66) if mir else (lambda x: False)
+
+        def gar(q):
+            while True:
+                a = pol(math.radians(q.uniform(half + 6, 354 - half)), 0.5 + 9 * q.random() ** 1.6)
+                if not ban(a[0]):
+                    return a
+
+        o.append(grass(gar, 9000 if mir else 14000, 0.15, gm, w=0.0045))
+        for i in range(26):
+            a = side(cam, half, r)
+            x, y = pol(a, r.uniform(1.2, 6))
+            if ban(x):
+                continue
+            o.append(T(petal_flower(r.choice(["#f7f3ff", "#ffd9d2", "#ffe79a", "#cfd6ff", "#e98aa0"]), "#d8a628", 7, 0.045, 0.018, stem=0.2, seed=i), (x, y, 0.0), (r.uniform(-14, 14), r.uniform(-14, 14), 0), r.uniform(0.8, 1.2)))
+    elif kind == "hovli":
+        c = calls("yard")[-1]
+        o.append(ring(lambda x, y: (fbm(x * 0.9, y * 0.9, 4, 3) - 0.5) * 0.07, (mudplaster if c[2].get("mud") else (lambda a, b, *_: sand(a, b, 0.12, 1.6)))(_arg(c, 0, "c1", "#a07a4c"), _arg(c, 1, "c2", "#d0ab78"), True, 1.6), cam, half, r1=200))
+    elif kind == "sahro":
+        o.append(ring(lambda x, y: gz(x, y) + (fbm(x * 0.02, y * 0.02, 3, 5) - 0.45) * 5 * np.clip((np.hypot(x - cx, y - cy) - 12) / 60, 0, 1), sand("#b98d5d", "#dcb88a", 0.45, 1.2), cam, half, r1=600))
+    else:
+        if "rain" in key:
+            gfn = lambda x, y: (fbm(x * 0.9, y * 0.9, 5, 3) - 0.5) * 0.2 - 0.34 * np.clip((7.9 - np.abs(x)) / 0.6, 0, 1) * np.clip((10.2 - np.abs(y + 1.7)) / 0.6 + 9, 0, 1) * (np.abs(y + 1.7) < 19.5)
+        o.append(ring(gfn or gz, gm_ or sand("#b98d5d", "#dcb88a", 0.25, 0.8), cam, half))
+    # tog' halqasi
+    for k, a in enumerate((78, 150, 222, 292)):
+        q = math.radians(a)
+        t = uhud((0, 0, 0), 1500, 420, r.uniform(90, 150), 5 + k + seed % 7)
+        T(t, (cx + math.sin(q) * 900, cy + math.cos(q) * 900, -10), (0, 0, -a))
+        o.append(t)
+    if kind in ("kocha", "hovli"):
+        near = {"kocha": (9.5, 13), "hovli": (7.0, 9.0)}[kind]
+        n = 5 if kind == "kocha" else 5
+        yon = mir and "rain" not in key  # cho'zilgan ko'chada uylar faqat ikki yonda
+        for i in range(4 if yon else n):
+            a = math.radians((62, 112, 248, 298)[i] if yon else half + 30 + (300 - 2 * half) * (i + 0.5) / n + r.uniform(-7, 7))
+            o.append(facade(a, r.uniform(*near), cam, seed * 7 + i, lit if i % 2 == 0 else None, stairs=i == 2))
+        for i in range(9):
+            a = math.radians(half + 22 + (316 - 2 * half) * (i + 0.5) / 9 + r.uniform(-9, 9))
+            o.append(facade(a, r.uniform(26, 44), cam, seed * 11 + i + 60, lit if i % 3 == 0 else None, n=12))
+    np_ = {"kocha": 7, "hovli": 5, "maysa": 9, "sahro": 3}[kind]
+    for i in range(2 if mir and kind == "maysa" else 0 if mir and "rain" not in key else np_):
+        a = math.radians(half + 24 + (312 - 2 * half) * (i + 0.5) / np_ + r.uniform(-10, 10))
+        x, y = pol(a, r.uniform(5.5, 9) if i % 2 == 0 else r.uniform(13, 24))
+        if kind == "maysa" and i % 3 == 0:
+            o.append(tree(3.2, (x, y, 0), 1.0, seed=i + 3))
+        else:
+            o.append(P(x, y, r.uniform(4.8, 6.8), 5, seed=i + seed, n=26))
+    if kind != "maysa":
+
+        def ar(q):
+            return pol(math.radians(q.uniform(half + 8, 352 - half)), 1.2 + 10 * q.random() ** 1.4)
+        o.append(rocks(120, ar, 0.02, 0.11, None, seed + 2, gzv if kind in ("kocha", "sahro") else (lambda x, y: 0.0)))
+    if kind == "kocha" and not mir:
+        a = math.radians(180 + r.uniform(-24, 24))
+        x, y = pol(a, 5.2)
+        o.append(well((x, y, gzv(x, y)), 0.95))
+        for k in range(3):
+            x2, y2 = x + 1.0 + k * 0.42, y + 0.5 + 0.2 * (k % 2)
+            o.append(T(jug(0.55 - 0.1 * k, ("red", "buff", "red")[k], seed=k), (x2, y2, gzv(x2, y2) - 0.01)))
+    if kind == "hovli":
+        a = math.radians(180 + r.uniform(-30, 30))
+        x, y = pol(a, 4.2)
+        for k in range(4):
+            o.append(T(jug(0.6 - 0.09 * k, ("red", "buff")[k % 2], seed=k), (x + k * 0.45, y - 0.2 * (k % 2), 0.0)))
+        o.append(T(basket(0.24, 0.2), (x - 0.6, y, 0.0)))
+    if kind == "sahro":
+        a = math.radians(180 + r.uniform(-28, 28))
+        x, y = pol(a, 11)
+        o.append(tent((x, y, gzv(x, y)), math.degrees(-a) + 180, 1.0))
+    return o
+
+
+def mosque(cam, half, seed):
+    """Masjid zali kamera orqasida ham davom etadi: ustunlar, gilam, orqa devor va eshik"""
+    c = calls("hall")[-1]
+    a, k = c[1], c[2]
+    g = lambda i, n, d: k.get(n, a[i] if len(a) > i else d)
+    nx, bx, by, h, y0 = g(0, "nx", 3), g(2, "bx", 2.9), g(3, "by", 2.7), g(4, "h", 1.95), g(10, "y0", 0.0)
+    m = g(5, "m", None) or lime("#efe6d5", 1.6, 0.25)
+    need = max(2, int(math.ceil((y0 - (cam.location.y - 5.5)) / by)))
+    n0 = len(bpy.data.objects)
+    ny = need
+    o = []
+    col = column(h, 0.16, m)
+    A = archwall(bx, 2.16, 0.34, bx - 0.4, 1.94, m)
+    B = archwall(by, 2.16, 0.3, by - 0.4, 1.8, m)
+    for j in range(1, ny + 1):
+        y = y0 - j * by
+        for i in range(nx + 1):
+            x = -nx * bx / 2 + i * bx
+            o.append(dup(col, (x, y, 0)))
+            if i < nx:
+                o.append(dup(A, (x + bx / 2, y, h)))
+            o.append(dup(B, (x, y + by / 2, h), (0, 0, 90)))
+    for q in (A, B, col):
+        T(q, (0, 0, -80))
+    yb = y0 - ny * by - 1.6
+    W = nx * bx + 0.8
+    D = y0 - yb
+    o.append(box(nx * bx + 3, D + 0.4, 0.1, m, 0, (0, y0 - 2.95 - (D - 2.95) / 2, h + 2.2)))
+    o.append(T(wallpiece(W, h + 2.24, m, [(0, 0.0, 1.7, 2.6, 0.4)] + [(s * bx, 0.9, 0.95, 1.75, 0.42) for s in (-1, 1)], t=0.45, seed=8), (0, yb, 0), (0, 0, 180)))
+    o.append(door(0, yb - 0.2, 0.0, 2.5, 1.62, 180))
+    for s in (-1, 1):
+        L = D - 1.0
+        o.append(T(wallpiece(L, h + 2.24, m, [((j + 0.5) * by - L / 2, 0.9, 0.95, 1.75, 0.42) for j in range(int(L / by))], t=0.45, seed=9), (s * (W / 2), y0 - 2.2 - L / 2 + 0.4, 0), (0, 0, -90 * s)))
+    o.append(T(grid(W, D, 2, 2, lambda x, y: x * 0, S.carpet_rows.__wrapped__() if hasattr(S.carpet_rows, "__wrapped__") else carpet_rows()), (0, y0 - D / 2 - 1.0, 0.003)))
+    lt = k.get("lit", "fire") if g(8, "lamps", True) else None
+    for j in range(min(ny, 3)):
+        for i in range(nx):
+            o.append(T(mosque_lamp(lt, power=k.get("lamp_power", 30) * 0.8), (-nx * bx / 2 + (i + 0.5) * bx, y0 - (j + 0.5) * by, 2.2)))
+    o.append(T(shelf(1.3, "kitob", seed), (-W / 2 + 0.17, y0 - 0.9 * by, 1.0), (0, 0, 90)))
+    return o
+
+
+KIND = {}
+
+
+def env():
+    n = [c[0] for c in S.CALLS]
+    if "hall" in n:
+        return "masjid"
+    if "room" in n:
+        return "xona"
+    if "meadow" in n:
+        return "maysa"
+    if "dunes" in n:
+        return "sahro"
+    if "ground" in n or "village" in n:
+        return "kocha"
+    if "yard" in n:
+        return "hovli"
+    return "xona"
+
+
+def ao(mats):
+    """Atrof materiallariga burchak soyasi (tutash joylar to'qroq)"""
+    for m in mats:
+        nt = m.node_tree
+        if not nt:
+            continue
+        for p in [q for q in nt.nodes if q.type == "BSDF_PRINCIPLED"]:
+            s = p.inputs["Base Color"]
+            a = nt.nodes.new("ShaderNodeAmbientOcclusion")
+            a.samples = 4
+            a.inputs["Distance"].default_value = 0.9
+            mr = nt.nodes.new("ShaderNodeMapRange")
+            mr.inputs["To Min"].default_value = 0.3
+            nt.links.new(a.outputs["AO"], mr.inputs[0])
+            mx = nt.nodes.new("ShaderNodeVectorMath")
+            mx.operation = "SCALE"
+            if s.is_linked:
+                nt.links.new(s.links[0].from_socket, mx.inputs[0])
+            else:
+                mx.inputs[0].default_value = tuple(s.default_value)[:3]
+            nt.links.new(mr.outputs[0], mx.inputs["Scale"])
+            nt.links.new(mx.outputs[0], s)
+
+
+def build(key, cam, half, lit=None, kind=None, dark=False):
+    """Atrofni quradi va yorug'likni ajratadi. Qaytaradi: muhit nomi"""
+    k = kind or KIND.get(key) or env()
+    old = set(bpy.data.objects)
+    import things as TH
+
+    fl = list(TH.FLAMES)
+    seed = sum(map(ord, key.split("--")[0])) % 89 + 1  # kun vaqti o'zgarsa ham joy bir xil qoladi
+    if k == "masjid":
+        mosque(cam, half, seed)
+    elif k == "xona":
+        indoor(cam, half, seed, dark)
+    elif k != "yoq":
+        outdoors(cam, half, seed, lit, k, key)
+    TH.FLAMES[:] = fl
+    bpy.context.view_layer.update()
+    new = [o for o in bpy.data.objects if o not in old]
+    lights = [o for o in old if o.type == "LIGHT"]
+    sc = bpy.context.scene
+    A = bpy.data.collections.new("asosiy")
+    B = bpy.data.collections.new("atrof")
+    AB = bpy.data.collections.new("hammasi")
+    GA = bpy.data.collections.new("asosiy_soya")
+    for o in old:
+        if o.type in ("MESH", "CURVE"):
+            A.objects.link(o)
+            GA.objects.link(o)
+            AB.objects.link(o)
+    rep = {}
+    for o in new:
+        if o.type in ("MESH", "CURVE"):
+            B.objects.link(o)
+            AB.objects.link(o)
+            o.visible_diffuse = False
+            for s in o.material_slots:
+                if s.material:
+                    q = s.material
+                    if q.name not in rep:
+                        rep[q.name] = q.copy()
+                    q = rep[q.name]
+                    s.link = "OBJECT"
+                    s.material = q
+    ao([m for m in rep.values() if not m.name.startswith("sand")])
+    # sahnaning katta yer sathi atrof soyalarini ham qabul qiladi
+    if k not in ("xona", "masjid"):
+        for o in list(A.objects):
+            if o.type == "MESH" and min(o.dimensions.x, o.dimensions.y) > 9:
+                B.objects.link(o)
+                A.objects.unlink(o)
+    # kadrdan tashqaridagi soya to'siqlari (gobo) faqat asosiy sahnaga tegishli
+    AV = bpy.data.collections.new("kozga_korinadigan")
+    for o in AB.objects:
+        if o.visible_camera:
+            AV.objects.link(o)
+    for l in lights:
+        if l.data.type == "SUN" and k == "xona":
+            l.light_linking.receiver_collection = A
+            l.light_linking.blocker_collection = GA
+            continue
+        q = l.copy()
+        sc.collection.objects.link(q)
+        q.light_linking.receiver_collection = B
+        q.light_linking.blocker_collection = AV
+        l.light_linking.receiver_collection = A
+        l.light_linking.blocker_collection = GA
+        l.visible_camera = q.visible_camera = False
+    # yangi chiroqlar katta sathlarni ham (devor, stol, pol) yoritadi — mayda buyumlar tasdiqlangan ko'rinishida qoladi
+    BX = bpy.data.collections.new("atrof_keng")
+    for o in B.objects:
+        BX.objects.link(o)
+    for o in A.objects:
+        if max(o.dimensions) > 1.7:
+            BX.objects.link(o)
+    for l in new:
+        if l.type == "LIGHT":
+            l.light_linking.receiver_collection = BX
+            l.light_linking.blocker_collection = AV
+            l.visible_camera = False
+    return k

@@ -7,7 +7,7 @@ export const artAlt = (k: string) => (ALTS as Record<string, string>)[k] || "Had
 export function HadithArt({ k, still, wide, eager }: { k: string; still?: boolean; wide?: boolean; eager?: boolean }) {
   return (
     <div class={`photo ${wide ? "wide" : ""}`}>
-      <LiveArt k={k} still={still} label={artAlt(k)} eager={eager} />
+      <LiveArt k={k} still={still} label={artAlt(k)} eager={eager} look={still ? undefined : artAlt(k)} />
     </div>
   );
 }

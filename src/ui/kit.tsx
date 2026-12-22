@@ -313,7 +313,7 @@ function CounterView({ s, onClose }: { s: Sunnah; onClose: () => void }) {
   const label = STAGE_TEXT[s.id]?.[Math.min(stage, stages.length - 1)];
 
   return (
-    <div class="counter" role="dialog" aria-modal="true" aria-label={`${s.title} — hisoblagich`}>
+    <div class="counter" role="dialog" aria-modal="true" data-esc aria-label={`${s.title} — hisoblagich`}>
       <LiveArt k={s.id} class="dk" />
       <div class="row">
         <button class="icon-btn glass" onClick={onClose} aria-label="Yopish">

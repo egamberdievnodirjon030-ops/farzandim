@@ -49,6 +49,17 @@ uniform vec3 mistc;
 uniform vec4 ring;        // to'lqin: x,y,kuch,davr
 uniform vec3 ringc;
 uniform float vig,expo;
+#ifdef PANO
+uniform sampler2D P,Q;    // atrof: rang va ma'lumot (ekvidistant)
+uniform vec4 pa;          // rang masshtabi, kodlash darajasi, qatorlar soni, burilish ulushi
+uniform vec4 hv;          // asosiy kadr: yarim burchak tangenslari va linza siljishi
+uniform vec2 pit;         // asosiy kamera egilishi: cos, sin
+uniform mat3 rot;         // ekran nuri -> dunyo yo'nalishi
+uniform vec4 scr;         // ekran: markaz x,y va yarim o'lchamlar
+uniform vec3 pl0;uniform vec2 pl1; // atrofdagi chiroqlar darajasi
+uniform vec3 sh;          // yomg'ir siljishi x,y; ufq tuzatmasi
+vec4 dq(vec2 u,float r){return texture2D(Q,vec2(clamp(fract(u.x),.0006,.9994),(clamp(u.y,.003,.997)+r)/pa.z));}
+#endif
 
 vec4 nz(vec2 p){return texture2D(N,p);}
 vec3 dec(vec3 c){return pow(c,vec3(gam));}
@@ -80,15 +91,16 @@ float star(vec2 p,float s){
   return step(.72,k)*pow(k,6.)*tw*smoothstep(.13*k,.0,d)*2.2;
 }
 
-void main(){
-  vec2 u=crop.xy+v*crop.zw;
-  u=(u-.5)/zoom+.5;
+/** Asosiy lavha: u — lavha nuqtasi, ez — chetga yaqinlashganda siljishlarni so'ndirish */
+vec3 hero(vec2 u,float ez,out vec2 w,out vec4 q,out vec3 base,out vec3 spec){
+  spec=vec3(0.);
+  u=(u-.5)/mix(1.,zoom,ez)+.5;
   // jazirama
   if(fx.w>0.){vec4 q=nz(vec2(u.x*3.,u.y*5.-t*.12));float g=exp(-pow((u.y-hor-.02)/.07,2.));u+=vec2(q.r-.5,q.g-.5)*.006*fx.w*g;}
   // chuqurlik bo'yicha siljish (parallaks)
-  vec2 w=u;
-  for(int i=0;i<4;i++){float d=dat(w,0.).r;w=u-off.xy*(d-off.z);}
-  vec4 q=dat(w,0.);
+  w=u;
+  for(int i=0;i<4;i++){float d=dat(w,0.).r;w=u-off.xy*(d-off.z)*ez;}
+  q=dat(w,0.);
   // shamol: barg va matolar
   if(fx.y>0.&&q.g>.01){
     vec4 a=nz(w*vec2(1.7,1.2)+vec2(t*.035,t*.021)),b=nz(w*vec2(5.,3.7)+vec2(-t*.08,t*.06));
@@ -96,7 +108,6 @@ void main(){
     w+=s*vec2(1.,asp*.6);
   }
   float wm=drows>1.5?chan(w,0.):0.;
-  vec3 spec=vec3(0.);
   if(fx.x>0.&&wm>.02){
     vec2 g=w*vec2(asp,1.)*9.;
     vec4 a=nz(g*.11+vec2(t*.021,t*.013)),b=nz(g*.23-vec2(t*.031,t*.017));
@@ -113,7 +124,7 @@ void main(){
     w.x+=s*up*up*in_*f.z*1.1/asp;
     w.y+=(nz(vec2(f.w,t*.41)).g-.5)*up*in_*f.z*.5;}
 
-  vec3 base=lay(w,0.,0.)*sc.x;
+  base=lay(w,0.,0.)*sc.x;
   vec3 c=base;
   if(rows>1.5)c+=lay(w,1.,0.)*sc.y*li.x;
   if(rows>2.5)c+=lay(w,2.,0.)*sc.z*li.y;
@@ -122,14 +133,80 @@ void main(){
     for(int i=0;i<6;i++){if(i>=mn)break;m+=pow(chan(w,m0[i].w),gam)*m0[i].rgb;}
     c+=m*ch;
   }
+  return c;
+}
+
+float field(vec2 sp){return star(sp,46.)+star(sp+3.7,24.)*1.5+star(sp+9.1,90.)*.5;}
+
+#ifdef PANO
+/** Atrof: yo'nalish bo'yicha panorama, chiroq tebranishi, shamol va suv bilan */
+vec3 around(vec3 r,out vec4 q,out vec3 spec){
+  vec2 m=vec2(atan(r.x,r.z)*.15915494+.5,.5-asin(clamp(r.y,-1.,1.))*.31830989);
+  spec=vec3(0.);
+  q=dq(m,0.);
+  vec2 w=m*vec2(5.,3.);
+  if(fx.y>0.&&q.g>.01){
+    vec4 a=nz(w*vec2(1.6,1.2)+vec2(t*.035,t*.021)),b=nz(w*vec2(5.,4.)+vec2(-t*.08,t*.06));
+    m+=(vec2(sin(t*1.1+a.r*9.)*.6+a.g-.5,(b.r-.5)*.7)*.0011+vec2(b.g-.5,b.r-.5)*.0005)*fx.y*q.g*vec2(1.,1.6);
+  }
+  vec3 c=vec3(1.);
+  if(pa.z>1.5){
+    vec4 k=dq(m,1.);
+    if(fx.x>0.&&k.r>.02){
+      vec4 a=nz(w*vec2(1.,1.1)+vec2(t*.021,t*.013)),b=nz(w*vec2(2.,2.4)-vec2(t*.031,t*.017));
+      m+=(vec2(a.r+b.g,a.g+b.r)-1.)*.0045*fx.x*k.r;
+      spec=vec3(pow(max(0.,b.a*a.a*2.4),5.))*k.r*fx.x;
+    }
+    float l=1.+k.g*pl0.x+k.b*pl0.y;
+    if(pa.z>2.5){vec4 k2=dq(m,2.);l+=dot(k2.rgb,vec3(pl0.z,pl1));}
+    c*=max(l,.02);
+  }
+  return c*pow(texture2D(P,vec2(m.x,clamp(m.y,.0004,.9996))).rgb,vec3(pa.y))*pa.x;
+}
+#endif
+
+void main(){
+  vec4 q;vec3 base,spec,c;vec2 w,u;
+#ifdef PANO
+  vec3 d3=rot*normalize(vec3(scr.xy+vec2(v.x*2.-1.,1.-v.y*2.)*scr.zw,1.));
+  vec3 h=vec3(d3.x,pit.x*d3.y-pit.y*d3.z,pit.y*d3.y+pit.x*d3.z);
+  u=h.z>.05?vec2(.5+.5*(h.x/h.z-hv.z)/hv.x,.5-.5*(h.y/h.z-hv.w)/hv.y):vec2(sign(h.x)*30.,.5);
+  vec2 ed=min(u,1.-u)*vec2(asp,1.);
+  float ins=min(ed.x,ed.y),hm=smoothstep(.004,.075,ins),ez=smoothstep(.02,.3,ins);
+  float front=smoothstep(.12,.5,h.z);
+  c=vec3(0.);w=u;q=vec4(0.);base=c;spec=c;
+  if(hm<1.){c=around(d3,q,spec);base=c;}
+  if(hm>0.){
+    vec4 q2;vec3 b2,s2;vec2 w2;
+    vec3 c2=hero(u,ez,w2,q2,b2,s2);
+    c=mix(c,c2,hm);q=mix(q,q2,hm);base=mix(base,b2,hm);spec=mix(spec,s2,hm);w=mix(w,w2,hm);
+  }
+  float el=d3.y/max(.12,length(d3.xz))/(2.*hv.y)+sh.z;
+#else
+  u=crop.xy+v*crop.zw;
+  c=hero(u,1.,w,q,base,spec);
+#endif
   // osmon: bulut va yulduz
   float sk=q.b;
   if(sk>.02&&cloud.x+cloud.w>0.){
+#ifdef PANO
+    float e=max(.03,el),up=max(.02,d3.y);
+    vec2 p=vec2(d3.x/(up+.7*hv.y),2.*hv.y*d3.z/(up+.56*hv.y))*cloud.z;
+#else
     float e=max(.03,hor-w.y);
     vec2 p=vec2((w.x-.5)*asp/(e+.35),1./(e+.28))*cloud.z;
+#endif
     if(cloud.w>0.){
       vec2 sp=vec2(w.x*asp,w.y);
-      float s=star(sp,46.)+star(sp+3.7,24.)*1.5+star(sp+9.1,90.)*.5;
+#ifdef PANO
+      vec2 sd=d3.xz/(1.+max(0.,d3.y))/(2.*hv.y)+4.;
+      float s=0.;
+      if(ez>0.)s=field(sp)*ez;
+      if(ez<1.)s+=field(sd)*(1.-ez);
+      sp=mix(sd,sp,ez);
+#else
+      float s=field(sp);
+#endif
       float mw=pow(nz(vec2(sp.x*.35+sp.y*.5,sp.y*.3-sp.x*.2)*1.).r,3.)*exp(-pow((sp.x*.62+sp.y-.72)*2.6,2.));
       c+=(vec3(.85,.93,1.)*s*.5+vec3(.45,.5,.72)*mw*.11)*cloud.w*sk*smoothstep(0.,.22,e);
     }
@@ -144,17 +221,24 @@ void main(){
     }
   }
   // nur ustunlari
-  if(ray.z>0.){
+#ifdef PANO
+  float inn=front;
+  vec2 mw_=mix(vec2(.5+atan(d3.x,d3.z)*1.59154943,hor-el),w,ez);
+#else
+  float inn=1.;
+  vec2 mw_=w;
+#endif
+  if(ray.z*inn>0.){
     vec2 d=(w-ray.xy)*vec2(asp,1.);
     float a=atan(d.y,d.x),r=length(d);
     float s=nz(vec2(a*.42+t*.004,t*.006)).a*nz(vec2(a*1.1-t*.005,.3)).r*3.2;
     float g=nz(w*vec2(1.3,1.)+vec2(t*.006,-t*.004)).r;
-    c+=rayc*ray.z*pow(clamp(s,0.,1.6),2.2)*exp(-r*ray.w)*(.45+g)*(1.-.55*q.r);
+    c+=inn*rayc*ray.z*pow(clamp(s,0.,1.6),2.2)*exp(-r*ray.w)*(.45+g)*(1.-.55*q.r);
   }
   // tuman
   if(mist.x>0.){
-    float g=nz(vec2(w.x*.7+t*.008,w.y*1.3)).r*.6+nz(vec2(w.x*1.9-t*.013,w.y*2.6+t*.004)).a*.5;
-    float b=exp(-pow((w.y-mist.y)/mist.z,2.));
+    float g=nz(vec2(mw_.x*.7+t*.008,mw_.y*1.3)).r*.6+nz(vec2(mw_.x*1.9-t*.013,mw_.y*2.6+t*.004)).a*.5;
+    float b=exp(-pow((mw_.y-mist.y)/mist.z,2.));
     c=mix(c,mistc,clamp(b*mist.x*smoothstep(.28,.85,g)*(1.-q.r*.8),0.,.92));
   }
   // bug' / tutun
@@ -177,6 +261,9 @@ void main(){
   }
   // yomg'ir
   if(fx.z>0.){
+#ifdef PANO
+    u=crop.xy+v*crop.zw+sh.xy;
+#endif
     for(int i=0;i<3;i++){float k=1.+float(i)*.9;
       vec2 p=vec2(u.x*asp*(9.+7.*float(i))+u.y*1.1,u.y*(1.5+.5*float(i))+t*(2.5-.35*float(i)));
       float id=floor(p.x);float r=fract(sin(id*91.7+float(i)*17.)*4375.5);

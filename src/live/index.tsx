@@ -3,6 +3,9 @@
  * Harakat o'chirilgan yoki qurilma sekin bo'lsa — bitta tiniq kadr chiziladi; WebGL yo'q bo'lsa — surat o'zi qoladi.
  */
 import { useEffect, useRef, useState } from "preact/hooks";
+import { gestures } from "./drag";
+import { allowTurn } from "./turn";
+import { Icon } from "../ui/icons";
 import type { Live } from "./types";
 import TINT from "./tint.json";
 
@@ -35,14 +38,26 @@ export interface LiveProps {
   eager?: boolean;
   label?: string;
   class?: string;
+  /** to'liq ekranli «atrofga qarash» rejimi */
+  full?: boolean;
+  /** burchakda «360°» tugmasi */
+  look?: string;
 }
 
-export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: cl = "" }: LiveProps) {
+/** Shu lavhaning 360° atrofi bormi (va qurilma chiza oladimi) */
+export const whenLook = (k: string) =>
+  loadLive()
+    .then(() => !!(man?.[k]?.p && eng?.liveSupported()))
+    .catch(() => false);
+
+export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: cl = "", full, look }: LiveProps) {
   const box = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const [vis, setVis] = useState(false);
   const [on, setOn] = useState(false);
   const [ok, setOk] = useState(true);
+  const [turn, setTurn] = useState(false);
+  const comp = useRef<HTMLButtonElement>(null);
   /** yuklangan surat; yangi lavha to'liq ochilguncha ostida eskisi (prev) ko'rinib turadi */
   const [shown, setShown] = useState<string | null>(null);
   const [prev, setPrev] = useState<string | null>(null);
@@ -73,6 +88,7 @@ export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: 
   useEffect(() => {
     if (still || !vis) return;
     let dead = false;
+    let off: (() => void) | undefined;
     let view: ReturnType<Eng["addView"]> = null;
     // tez varaqlashda bekorga yuklamaslik uchun qisqa kutish
     const t = setTimeout(
@@ -81,7 +97,25 @@ export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: 
           .then(() => {
             const m = man?.[k];
             if (dead || !m || !cv.current || !eng) return;
-            view = eng.addView({ id: k, m, el: cv.current, focus, fps, once: !motionOn(), onReady: () => !dead && setOn(true) });
+            view = eng.addView({ id: k, m, el: cv.current, focus, fps, once: !motionOn(), full, onReady: () => !dead && setOn(true) });
+            if (!view || !eng.canTurn(m) || !box.current) return;
+            const v = view;
+            const e = eng;
+            setTurn(true);
+            off = gestures(box.current, v, e);
+            // kichik kompas: qayerga burilganini ko'rsatadi, bosilsa asosiy ko'rinishga qaytaradi
+            v.look.onTurn = (yaw, pitch) => {
+              const c = comp.current;
+              if (!c) return;
+              c.style.setProperty("--yaw", `${yaw}rad`);
+              c.classList.toggle("show", Math.hypot(yaw, pitch) > 0.3);
+            };
+            if (comp.current)
+              comp.current.onclick = (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                e.recenter(v);
+              };
           })
           .catch(() => undefined);
       },
@@ -90,9 +124,10 @@ export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: 
     return () => {
       dead = true;
       clearTimeout(t);
+      off?.();
       if (view && eng) eng.removeView(view);
     };
-  }, [k, vis, still, focus, fps]);
+  }, [k, vis, still, focus, fps, full]);
 
   const pics = prev && prev !== k ? [prev, k] : [k];
   const tint = (TINT as Record<string, string>)[k];
@@ -122,8 +157,34 @@ export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: 
         ),
       )}
       {!still && <canvas ref={cv} />}
+      {!still && (
+        <div class={`live-ui ${turn ? "on" : ""}`}>
+          <button class="compass" ref={comp} aria-label="Asosiy ko'rinishga qaytish" tabIndex={-1}>
+            <i />
+          </button>
+          {look && turn && (
+            <button
+              class="look-btn"
+              aria-label="Atrofga qarash"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openLook(k, look);
+              }}
+            >
+              <Icon n="around" s={18} /> 360°
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
+}
+
+/** To'liq ekranda atrofga qarash. iPhone datchik ruxsatini faqat bosish paytida so'raydi */
+export function openLook(k: string, title: string) {
+  void allowTurn();
+  window.dispatchEvent(new CustomEvent("ihyo-look", { detail: { k, title } }));
 }
 
 /** Kichik suratcha (ro'yxatlar uchun) */

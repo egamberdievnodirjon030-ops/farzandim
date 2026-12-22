@@ -9,6 +9,8 @@ out = {}
 tint = {}
 for f in sorted(glob.glob(f"{R}/meta/*.json")):
     k = os.path.basename(f)[:-5]
+    if k.endswith(".p"):  # 360° atrof ma'lumoti — pastda o'z sahnasiga qo'shiladi
+        continue
     src = json.load(open(f))
     tint[k] = src["bg"].lstrip("#")
     m = {a: b for a, b in src.items() if a in KEEP}
@@ -22,8 +24,14 @@ for f in sorted(glob.glob(f"{R}/meta/*.json")):
     gr = set(m["c"]) | set(m["m"])
     m["L"] = {a: b for a, b in (m.get("L") or {}).items() if a in gr}
     m["fl"] = [[round(x, 3) if isinstance(x, float) else x for x in q] for q in m["fl"]]
+    pf = f"{R}/meta/{k}.p.json"
+    a = f"{R}/../../public/art/{k.replace('#', '_')}"
+    if os.path.exists(pf) and os.path.exists(a + ".p.avif") and os.path.exists(a + ".q.avif"):
+        q = json.load(open(pf))
+        m["v"] = [round(x, 4) for x in q["v"]]
+        m["p"] = {"s": round(q["s"], 3), "g": q["g"], "n": q["n"], "l": q["l"]}
     out[k] = m
 p = f"{R}/../../src/live/manifest.json"
 json.dump(out, open(p, "w"), ensure_ascii=False, separators=(",", ":"), sort_keys=True)
 json.dump(tint, open(f"{R}/../../src/live/tint.json", "w"), separators=(",", ":"), sort_keys=True)
-print(len(out), "sahna,", os.path.getsize(p) // 1024, "KB")
+print(len(out), "sahna,", sum("p" in m for m in out.values()), "tasi 360°,", os.path.getsize(p) // 1024, "KB")

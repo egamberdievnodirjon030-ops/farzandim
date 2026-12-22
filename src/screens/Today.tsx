@@ -9,11 +9,12 @@ import { fmt, PRAYER_NAMES } from "../lib/prayer";
 import { go, sunnahHref } from "../lib/router";
 import { streak, suggestion } from "../lib/stats";
 import { isDone, savePlan, useStore, type State } from "../lib/store";
-import { Scene } from "../scenes";
+import { Scene, sceneKey } from "../scenes";
 import { Icon, Logo } from "../ui/icons";
 import { Check, Ring, toast } from "../ui/kit";
 import { Lamp } from "../ui/lamp";
 import { SoundButton } from "../ui/sound";
+import { LookButton } from "../live/look";
 import { markDone, SunnahRow, TimelineItem } from "../ui/timeline";
 import { HadithArt } from "../art";
 import { LiveArt } from "../live";
@@ -148,6 +149,7 @@ export function Today() {
             <span class="wordmark">
               <Logo s={30} /> Ihyo
             </span>
+            <LookButton k={sceneKey(scene, tod)} title={SCENES[scene].name} />
             <SoundButton />
             <a class="icon-btn glass" href="#sozlamalar" aria-label="Sozlamalar">
               <Icon n="sliders" s={20} />
