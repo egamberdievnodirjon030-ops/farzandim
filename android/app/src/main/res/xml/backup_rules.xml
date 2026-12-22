@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Uy va ishxona joylashuvi bulutga chiqmaydi; qolgan holat (reja, natijalar) odatdagidek tiklanadi -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="ihyo_care.xml" />
+    </cloud-backup>
+</data-extraction-rules>

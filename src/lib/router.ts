@@ -16,6 +16,8 @@ export type Route =
   | { name: "quron"; s?: number; a?: number; p?: number }
   | { name: "natija" }
   | { name: "sozlamalar" }
+  | { name: "eslatmalar" }
+  | { name: "hozir"; act?: string }
   | { name: "boshlash" }
   | { name: "lavhalar"; id?: string };
 
@@ -42,6 +44,9 @@ export function parse(hash: string): Route {
   if ((m = h.match(/^quron-(\d+)-(\d+)$/)) && +m[1] >= 1 && +m[1] <= 114) return { name: "quron", s: +m[1], a: +m[2] };
   if (h === "natija") return { name: "natija" };
   if (h === "sozlamalar") return { name: "sozlamalar" };
+  if (h === "eslatmalar") return { name: "eslatmalar" };
+  // «Hozir nima bilan bandsiz?»: #hozir, #hozir-ish
+  if ((m = h.match(/^hozir(?:-([a-z-]+))?$/))) return { name: "hozir", act: m[1] };
   if (h === "boshlash") return { name: "boshlash" };
   if (h === "lavhalar") return { name: "lavhalar" };
   if ((m = h.match(/^lavha-([a-z]+)$/))) return { name: "lavhalar", id: m[1] };
@@ -82,6 +87,7 @@ export function useRoute() {
 export function tabOf(r: Route) {
   switch (r.name) {
     case "bugun":
+    case "hozir":
       return "bugun";
     case "reja":
       return "reja";

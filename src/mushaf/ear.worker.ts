@@ -78,7 +78,7 @@ const open = () =>
 
 /**
  * G'unna, qalqala va tafxim ataylab yo'q: Husariy, Minshaviy va Alafasiy tilovatida sinalganda (1022 so'z)
- * shu uch qoida bo'yicha 32 ta yolg'on belgi chiqdi, quyidagilar bo'yicha esa bitta.
+ * shu uch qoida bo'yicha 31 ta yolg'on belgi chiqdi, quyidagilar bo'yicha esa bitta.
  */
 const SOUNDS = ["short_vowel", "long_vowel", "vowel_length", "consonant_h_ha", "consonant_ain_hamza", "consonant_sad_sin", "consonant_dad_dal", "consonant_ta_ta", "consonant_qaf_kaf", "consonant_dhal_zay", "consonant_tha_sin", "consonant_zha_dhal", "consonant_kha_ha", "consonant_shin_sin", "missing_shadda", "madd_natural"] as const;
 

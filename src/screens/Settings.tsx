@@ -7,7 +7,7 @@ import { fmtHijri, hijri } from "../lib/dates";
 import { METHODS, PRAYER_NAMES, fmt, methodHint, type PrayerKey } from "../lib/prayer";
 import { timesFor } from "../lib/planner";
 import { back } from "../lib/router";
-import { defaultState, getState, replaceState, setState, useStore, type State } from "../lib/store";
+import { defaultState, getState, parseState, replaceState, setState, useStore, type State } from "../lib/store";
 import { Icon } from "../ui/icons";
 import { Seg, Sheet, toast, Toggle } from "../ui/kit";
 import { toggleSound } from "../ui/sound";
@@ -67,8 +67,7 @@ export function Settings() {
         const txt = await i.files?.[0]?.text();
         const s = JSON.parse(txt || "") as State;
         if (!s || s.v !== 1 || !s.profile) throw new Error("bad");
-        const base = defaultState();
-        replaceState({ ...base, ...s, profile: { ...base.profile, ...s.profile }, settings: { ...base.settings, ...s.settings } });
+        replaceState(parseState(txt || ""));
         toast("Ma'lumotlar tiklandi");
       } catch {
         toast("Fayl mos emas");
@@ -270,6 +269,22 @@ export function Settings() {
         <p class="small faint" style="margin:10px 4px 0">
           Vaqtlar astronomik hisoblanadi va taxminiydir. Masjidingiz yoki rasmiy taqvim bilan solishtirib, kerak bo'lsa daqiqa tuzatishini kiriting.
         </p>
+      </section>
+
+      <section class="section">
+        <h2 class="sub-h">Kun davomida</h2>
+        <div class="card" style="padding:4px 16px">
+          <a class="set-row" href="#eslatmalar">
+            <div class="li-ic">
+              <Icon n="clock" s={19} />
+            </div>
+            <div class="grow">
+              <b>Eslatmalar</b>
+              <small>«Hozir nima bilan bandsiz?», ijtimoiy tarmoq, uy va ishxona, silai rahm</small>
+            </div>
+            <Icon n="chevron-right" s={18} class="faint" />
+          </a>
+        </div>
       </section>
 
       <section class="section" id="azon">
@@ -485,7 +500,9 @@ export function Settings() {
           </button>
         </div>
         <p class="small faint" style="margin:10px 4px 0">
-          Barcha ma'lumotlaringiz faqat shu qurilmada saqlanadi. Hech qayerga yuborilmaydi.
+          {isNative
+            ? "Ma'lumotlaringiz shu telefonda saqlanadi, bizda server yo'q. Telefonning Google zaxirasi yoqilgan bo'lsa, reja, natijalar va yaqinlaringiz ro'yxatining nusxasi o'z hisobingizda turadi (uy va ishxona joyi unga kirmaydi)."
+            : "Barcha ma'lumotlaringiz faqat shu qurilmada saqlanadi. Hech qayerga yuborilmaydi."}
         </p>
       </section>
 

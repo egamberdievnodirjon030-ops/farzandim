@@ -87,6 +87,10 @@ public class IhyoNativePlugin extends Plugin {
         return true;
     }
 
+    static boolean isForeground() {
+        return foreground;
+    }
+
     static void adhanEnded() {
         IhyoNativePlugin p = instance;
         if (p != null) p.notifyListeners("adhanEnded", new JSObject());

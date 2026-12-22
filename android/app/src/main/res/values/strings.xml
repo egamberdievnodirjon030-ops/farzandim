@@ -6,5 +6,21 @@
     <string name="custom_url_scheme">uz.ihyo.sunnat</string>
     <string name="adhan_channel">Azon</string>
     <string name="adhan_channel_desc">Namoz vaqti kirganda azon</string>
+    <string name="care_ch_ask">Hozir nima bilan bandsiz?</string>
+    <string name="care_ch_social">Ijtimoiy tarmoq</string>
+    <string name="care_ch_place">Uy va ishxona</string>
+    <string name="care_ask">Hozir nima bilan bandsiz?</string>
+    <string name="care_ask_hint">Tanlang, shu ishning sunnatini koʻrsataman</string>
+    <string name="care_ask_other">Boshqa javob</string>
+    <string name="care_done">Bajardim</string>
+    <string name="care_total">Bugun jami: %1$s</string>
+    <string name="care_leave">Chiqish</string>
+    <string name="care_ten">Yana 10 daqiqa</string>
+    <string name="care_kin">Silai rahm</string>
+    <string name="care_kin_any">Bugun bir qarindoshingizdan hol-ahvol soʻrang.</string>
+    <string name="care_kin_first">Bugun hol-ahvol soʻrab qoʻying.</string>
+    <string name="care_kin_last">Oxirgi marta %1$s gaplashgansiz.</string>
+    <string name="care_call">Qoʻngʻiroq</string>
+    <string name="care_talked">Gaplashdim</string>
     <string name="adhan_stop">Toʻxtatish</string>
 </resources>

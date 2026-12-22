@@ -5,7 +5,8 @@
  * Tekshiriladi: ilova ochiladi, bosh sahifa chiziladi, to'liq hadis to'plami yuklanadi,
  * azon jadvali Android budilnigiga tushadi, ilova yopiq paytda azon yangraydi va bildirishnoma chiqadi,
  * bildirishnomadan ilovaga kirish, ilova ochiq paytda azon (kalimalari bilan), «orqaga» tugmasi,
- * holatning zaxira nusxasi, ilova qulamagani.
+ * holatning zaxira nusxasi, tilovatni tekshirish, eslatmalar (savol, ijtimoiy tarmoq, silai rahm, joylar),
+ * ilova qulamagani.
  */
 import { _android as android } from "playwright-core";
 import { execFileSync, spawn } from "node:child_process";
@@ -87,6 +88,165 @@ const STATE = JSON.stringify({
 
 /** Ilovaning plaginini sahifa ichidan chaqirish */
 const native = (page, method, args = {}) => page.evaluate(([m, a]) => window.Capacitor.nativePromise("IhyoNative", m, a), [method, args]);
+
+const care = (page, method, args = {}) => page.evaluate(([m, a]) => window.Capacitor.nativePromise("IhyoCare", m, a), [method, args]);
+
+const screenXml = () => sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null; cat /sdcard/ui.xml");
+const boxOf = (xml, attr, text) => {
+  const n = [...xml.matchAll(/<node [^>]*>/g)].map((x) => x[0]).find((x) => x.includes(`${attr}="${text}`));
+  const b = n?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+  return b ? [(+b[1] + +b[3]) >> 1, (+b[2] + +b[4]) >> 1] : null;
+};
+/** Bildirishnomadagi tugmani bosish; yig'ilgan bo'lsa avval ochiladi */
+const tapNotif = async (title, button) => {
+  sh("cmd statusbar expand-notifications");
+  await sleep(1500);
+  for (let i = 0; i < 6; i++) {
+    const ui = screenXml();
+    const b = boxOf(ui, "text", button);
+    if (b) {
+      screencap(`09-${title.replace(/[^a-z]+/gi, "-").toLowerCase()}-${i}`);
+      sh(`input tap ${b[0]} ${b[1]}`);
+      return true;
+    }
+    const t = boxOf(ui, "text", title);
+    // sarlavhani pastga tortish bildirishnomani ochadi
+    if (t) sh(`input swipe ${t[0]} ${t[1]} ${t[0]} ${t[1] + 420} 350`);
+    await sleep(1200);
+  }
+  screencap(`09-topilmadi-${button.replace(/[^a-z]+/gi, "-").toLowerCase()}`);
+  return false;
+};
+const notifText = () => sh("dumpsys notification --noredact");
+
+/** Kun davomidagi eslatmalar: bildirishnomalar tizimda haqiqatan chiqadimi va tugmalari ishlaydimi */
+async function careTest(device, page) {
+  const CARE = {
+    ask: { on: true, every: 60 },
+    social: { on: true, limit: 1, apps: ["com.google.android.youtube"] },
+    kin: { on: true, time: "18:30", people: [{ id: "k1", name: "Salima ammam", tel: "+998901234567", days: 7, last: 0 }] },
+    places: { on: true },
+  };
+  const back = async () => {
+    sh("cmd statusbar collapse");
+    sh(`am start -n ${PKG}/.MainActivity`);
+    await sleep(2500);
+    page = await (await device.webView({ pkg: PKG }, { timeout: 30000 })).page();
+  };
+  sh(`appops set ${PKG} GET_USAGE_STATS allow`);
+  sh("cmd location set-location-enabled true");
+  sh(`pm grant ${PKG} android.permission.ACCESS_BACKGROUND_LOCATION`);
+  await page.evaluate((c) => {
+    const s = JSON.parse(localStorage.getItem("ihyo-state-v1"));
+    s.care = c;
+    localStorage.setItem("ihyo-state-v1", JSON.stringify(s));
+    localStorage.setItem("ihyo-state-v1-ts", String(Date.now() + 1000));
+    location.hash = "eslatmalar";
+    location.reload();
+  }, CARE);
+  await sleep(5000);
+  const st = await until(async () => {
+    const s = await care(page, "status");
+    return s.nextAsk > Date.now() && s.nextKin > Date.now() ? s : null;
+  }, 30000);
+  check("Eslatmalar: savol va silai rahm vaqti belgilandi", !!st, JSON.stringify(st || (await care(page, "status"))));
+  const al = sh("dumpsys alarm");
+  check("Eslatmalar tizim budilnigida", ["CARE_ASK", "CARE_KIN", "CARE_TICK"].every((x) => al.includes(x)));
+  await shot(page, "09-eslatmalar.png");
+
+  /* savol → javob → sunnat → «Bajardim» → ilovada belgilanadi */
+  await care(page, "sample", { kind: "ask" });
+  sh("input keyevent 3");
+  await sleep(1500);
+  check("Savol: bildirishnoma chiqdi", notifText().includes("Hozir nima bilan bandsiz?"));
+  let picked = "";
+  for (const c of ["Dam olyapman", "Ishdaman", "Ovqatdaman"]) if (!picked && (await tapNotif("Hozir nima bilan bandsiz?", c))) picked = c;
+  const ans = await until(() => notifText().includes(`${picked}: `), 8000, 700);
+  check("Savol: javob bosilganda mos sunnat chiqdi", picked && ans, picked);
+  await sleep(1200);
+  const did = await tapNotif(`${picked}: `, "Bajardim");
+  await back();
+  const done = await until(() => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("ihyo-state-v1")).done || {}).flatMap((d) => Object.keys(d)).find((k) => k.startsWith("x:"))), 10000);
+  check("Savol: «Bajardim» ilovada belgilandi", did && !!done, done || "");
+  await care(page, "sample", { kind: "ask" });
+  sh("input keyevent 3");
+  await sleep(1500);
+  const other = await tapNotif("Hozir nima bilan bandsiz?", "Boshqa javob");
+  await sleep(3500);
+  page = await (await device.webView({ pkg: PKG }, { timeout: 30000 })).page();
+  check("Savol: «Boshqa javob» ilovada ochildi", other && (await until(() => page.evaluate(() => location.hash === "#hozir"), 10000)), await page.evaluate(() => location.hash));
+  await sleep(600);
+  await shot(page, "09-hozir.png");
+
+  /* silai rahm */
+  await care(page, "sample", { kind: "kin" });
+  sh("input keyevent 3");
+  await sleep(1500);
+  check("Silai rahm: bildirishnoma chiqdi", notifText().includes("Silai rahm: Salima ammam"));
+  const said = await tapNotif("Silai rahm: ", "Gaplashdim");
+  await back();
+  check("Silai rahm: «Gaplashdim» ilovada belgilandi", said && (await until(() => page.evaluate(() => JSON.parse(localStorage.getItem("ihyo-state-v1")).care.kin.people[0].last > 0), 10000)));
+
+  /* ijtimoiy tarmoq: chegara 1 daqiqa, YouTube ochiq turadi */
+  check("Ijtimoiy tarmoq: foydalanish ma'lumoti o'qiladi", (await care(page, "status")).usage === true);
+  sh("monkey -p com.google.android.youtube -c android.intent.category.LAUNCHER 1");
+  await sleep(8000);
+  const top = () => sh("dumpsys activity activities").match(/(?:topResumedActivity|mResumedActivity)[^\n]*/)?.[0] || "";
+  if (!top().includes("youtube")) soft("Ijtimoiy tarmoq: ogohlantirish", `YouTube ochilmadi: ${top()}`);
+  else {
+    const t0 = Date.now();
+    const warned = await until(() => /YouTube: \d+ daqiqa/.test(notifText()), 210000, 5000);
+    const line = notifText().match(/YouTube: \d+ daqiqa/)?.[0] || top();
+    if (!warned && !top().includes("youtube")) soft("Ijtimoiy tarmoq: ogohlantirish", `YouTube o'zi yopildi: ${top()}`);
+    else check("Ijtimoiy tarmoq: ogohlantirish", warned, `${line} · ${Math.round((Date.now() - t0) / 1000)} s`);
+    await sleep(600);
+    screencap("09-tarmoq");
+  }
+
+  /* joylar: tashqaridan doira ichiga kirish */
+  await back();
+  const near = { id: "p1", kind: "uy", lat: 41.35, lng: 69.35, r: 200 };
+  for (let i = 0; i < 3; i++) {
+    execFileSync("adb", ["emu", "geo", "fix", "69.30", "41.30"]);
+    await sleep(1500);
+  }
+  await care(page, "savePlaces", { places: [near] });
+  const ps = await until(async () => {
+    const s = await care(page, "status");
+    return ["google", "android"].includes(s.placesState) ? s : null;
+  }, 20000);
+  check("Joylar: kuzatuv yoqildi", !!ps, JSON.stringify(ps || (await care(page, "status"))));
+  await page.evaluate(() => (location.hash = "eslatmalar"));
+  await page.getByText("Yana joy qo").click({ timeout: 15000 });
+  const map = await until(() => page.locator(".map-pin").count(), 60000);
+  await sleep(6000);
+  await shot(page, "09-xarita.png");
+  if (map) check("Joylar: xarita ochildi", true, await page.locator(".maplibregl-ctrl-attrib").innerText().catch(() => ""));
+  else soft("Joylar: xarita ochildi", await page.locator(".mapw").innerText());
+  await page.locator('.mapw [aria-label="Yopish"]').click();
+  sh("input keyevent 3");
+  const came = await until(
+    () => {
+      execFileSync("adb", ["emu", "geo", "fix", "69.35", "41.35"]);
+      return notifText().includes("Uyga yaqinlashdingiz");
+    },
+    150000,
+    4000,
+  );
+  if (came) check("Joylar: yaqinlashganda bildirishnoma chiqdi", true);
+  else {
+    // emulyatorda Google joylashuvi har doim ham yangilanmaydi — bildirishnomaning o'zi alohida tekshiriladi
+    soft("Joylar: yaqinlashganda bildirishnoma chiqdi", "emulyator joylashuvi o'zgarishini tizim 150 s ichida bildirmadi");
+    await back();
+    await care(page, "sample", { kind: "place:uy" });
+    check("Joylar: bildirishnoma ko'rinishi", await until(() => notifText().includes("Uyga yaqinlashdingiz"), 5000));
+  }
+  sh("cmd statusbar expand-notifications");
+  await sleep(1500);
+  screencap("09-joy");
+  await back();
+  return page;
+}
 
 async function main() {
   console.log("[smoke] o'rnatish:", APK);
@@ -357,6 +517,14 @@ async function main() {
       check("Tilovatni tekshirish", false, `${e.message.split("\n")[0]} — ${seen}`);
       await shot(page, "08-tilovat-xato.png");
     } else soft("Tilovatni tekshirish", "emulyator to'xtadi");
+  }
+
+  try {
+    page = await careTest(device, page);
+  } catch (e) {
+    screencap("09-xato");
+    if (alive()) check("Eslatmalar", false, e.stack || e.message);
+    else soft("Eslatmalar", "emulyator to'xtadi");
   }
 
   // Qulash bo'lmadimi

@@ -22,6 +22,9 @@ import { LiveArt } from "../live";
 import { HadithBlock } from "./SunnahView";
 import { MushafCard } from "../mushaf/card";
 import { KunCard } from "../play/card";
+import { dueKin } from "../lib/care";
+import { KinRow } from "./Care";
+import { AskChips } from "./Now";
 
 export function entryStates(entries: Entry[], nm: number) {
   let cur = -1;
@@ -89,7 +92,7 @@ function DayPath({ st, now }: { st: State; now: Date }) {
 }
 
 /** Hozirgi vaqtning sunnatlari — har biri o'z jonli lavhasi bilan */
-function NowCard({ sid, dk, k, href }: { sid: string; dk: string; k: string; href: string }) {
+export function NowCard({ sid, dk, k, href }: { sid: string; dk: string; k: string; href: string }) {
   const s = byId[sid];
   const on = useStore((x) => isDone(x, dk, k));
   if (!s) return null;
@@ -138,6 +141,7 @@ export function Today() {
         : ratio < 1
           ? "Oz qoldi, davom eting"
           : "Bugun to'liq bajarildi!";
+  const kin = st.care.kin.on ? dueKin(st.care.kin.people) : [];
   const left = Math.max(0, Math.round(np.left));
   const lh = Math.floor(left / 60);
   const lm = left % 60;
@@ -205,6 +209,18 @@ export function Today() {
           </a>
         </div>
 
+        {st.care.ask.on && (
+          <section class="section">
+            <div class="section-h">
+              <h2>Hozir nima bilan bandsiz?</h2>
+              <a class="link" href="#eslatmalar">
+                Eslatmalar
+              </a>
+            </div>
+            <AskChips />
+          </section>
+        )}
+
         {sp.length > 0 && (
           <section class="section">
             <div class="section-h">
@@ -251,6 +267,22 @@ export function Today() {
           </section>
         )}
 
+        {kin.length > 0 && (
+          <section class="section">
+            <div class="section-h">
+              <h2>Silai rahm</h2>
+              <a class="link" href="#eslatmalar">
+                Yaqinlarim
+              </a>
+            </div>
+            <div class="card" style="padding:4px 16px">
+              {kin.slice(0, 3).map((p) => (
+                <KinRow key={p.id} p={p} due />
+              ))}
+            </div>
+          </section>
+        )}
+
         <section class="section">
           <KunCard />
         </section>
@@ -288,7 +320,7 @@ export function Today() {
 
         <section class="section">
           <div class="section-h">
-            <h2>Hozir nima bo'lyapti?</h2>
+            <h2>Kutilmagan vaziyatlar</h2>
           </div>
           <div class="rail">
             {SITUATIONS.filter((x) => byId[x.id]).map((x) => (

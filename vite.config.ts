@@ -25,6 +25,16 @@ function uzbekTypography(): Plugin {
   };
 }
 
+/** Joy belgilash xaritasi faqat Android ilovasida: boshqa yig'malarga kutubxonasi umuman qo'shilmaydi */
+function noMap(): Plugin {
+  return {
+    name: 'no-map',
+    enforce: 'pre',
+    resolveId: (id) => (id.startsWith('maplibre-gl/') ? '\0no-map' : null),
+    load: (id) => (id === '\0no-map' ? 'export default null' : null),
+  };
+}
+
 // "single" rejimi: service worker'siz, ko'rib chiqish (preview) uchun yig'ma.
 // "android" rejimi: Capacitor ilovasi uchun — service worker'siz.
 export default defineConfig(({ mode }) => ({
@@ -35,6 +45,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     uzbekTypography(),
     preact(),
+    mode !== 'android' && noMap(),
     mode !== 'single' &&
       mode !== 'android' &&
       VitePWA({

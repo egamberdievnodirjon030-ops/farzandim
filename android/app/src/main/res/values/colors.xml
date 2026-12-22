@@ -4,4 +4,7 @@
     <color name="colorPrimaryDark">#0B2A20</color>
     <color name="colorAccent">#D39A2D</color>
     <color name="splash_bg">#0B2A20</color>
+    <!-- bildirishnomadagi tanlov tugmalari -->
+    <color name="care_chip">#E3EFEA</color>
+    <color name="care_chip_text">#0B4634</color>
 </resources>

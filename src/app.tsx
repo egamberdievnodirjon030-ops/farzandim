@@ -12,9 +12,11 @@ import { LookView } from "./live/look";
 import { Mushaf } from "./mushaf";
 import { Play } from "./play";
 import { useAdhanClock } from "./lib/adhan";
+import { CareScreen } from "./screens/Care";
 import { Eras } from "./screens/Eras";
 import { AppHadiths, ArtGallery, Book, HadithHome } from "./screens/Hadith";
 import { Library } from "./screens/Library";
+import { Now } from "./screens/Now";
 import { Onboarding } from "./screens/Onboarding";
 import { Plan } from "./screens/Plan";
 import { Progress } from "./screens/Progress";
@@ -52,6 +54,10 @@ function screen(r: Route) {
       return <Progress />;
     case "sozlamalar":
       return <Settings />;
+    case "eslatmalar":
+      return <CareScreen />;
+    case "hozir":
+      return <Now act={r.act} />;
     case "lavhalar":
       return <Eras id={r.id} />;
     default:
@@ -121,7 +127,7 @@ function useSoundscape() {
 
 /** Tab sahifalariga qaytganda aylantirish joyini tiklash */
 const scrollMem = new Map<string, number>();
-const RESTORE = /^#?(bugun|reja.*|sunnatlar.*|hadislar.*|kitob-[a-z]+|natija|lavhalar|)$/;
+const RESTORE = /^#?(bugun|reja.*|sunnatlar.*|hadislar.*|kitob-[a-z]+|natija|lavhalar|eslatmalar|)$/;
 
 export function App() {
   const r = useRoute();

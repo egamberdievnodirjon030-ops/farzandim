@@ -24,7 +24,12 @@ Ilova o'rnatiladigan veb-ilova (PWA): telefon yoki kompyuterga o'rnatiladi va in
   - 9 ta to'plamning to'liq matni (Buxoriy, Muslim, Abu Dovud, Termiziy, Nasoiy, Ibn Moja, Muvatto, Navaviy 40 hadisi, Qudsiy), jami 36 000 dan ortiq hadis. Arabcha asl matn rus yoki ingliz tarjimasi bilan beriladi. Buxoriy va Muslim bo'lim nomlari o'zbekcha.
 - **Mushaf va tilovatni tekshirish:** 604 sahifali Hafs mushafi. «Tilovatni tekshirish» rejimida siz o'qiysiz, ilova so'zma-so'z ergashadi va boshqacha o'qilgan yoki tushib qolgan so'zlarni belgilaydi; «Yoddan o'qish»da matn berkitilib, o'qiganingiz sari ochiladi. Xohlasangiz, harflar talaffuzi (maxraj, harakat, tashdid, cho'zish) ham tekshiriladi.
   - Ovoz qurilmaning o'zida, alohida oqimda tahlil qilinadi ([Tilawa](https://github.com/yazinsai/tilawa), MIT; `src/mushaf/voice/` — model fayllari). Ovoz ham, statistika ham hech qayerga yuborilmaydi.
-  - G'unna, qalqala va tafxim tekshirilmaydi: Husariy, Minshaviy va Alafasiy tilovatida (1022 so'z) shu uch qoida 32 ta yolg'on belgi berdi. So'z darajasida yolg'on belgi chiqmadi.
+  - G'unna, qalqala va tafxim tekshirilmaydi: Husariy, Minshaviy va Alafasiy tilovatida (1022 so'z) shu uch qoida 31 ta yolg'on belgi berdi. So'z darajasida yolg'on belgi chiqmadi.
+- **Kun davomidagi eslatmalar** (bosh sahifa va `#eslatmalar`):
+  - **«Hozir nima bilan bandsiz?»** — har 1 yoki 2 soatda so'raydi (uyqu vaqtida va azon atrofida jim). Bildirishnomaning o'zida oltita tayyor javob bor; bosilsa, o'rniga shu ishning sunnati chiqadi, «Bajardim» ilovada belgilanadi.
+  - **Ijtimoiy tarmoq nazorati** (Android) — tanlangan ilovalarda 15/30/45/60 daqiqa uzluksiz o'tirilsa ogohlantiradi. Telefonning «Foydalanish ma'lumotlariga kirish» ruxsati kerak; ilova ichidagi narsalar ko'rinmaydi.
+  - **Uy va ishxona** (Android) — joy xaritada belgilanadi (MapLibre + OpenFreeMap), yaqinlashganda o'sha joyning sunnati eslatiladi. Kuzatuvni tizimning o'zi olib boradi (Geofencing), eslatma bir necha daqiqa kechikishi mumkin. Joylar faqat telefonda turadi va zaxiraga qo'shilmaydi.
+  - **Silai rahm** — yaqinlar ro'yxati, har biri bilan qancha vaqtda bir gaplashish; navbati kelganini kuniga bir marta eslatadi («Qo'ng'iroq», «Gaplashdim»).
 - **Natijalar:** ketma-ket kunlar («chiroq»), haftalik va 12 haftalik faollik, bo'limlar bo'yicha statistika, 12 ta nishon.
 - Kunduzgi va tungi rejim, arabcha matn o'lchami, transliteratsiya, animatsiyani o'chirish. Ma'lumotlarni JSON zaxira faylga saqlash va tiklash mumkin. Barcha ma'lumot faqat qurilmada saqlanadi.
 
@@ -120,9 +125,10 @@ src/art/       hadis lavhalari va ularning matnli tavsifi (alts.json)
 scripts/render/ sahnalarni yasaydigan Blender skriptlari
 src/screens/   Bugun, Reja, Sunnatlar, Sunnat, Madina lavhalari, Hadislar, Natijalar, Sozlamalar, Tanishuv
 src/ui/        ikonkalar, komponentlar (varaq, hisoblagich, bayram), vaqt chizig'i
+src/lib/care.ts    kun davomidagi eslatmalar: sozlama, bildirishnoma javoblari (vaqtlari — android/…/Care.java)
 src/lib/native.ts  Android ilovasi bilan ko'prik (azon budilnigi, orqaga tugmasi, ulashish)
 android/       Android loyihasi; azon: AdhanScheduler, AdhanReceiver, AdhanService, IhyoNativePlugin
 ```
 
-Texnologiyalar: Preact, TypeScript, Vite, vite-plugin-pwa. Ikonkalar qo'lda chizilgan, sahnalar Blender'da kod bilan yasalgan; ilova ichida tashqi grafik kutubxona yo'q.
+Texnologiyalar: Preact, TypeScript, Vite, vite-plugin-pwa. Ikonkalar qo'lda chizilgan, sahnalar Blender'da kod bilan yasalgan; ilova ichida tashqi grafik kutubxona yo'q (faqat joy belgilash xaritasi — MapLibre GL JS).
 O'zbek imlosi yig'ish paytida avtomatik to'g'rilanadi: manbadagi `o'`, `g'` belgilari `oʻ`, `gʻ` ga, tutuq belgisi esa `ʼ` ga aylantiriladi.

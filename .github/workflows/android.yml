@@ -59,7 +59,7 @@ jobs:
         # Maven Central ba'zan vaqtincha «429 Too Many Requests» qaytaradi — qayta urinamiz
         run: |
           for i in 1 2 3; do
-            ./gradlew --no-daemon assembleDebug assembleRelease && exit 0
+            ./gradlew --no-daemon assembleDebug assembleRelease testReleaseUnitTest && exit 0
             echo "::warning::Gradle: $i-urinish muvaffaqiyatsiz, qayta urinilmoqda"
             sleep $((i * 30))
           done

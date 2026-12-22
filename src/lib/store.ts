@@ -68,8 +68,29 @@ export interface State {
   bookmarks: string[];
   /** mushaf: oxirgi sahifa, xatcho'plar, kunlik o'qilgan sahifalar soni */
   quran: { page: number; marks: number[]; read: Record<string, number> };
+  /** kun davomidagi eslatmalar */
+  care: CareState;
   /** «Bir kun» o'yini: qaysi sahnada to'xtagani, qo'lidagi narsalar va kun zanjiri */
   kun: Kun;
+}
+
+export interface Kin {
+  id: string;
+  name: string;
+  tel?: string;
+  /** necha kunda bir gaplashish */
+  days: number;
+  /** oxirgi marta (0 — hali belgilanmagan) */
+  last: number;
+}
+
+export interface CareState {
+  /** «Hozir nima bilan bandsiz?» — har necha daqiqada */
+  ask: { on: boolean; every: number };
+  /** ijtimoiy tarmoqda uzluksiz o'tirish chegarasi, daqiqa; apps: null — hammasi */
+  social: { on: boolean; limit: number; apps: string[] | null };
+  kin: { on: boolean; time: string; people: Kin[] };
+  places: { on: boolean };
 }
 
 export interface Kun {
@@ -130,6 +151,12 @@ export const defaultState = (): State => ({
   tasbih: {},
   bookmarks: [],
   quran: { page: 1, marks: [], read: {} },
+  care: {
+    ask: { on: true, every: 120 },
+    social: { on: false, limit: 30, apps: null },
+    kin: { on: true, time: "18:30", people: [] },
+    places: { on: false },
+  },
   kun: { at: "", bag: {}, links: [], runs: 0 },
 });
 
@@ -143,6 +170,12 @@ export function parseState(raw: string): State {
     profile: { ...base.profile, ...(s.profile || {}) },
     settings: { ...base.settings, ...(s.settings || {}) },
     quran: { ...base.quran, ...(s.quran || {}) },
+    care: {
+      ask: { ...base.care.ask, ...s.care?.ask },
+      social: { ...base.care.social, ...s.care?.social },
+      kin: { ...base.care.kin, ...s.care?.kin },
+      places: { ...base.care.places, ...s.care?.places },
+    },
     kun: { ...base.kun, ...(s.kun || {}) },
   } as State;
 }
@@ -188,6 +221,10 @@ const subs = new Set<() => void>();
 let saveTimer: number | undefined;
 
 export const getState = () => state;
+export const onState = (f: () => void) => {
+  subs.add(f);
+  return () => void subs.delete(f);
+};
 
 export function setState(fn: (s: State) => State | void) {
   // Eski Android WebView'larda structuredClone yo'q — holat oddiy JSON, shuning uchun JSON nusxa yetarli
