@@ -279,6 +279,7 @@ async function careTest(device, page) {
       await sleep(3500);
     };
     let c = await colors("09-xarita", area);
+    await shot(page, "09-xarita-webview.png");
     if (c.n < 6) {
       await drag();
       c = await colors("09-xarita-2", area);
