@@ -91,6 +91,9 @@ const native = (page, method, args = {}) => page.evaluate(([m, a]) => window.Cap
 async function main() {
   console.log("[smoke] o'rnatish:", APK);
   adb("install", "-r", "-g", APK);
+  // Emulyatorda boshqa dastur (masalan, Pixel Launcher) qotsa, uning oynasi «Orqaga» va bosishlarni o'ziga olib qo'yadi.
+  // Bunday tizim oynalari chiqmaydi; bizning ilova qotgan-qotmagani oxirida jurnaldan tekshiriladi.
+  sh("settings put global hide_error_dialogs 1");
   sh("logcat -c");
   // Tizim jurnali — sinov davomida faylga (emulyator to'satdan to'xtasa ham saqlanib qoladi)
   const lc = spawn("adb", ["logcat", "-v", "time", "*:W", "chromium:I", "Capacitor:I", "Capacitor/Console:I"], { stdio: ["ignore", "pipe", "ignore"] });
@@ -301,6 +304,9 @@ async function main() {
   // Qulash bo'lmadimi
   const crash = sh("logcat -d -b crash");
   check("Ilova qulamadi", !crash.includes(PKG), crash.split("\n").slice(0, 6).join(" | "));
+  const anr = sh("logcat -d -s ActivityManager:E").split("\n").filter((l) => l.includes("ANR in "));
+  if (anr.length) console.log("[smoke] qotganlar:", anr.map((l) => l.split("ANR in ")[1].split(" ")[0].trim()).join(", "));
+  check("Ilova qotmadi (ANR yo'q)", !anr.some((l) => l.includes(PKG)), anr.join(" | "));
   fs.writeFileSync(path.join(OUT, "logcat.txt"), sh("logcat -d -t 3000"));
   await device.close();
 }
