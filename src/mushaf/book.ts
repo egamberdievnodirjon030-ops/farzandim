@@ -136,6 +136,8 @@ export class Book {
   /** ochilish: 0 — yopiq, 1 — ochiq */
   private op: number;
   private opening = false;
+  /** Kadrlar orasidagi o'rtacha vaqt (s): sekin telefonda ham harakat o'z vaqtida tugaydi */
+  private pace = 0.016;
   private cover: WebGLTexture | null = null;
   private queue: number[] = [];
   private raf = 0;
@@ -457,10 +459,13 @@ export class Book {
       this.idle();
       return;
     }
-    const dt = Math.min(0.034, (now - (this.last || now - 16)) / 1000);
+    const gap = Math.min(1, (now - (this.last || now - 16)) / 1000);
+    // bitta kadr tutilib qolsa harakat sakramaydi, qurilma doim sekin bo'lsa haqiqiy vaqtga ergashadi
+    if (busy) this.pace += (gap - this.pace) * 0.3;
+    let dt = Math.min(gap, Math.max(0.034, this.pace * 1.4));
     this.last = now;
     this.dirty = false;
-    this.step(dt);
+    for (; dt > 0.0001; dt -= 0.02) this.step(Math.min(dt, 0.02));
     this.draw(now / 1000);
     if (!busy) this.idle();
   };

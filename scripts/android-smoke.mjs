@@ -304,12 +304,15 @@ async function main() {
   // Tilovatni tekshirish: model ilova ichidan ochiladi, mikrofon ulanadi, haqiqiy tilovatdagi xato topiladi
   try {
     const setup = async () => {
-      await page.locator(".rec-open").click({ timeout: 45000 });
+      await page.locator(".rec-open").click({ timeout: 90000 });
       await page.locator(".rec-set .btn.block").click({ timeout: 15000 });
     };
     const label = () => page.locator(".rec-now").innerText().catch(() => "");
     await page.evaluate(() => (location.hash = "quron-s112"));
     let t0 = Date.now();
+    await page.locator(".rec-open").waitFor({ timeout: 90000 });
+    check("Mushaf ochildi", true, `${((Date.now() - t0) / 1000).toFixed(1)} s`);
+    t0 = Date.now();
     await setup();
     const on = await until(() => page.locator(".rec-mic.on").count(), 90000, 300);
     check("Tilovat: model va mikrofon tayyor", on > 0, on ? `${((Date.now() - t0) / 1000).toFixed(1)} s` : await page.locator(".mushaf").innerText());
@@ -349,8 +352,11 @@ async function main() {
       await shot(page, "08-tilovat-natija.png");
     }
   } catch (e) {
-    if (alive()) check("Tilovatni tekshirish", false, e.message);
-    else soft("Tilovatni tekshirish", "emulyator to'xtadi");
+    if (alive()) {
+      const seen = await page.evaluate(() => `${location.hash} · ${document.querySelector(".mushaf")?.className || "mushaf yo'q"} · ${!!navigator.mediaDevices} · ${document.body.innerText.slice(0, 120)}`).catch((x) => x.message);
+      check("Tilovatni tekshirish", false, `${e.message.split("\n")[0]} — ${seen}`);
+      await shot(page, "08-tilovat-xato.png");
+    } else soft("Tilovatni tekshirish", "emulyator to'xtadi");
   }
 
   // Qulash bo'lmadimi
