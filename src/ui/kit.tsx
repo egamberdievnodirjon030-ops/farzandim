@@ -231,7 +231,7 @@ export function Celebration() {
   return (
     <div class="celebrate" onClick={() => setS((x) => (x ? { ...x, out: true } : x))}>
       <div class={`celebrate-card ${s.out ? "out" : ""}`} key={s.k} role="status">
-        <HadithArt k={sn ? sn.id : "tahajjud"} eager />
+        <HadithArt k={sn ? sn.id : "tahajjud"} eager tall />
         <div class="seal">
           <Icon n="check" s={32} w={2.8} />
         </div>

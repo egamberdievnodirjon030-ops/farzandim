@@ -6,6 +6,7 @@ import { badges, bestStreak, doneCount, streak, totals } from "../lib/stats";
 import { useStore } from "../lib/store";
 import { LiveArt } from "../live";
 import { Icon } from "../ui/icons";
+import { Stage } from "../ui/stage";
 import { Empty } from "../ui/kit";
 
 export function Progress() {
@@ -34,9 +35,9 @@ export function Progress() {
         <h1>Natijalar</h1>
       </div>
 
-      <div class="streak photo shade-b">
-        <LiveArt k={sk ? "namozdan-keyingi-zikr" : "doimiy-amal"} />
-        <div class="on-photo">
+      <Stage class="streak bleed">
+        <LiveArt k={sk ? "namozdan-keyingi-zikr" : "doimiy-amal"} tall eager />
+        <div class="stage-t">
           <div class="n num">
             {sk} <small>kun ketma-ket</small>
           </div>
@@ -44,7 +45,7 @@ export function Progress() {
             {sk ? `Chirog'ingiz yonib turibdi. Eng uzun davr ${best} kun.` : "Bugun bitta sunnat bajaring — chiroq yonadi."}
           </p>
         </div>
-      </div>
+      </Stage>
       <p class="center muted" style="font:400 16.5px/1.5 var(--f-read);margin:16px 10px 4px;text-wrap:balance">
         «Allohga eng sevimli amal — oz bo'lsa ham, doimiy qilinganidir»
         <span class="small faint" style="display:block;font-family:var(--f-ui);margin-top:2px">Buxoriy, 6464; Muslim, 783</span>

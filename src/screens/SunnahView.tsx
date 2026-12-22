@@ -17,7 +17,8 @@ import { SoundButton } from "../ui/sound";
 import { SunnahCard } from "./Library";
 import { MushafCard } from "../mushaf/card";
 import { ayahLink, SUNNAH_QURAN } from "../mushaf/names";
-import { HadithArt } from "../art";
+import { HadithStage } from "../art";
+import { Stage } from "../ui/stage";
 
 export function refLink([b, n]: Ref) {
   if (b === "quran") return ayahLink(n);
@@ -31,8 +32,8 @@ export function refLink([b, n]: Ref) {
 export function HadithBlock({ h, title, art, sid }: { h: Hadith; title?: string; art?: string; sid?: string }) {
   const [hint, setHint] = useState(false);
   return (
-    <article class="hadith">
-      {art && (sid ? <a href={`#sunnat-${sid}`} tabIndex={-1}><HadithArt k={art} /></a> : <HadithArt k={art} />)}
+    <article class={`hadith ${art ? "big" : ""}`}>
+      {art && <HadithStage k={art} />}
       <div class="in">
         {title && <p class="k">{title}</p>}
         <p class="ar" lang="ar">
@@ -172,14 +173,14 @@ export function SunnahView({ id, tod: tod0 }: { id: string; tod?: Tod }) {
 
   return (
     <div class="page flush">
-      <header class="hero photo shade-b shade-t">
-        <Scene id={s.scene} tod={tod} label={todLabel ? `${m.name} — ${todLabel}` : m.name} eager fps={40} />
+      <Stage as="header" class="hero shade-b shade-t" bar>
+        <Scene id={s.scene} tod={tod} label={todLabel ? `${m.name} — ${todLabel}` : m.name} eager fps={40} tall />
         <div class="hero-in">
-          <div class="row" style="gap:8px">
+          <div class="row stage-bar">
             <button class="icon-btn glass" onClick={() => back("sunnatlar")} aria-label="Orqaga">
               <Icon n="chevron-left" s={22} />
             </button>
-            <span class="grow" />
+            <b class="mini">{s.title}</b>
             <LookButton k={sceneKey(s.scene, tod)} title={m.name} />
             <SoundButton />
             <button class={`icon-btn glass fav ${fav ? "on" : ""}`} onClick={() => (toggleFav(id), toast(fav ? "Sevimlilardan olindi" : "Sevimlilarga qo'shildi"))} aria-pressed={fav} aria-label="Sevimli">
@@ -197,7 +198,7 @@ export function SunnahView({ id, tod: tod0 }: { id: string; tod?: Tod }) {
             {chips && <ChipRow glass value={tod} options={chips} onChange={setTod} label="Sahnani qaysi vaqtda ko'rish" />}
           </div>
         </div>
-      </header>
+      </Stage>
 
       <div class="pad">
         <p class="lead">{s.short}</p>
@@ -290,7 +291,7 @@ export function SunnahView({ id, tod: tod0 }: { id: string; tod?: Tod }) {
           </div>
           <HadithBlock h={s.hadith} art={s.id} />
           {s.more?.map((h, i) => (
-            <div key={i} style="margin-top:14px">
+            <div key={i} style="margin-top:22px">
               <HadithBlock h={h} title={h.g === "quran" ? "Qur'ondan" : "Yana bir rivoyat"} art={`${s.id}#${i + 1}`} />
             </div>
           ))}

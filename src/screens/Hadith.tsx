@@ -8,7 +8,7 @@ import { setState, toggleBookmark, useStore } from "../lib/store";
 import { Icon } from "../ui/icons";
 import { copyText, Empty, Seg, toast } from "../ui/kit";
 import { HadithBlock } from "./SunnahView";
-import { HadithArt } from "../art";
+import { HadithStage } from "../art";
 import { LiveArt } from "../live";
 import { MushafCard } from "../mushaf/card";
 
@@ -49,15 +49,12 @@ export function HadithHome() {
 
       <MushafCard />
 
-      <a href="#hadislar-ilova" class="pcard tap" style="margin-top:12px">
-        <div class="photo shade-b">
-          <LiveArt k="ilm-yoli" />
-          <div class="over">
-            <h3>O'zbekcha hadislar</h3>
-            <p>{APP_HADITHS.length} ta sahih va hasan hadis · internetsiz ochiladi</p>
-          </div>
-        </div>
-      </a>
+      <HadithStage k="ilm-yoli" class="bleed gap" eager>
+        <a href="#hadislar-ilova">
+          <h3>O'zbekcha hadislar</h3>
+          <p>{APP_HADITHS.length} ta sahih va hasan hadis · internetsiz ochiladi</p>
+        </a>
+      </HadithStage>
 
       <a href="#hadis-lavhalari" class="srow tap" style="margin-top:12px">
         <div class="photo">
@@ -435,15 +432,14 @@ export function ArtGallery() {
       <p class="muted" style="margin:-4px 0 18px">
         Har bir hadisning mazmuni buyum, tabiat va nur orqali ko'rsatilgan. Odam tasviri yo'q.
       </p>
-      <div class="art-grid">
+      <div class="art-feed">
         {SUNNAH_HADITHS.map((x) => (
-          <a key={x.k} href={`#sunnat-${x.s.id}`} class="pcard tap">
-            <HadithArt k={x.k} />
-            <div class="tx">
+          <HadithStage key={x.k} k={x.k} class="bleed">
+            <a href={`#sunnat-${x.s.id}`}>
               <h3>{x.s.title}</h3>
-              <p class="muted clamp3" style="font-size:14.5px;margin-top:4px">{x.h.uz}</p>
-            </div>
-          </a>
+              <p class="clamp3">{x.h.uz}</p>
+            </a>
+          </HadithStage>
         ))}
       </div>
     </div>

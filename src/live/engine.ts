@@ -73,6 +73,10 @@ export interface View {
   dead?: boolean;
   /** bitta tiniq kadr: harakat o'chirilgan yoki qurilma sekin */
   once?: boolean;
+  /** foydalanuvchi harakatni o'chirgan (qurilma sekinligidan emas) */
+  quiet?: boolean;
+  /** ozgina qismi ko'rinib turibdi */
+  thin?: boolean;
   /** 360°: burilish holati (radian) */
   look: Look;
   /** qo'l bilan o'chirilgan/yoqilgan chiroqlar (guruh nomi bo'yicha) */
@@ -112,6 +116,12 @@ export interface Look {
   calm: number;
   /** to'liq ekranli "atrofga qarash": kengroq burchak, o'zi markazga qaytmaydi */
   full: boolean;
+  /** katta sahna: atrofi darhol yuklanadi, telefon qancha burilsa sahna ham shuncha buriladi */
+  tall: boolean;
+  /** katta sahnaning ochilishi 0..1 */
+  open: number;
+  /** oxirgi kadrdan beri sahna burildi */
+  moved: boolean;
   /** kattalashtirish (1 — odatiy) */
   zoom: number;
   wide: number;
@@ -122,7 +132,7 @@ export interface Look {
   /** ekranning bir nuqtasi necha radian */
   pp: number;
 }
-const newLook = (full: boolean): Look => ({ dy: 0, dp: 0, yaw: 0, pitch: 0, ry: null, rp: 0, k: 0, hold: false, vy: 0, vp: 0, calm: 0, full, zoom: 1, wide: 0, sense: true, told: 0, pp: 0.002 });
+const newLook = (full: boolean, tall = false): Look => ({ tall, open: 0, moved: false, dy: 0, dp: 0, yaw: 0, pitch: 0, ry: null, rp: 0, k: 0, hold: false, vy: 0, vp: 0, calm: 0, full, zoom: 1, wide: 0, sense: true, told: 0, pp: 0.002 });
 
 const compile = (g: WebGLRenderingContext, type: number, src: string) => {
   const s = g.createShader(type)!;
@@ -417,7 +427,7 @@ function steer(v: View, now: number, dt: number): Pan | null {
   const L = v.look;
   const m = v.m;
   if (!canTurn(m) || panBad.has(v.id)) return null;
-  const s = L.sense && (!v.once || L.full) ? heading() : null;
+  const s = L.sense && (!v.quiet || L.full) && (!v.once || L.full || L.tall) ? heading() : null;
   let ty = L.dy;
   let tp = L.dp;
   if (s) {
@@ -448,24 +458,28 @@ function steer(v: View, now: number, dt: number): Pan | null {
   // lentada: qo'l tinch tursa sahna asta o'z ko'rinishiga qaytadi
   const quiet = !L.hold && (!s || s.speed < 0.08) && Math.abs(L.vy) + Math.abs(L.vp) < 0.02;
   L.calm = quiet ? L.calm + dt : 0;
-  if (!L.full && L.calm > (big < 0.3 ? 1.2 : 7)) {
+  if (!L.full && !L.tall && L.calm > (big < 0.3 ? 1.2 : 7)) {
     const k = Math.min(1, dt * (big < 0.3 ? 0.35 : 0.9));
     L.dy -= wrap(ty) * k;
     L.dp -= tp * k;
   }
-  if (big > (L.k > 0 ? 0.012 : 0.04) || L.full) {
+  if (big > (L.k > 0 ? 0.012 : 0.04) || L.full || L.tall) {
     const x = pans.get(v.id);
     if (!x || !turnp) {
       // bir ekranda bir nechta sahna bo'lsa, atrofi faqat asosiysiniki yuklanadi
-      if (L.full || L.hold || Math.abs(L.dy) > 0.05 || (lead === v && now - leadAt > 450)) void loadPan(v);
+      if (L.full || L.tall || L.hold || Math.abs(L.dy) > 0.05 || (lead === v && now - leadAt > 450)) void loadPan(v);
       return null;
     }
     x.used = now;
+    L.open = v.once ? 1 : Math.min(1, L.open + dt / 1.5);
     L.k = Math.min(1, L.k + dt * 1.8);
     const e = sst(0, 1, L.k);
     const q = Math.min(1, dt * (L.hold ? 26 : 13));
-    L.yaw += wrap(ty * e - L.yaw) * q;
-    L.pitch += (tp * e - L.pitch) * q;
+    const gy = wrap(ty * e - L.yaw);
+    const gp = tp * e - L.pitch;
+    L.moved = Math.abs(gy) + Math.abs(gp) > 0.0012;
+    L.yaw += gy * q;
+    L.pitch += gp * q;
     if (Math.abs(L.yaw - L.told) > 0.02) {
       L.told = L.yaw || 1e-6;
       L.onTurn?.(wrap(L.yaw), L.pitch);
@@ -774,10 +788,12 @@ function turnView(v: View, pan: Pan, W: number, H: number, c: { cx: number; cy: 
   const big = Math.hypot(wrap(L.yaw), L.pitch);
   // burilgan sari ko'rish burchagi kengayadi, asosiy ko'rinishga qaytsa — avvalgi kadr
   const far = sst(0.03, 0.6, big);
-  L.wide += (((L.full ? 1 : 0) - L.wide) * 0.09);
+  // katta sahna atrofi tayyor bo'lgach asta ochiladi: kamera bir qadam orqaga chekingandek
+  L.wide = L.tall ? sst(0, 1, L.open) : L.wide + ((L.full ? 1 : 0) - L.wide) * 0.09;
   const w = Math.max(far, L.wide);
   const hy0 = th * c.ch;
-  const goal = (L.full ? Math.max(0.84, hy0) : Math.max(0.56, hy0)) / L.zoom;
+  // katta sahnada asosiy kadrning butun eni sig'adi, tepa va pasti atrofdan to'ladi
+  const goal = (L.tall ? Math.max((tw * H) / W, th * 0.92) : L.full ? Math.max(0.84, hy0) : Math.max(0.56, hy0)) / L.zoom;
   const hy = mixn(hy0, goal, w);
   const hx = (hy * W) / H;
   L.pp = (2 * hx) / Math.max(1, v.el.clientWidth);
@@ -830,7 +846,7 @@ function turnView(v: View, pan: Pan, W: number, H: number, c: { cx: number; cy: 
 }
 
 /** Ishi qolmagan ko'rinish: bitta kadri chizib bo'lingan */
-const resting = (v: View) => !!v.once && !!v.ready && !v.look.full && !v.look.hold && !v.look.k && Math.abs(v.look.dy) < 0.002;
+const resting = (v: View) => !!v.once && !!v.ready && !v.look.full && (v.look.tall ? v.quiet && !v.look.hold && !v.look.moved && Math.abs(v.look.vy) < 0.001 : !v.look.hold && !v.look.k && Math.abs(v.look.dy) < 0.002);
 function redraw() {
   for (const v of views) v.ready = false;
 }
@@ -865,6 +881,17 @@ function frame(now: number) {
     const dt = Math.min(0.1, Math.max(0.001, (now - (v.w || now - 33)) / 1000));
     v.w = now;
     const pan = steer(v, now, dt);
+    if (v.once && v.look.tall && canTurn(v.m) && !panBad.has(v.id)) {
+      // atrofi kelguncha tayyor surat turadi — kadr sakramaydi
+      if (!pan) {
+        v.next = now + 40;
+        continue;
+      }
+      if (v.ready && !v.look.moved && !v.look.hold) {
+        v.next = now + 33;
+        continue;
+      }
+    }
     if (v.lamps.size && !v.once) {
       let off = 0;
       for (const l of v.lamps.values()) {
@@ -875,7 +902,8 @@ function frame(now: number) {
       v.dusk += (all - v.dusk) * (1 - Math.exp(-dt * (all ? 0.8 : 3)));
     }
     // burilayotganda harakat silliq bo'lsin
-    v.next = now + (v.once && !v.look.full ? 0 : 1000 / (pan ? 60 : v.fps));
+    const busy = v.look.tall ? v.look.moved || v.look.hold || (!!pan && v.look.open < 1) : !!pan;
+    v.next = now + (v.once && !v.look.full ? 0 : 1000 / (busy ? 60 : v.thin ? v.fps / 2 : v.fps));
     draw(v, x, now, pan);
     worked = true;
     if (!v.ready) {
@@ -909,6 +937,8 @@ function size(v: View) {
   if (r.width < 4 || r.height < 4) return false;
   const vh = window.innerHeight || 800;
   v.scroll = Math.max(-1, Math.min(1, (r.top + r.height / 2 - vh / 2) / vh));
+  const p = v.el.parentElement!.getBoundingClientRect();
+  v.thin = Math.min(p.bottom, vh) - Math.max(p.top, 0) < p.height * 0.3;
   const d = Math.min(2, window.devicePixelRatio || 1) * quality;
   const w = Math.min(v.look.full ? 1280 : 1100, Math.round(r.width * d));
   const h = Math.round((w * r.height) / r.width);
@@ -929,15 +959,17 @@ if (typeof window !== "undefined")
   });
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => !document.hidden && views.size && start());
 
-export function addView(o: { id: string; m: Live; el: HTMLCanvasElement; focus: number; fps: number; once?: boolean; full?: boolean; onReady?: () => void }): View | null {
+export function addView(o: { id: string; m: Live; el: HTMLCanvasElement; focus: number; fps: number; once?: boolean; full?: boolean; tall?: boolean; look?: Look; onReady?: () => void }): View | null {
   if (!init()) return null;
   const ctx = o.el.getContext("2d", { alpha: false });
   if (!ctx) return null;
   if (!o.once) tilt();
   if (!o.once || o.full) listen();
+  if (o.tall && canTurn(o.m)) void buildTurn();
   let s = 0;
   for (const c of o.id) s = (s * 31 + c.charCodeAt(0)) % 997;
-  const v: View = { ...o, look: newLook(!!o.full), once: o.once || frozen, ctx, w: 0, h: 0, t0: performance.now(), seed: s / 997, next: 0, scroll: 0, lamps: lampsOf(o.id), dusk: 0, parts: new Particles(o.m, s) };
+  const v: View = { ...o, look: o.look || newLook(!!o.full, !!o.tall), quiet: !!o.once, once: o.once || frozen, ctx, w: 0, h: 0, t0: performance.now(), seed: s / 997, next: 0, scroll: 0, lamps: lampsOf(o.id), dusk: 0, parts: new Particles(o.m, s) };
+  if (v.look.tall && pans.has(v.id)) v.look.open = 1;
   views.add(v);
   start();
   return v;

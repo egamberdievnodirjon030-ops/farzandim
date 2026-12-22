@@ -16,7 +16,8 @@ import { Lamp } from "../ui/lamp";
 import { SoundButton } from "../ui/sound";
 import { LookButton } from "../live/look";
 import { markDone, SunnahRow, TimelineItem } from "../ui/timeline";
-import { HadithArt } from "../art";
+import { HadithStage } from "../art";
+import { Stage } from "../ui/stage";
 import { LiveArt } from "../live";
 import { HadithBlock } from "./SunnahView";
 import { MushafCard } from "../mushaf/card";
@@ -92,17 +93,16 @@ function NowCard({ sid, dk, k, href }: { sid: string; dk: string; k: string; hre
   const on = useStore((x) => isDone(x, dk, k));
   if (!s) return null;
   return (
-    <article class="now">
-      <a href={href} tabIndex={-1} aria-hidden="true">
-        <HadithArt k={sid} />
-      </a>
-      <div class="b">
-        <a class="grow" href={href}>
-          <h3>{s.title}</h3>
-          <p class="clamp2">{s.short}</p>
-        </a>
-        <Check on={on} onClick={() => markDone(dk, k, sid)} label={`${s.title} — ${on ? "bajarilgan" : "bajarildi deb belgilash"}`} />
-      </div>
+    <article class="slide">
+      <HadithStage k={sid} class="round">
+        <div class="row" style="align-items:flex-end;gap:14px">
+          <a class="grow" href={href}>
+            <h3>{s.title}</h3>
+            <p class="clamp2">{s.short}</p>
+          </a>
+          <Check on={on} onClick={() => markDone(dk, k, sid)} label={`${s.title} — ${on ? "bajarilgan" : "bajarildi deb belgilash"}`} />
+        </div>
+      </HadithStage>
     </article>
   );
 }
@@ -143,8 +143,8 @@ export function Today() {
 
   return (
     <div class="page flush">
-      <header class="window photo shade-t">
-        <Scene id={scene} tod={tod} label={SCENES[scene].name} eager fps={40} focus={0.62} />
+      <Stage as="header" class="window shade-t">
+        <Scene id={scene} tod={tod} label={SCENES[scene].name} eager fps={40} focus={0.62} tall />
         <div class="on-photo">
           <div class="row" style="gap:8px">
             <span class="wordmark">
@@ -182,7 +182,7 @@ export function Today() {
           </div>
           <DayPath st={st} now={now} />
         </div>
-      </header>
+      </Stage>
 
       <div class="pad">
         <div class="today-sum">
@@ -242,7 +242,7 @@ export function Today() {
               <h2>{states[nowIdx] === "now" ? `Hozir: ${nowE.title}` : `Keyingisi: ${nowE.title}`}</h2>
               <span class="small faint num">{fmt(nowE.time)}</span>
             </div>
-            <div class="rail">
+            <div class="rail slides">
               {nowE.sunnahs.map((s) => (
                 <NowCard key={s} sid={s} dk={dk} k={nowE.prefix + s} href={sunnahHref(s, nowE.tod)} />
               ))}
@@ -303,13 +303,12 @@ export function Today() {
                 {catById[sug.cat].name}
               </a>
             </div>
-            <a href={`#sunnat-${sug.id}`} class="pcard tap">
-              <HadithArt k={sug.id} />
-              <div class="tx">
+            <HadithStage k={sug.id} class="bleed">
+              <a href={`#sunnat-${sug.id}`}>
                 <h3>{sug.title}</h3>
-                <p class="muted" style="margin-top:5px;font-size:15px">{sug.short}</p>
-              </div>
-            </a>
+                <p>{sug.short}</p>
+              </a>
+            </HadithStage>
           </section>
         )}
 

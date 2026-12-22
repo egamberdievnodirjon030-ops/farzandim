@@ -17,8 +17,8 @@ export function LookButton({ k, title }: { k: string; title: string }) {
   }, [k]);
   if (!has) return null;
   return (
-    <button class="icon-btn glass" onClick={() => openLook(k, title)} aria-label="Atrofga qarash (360°)" title="Atrofga qarash">
-      <Icon n="around" s={22} />
+    <button class="icon-btn glass" onClick={() => openLook(k, title)} aria-label="Sahnani to'liq ekranda ochish" title="To'liq ekran">
+      <Icon n="expand" s={20} />
     </button>
   );
 }

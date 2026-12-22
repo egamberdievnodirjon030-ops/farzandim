@@ -8,6 +8,7 @@ import { Scene, sceneKey, bestTod, TOD_ICONS, TOD_NAMES, TOD_ORDER, todAware } f
 import { Icon } from "../ui/icons";
 import { ChipRow } from "../ui/kit";
 import { SoundButton } from "../ui/sound";
+import { Stage } from "../ui/stage";
 import { LookButton } from "../live/look";
 import { useAmbience } from "../lib/ambience";
 import { SunnahCard } from "./Library";
@@ -25,14 +26,14 @@ export function Eras({ id }: { id?: string }) {
     const i = ids.indexOf(sid);
     return (
       <div class="page flush">
-        <header class="hero photo shade-b shade-t">
-          <Scene id={sid} tod={tod} label={tod ? `${m.name} — ${TOD_NAMES[tod]}` : m.name} eager fps={40} />
+        <Stage as="header" class="hero shade-b shade-t" bar>
+          <Scene id={sid} tod={tod} label={tod ? `${m.name} — ${TOD_NAMES[tod]}` : m.name} eager fps={40} tall />
           <div class="hero-in">
-            <div class="row">
+            <div class="row stage-bar">
               <button class="icon-btn glass" onClick={() => (setTod(undefined), go("lavhalar"))} aria-label="Orqaga">
                 <Icon n="chevron-left" s={22} />
               </button>
-              <span class="grow" />
+              <b class="mini">{m.name}</b>
               <LookButton k={sceneKey(sid, tod)} title={m.name} />
               <SoundButton />
             </div>
@@ -49,7 +50,7 @@ export function Eras({ id }: { id?: string }) {
               )}
             </div>
           </div>
-        </header>
+        </Stage>
         <div class="pad">
           <p class="lead">{m.era}</p>
           {list.length > 0 && (

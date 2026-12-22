@@ -62,6 +62,15 @@ export function listen() {
   window.addEventListener("deviceorientation", onEvent, { passive: true });
 }
 
+let asked = false;
+/** iPhone ruxsatni faqat bosishda so'raydi: katta sahna ochiq turganda birinchi bosish shunga xizmat qiladi */
+export function askTurn() {
+  const c = (typeof DeviceOrientationEvent !== "undefined" ? DeviceOrientationEvent : null) as unknown as Ask | null;
+  if (asked || typeof c?.requestPermission !== "function") return;
+  asked = true;
+  window.addEventListener("click", () => void allowTurn(), { once: true, capture: true });
+}
+
 type Ask = { requestPermission?: () => Promise<"granted" | "denied"> };
 /** iPhone'da datchik uchun ruxsat faqat bosish paytida so'raladi */
 export async function allowTurn(): Promise<boolean> {

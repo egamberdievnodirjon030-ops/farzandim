@@ -51,7 +51,7 @@ export const sceneKey = (id: SceneId, tod?: Tod) => (todAware(id) ? `m-${id}--${
 const DUSKY = new Set<SceneId>(["dawn", "dusk", "night", "quran", "moon", "sleep"]);
 const isDusky = (id: SceneId, tod?: Tod) => (todAware(id) ? (tod || BEST[id]) === "isha" || (tod || BEST[id]) === "fajr" : DUSKY.has(id));
 
-export function Scene({ id, tod, label, focus = 0.6, eager, still, fps, class: cl = "" }: { id: SceneId; tod?: Tod; label?: string; focus?: number; eager?: boolean; still?: boolean; fps?: number; class?: string }) {
+export function Scene({ id, tod, label, focus = 0.6, eager, still, fps, tall, class: cl = "" }: { id: SceneId; tod?: Tod; label?: string; focus?: number; eager?: boolean; still?: boolean; fps?: number; tall?: boolean; class?: string }) {
   const s = SCENES[id] ? id : "day";
-  return <LiveArt k={sceneKey(s, tod)} label={label} focus={focus} eager={eager} still={still} fps={fps} class={`${isDusky(s, tod) ? "dk" : ""} ${cl}`} />;
+  return <LiveArt k={sceneKey(s, tod)} label={label} focus={focus} eager={eager} still={still} fps={fps} tall={tall} class={`${isDusky(s, tod) ? "dk" : ""} ${cl}`} />;
 }

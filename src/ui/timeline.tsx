@@ -120,7 +120,7 @@ export function EntryScene({ e }: { e: Entry }) {
   const first = e.sunnahs[0];
   const inner = (
     <>
-      <Scene id={e.scene} tod={e.tod} label={`${m.name} — ${TOD_NAMES[e.tod]}`} />
+      <Scene id={e.scene} tod={e.tod} label={`${m.name} — ${TOD_NAMES[e.tod]}`} tall />
       <span class="tag glass">
         {m.name}
         {todAware(e.scene) ? ` · ${TOD_NAMES[e.tod].toLowerCase()}` : ""}

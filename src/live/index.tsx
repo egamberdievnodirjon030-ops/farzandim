@@ -5,9 +5,10 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { gestures } from "./drag";
 import { puff } from "./puff";
-import { allowTurn } from "./turn";
+import { allowTurn, askTurn } from "./turn";
 import { Icon } from "../ui/icons";
 import type { Live } from "./types";
+import type { View } from "./engine";
 import TINT from "./tint.json";
 
 export const ART = `${import.meta.env.BASE_URL}art/`;
@@ -41,8 +42,8 @@ export interface LiveProps {
   class?: string;
   /** to'liq ekranli «atrofga qarash» rejimi */
   full?: boolean;
-  /** burchakda «360°» tugmasi */
-  look?: string;
+  /** katta sahna: atrofi o'zi yuklanadi va telefon burilishi bilan birga buriladi */
+  tall?: boolean;
   /** mazmuni chiroqni o'chirish bo'lgan lavhada — shu ishni bajaradigan tugma */
   lamp?: boolean;
 }
@@ -71,7 +72,7 @@ export function flipLamps(k: string) {
   if (on != null) lampChanged(k, on);
 }
 
-export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: cl = "", full, look, lamp }: LiveProps) {
+export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: cl = "", full, tall, lamp }: LiveProps) {
   const box = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const [vis, setVis] = useState(false);
@@ -79,7 +80,11 @@ export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: 
   const [ok, setOk] = useState(true);
   const [turn, setTurn] = useState(false);
   const [burn, setBurn] = useState(true);
+  /** jonli chizib bo'lmaydigan qurilma: surat kesilmay, butunligicha turadi */
+  const [flat, setFlat] = useState(false);
   const comp = useRef<HTMLButtonElement>(null);
+  /** ekrandan chiqib qaytgan sahna o'sha tomonga qarab turaveradi */
+  const kept = useRef<{ k: string; look: View["look"] } | null>(null);
   /** yuklangan surat; yangi lavha to'liq ochilguncha ostida eskisi (prev) ko'rinib turadi */
   const [shown, setShown] = useState<string | null>(null);
   const [prev, setPrev] = useState<string | null>(null);
@@ -128,10 +133,13 @@ export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: 
           .then(() => {
             const m = man?.[k];
             if (dead || !m || !cv.current || !eng) return;
-            view = eng.addView({ id: k, m, el: cv.current, focus, fps, once: !motionOn(), full, onReady: () => !dead && setOn(true) });
+            if (tall && !eng.liveSupported()) return setFlat(true);
+            view = eng.addView({ id: k, m, el: cv.current, focus, fps, once: !motionOn(), full, tall, look: kept.current?.k === k ? kept.current.look : undefined, onReady: () => !dead && setOn(true) });
             if (!view || !eng.canTurn(m) || !box.current) return;
             const v = view;
             const e = eng;
+            kept.current = { k, look: v.look };
+            if (tall) askTurn();
             setTurn(true);
             off = gestures(box.current, v, e, (r) => lampChanged(k, r === "lit"));
             // kichik kompas: qayerga burilganini ko'rsatadi, bosilsa asosiy ko'rinishga qaytaradi
@@ -158,15 +166,15 @@ export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: 
       off?.();
       if (view && eng) eng.removeView(view);
     };
-  }, [k, vis, still, focus, fps, full]);
+  }, [k, vis, still, focus, fps, full, tall]);
 
   const pics = prev && prev !== k ? [prev, k] : [k];
   const tint = (TINT as Record<string, string>)[k];
   return (
     <div
       ref={box}
-      class={`live ${on ? "on" : ""} ${ok ? "" : "bad"} ${cl}`}
-      style={tint ? `background-color:#${tint}` : undefined}
+      class={`live ${on ? "on" : ""} ${ok ? "" : "bad"} ${flat ? "flat" : ""} ${cl}`}
+      style={`${tint ? `background-color:#${tint};` : ""}${flat ? `--pic:url("${new URL(posterUrl(k), location.href).href}")` : ""}`}
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
@@ -203,19 +211,6 @@ export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: 
               }}
             >
               <Icon n="lamp" s={17} /> {burn ? "Chiroqni o'chiring" : "Chiroqni yoqing"}
-            </button>
-          )}
-          {look && turn && (
-            <button
-              class="look-btn"
-              aria-label="Atrofga qarash"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                openLook(k, look);
-              }}
-            >
-              <Icon n="around" s={18} /> 360°
             </button>
           )}
         </div>
