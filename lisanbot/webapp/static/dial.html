@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>RingCentral orqali qo'ng'iroq</title>
+<style>
+:root{--bg:#f6f7f9;--ink:#10151b;--ink-2:#5b6672;--line:#dfe3e8;--brand:#2454d6}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1317;--ink:#eef1f4;--ink-2:#9aa5b1;--line:#2a323b;--brand:#4b78f0}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:24px 16px}
+main{width:100%;max-width:380px;display:flex;flex-direction:column;gap:14px;text-align:center}
+h1{margin:0;font-size:1.05rem;font-weight:600}
+#n{font-size:1.6rem;font-weight:600;font-variant-numeric:tabular-nums}
+a{color:var(--brand)}
+#go{display:block;padding:15px;border-radius:12px;background:var(--brand);color:#fff;text-decoration:none;font-weight:600;font-size:1.05rem}
+#go:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+p{margin:0;color:var(--ink-2);font-size:.92rem}
+.help{border-top:1px solid var(--line);padding-top:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>RingCentral orqali qo'ng'iroq</h1>
+  <div id="n"></div>
+  <a id="go" hidden>Qo'ng'iroq qilish</a>
+  <p id="msg">RingCentral ilovasi o'zi ochiladi. Ochilmasa, tugmani bosing.</p>
+  <p class="help" id="help">Ilova o'rnatilmaganmi?
+    <a href="https://play.google.com/store/apps/details?id=com.glip.mobile" rel="noreferrer">Android</a> ·
+    <a href="https://apps.apple.com/app/id715886894" rel="noreferrer">iPhone</a></p>
+</main>
+<script>
+// Raqam # dan keyin keladi (serverga yuborilmaydi). Faqat + va raqamlar qabul qilinadi.
+(function () {
+  var n = "";
+  try { n = decodeURIComponent(location.hash.slice(1)); } catch (_) { /* */ }
+  if (!/^\+\d{7,15}$/.test(n)) {
+    document.getElementById("msg").textContent = "Raqam noto'g'ri. Ilovaga qaytib, raqamni qayta bosing.";
+    return;
+  }
+  var go = document.getElementById("go");
+  document.getElementById("n").textContent = n;
+  go.href = "rcapp://r/call?number=" + n;  // RingCentral ilovasining rasmiy havolasi
+  go.hidden = false;
+  setTimeout(function () { location.href = go.href; }, 300);
+})();
+</script>
+</body>
+</html>

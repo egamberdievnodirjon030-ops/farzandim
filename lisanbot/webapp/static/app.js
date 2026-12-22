@@ -4497,6 +4497,12 @@ const A = {
     await run(() => api("ringcentral/users", { method: "POST", body: { id: el.dataset.id, staff_id: el.value || null } }), "Saqlandi");
   },
   "ph-toggle": () => phoneShow(!PH.open),
+  "dial-close": () => $("#dial")?.remove(),
+  "dial-copy": (el) => { copyText(el.dataset.v); $("#dial")?.remove(); },
+  "dial-rc": (el) => {  // raqam # dan keyin: server jurnaliga tushmaydi
+    $("#dial")?.remove();
+    openLink(`${location.origin}/app/static/dial.html#${el.dataset.v}`);
+  },
   "ph-lead": () => {
     const x = PH.who;
     if (x?.lead_id) crmLeadSheet(x.lead_id);
@@ -7968,13 +7974,34 @@ window.addEventListener("message", (e) => {
   }
 });
 window.addEventListener("beforeunload", (e) => { if (PH.active) e.preventDefault(); });  // suhbat paytida sahifa tasodifan yopilmasin
-document.addEventListener("click", (e) => {  // panelda telefon raqami bosilsa — qo'ng'iroq RingCentral oynasidan ketadi
-  const a = phoneOn() && e.target.closest('a[href^="tel:"]');
+document.addEventListener("click", (e) => {  // telefon raqami bosildi: panelda — RingCentral oynasi, telefonda — tanlov
+  const a = S.me?.phone && e.target.closest('a[href^="tel:"]:not([data-sim])');
   if (!a) return;
   e.preventDefault();
   e.stopPropagation();
-  phoneDial(decodeURIComponent(a.getAttribute("href").slice(4)));
+  const n = decodeURIComponent(a.getAttribute("href").slice(4));
+  if (phoneOn()) phoneDial(n); else dialPick(n);
 }, true);
+// Botdagi ilova va telefon ekrani: RingCentral oynasi bu yerda ishlamaydi — qo'ng'iroq RingCentral'ning o'z ilovasidan ketadi.
+// Telegram ichidan boshqa ilova to'g'ridan-to'g'ri ochilmaydi, shuning uchun oraliq sahifa (dial.html) brauzerda ochiladi.
+const dialNum = (raw) => { const d = String(raw).replace(/\D/g, ""); return String(raw).trim().startsWith("+") ? `+${d}` : d.length === 10 ? `+1${d}` : d.length === 9 ? `+998${d}` : `+${d}`; };
+function dialPick(raw) {
+  const n = dialNum(raw);
+  $("#dial")?.remove();
+  const el = document.createElement("div");
+  el.id = "dial";
+  el.innerHTML = `<div class="dial-bg" data-act="dial-close"></div><section class="dial-box" role="dialog" aria-modal="true" aria-label="Qo'ng'iroq qilish">
+    <b class="dial-n">${esc(n)}</b>
+    <button class="btn primary block" data-act="dial-rc" data-v="${esc(n)}">${icon("phone", 18)} RingCentral orqali qo'ng'iroq</button>
+    <div class="tiny">Mijozga akademiya raqami ko'rinadi, qo'ng'iroq lid tarixiga o'zi yoziladi.</div>
+    <div class="btns"><button class="btn soft" data-act="dial-copy" data-v="${esc(n)}">${icon("copy", 16)} Nusxalash</button>
+      <a class="btn soft" data-sim href="tel:${esc(n)}">SIM-kartadan</a></div>
+    <div class="tiny">SIM-kartadan qilingan qo'ng'iroq tarixga yozilmaydi.</div>
+    <button class="btn ghost block" data-act="dial-close">Bekor qilish</button></section>`;
+  document.body.append(el);
+  el.querySelector(".btn.primary").focus();
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#dial")) { e.stopImmediatePropagation(); $("#dial").remove(); } }, true);
 
 // ------------------------------------------------------------------ hodisalar
 document.addEventListener("click", (e) => {

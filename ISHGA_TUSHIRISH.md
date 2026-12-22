@@ -878,8 +878,11 @@ uchun RingCentral boshqaruvida avtomatik yozib olish (Automatic Call Recording) 
 - «Your extension is not allowed to make outbound calls with browser» (sariq) — shu foydalanuvchida raqamli liniya yo'q:
   RingCentral Admin Portal'da unga liniya (Digital Line) qo'shing yoki RingCentral'dan so'rang (odatda pullik).
 
-Telefon oynasi faqat kompyuterdagi panelda (brauzerda) ishlaydi; telefon ekranida raqam bosilsa odatdagidek telefonning
-o'zidan qo'ng'iroq ketadi. **Client Secret va JWT ni chatga, Telegram'ga yoki skrinshotga chiqarmang** — faqat `.env` ga.
+**Botdagi ilovada (telefonda).** Telefon oynasi faqat kompyuterdagi panelda ishlaydi. Botdagi ilovada raqam bosilsa,
+«RingCentral orqali qo'ng'iroq» chiqadi: RingCentral'ning telefondagi ilovasi shu raqam bilan ochiladi (u o'rnatilgan va xodim
+o'z logini bilan kirgan bo'lsin). Bunday qo'ng'iroq ham lid tarixiga yoziladi, SIM-kartadan qilingani — yo'q.
+
+**Client Secret va JWT ni chatga, Telegram'ga yoki skrinshotga chiqarmang** — faqat `.env` ga.
 
 ## 5k-1. IP telefoniya — Quo (RingCentral o'rniga, ixtiyoriy)
 

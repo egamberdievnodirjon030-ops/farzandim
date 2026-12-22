@@ -286,3 +286,16 @@ async def test_off_without_keys(ctx, team):
         assert status == 400 and "RINGCENTRAL" in r["error"]
     finally:
         await client.close()
+
+
+async def test_dial_page_for_bot_app(ctx, team):
+    """Botdagi ilova: raqam RingCentral ilovasiga oraliq sahifa orqali o'tadi (tashqi skriptsiz, raqam serverga yuborilmaydi)."""
+    client = TestClient(TestServer(build_app(ctx)))
+    await client.start_server()
+    try:
+        r = await client.get("/app/static/dial.html")
+        text = await r.text()
+        assert r.status == 200 and r.content_type == "text/html"
+        assert "rcapp://r/call?number=" in text and "location.hash" in text and "<script src" not in text
+    finally:
+        await client.close()
