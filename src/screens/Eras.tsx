@@ -26,14 +26,14 @@ export function Eras({ id }: { id?: string }) {
     const i = ids.indexOf(sid);
     return (
       <div class="page flush">
-        <Stage as="header" class="hero shade-b shade-t" bar>
+        <Stage as="header" class="hero shade-b shade-t">
           <Scene id={sid} tod={tod} label={tod ? `${m.name} — ${TOD_NAMES[tod]}` : m.name} eager fps={40} tall />
           <div class="hero-in">
             <div class="row stage-bar">
               <button class="icon-btn glass" onClick={() => (setTod(undefined), go("lavhalar"))} aria-label="Orqaga">
                 <Icon n="chevron-left" s={22} />
               </button>
-              <b class="mini">{m.name}</b>
+              <span class="grow" />
               <LookButton k={sceneKey(sid, tod)} title={m.name} />
               <SoundButton />
             </div>

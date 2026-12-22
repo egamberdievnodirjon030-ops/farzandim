@@ -173,14 +173,14 @@ export function SunnahView({ id, tod: tod0 }: { id: string; tod?: Tod }) {
 
   return (
     <div class="page flush">
-      <Stage as="header" class="hero shade-b shade-t" bar>
+      <Stage as="header" class="hero shade-b shade-t">
         <Scene id={s.scene} tod={tod} label={todLabel ? `${m.name} — ${todLabel}` : m.name} eager fps={40} tall />
         <div class="hero-in">
           <div class="row stage-bar">
             <button class="icon-btn glass" onClick={() => back("sunnatlar")} aria-label="Orqaga">
               <Icon n="chevron-left" s={22} />
             </button>
-            <b class="mini">{s.title}</b>
+            <span class="grow" />
             <LookButton k={sceneKey(s.scene, tod)} title={m.name} />
             <SoundButton />
             <button class={`icon-btn glass fav ${fav ? "on" : ""}`} onClick={() => (toggleFav(id), toast(fav ? "Sevimlilardan olindi" : "Sevimlilarga qo'shildi"))} aria-pressed={fav} aria-label="Sevimli">
