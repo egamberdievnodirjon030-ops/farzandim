@@ -2162,9 +2162,10 @@ function rcHtml(q) {
         <div class="tiny" style="margin-top:6px">RingCentral'da <b>ikkita ilova</b> ochiladi (developers.ringcentral.com → Console → <b>Register App</b> → <b>REST API App</b>). Kalitlar faqat serverdagi <code>.env</code> ga yoziladi, chatga emas.</div>
         <ol class="crm-steps"><li><b>1-ilova — tarix va yozuvlar.</b> Auth: <b>JWT auth flow</b>. Kim ishlatadi: <b>Private</b> (faqat o'z hisobingiz). Ruxsatlar: <b>Read Accounts, Read Call Log, Read Call Recording</b>. → <code>RINGCENTRAL_CLIENT_ID</code>, <code>RINGCENTRAL_CLIENT_SECRET</code></li>
           <li>Super Admin sifatida: ismingiz → <b>Credentials</b> → <b>Create JWT</b> → <code>RINGCENTRAL_JWT</code></li>
-          <li><b>2-ilova — panel telefoni.</b> Auth: <b>3-legged OAuth</b> → <b>Client-side web app</b>. Redirect URI — pastdagi manzil. Ruxsatlar: Call Control, Edit Message, Edit Presence, Internal Messages, Read Accounts, Read Call Log, Read Call Recording, Read Contacts, Read Messages, Read Presence, RingOut, SMS, VoIP Calling, WebSocket Subscriptions. → <code>RINGCENTRAL_WIDGET_CLIENT_ID</code></li>
+          <li><b>2-ilova — panel telefoni.</b> Auth: <b>3-legged OAuth</b> → <b>Client-side web app</b>. Redirect URI ikkita: panel uchun va botdagi ilova uchun. Ruxsatlar: Call Control, Edit Message, Edit Presence, Internal Messages, Read Accounts, Read Call Log, Read Call Recording, Read Contacts, Read Messages, Read Presence, RingOut, SMS, VoIP Calling, WebSocket Subscriptions. → <code>RINGCENTRAL_WIDGET_CLIENT_ID</code></li>
           <li>Serverda <code>bash deploy/update.sh</code>, so'ng shu yerda <b>«Ulanishni tekshirish»</b> va pastda foydalanuvchilarni xodimlarga bog'lang.</li></ol>
-        <div class="copy" style="margin-top:8px"><code>${RC_REDIRECT}</code><button class="btn soft sm" data-act="copy" data-v="${RC_REDIRECT}" aria-label="Nusxa">${icon("copy", 15)}</button></div></details>
+        ${[["Panel uchun", RC_REDIRECT], ["Botdagi ilova uchun", q.app_redirect]].filter((x) => x[1]).map(([t, v]) => `<div class="tiny" style="margin-top:8px">Redirect URI — ${t}</div>
+          <div class="copy"><code>${esc(v)}</code><button class="btn soft sm" data-act="copy" data-v="${esc(v)}" aria-label="Nusxa">${icon("copy", 15)}</button></div>`).join("")}</details>
       <div class="btns"><button class="btn soft sm" data-act="rc-check" ${q.enabled ? "" : "disabled"}>${icon("check", 15)} Ulanishni tekshirish</button>
         <button class="btn soft sm" data-act="rc-sync" ${q.enabled ? "" : "disabled"}>${icon("refresh", 15)} Hozir yangilash</button></div>
     </section>
@@ -4497,6 +4498,9 @@ const A = {
     await run(() => api("ringcentral/users", { method: "POST", body: { id: el.dataset.id, staff_id: el.value || null } }), "Saqlandi");
   },
   "ph-toggle": () => phoneShow(!PH.open),
+  "ph-app": () => { const n = PH.want?.n || PH.seen; if (n) dialPick(n); else toast("Avval lid raqamini bosing"); },
+  "ph-login-open": () => { if (PH.login) openLink(PH.login.uri); },
+  "ph-login-stop": () => phoneLoginStop(),
   "dial-close": () => $("#dial")?.remove(),
   "dial-copy": (el) => { copyText(el.dataset.v); $("#dial")?.remove(); },
   "dial-rc": (el) => {  // raqam # dan keyin: server jurnaliga tushmaydi
@@ -4505,6 +4509,7 @@ const A = {
   },
   "ph-lead": () => {
     const x = PH.who;
+    if (!S.wide) phoneShow(false);  // telefonda oyna butun ekranni egallaydi: karta ko'rinsin, suhbat davom etadi
     if (x?.lead_id) crmLeadSheet(x.lead_id);
     else if (x?.student_id) A["st-open"]({ dataset: { id: x.student_id } });
   },
@@ -7904,26 +7909,30 @@ document.addEventListener("keydown", (e) => {
 
 // ------------------------------------------------------------------ IP telefoniya oynasi (RingCentral Embeddable)
 // Rasmiy oyna alohida iframe'da turadi: panel kodiga ham, sessiyaga ham kira olmaydi. Ular faqat postMessage bilan gaplashadi.
-const PH = { box: null, frame: null, open: false, logged: false, ready: false, active: false, want: null, who: null, seen: "" };
-const phoneOn = () => PANEL && S.wide && !!S.me?.phone;
+const PH = { box: null, frame: null, open: false, logged: false, ready: false, active: false, want: null, who: null, seen: "", login: null };
+// Panel (brauzer): RingCentral kirish oynasini o'zi ochadi. Botdagi ilova: Telegram ichida yangi oyna yo'q — kirish brauzerda (phoneLogin).
+const phoneSrc = () => (PANEL ? S.me?.phone?.src : S.me?.phone?.app_src);
+const phoneOn = () => !!phoneSrc() && !!navigator.mediaDevices?.getUserMedia;
 const phoneMem = (v) => { try { if (v === undefined) return localStorage.getItem("ph-on") === "1"; localStorage.setItem("ph-on", v ? "1" : "0"); } catch (_) { /* */ } return false; };
 function phoneSync() {  // kirgandan keyin: tugma chiqadi, avval ishlatgan bo'lsa oyna orqada yuklanadi (kiruvchi qo'ng'iroq jiringlashi uchun)
-  if (!PANEL || !S.me?.phone) { PH.box?.remove(); Object.assign(PH, { box: null, frame: null, open: false, logged: false, ready: false, active: false, who: null }); return; }
+  document.body.classList.toggle("has-ph", phoneOn());
+  if (!phoneOn()) { PH.box?.remove(); Object.assign(PH, { box: null, frame: null, open: false, logged: false, ready: false, active: false, who: null, login: null }); return; }
   if (!PH.box) {
     PH.box = document.createElement("div");
     PH.box.id = "ph";
-    PH.box.innerHTML = `<section class="ph-win" role="dialog" aria-label="Telefon — RingCentral"><div class="ph-who" hidden></div><div class="ph-body"></div></section>
+    PH.box.innerHTML = `<section class="ph-win" role="dialog" aria-label="Telefon — RingCentral"><div class="ph-top"><button class="btn ghost sm" data-act="ph-toggle" aria-label="Yig'ish">${icon("chevL", 20)}</button><b class="grow">Telefon</b>
+        <button class="btn soft sm" data-act="ph-app">RingCentral ilovasida</button></div><div class="ph-who" hidden></div><div class="ph-body"><div class="ph-login" hidden></div></div></section>
       <button class="ph-btn" data-act="ph-toggle" aria-expanded="false" title="Telefon — RingCentral">${icon("phone", 20)}<span>Telefon</span><i class="dot"></i></button>`;
     document.body.append(PH.box);
   }
-  if (phoneMem() && S.wide) phoneMount();
+  if (phoneMem()) phoneMount();
 }
 function phoneMount() {
   if (PH.frame || !PH.box) return;
   PH.frame = document.createElement("iframe");
   PH.frame.title = "RingCentral";
   PH.frame.allow = "autoplay; microphone";
-  PH.frame.src = S.me.phone.src;
+  PH.frame.src = phoneSrc();
   PH.box.querySelector(".ph-body").append(PH.frame);
 }
 function phoneShow(on) {
@@ -7931,6 +7940,7 @@ function phoneShow(on) {
   if (on) { phoneMount(); phoneMem(true); }
   PH.open = on;
   PH.box.classList.toggle("open", on);
+  if (!PANEL) try { if (on || S.sheet || LMS_SUB.has(S.tab)) tg?.BackButton?.show(); else tg?.BackButton?.hide(); } catch (_) { /* */ }
   PH.box.querySelector(".ph-btn").setAttribute("aria-expanded", String(on));
 }
 const phonePost = (m) => PH.frame?.contentWindow?.postMessage(m, S.me.phone.origin);
@@ -7948,6 +7958,45 @@ function phoneFlush() {
   phonePost({ type: "rc-adapter-new-call", phoneNumber: w.n, toCall: Date.now() - w.at < 15000 });  // login uzoq cho'zilsa — faqat raqam yoziladi
   phoneWho(w.n);
 }
+// Botdagi ilovada kirish: manzil brauzerda ochiladi, natijasi serverimiz orqali qaytadi (parol ham, token ham bizga kelmaydi)
+const LOGIN_MS = 600000;
+async function phoneLogin(uri) {
+  let u;
+  try { u = new URL(uri); } catch (_) { return; }
+  const state = (u.searchParams.get("state") || "").replace(/ /g, "+");
+  if (PANEL || !state || u.protocol !== "https:" || !/(^|\.)ringcentral\.com$/.test(u.hostname)) return;
+  const r = await run(() => api("ringcentral/login", { method: "POST", body: { state } }));
+  if (!r) return;
+  clearTimeout(PH.login?.timer);
+  PH.login = { state, uri, until: Date.now() + LOGIN_MS };
+  phoneLoginView();
+  openLink(uri);
+  phoneLoginPoll();
+}
+function phoneLoginView() {
+  const el = PH.box?.querySelector(".ph-login");
+  if (!el) return;
+  el.hidden = !PH.login;
+  el.innerHTML = PH.login ? `<b>Brauzerda RingCentral'ga kiring</b>
+    <ol><li>Ochilgan sahifada RingCentral emailingiz va parolingizni yozing.</li><li><b>«Davom etish»</b> ni bosing.</li><li><b>Darrov</b> shu yerga qayting — telefon o'zi ulanadi.</li></ol>
+    <button class="btn primary block" data-act="ph-login-open">Brauzerni qayta ochish</button><button class="btn ghost block" data-act="ph-login-stop">Bekor qilish</button>` : "";
+}
+function phoneLoginStop(msg) { clearTimeout(PH.login?.timer); PH.login = null; phoneLoginView(); if (msg) toast(msg, "bad"); }
+async function phoneLoginPoll() {
+  const l = PH.login;
+  if (!l || l.busy) return;
+  clearTimeout(l.timer);
+  if (Date.now() > l.until) return phoneLoginStop("Kirish vaqti tugadi — qayta urinib ko'ring");
+  l.busy = true;
+  const r = await api("ringcentral/login/result", { method: "POST", body: { state: l.state } }).catch(() => ({ wait: true }));
+  l.busy = false;
+  if (PH.login !== l) return;
+  if (r.wait) { l.timer = setTimeout(phoneLoginPoll, 2000); return; }
+  if (r.gone) return phoneLoginStop("Kirish eskirgan — qayta urinib ko'ring");
+  phonePost({ type: "rc-adapter-authorization-code", callbackUri: r.callback });
+  phoneLoginStop(r.age > 55 ? "Qaytish 1 daqiqadan oshdi — ulanmasa, qayta kiring" : "");
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && PH.login) phoneLoginPoll(); });
 async function phoneWho(raw) {  // kim bilan gaplashilyapti: lid/o'quvchi ismi va kartasiga tugma
   const n = String(raw || ""), el = PH.box?.querySelector(".ph-who");
   if (!el || n.replace(/\D/g, "").length < 7) return;
@@ -7964,17 +8013,18 @@ window.addEventListener("message", (e) => {
   if (!PH.frame || e.origin !== S.me?.phone?.origin || e.source !== PH.frame.contentWindow || !e.data) return;
   const d = e.data, c = d.call || {};
   switch (d.type) {
-    case "rc-login-status-notify": PH.logged = !!d.loggedIn; phoneState(); phoneFlush(); break;
+    case "rc-login-popup-notify": phoneLogin(d.oAuthUri); break;
+    case "rc-login-status-notify": PH.logged = !!d.loggedIn; if (PH.logged && PH.login) phoneLoginStop(); phoneState(); phoneFlush(); break;
     case "rc-dialer-status-notify": PH.ready = !!d.ready; phoneFlush(); break;
     case "rc-call-ring-notify": phoneShow(true); phoneWho(c.from); break;
     case "rc-call-init-notify": phoneWho(c.to); break;
-    case "rc-call-start-notify": PH.active = true; phoneState(); break;
-    case "rc-call-end-notify": PH.active = false; phoneState(); break;
+    case "rc-call-start-notify": PH.active = true; phoneState(); try { tg?.enableClosingConfirmation?.(); } catch (_) { /* */ } break;
+    case "rc-call-end-notify": PH.active = false; phoneState(); try { tg?.disableClosingConfirmation?.(); } catch (_) { /* */ } break;
     default:
   }
 });
 window.addEventListener("beforeunload", (e) => { if (PH.active) e.preventDefault(); });  // suhbat paytida sahifa tasodifan yopilmasin
-document.addEventListener("click", (e) => {  // telefon raqami bosildi: panelda — RingCentral oynasi, telefonda — tanlov
+document.addEventListener("click", (e) => {  // telefon raqami bosildi: RingCentral oynasi; u ishlamaydigan joyda — tanlov
   const a = S.me?.phone && e.target.closest('a[href^="tel:"]:not([data-sim])');
   if (!a) return;
   e.preventDefault();
@@ -7982,7 +8032,7 @@ document.addEventListener("click", (e) => {  // telefon raqami bosildi: panelda 
   const n = decodeURIComponent(a.getAttribute("href").slice(4));
   if (phoneOn()) phoneDial(n); else dialPick(n);
 }, true);
-// Botdagi ilova va telefon ekrani: RingCentral oynasi bu yerda ishlamaydi — qo'ng'iroq RingCentral'ning o'z ilovasidan ketadi.
+// Zaxira yo'l («RingCentral ilovasida» tugmasi yoki mikrofon berilmagan joy): qo'ng'iroq RingCentral'ning o'z ilovasidan ketadi.
 // Telegram ichidan boshqa ilova to'g'ridan-to'g'ri ochilmaydi, shuning uchun oraliq sahifa (dial.html) brauzerda ochiladi.
 const dialNum = (raw) => { const d = String(raw).replace(/\D/g, ""); return String(raw).trim().startsWith("+") ? `+${d}` : d.length === 10 ? `+1${d}` : d.length === 9 ? `+998${d}` : `+${d}`; };
 function dialPick(raw) {
@@ -8166,7 +8216,7 @@ async function boot() {
   try { tg?.ready(); tg?.expand(); if (tg?.isVersionAtLeast?.("7.7")) tg.disableVerticalSwipes(); } catch (_) { /* */ }
   applyTheme();
   tg?.onEvent?.("themeChanged", () => { applyTheme(); });
-  tg?.BackButton?.onClick(() => { if (vfsExit() || closeViewer()) return; if (S.sheet) return closeSheet(); if (LMS_SUB.has(S.tab)) lmsBack(); });
+  tg?.BackButton?.onClick(() => { if (vfsExit() || closeViewer()) return; if ($("#dial")) return $("#dial").remove(); if (PH.open) return phoneShow(false); if (S.sheet) return closeSheet(); if (LMS_SUB.has(S.tab)) lmsBack(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !vfsExit() && !closeViewer() && S.sheet) closeSheet(); });
   document.documentElement.classList.toggle("panel", PANEL);
   try {

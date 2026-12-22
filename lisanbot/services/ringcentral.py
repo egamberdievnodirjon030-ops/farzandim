@@ -6,7 +6,7 @@ Ikki qism, ikkalasi ham o'z kaliti bilan (faqat serverdagi ``.env`` da):
    qo'ng'iroqlar jurnali o'qiladi (``/restapi/v1.0/account/~/call-log``) va ``PhoneCall`` jadvaliga tushadi: lid kartasi,
    CRM tarixi, «birinchi aloqa» va sotuv statistikasi shundan ishlaydi. Javobsiz kiruvchi qo'ng'iroq — 15 daqiqalik vazifa.
    Yozuv (recording) RingCentral'da turadi: tinglanganda server o'z tokeni bilan olib beradi.
-2. **Panel** (``RINGCENTRAL_WIDGET_CLIENT_ID``). Panelda RingCentral'ning rasmiy telefon oynasi (Embeddable) ochiladi:
+2. **Panel va botdagi ilova** (``RINGCENTRAL_WIDGET_CLIENT_ID``). RingCentral'ning rasmiy telefon oynasi (Embeddable) ochiladi:
    xodim o'z RingCentral logini bilan kiradi, raqam bosilsa — qo'ng'iroq ketadi, kiruvchi qo'ng'iroq shu yerda jiringlaydi.
 
 Token: ``POST /restapi/oauth/token`` (Basic: client id + secret), ``grant_type=…:jwt-bearer``, ``assertion=<JWT>``.
@@ -18,10 +18,10 @@ import asyncio
 import logging
 import re
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import datetime, timedelta
 from typing import Any
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import quote, unquote, urlencode, urlsplit
 
 import aiohttp
 from sqlalchemy import func, select
@@ -429,7 +429,86 @@ def widget_for(ctx: Ctx, user: User) -> dict | None:
         return None
     q = {"clientId": cid, "appServer": ctx.config.ringcentral_server_url, "defaultCallWith": "browser", "disableGlip": "true",
          "disableMeeting": "true"}
-    return {"provider": "ringcentral", "src": f"{WIDGET}?{urlencode(q, quote_via=quote)}", "origin": "https://apps.ringcentral.com"}
+    out = {"provider": "ringcentral", "src": f"{WIDGET}?{urlencode(q, quote_via=quote)}", "origin": "https://apps.ringcentral.com",
+           "app_src": None}
+    if back := login_redirect(ctx):  # botdagi ilova: Telegram ichida yangi oyna ochilmaydi — kirish brauzerda bo'ladi
+        q |= {"disableLoginPopup": "1", "redirectUri": back, "enableAudioInitPrompt": "1"}
+        out["app_src"] = f"{WIDGET}?{urlencode(q, quote_via=quote)}"
+    return out
+
+
+# ================================================================ botdagi ilovada RingCentral'ga kirish
+# Vidjet kirish manzilini beradi (PKCE) → ilova uni brauzerda ochadi → RingCentral shu serverga qaytaradi → ilova natijani olib,
+# vidjetga uzatadi. Parol va token bizga kelmaydi: kod vidjetdagi maxfiy kalitsiz (code_verifier) hech narsaga yaramaydi.
+LOGIN_PATH = "/app/rc/callback"
+LOGIN_TTL = 600
+_STATE_RE = re.compile(r"[A-Za-z0-9+/=_.~-]{16,1000}")
+
+
+def login_redirect(ctx: Ctx) -> str | None:
+    base = (ctx.config.public_base_url or "").rstrip("/")
+    return base + LOGIN_PATH if base.startswith("https://") else None
+
+
+def _state(raw: object) -> str:
+    """Bir xil holatga keltiriladi: qiymat ichida %3D bor, brauzer va RingCentral uni turlicha kodlab qaytarishi mumkin."""
+    s = unquote(str(raw or "")).replace(" ", "+")
+    return s if _STATE_RE.fullmatch(s) else ""
+
+
+def _logins(ctx: Ctx) -> dict[str, dict]:
+    all_ = ctx.extra.setdefault("ringcentral_logins", {})
+    now = time.monotonic()
+    for k in [k for k, v in all_.items() if v["until"] < now]:
+        del all_[k]
+    return all_
+
+
+def login_start(ctx: Ctx, user: User, state: object) -> None:
+    s, all_ = _state(state), _logins(ctx)
+    if not s or not login_redirect(ctx):
+        raise ValueError("RingCentral'ga kirishni boshlab bo'lmadi — ilovani qayta oching")
+    if s in all_ and all_[s]["user_id"] != user.id:
+        raise PermissionError("Bu kirish boshqa xodim tomonidan boshlangan")
+    for k in [k for k, v in all_.items() if v["user_id"] == user.id]:  # bir xodim — bitta kirish
+        del all_[k]
+    all_[s] = {"user_id": user.id, "name": user.full_name, "until": time.monotonic() + LOGIN_TTL, "back": None, "ok": False}
+
+
+def login_back(ctx: Ctx, query: Mapping[str, str]) -> dict | None:
+    """RingCentral brauzerda qaytardi. Natija xodim tugmani bosgandan keyingina ilovaga beriladi (login_confirm)."""
+    s = _state(query.get("state"))
+    row = _logins(ctx).get(s) if s else None
+    if row is None or row["ok"]:
+        return None
+    keep = {k: str(query[k])[:2000] for k in ("code", "error", "error_description", "expires_in", "endpoint_id") if query.get(k)}
+    for k in ("token_uri", "discovery_uri"):  # kod faqat RingCentral manziliga yuborilsin
+        if query.get(k) and _host_ok(ctx, str(query[k])):
+            keep[k] = str(query[k])[:500]
+    if "code" not in keep and "error" not in keep:
+        return None
+    row["back"] = f"{login_redirect(ctx)}?{urlencode(keep, quote_via=quote)}"
+    row["at"] = time.monotonic()
+    return {"state": s, "name": row["name"], "error": keep.get("error")}
+
+
+def login_confirm(ctx: Ctx, state: object) -> bool:
+    row = _logins(ctx).get(_state(state))
+    if row is None or not row["back"]:
+        return False
+    row["ok"] = True
+    return True
+
+
+def login_result(ctx: Ctx, user: User, state: object) -> dict:
+    s, all_ = _state(state), _logins(ctx)
+    row = all_.get(s)
+    if row is None or row["user_id"] != user.id:
+        return {"gone": True}
+    if not row["ok"]:
+        return {"wait": True}
+    del all_[s]  # bir martalik
+    return {"callback": row["back"], "age": int(time.monotonic() - row["at"])}
 
 
 async def status(session: AsyncSession, ctx: Ctx) -> dict:
@@ -443,7 +522,7 @@ async def status(session: AsyncSession, ctx: Ctx) -> dict:
     calls = int(await session.scalar(select(func.count(PhoneCall.id)).where(
         PhoneCall.quo_id.startswith(PREFIX), PhoneCall.started_at >= utcnow() - timedelta(days=30))) or 0)
     return {"enabled": cfg.ringcentral_enabled, "missing": [k for k, v in keys.items() if not v],
-            "widget": bool(cfg.ringcentral_widget_client_id), "sandbox": "devtest" in cfg.ringcentral_server_url,
+            "widget": bool(cfg.ringcentral_widget_client_id), "app_redirect": login_redirect(ctx), "sandbox": "devtest" in cfg.ringcentral_server_url,
             "ok_at": state.get("ok_at"), "error": state.get("error"), "calls_30d": calls,
             "users": sorted(({"id": k, "name": v.get("name"), "ext": v.get("ext"), "staff_id": v.get("staff_id")}
                              for k, v in users.items()), key=lambda x: str(x["name"]).casefold()),

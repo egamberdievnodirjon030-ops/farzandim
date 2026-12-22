@@ -834,7 +834,7 @@ Rahbar qiladi; Administrator va Moliya ko'radi. Yangi kurs qo'shilsa («Yangi ku
 ## 5k. IP telefoniya — RingCentral
 
 RingCentral ulangach:
-- panelda pastki o'ng burchakda **«Telefon»** tugmasi chiqadi. Lid, o'quvchi yoki kontaktning raqami bosilsa, qo'ng'iroq
+- panelda ham, botdagi ilovada ham pastki o'ng burchakda **«Telefon»** tugmasi chiqadi. Lid, o'quvchi yoki kontaktning raqami bosilsa, qo'ng'iroq
   shu oynadan ketadi; kiruvchi qo'ng'iroq ham shu yerda jiringlaydi va kim ekani (lid kartasiga tugma bilan) ko'rinadi;
 - har bir qo'ng'iroq lid kartasi va CRM tarixiga o'zi yoziladi: kim, qachon, qancha gaplashdi, yozuvi (bo'lsa). Jurnal har
   3 daqiqada o'qiladi. Menejerning birinchi qo'ng'irog'i «birinchi aloqa» hisoblanadi, javobsiz kiruvchi qo'ng'iroqqa
@@ -855,11 +855,14 @@ uchun RingCentral boshqaruvida avtomatik yozib olish (Automatic Call Recording) 
 5. Yuqori o'ngda ismingiz → **Credentials** → **Create JWT** (production, shu ilova uchun) → `.env`: `RINGCENTRAL_JWT`.
    JWT ni oddiy xodim yaratsa, faqat o'zining qo'ng'iroqlari ko'rinadi — shuning uchun Super Admin yaratsin.
 
-### 2-ilova: paneldagi telefon oynasi
+### 2-ilova: telefon oynasi (panel va botdagi ilova)
 
 1. Yana **Register App** → **REST API App**.
 2. **Auth**: «3-legged OAuth flow authorization code» → «Client-side web app, e.g. SPA, Javascript».
-3. **OAuth Redirect URI**: `https://apps.ringcentral.com/integration/ringcentral-embeddable/latest/redirect.html`
+3. **OAuth Redirect URI** — ikkita manzil, har biri alohida qatorga:
+   - panel uchun: `https://apps.ringcentral.com/integration/ringcentral-embeddable/latest/redirect.html`
+   - botdagi ilova uchun: `https://<domen>/app/rc/callback` (tayyor manzil: Panel → Sozlamalar → «IP telefoniya — RingCentral» →
+     «Qanday ulanadi» → nusxalash tugmasi)
 4. **Scopes**: Call Control, Edit Message, Edit Presence, Internal Messages, Read Accounts, Read Call Log, Read Call Recording,
    Read Contacts, Read Messages, Read Presence, RingOut, SMS, VoIP Calling, WebSocket Subscription.
 5. **Client ID** → `.env`: `RINGCENTRAL_WIDGET_CLIENT_ID` (bu ilovada Secret kerak emas).
@@ -878,9 +881,21 @@ uchun RingCentral boshqaruvida avtomatik yozib olish (Automatic Call Recording) 
 - «Your extension is not allowed to make outbound calls with browser» (sariq) — shu foydalanuvchida raqamli liniya yo'q:
   RingCentral Admin Portal'da unga liniya (Digital Line) qo'shing yoki RingCentral'dan so'rang (odatda pullik).
 
-**Botdagi ilovada (telefonda).** Telefon oynasi faqat kompyuterdagi panelda ishlaydi. Botdagi ilovada raqam bosilsa,
-«RingCentral orqali qo'ng'iroq» chiqadi: RingCentral'ning telefondagi ilovasi shu raqam bilan ochiladi (u o'rnatilgan va xodim
-o'z logini bilan kirgan bo'lsin). Bunday qo'ng'iroq ham lid tarixiga yoziladi, SIM-kartadan qilingani — yo'q.
+**Botdagi ilovada (telefonda).** O'sha telefon oynasi botdagi ilovada butun ekranga ochiladi. Birinchi marta:
+
+1. Ilovada **«Telefon»** tugmasi (pastki o'ngda) → **Sign In**. Kirish sahifasi brauzerda ochiladi — Telegram o'z ichida yangi oyna ochmaydi.
+2. RingCentral email va parolini yozing → **«Davom etish»** → **1 daqiqa ichida** Telegram'dagi ilovaga qayting: telefon o'zi ulanadi.
+   Kechiksangiz, RingCentral bergan bir martalik kod eskiradi — «Sign In» ni qayta bosing.
+3. Mikrofonga ruxsat bering. Keyin lid raqami bosilsa, qo'ng'iroq shu oynadan ketadi; **‹** tugmasi oynani yig'adi, suhbat davom etadi.
+
+Parol va token bizning serverga kelmaydi: server faqat bir martalik kodni 10 daqiqagacha saqlab, shu xodimning ilovasiga uzatadi.
+
+Cheklovlari: qo'ng'iroq faqat ilova ochiq turganda ishlaydi va jiringlaydi (Telegram yopilsa, suhbat uzilishi mumkin); RingCentral bu
+oynani Chrome, Edge va Firefox uchun kafolatlaydi, telefondagi Telegram ichida ishlashi qurilmaga bog'liq. Shuning uchun zaxira yo'l ham bor:
+oyna tepasidagi **«RingCentral ilovasida»** — RingCentral'ning o'z ilovasi shu raqam bilan ochiladi (kiruvchi qo'ng'iroqlar uchun ham o'sha
+ishonchli). Mikrofon berilmagan telefonda bu tanlov raqam bosilganda o'zi chiqadi. SIM-kartadan qilingan qo'ng'iroq tarixga yozilmaydi.
+
+Brauzerda «redirect_uri» haqida xato chiqsa — 2-ilovaga ikkinchi manzil qo'shilmagan (yuqoridagi 3-qadam).
 
 **Client Secret va JWT ni chatga, Telegram'ga yoki skrinshotga chiqarmang** — faqat `.env` ga.
 

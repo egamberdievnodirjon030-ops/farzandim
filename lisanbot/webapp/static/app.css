@@ -1550,29 +1550,48 @@ html.shot body::after{content:"Lisan Academy · himoyalangan material";position:
 .feed-tabs span{white-space:nowrap}
 .feed-tabs span.off{opacity:.55;text-decoration:line-through}
 
-/* ---------- IP telefoniya oynasi (RingCentral) — faqat kompyuterdagi panelda */
-#ph{display:none}
+/* ---------- IP telefoniya oynasi (RingCentral): kompyuterda burchakda, telefonda — butun ekran */
+#ph{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(80px + var(--safe-bottom));z-index:22}
+#ph.open{z-index:46}
+.ph-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:52px;height:52px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);
+  font:inherit;font-size:.9rem;font-weight:500;cursor:pointer;box-shadow:var(--shadow-pop);position:relative}
+.ph-btn span{display:none}
+.ph-btn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.ph-btn .dot{background:var(--ink-3);position:absolute;top:10px;right:10px}
+.ph-btn.on .dot{background:var(--ok)}
+.ph-btn.talk{background:var(--ok);border-color:transparent;color:#fff}.ph-btn.talk .dot{background:#fff}
+#ph:has(.ph-btn.talk){z-index:46}
+.ph-win{position:fixed;inset:0;padding-top:var(--safe-top);padding-bottom:var(--safe-bottom);display:flex;flex-direction:column;overflow:hidden;background:var(--surface);
+  visibility:hidden;opacity:0;pointer-events:none;transition:opacity .15s ease}
+#ph.open .ph-win{visibility:visible;opacity:1;pointer-events:auto}
+#ph.open .ph-btn{visibility:hidden}
+.ph-top{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line)}
+.ph-top .grow{flex:1}
+.ph-who{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--brand-soft)}
+.ph-who[hidden]{display:none}
+.ph-who .grow{flex:1;min-width:0}
+.ph-body{flex:1;min-height:0;background:#fff;position:relative}
+.ph-body iframe{width:100%;height:100%;border:0;display:block}
+.ph-login{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:24px 20px;background:var(--surface);overflow-y:auto}
+.ph-login[hidden]{display:none}
+.ph-login>b{font-size:1.1rem;text-align:center}
+.ph-login ol{margin:0;padding-left:22px;display:grid;gap:8px;color:var(--ink-2)}
+.has-ph .fab{bottom:calc(142px + var(--safe-bottom))}
 @media (min-width:960px){
-  #ph{display:block;position:fixed;right:20px;bottom:20px;z-index:45}
-  .ph-btn{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);
-    font:inherit;font-size:.9rem;font-weight:500;cursor:pointer;box-shadow:var(--shadow-pop)}
+  #ph{right:20px;bottom:20px;z-index:45}
+  .ph-btn{width:auto;height:44px;padding:0 16px}
+  .ph-btn span{display:inline}
+  .ph-btn .dot{position:static}
   .ph-btn:hover{background:var(--surface-2)}
-  .ph-btn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-  .ph-btn .dot{background:var(--ink-3)}
-  .ph-btn.on .dot{background:var(--ok)}
-  .ph-btn.talk{background:var(--ok);border-color:transparent;color:#fff}.ph-btn.talk .dot{background:#fff}
-  .ph-win{position:absolute;right:0;bottom:56px;width:320px;height:min(560px,calc(100vh - 110px));display:flex;flex-direction:column;overflow:hidden;
-    background:var(--surface);border:1px solid var(--line-2);border-radius:14px;box-shadow:var(--shadow-pop);visibility:hidden;opacity:0;pointer-events:none;transition:opacity .15s ease}
-  #ph.open .ph-win{visibility:visible;opacity:1;pointer-events:auto}
-  .ph-who{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--brand-soft)}
-  .ph-who[hidden]{display:none}
-  .ph-who .grow{flex:1;min-width:0}
-  .ph-body{flex:1;min-height:0;background:#fff}
-  .ph-body iframe{width:100%;height:100%;border:0;display:block}
+  .ph-btn.talk:hover{background:var(--ok)}
+  #ph.open .ph-btn{visibility:visible}
+  .ph-top{display:none}
+  .ph-win{position:absolute;inset:auto 0 56px auto;padding:0;width:320px;height:min(560px,calc(100vh - 110px));border:1px solid var(--line-2);border-radius:14px;box-shadow:var(--shadow-pop)}
+  .has-ph .fab{bottom:84px}
 }
 @media (prefers-reduced-motion:reduce){.ph-win{transition:none}}
 /* raqam bosilganda (botdagi ilova, telefon): RingCentral ilovasi / nusxa / SIM */
-#dial{position:fixed;inset:0;z-index:46;display:flex;align-items:flex-end;justify-content:center}
+#dial{position:fixed;inset:0;z-index:47;display:flex;align-items:flex-end;justify-content:center}
 .dial-bg{position:absolute;inset:0;background:rgba(8,11,15,.5);animation:fade .16s ease}
 .dial-box{position:relative;width:100%;max-width:480px;display:flex;flex-direction:column;gap:10px;background:var(--bg);border-radius:16px 16px 0 0;
   padding:20px max(16px,env(safe-area-inset-left,0px)) calc(16px + var(--safe-bottom)) max(16px,env(safe-area-inset-right,0px));animation:up .22s cubic-bezier(.2,.9,.3,1)}

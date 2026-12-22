@@ -232,6 +232,19 @@ async def rc_lookup(session, ctx, user, request, body):
     return await ringcentral.lookup(session, ctx, user, request.query.get("phone") or "")
 
 
+async def rc_login(session, ctx, user, request, body):
+    await _call(_rc_login, ctx, user, body.get("state"))
+    return {"ok": True}
+
+
+async def _rc_login(ctx, user, state):
+    ringcentral.login_start(ctx, user, state)
+
+
+async def rc_login_result(session, ctx, user, request, body):
+    return ringcentral.login_result(ctx, user, body.get("state"))
+
+
 # ================================================================ Twilio (panel ichidan qo'ng'iroq)
 async def twilio_token(session, ctx, user, request, body):
     from ..services import twilio_voice as tw
@@ -296,6 +309,8 @@ def register(add) -> None:
     add("POST", "ringcentral/sync", rc_sync, TECH)
     add("POST", "ringcentral/users", rc_map, TOP)
     add("GET", "ringcentral/lookup", rc_lookup, Role.CONTACT_VIEWERS)
+    add("POST", "ringcentral/login", rc_login, Role.CONTACT_VIEWERS)
+    add("POST", "ringcentral/login/result", rc_login_result, Role.CONTACT_VIEWERS)
     add("GET", "twilio/token", twilio_token, Role.CONTACT_VIEWERS)
     add("GET", "twilio/status", twilio_status, TECH)
     add("POST", "twilio/setup", twilio_setup, TECH)

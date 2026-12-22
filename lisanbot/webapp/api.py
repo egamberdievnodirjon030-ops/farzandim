@@ -1601,6 +1601,41 @@ def setup(app: web.Application, ctx: Ctx) -> None:
         panel_auth.set_cookie(resp, cookie, secure(request))
         raise resp
 
+    async def rc_callback(request: web.Request) -> web.Response:
+        """Botdagi ilovadan RingCentral'ga kirish: brauzer shu yerga qaytadi, xodim tasdiqlaydi, ilova natijani o'zi oladi."""
+        from html import escape
+
+        def page(title: str, body: str, status: int = 200) -> web.Response:
+            return web.Response(status=status, content_type="text/html", headers={
+                "Cache-Control": "no-store", "Referrer-Policy": "same-origin", "X-Frame-Options": "DENY"}, text=(
+                "<!doctype html><html lang=uz><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+                f"<meta name=robots content=noindex><title>{title}</title><style>:root{{color-scheme:light dark}}"
+                "body{font:17px/1.5 system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;"
+                "box-sizing:border-box;text-align:center}main{max-width:380px;width:100%}h1{font-size:1.25rem;margin:0 0 10px}"
+                "p{margin:0 0 18px;opacity:.8}button,.b{display:block;box-sizing:border-box;width:100%;padding:16px;border:0;border-radius:12px;"
+                "background:#2454d6;color:#fff;font:600 1.05rem system-ui,sans-serif;text-decoration:none;cursor:pointer}</style>"
+                f"<main><h1>{title}</h1>{body}</main></html>"))
+
+        old = page("Havola eskirgan", "<p>Telegram'dagi ilovaga qaytib, RingCentral'ga qaytadan kiring.</p>"
+                                      "<a class=b href='tg://'>Telegram'ga qaytish</a>", 410)
+        if request.method == "POST":
+            origin = request.headers.get("Origin", "")
+            if request.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin" or (
+                    origin and origin.split("://")[-1] != request.host):
+                return old
+            if not ringcentral.login_confirm(ctx, (await request.post()).get("state")):
+                return old
+            return page("Tayyor", "<p>Endi <b>darrov Telegram'dagi ilovaga qayting</b> — telefon o'zi ulanadi.</p>"
+                                  "<a class=b href='tg://'>Telegram'ga qaytish</a>")
+        got = ringcentral.login_back(ctx, request.query)
+        if got is None:
+            return old
+        text = ("<p>RingCentral kirishga ruxsat bermadi. Davom etib, ilovada qayta urinib ko'ring.</p>" if got["error"] else
+                f"<p>Lisan ilovasidagi telefon <b>{escape(got['name'])}</b> uchun ulanadi. Bu siz bo'lsangiz, tugmani bosing.</p>")
+        return page("RingCentral'ga kirdingiz" if not got["error"] else "Kirib bo'lmadi",
+                    f"{text}<form method=post action='{ringcentral.LOGIN_PATH}'><input type=hidden name=state value='{escape(got['state'])}'>"
+                    "<button>Davom etish</button></form>")
+
     async def auth_logout(request: web.Request) -> web.Response:
         if request.headers.get(panel_auth.PANEL_HEADER) != "1":
             return web.json_response({"ok": False}, status=400)
@@ -1689,6 +1724,8 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     r.add_get("/app/callrec/{id}", call_recording)
     r.add_get("/app/", index)
     r.add_get("/app/m/{id}", material_link)
+    r.add_get(ringcentral.LOGIN_PATH, rc_callback)
+    r.add_post(ringcentral.LOGIN_PATH, rc_callback)
     r.add_get("/panel", panel_redirect)
     r.add_get("/panel/", index)  # o'sha ilova — kompyuterda keng ekran va QR orqali kirish
     r.add_get("/", panel_redirect)

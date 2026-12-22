@@ -106,7 +106,7 @@ URL: `https://<PUBLIC_BASE_URL>/webhooks/zoom`. Hodisalar: `meeting.participant_
 
 **Claude (sinov tahlili).** `ANTHROPIC_API_KEY`. Model: `claude-opus-5-5` (`ANTHROPIC_MODEL` bilan o'zgartiriladi).
 
-**RingCentral (IP telefoniya).** `RINGCENTRAL_CLIENT_ID`, `RINGCENTRAL_CLIENT_SECRET`, `RINGCENTRAL_JWT` (qo'ng'iroqlar jurnali va yozuvlar, har 3 daqiqada), `RINGCENTRAL_WIDGET_CLIENT_ID` (paneldagi telefon oynasi) — ISHGA_TUSHIRISH.md 5k.
+**RingCentral (IP telefoniya).** `RINGCENTRAL_CLIENT_ID`, `RINGCENTRAL_CLIENT_SECRET`, `RINGCENTRAL_JWT` (qo'ng'iroqlar jurnali va yozuvlar, har 3 daqiqada), `RINGCENTRAL_WIDGET_CLIENT_ID` (panel va botdagi ilovadagi telefon oynasi) — ISHGA_TUSHIRISH.md 5k.
 
 **Quo (IP telefoniya).** `QUO_API_KEY`, `QUO_WEBHOOK_SECRET`. Webhook: `https://<PUBLIC_BASE_URL>/webhooks/quo`,
 hodisalar: `call.completed`, `call.recording.completed`, `call.summary.completed`, `call.transcript.completed`.

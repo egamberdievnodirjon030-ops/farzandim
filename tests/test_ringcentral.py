@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 from dataclasses import replace
 from datetime import timedelta
+from urllib.parse import parse_qs, quote, urlsplit
 
 import pytest
 from aiohttp import web
@@ -297,5 +298,80 @@ async def test_dial_page_for_bot_app(ctx, team):
         text = await r.text()
         assert r.status == 200 and r.content_type == "text/html"
         assert "rcapp://r/call?number=" in text and "location.hash" in text and "<script src" not in text
+    finally:
+        await client.close()
+
+
+STATE = "eyJub3ciOjE3fQ==-rc-widget-YWJjZGVm%3D%3D"  # vidjetdagi kabi: ichida kodlangan %3D bor
+
+
+async def test_bot_app_login(ctx, team, fake):
+    """Botdagi ilova: kirish brauzerda, natija faqat o'sha xodimga, tasdiqdan keyin va bir marta beriladi."""
+    ctx.config = replace(ctx.config, public_base_url="https://bot.example.com")
+    client = TestClient(TestServer(build_app(ctx)))
+    await client.start_server()
+
+    async def back(state, **q):
+        return await client.get(rc.LOGIN_PATH + "?" + "&".join(f"{k}={quote(v, safe='')}" for k, v in {"state": state, **q}.items()))
+
+    async def poll(uid=2002, state=STATE):
+        return (await call(client, uid, "ringcentral/login/result", {"state": state}))[1]
+
+    try:
+        ph = (await call(client, 2002, "me"))[1]["phone"]
+        q = parse_qs(urlsplit(ph["app_src"]).query)
+        assert q["disableLoginPopup"] == ["1"] and q["redirectUri"] == ["https://bot.example.com/app/rc/callback"]
+        assert "redirectUri" not in ph["src"]  # panel eskicha: o'z oynasida kiradi
+        assert (await call(client, 1001, "ringcentral/status"))[1]["app_redirect"] == "https://bot.example.com/app/rc/callback"
+
+        assert (await call(client, 2004, "ringcentral/login", {"state": STATE}))[0] == 403  # o'qituvchi
+        assert (await call(client, 2002, "ringcentral/login", {"state": "<x>"}))[0] == 400
+        assert (await back(STATE, code="C1")).status == 410  # boshlanmagan kirish
+        assert (await call(client, 2002, "ringcentral/login", {"state": STATE}))[0] == 200
+        assert (await call(client, 1001, "ringcentral/login", {"state": STATE}))[0] == 403  # birovning kirishi
+        assert (await poll())["wait"]
+
+        r = await back(STATE, code="C1", expires_in="60", token_uri="https://evil.example/token", x="1")
+        page = await r.text()
+        assert r.status == 200 and r.headers["Cache-Control"] == "no-store" and r.headers["X-Frame-Options"] == "DENY"
+        assert "<b>Durdona</b> uchun ulanadi" in page and "C1" not in page
+        assert (await poll())["wait"]  # tasdiqlanmaguncha berilmaydi
+        form = {"state": rc._state(STATE)}
+        assert (await client.post(rc.LOGIN_PATH, data=form, headers={"Origin": "https://evil.example"})).status == 410
+        assert (await client.post(rc.LOGIN_PATH, data=form, headers={"Sec-Fetch-Site": "cross-site"})).status == 410
+        assert (await poll())["wait"]
+        assert (await client.post(rc.LOGIN_PATH, data=form)).status == 200
+        assert (await back(STATE, code="C2")).status == 410  # tasdiqdan keyin almashtirib bo'lmaydi
+        assert (await poll(1001))["gone"]  # boshqa xodim ololmaydi
+        got = await poll()
+        u = urlsplit(got["callback"])
+        assert (u.scheme, u.netloc, u.path) == ("https", "bot.example.com", rc.LOGIN_PATH) and got["age"] == 0
+        assert parse_qs(u.query) == {"code": ["C1"], "expires_in": ["60"]}  # begona token manzili o'tmaydi
+        assert (await poll())["gone"]  # bir martalik
+
+        # rad etilgan kirish ham ilovaga yetadi; muddati o'tgani — yo'q
+        await call(client, 2002, "ringcentral/login", {"state": STATE})
+        assert "ruxsat bermadi" in await (await back(STATE, error="access_denied")).text()
+        await client.post(rc.LOGIN_PATH, data=form)
+        assert "error=access_denied" in (await poll())["callback"]
+        await call(client, 2002, "ringcentral/login", {"state": STATE})
+        ctx.extra["ringcentral_logins"][rc._state(STATE)]["until"] = 0
+        assert (await back(STATE, code="C3")).status == 410 and (await poll())["gone"]
+        # yangi kirish eskisini bekor qiladi
+        await call(client, 2002, "ringcentral/login", {"state": STATE})
+        await call(client, 2002, "ringcentral/login", {"state": STATE + "2"})
+        assert len(ctx.extra["ringcentral_logins"]) == 1 and (await poll())["gone"]
+    finally:
+        await client.close()
+
+
+async def test_bot_app_phone_needs_https(ctx, team, fake):
+    ctx.config = replace(ctx.config, public_base_url=None)
+    client = TestClient(TestServer(build_app(ctx)))
+    await client.start_server()
+    try:
+        ph = (await call(client, 2002, "me"))[1]["phone"]
+        assert ph["src"] and ph["app_src"] is None
+        assert (await call(client, 2002, "ringcentral/login", {"state": STATE}))[0] == 400
     finally:
         await client.close()
