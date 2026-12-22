@@ -126,7 +126,7 @@ def _(tod):
     H(5.6, 9.4, 4.4, 4, 2.8, -20, 4, windows=1, lit="fire")
     P(-2.4, 7.2, 5.8, 6, 5)
     P(3.0, 11, 6.2, 5, 8)
-    moonball((2.5, 80, 51), 3.3, (0.55, 0.62, 0.1), 9, "moon")
+    moonball((17.0, 80, 60.5), 3.3, (0.55, 0.62, 0.1), 9, "moon")  # bosh sahifada matn chapda — oy o'ng tepada
     drape(mat_rug("mat3", 0.9, 1.4, 0.01), 0.5, 3.4, -6)
     T(lantern(0.36, power=18), (-0.35, 3.7, 0.05))
     stones(70, -7, 7, 0.6, 9)

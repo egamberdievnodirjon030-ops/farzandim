@@ -12,13 +12,20 @@ export interface Method {
 }
 
 export const METHODS: Method[] = [
-  { id: "uz", name: "O'zbekiston (bomdod 15°, xufton 15°)", fajr: 15, isha: 15 },
-  { id: "mwl", name: "Musulmon olami ligasi (18°, 17°)", fajr: 18, isha: 17 },
-  { id: "karachi", name: "Karachi (18°, 18°)", fajr: 18, isha: 18 },
-  { id: "egypt", name: "Misr (19,5°, 17,5°)", fajr: 19.5, isha: 17.5 },
-  { id: "isna", name: "Shimoliy Amerika — ISNA (15°, 15°)", fajr: 15, isha: 15 },
-  { id: "makkah", name: "Ummul-Quro (18,5°, 90 daqiqa)", fajr: 18.5, isha: -90 },
+  { id: "uz", name: "O'zbekiston", fajr: 15, isha: 15 },
+  { id: "mwl", name: "Musulmon olami ligasi", fajr: 18, isha: 17 },
+  { id: "karachi", name: "Karachi", fajr: 18, isha: 18 },
+  { id: "egypt", name: "Misr", fajr: 19.5, isha: 17.5 },
+  { id: "isna", name: "Shimoliy Amerika (ISNA)", fajr: 15, isha: 15 },
+  { id: "makkah", name: "Ummul-Quro", fajr: 18.5, isha: -90 },
 ];
+
+/** «Bomdod 15°, xufton 15°» — usulning burchaklari */
+export const methodHint = (id: string) => {
+  const m = METHODS.find((x) => x.id === id) || METHODS[0];
+  const d = (n: number) => String(n).replace(".", ",") + "°";
+  return `Bomdod ${d(m.fajr)}, xufton ${m.isha < 0 ? `shomdan ${-m.isha} daqiqa keyin` : d(m.isha)}`;
+};
 
 export const PRAYER_NAMES: Record<PrayerKey, string> = {
   fajr: "Bomdod",

@@ -987,6 +987,21 @@ a.tag {
   margin: 0;
   padding: 0;
 }
+/* Besh namoz — doim bitta qatorda */
+.set-row.five {
+  gap: 6px;
+}
+.set-row small {
+  text-wrap: balance;
+}
+.five .tod-chip {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 4px;
+  font-size: 13.5px;
+}
 /* Sahnaning vaqtini tanlash — surat ustida */
 .tod-chips.glass {
   margin: 0 calc(-1 * var(--gut));
@@ -1047,6 +1062,7 @@ textarea.input {
 }
 select.input {
   appearance: none;
+  text-overflow: ellipsis;
   padding-right: 40px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%2374837b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8l5 5 5-5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;

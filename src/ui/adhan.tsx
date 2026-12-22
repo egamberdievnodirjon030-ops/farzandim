@@ -340,7 +340,7 @@ export function AdhanSettings() {
       </div>
       {se.adhan && isNative && <NativeAdhanRows />}
       {se.adhan && (
-        <div class="set-row" style="flex-wrap:wrap;gap:8px">
+        <div class="set-row five">
           {ADHAN_PRAYERS.map((k) => {
             const on = se.adhanPrayers?.[k] !== false;
             return (

@@ -4,7 +4,7 @@ import { CITIES } from "../data/cities";
 import { SUNNAHS } from "../data/index";
 import { today } from "../lib/dates";
 import { fmtHijri, hijri } from "../lib/dates";
-import { METHODS, PRAYER_NAMES, fmt, type PrayerKey } from "../lib/prayer";
+import { METHODS, PRAYER_NAMES, fmt, methodHint, type PrayerKey } from "../lib/prayer";
 import { timesFor } from "../lib/planner";
 import { back } from "../lib/router";
 import { defaultState, getState, replaceState, setState, useStore, type State } from "../lib/store";
@@ -205,10 +205,11 @@ export function Settings() {
           <label class="set-row">
             <div class="grow">
               <b>Hisob usuli</b>
+              <small>{methodHint(se.method)}</small>
             </div>
             <select
               class="input"
-              style="width:58%;height:44px"
+              style="width:52%;height:44px"
               value={se.method}
               onChange={(e) =>
                 set((s) => {
@@ -289,7 +290,7 @@ export function Settings() {
           <div class="set-row">
             <div class="grow">
               <b>{fmtHijri(hijri(today(), se.hijriAdjust))}</b>
-              <small>Hilol ko'rinishiga qarab ±1–2 kun farq bo'lishi mumkin</small>
+              <small>Hilol ko'rinishiga qarab ±1⁠–⁠2 kun farq bo'lishi mumkin</small>
             </div>
             <div class="row" style="gap:6px">
               <button

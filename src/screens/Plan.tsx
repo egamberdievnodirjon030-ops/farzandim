@@ -138,6 +138,9 @@ export function Plan({ date }: { date?: string }) {
             >
               Namunaviy kunni qo'llash
             </button>
+            <button class="btn line block" style="margin-top:10px" onClick={() => setAdding(true)}>
+              O'zim qo'shaman
+            </button>
             <button class="btn line block" style="margin-top:10px" onClick={copyPrev}>
               Kechagi rejani nusxalash
             </button>
@@ -157,9 +160,11 @@ export function Plan({ date }: { date?: string }) {
         </div>
       </section>
 
-      <button class="btn fab" onClick={() => setAdding(true)}>
-        <Icon n="plus" s={20} w={2.4} /> Reja qo'shish
-      </button>
+      {items.length > 0 && (
+        <button class="btn fab" onClick={() => setAdding(true)}>
+          <Icon n="plus" s={20} w={2.4} /> Reja qo'shish
+        </button>
+      )}
 
       {adding && <AddSheet dk={dk} gender={st.profile.gender} onClose={() => setAdding(false)} items={items} />}
       {editing && <EditSheet dk={dk} item={editing} items={items} gender={st.profile.gender} onClose={() => setEditing(null)} />}
