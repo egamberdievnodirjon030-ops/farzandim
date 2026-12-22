@@ -5,6 +5,7 @@ const TODS: Tod[] = ["fajr", "morning", "noon", "asr", "maghrib", "isha"];
 
 export type Route =
   | { name: "bugun" }
+  | { name: "kun" }
   | { name: "reja"; date?: string }
   | { name: "sunnatlar"; cat?: string }
   | { name: "sunnat"; id: string; tod?: Tod }
@@ -22,6 +23,7 @@ export function parse(hash: string): Route {
   const h = decodeURIComponent(hash.replace(/^#/, ""));
   let m: RegExpMatchArray | null;
   if (!h || h === "bugun") return { name: "bugun" };
+  if (h === "bir-kun") return { name: "kun" };
   if (h === "reja") return { name: "reja" };
   if ((m = h.match(/^reja-(\d{4}-\d{2}-\d{2})$/))) return { name: "reja", date: m[1] };
   if (h === "sunnatlar") return { name: "sunnatlar" };

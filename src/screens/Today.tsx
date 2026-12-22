@@ -21,6 +21,7 @@ import { Stage } from "../ui/stage";
 import { LiveArt } from "../live";
 import { HadithBlock } from "./SunnahView";
 import { MushafCard } from "../mushaf/card";
+import { KunCard } from "../play/card";
 
 export function entryStates(entries: Entry[], nm: number) {
   let cur = -1;
@@ -249,6 +250,10 @@ export function Today() {
             </div>
           </section>
         )}
+
+        <section class="section">
+          <KunCard />
+        </section>
 
         <section class="section">
           <MushafCard />

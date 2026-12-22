@@ -1,0 +1,1202 @@
+/* ─────────── «Bir kun» ─────────── */
+.kun {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  overflow: clip;
+  background: #0a0d10;
+  color: #fff;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.kun .sheet-wrap {
+  color: var(--text);
+  -webkit-user-select: text;
+  user-select: text;
+}
+/* sahna o'rtasi panel ustidagi bo'sh joyning o'rtasiga to'g'ri keladi */
+.kun > .live {
+  position: absolute;
+  inset: -13% 0 auto;
+  height: 113%;
+  width: 100%;
+}
+.kun > .live .compass {
+  display: none;
+}
+.kun-fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  pointer-events: none;
+}
+.kun-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(6, 9, 12, 0.5), transparent 150px),
+    linear-gradient(0deg, rgba(6, 9, 12, 0.92), rgba(6, 9, 12, 0.7) 22%, rgba(6, 9, 12, 0.28) 38%, transparent 52%);
+}
+.kun-shade.deep {
+  background:
+    linear-gradient(180deg, rgba(6, 9, 12, 0.5), transparent 150px),
+    linear-gradient(0deg, rgba(6, 9, 12, 0.94), rgba(6, 9, 12, 0.78) 45%, rgba(6, 9, 12, 0.2) 72%, transparent);
+}
+
+/* tepa qator */
+.kun-top {
+  position: absolute;
+  z-index: 8;
+  inset: 0 0 auto;
+  padding: calc(var(--top) + 12px) 16px 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.kun-time {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  color: #fff;
+  line-height: 1.2;
+  padding: 2px 4px;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
+}
+.kun-time b {
+  display: block;
+  font-size: 19px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.kun-time span {
+  display: block;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.86);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kun-path {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: -16px;
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.24);
+}
+.kun-path i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 1px;
+  background: #ffd58a;
+  transition: width 1.3s var(--ease);
+}
+.kun-path b {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  border-radius: 50%;
+  background: #ffd98f;
+  box-shadow: 0 0 12px 3px rgba(255, 204, 110, 0.55);
+  transition: left 1.3s var(--ease);
+}
+.kun-path b.moon {
+  background: #eef2f8;
+  box-shadow:
+    inset -3px 0 0 #8794a8,
+    0 0 10px 1px rgba(210, 224, 246, 0.5);
+}
+
+/* sahna nomi */
+.kun-title {
+  position: absolute;
+  z-index: 6;
+  inset: auto 24px calc(var(--bot) + 92px);
+  text-align: center;
+  pointer-events: none;
+  animation: kun-title 2.3s var(--ease) both;
+}
+.kun-title p {
+  font-size: 17px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: #ffdb9c;
+}
+.kun-title h2 {
+  margin-top: 4px;
+  font-family: var(--f-read);
+  font-size: clamp(33px, 10vw, 46px);
+  line-height: 1.12;
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.5);
+}
+@keyframes kun-title {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  22%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ish paneli: ichidagi nishonlar butun ekranga nisbatan joylashadi */
+.kun-ui {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 0 20px calc(var(--bot) + 22px);
+  pointer-events: none;
+}
+.kun-ui > :not(.pin, .kun-pad, .held, .lids, .rage, .lie, .eat, .kun-gauge) {
+  width: 100%;
+  max-width: 430px;
+  animation: kun-up 0.5s var(--ease) both;
+}
+.kun-ui button,
+.kun-ui .kun-pad,
+.kun-ui .carry,
+.kun-ui .lids,
+.kun-ui .thought {
+  pointer-events: auto;
+}
+@keyframes kun-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+.kun-say {
+  position: relative;
+  z-index: 3;
+  font-size: 18px;
+  line-height: 1.42;
+  font-weight: 500;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.7);
+  padding-bottom: 16px;
+}
+.kun-ui > .kun-say:last-child {
+  padding-bottom: 6px;
+}
+.kun .btn {
+  position: relative;
+  z-index: 3;
+}
+.btn.light {
+  background: #f7efdf;
+  color: #2a2013;
+}
+.btn.light:active {
+  background: #eadfc8;
+}
+.btn.glassy {
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.kun-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 6px;
+  font-size: 15px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.86);
+}
+.kun-link.mid {
+  justify-content: center;
+  margin-top: 6px;
+}
+
+/* izoh */
+.kun-note {
+  position: absolute;
+  z-index: 9;
+  top: calc(var(--top) + 92px);
+  left: 50%;
+  width: max-content;
+  max-width: min(calc(100% - 32px), 420px);
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  padding: 12px 16px 12px 13px;
+  border-radius: 20px;
+  font-size: 15.5px;
+  line-height: 1.4;
+  font-weight: 500;
+  background: rgba(16, 44, 34, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  animation: kun-note 0.42s var(--ease) both;
+  pointer-events: none;
+}
+.kun-note svg {
+  flex: none;
+  margin-top: 1px;
+  color: #9fe0bd;
+}
+.kun-note.no {
+  background: rgba(72, 34, 18, 0.88);
+}
+.kun-note.no svg {
+  color: #ffc58a;
+}
+@keyframes kun-note {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -14px);
+  }
+}
+
+/* ─── nishonlar ─── */
+.pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+.spot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 76px;
+  height: 76px;
+  margin: -38px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.spot > span,
+.goal > span,
+.ringpin > span {
+  position: absolute;
+  top: calc(50% + 30px);
+  left: calc(50% + var(--lx, 0px));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 150px;
+  padding: 4px 11px 5px;
+  border-radius: 13px;
+  font-size: 14px;
+  line-height: 1.25;
+  font-weight: 600;
+  text-align: center;
+  color: #fff;
+  background: rgba(10, 14, 18, 0.62);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.spot .core {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  background: rgba(255, 246, 226, 0.26);
+  box-shadow:
+    inset 0 0 0 2px #fff2d6,
+    0 0 18px rgba(255, 214, 140, 0.5);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  transition:
+    background 0.3s,
+    transform 0.3s var(--spring);
+}
+.spot:active .core {
+  transform: scale(0.84);
+}
+.halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 60px;
+  height: 60px;
+  margin: -30px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 232, 186, 0.9);
+  animation: halo 2.1s ease-out infinite;
+}
+@keyframes halo {
+  from {
+    transform: scale(0.5);
+    opacity: 0.95;
+  }
+  to {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+.pin.done .core {
+  background: #1d7a59;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+.pin.done .halo,
+.pin.off .halo {
+  display: none;
+}
+.pin.done span {
+  opacity: 0;
+  transition: opacity 0.4s 0.5s;
+}
+/* ekrandan tashqaridagi nishon: chetda, qayerga burilishni ko'rsatadi */
+.way {
+  display: none;
+}
+.pin.off .way {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform: rotate(var(--dir, 0rad)) translateX(28px);
+}
+.pin.off .way::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 9px;
+  height: 9px;
+  border: solid #ffe2a8;
+  border-width: 3px 3px 0 0;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  animation: way 1s ease-in-out infinite alternate;
+}
+@keyframes way {
+  to {
+    translate: 5px 0;
+  }
+}
+.goal .halo {
+  width: 92px;
+  height: 92px;
+  margin: -46px;
+}
+.goal > span {
+  top: 34px;
+}
+.ringpin svg {
+  position: absolute;
+  left: -36px;
+  top: -36px;
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 1px 5px rgba(0, 0, 0, 0.45));
+}
+.ringpin circle {
+  stroke: rgba(255, 255, 255, 0.36);
+}
+.ringpin circle + circle {
+  stroke: #9fdcf2;
+}
+.ringpin.over circle + circle {
+  stroke: #ffab6b;
+}
+.ringpin > span {
+  top: 42px;
+}
+
+/* ─── qo'ldagi buyumlar ─── */
+.kun-pad {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  touch-action: none;
+}
+.held {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: auto;
+  max-width: none;
+  will-change: transform;
+  pointer-events: none;
+  filter: brightness(var(--dim, 1)) drop-shadow(0 16px 14px rgba(0, 0, 0, 0.42));
+}
+.held.carry {
+  z-index: 3;
+  touch-action: none;
+  cursor: grab;
+  filter: brightness(var(--dim, 1)) drop-shadow(0 calc(5px + 16px * var(--lift, 0)) calc(5px + 12px * var(--lift, 0)) rgba(0, 0, 0, 0.45));
+}
+.held.melt {
+  opacity: 0;
+  transition: opacity 0.4s 0.15s;
+}
+.swipe {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: 26px;
+  height: 26px;
+  margin: -13px;
+  border-radius: 50%;
+  background: rgba(255, 244, 220, 0.5);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.85),
+    0 4px 14px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  animation: swipe-up 1.9s var(--ease) infinite;
+}
+.swipe.dn {
+  animation-name: swipe-dn;
+}
+.swipe.side {
+  animation: swipe-side 1.7s ease-in-out infinite alternate;
+}
+@keyframes swipe-up {
+  0% {
+    opacity: 0;
+    transform: translateY(80px);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-90px);
+  }
+}
+@keyframes swipe-dn {
+  0% {
+    opacity: 0;
+    transform: translateY(-80px);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(90px);
+  }
+}
+@keyframes swipe-side {
+  from {
+    transform: translateX(-74px);
+  }
+  to {
+    transform: translateX(74px);
+  }
+}
+.kun-meter {
+  position: relative;
+  z-index: 3;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.22);
+}
+.kun-meter i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #ffd58a;
+  transition: width 0.3s var(--ease);
+}
+.kun-meter i.ok {
+  background: #7ed3a6;
+}
+.kun-meter.calm {
+  margin-bottom: 16px;
+}
+.kun-meter.calm i {
+  background: #9fdcf2;
+  transition: width 0.12s linear;
+}
+.kun-ui .dots {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.kun-ui .dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.3);
+  transition:
+    width 0.3s var(--ease),
+    background 0.3s;
+}
+.kun-ui .dots i.on {
+  background: #ffd58a;
+}
+.kun-ui .dots i.now {
+  width: 20px;
+  background: #fff;
+}
+/* bir mudd suv */
+.kun-gauge {
+  position: absolute;
+  z-index: 3;
+  right: 18px;
+  top: calc(var(--top) + 108px);
+  width: 34px;
+  height: 128px;
+  border-radius: 12px 12px 16px 16px;
+  background: rgba(12, 18, 22, 0.42);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.kun-gauge i {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
+  max-height: calc(100% - 8px);
+  border-radius: 6px 6px 12px 12px;
+  background: linear-gradient(180deg, #d5eff8, #7cbfd8 12%, #4f9bb9);
+}
+.kun-gauge b {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: max-content;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+}
+
+/* ─── ko'z qovoqlari ─── */
+.lids {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  touch-action: none;
+  overflow: hidden;
+}
+.lids i {
+  position: absolute;
+  left: -30%;
+  right: -30%;
+  height: 80%;
+  background: #050403;
+  filter: blur(calc(6px + 12px * var(--p)));
+}
+.lids i:nth-child(1) {
+  top: 0;
+  border-radius: 0 0 50% 50% / 0 0 26% 26%;
+  transform: translateY(calc(-30% - 82% * var(--p)));
+}
+.lids i:nth-child(2) {
+  bottom: 0;
+  border-radius: 50% 50% 0 0 / 22% 22% 0 0;
+  transform: translateY(calc(30% + 78% * var(--p)));
+}
+.lids .swipe {
+  opacity: 0;
+}
+.lids ~ .btn {
+  margin-top: 4px;
+}
+
+/* ─── duo ─── */
+.kun-dua {
+  position: relative;
+  z-index: 3;
+  margin-bottom: 14px;
+  padding: 16px 18px;
+  border-radius: 22px;
+  text-align: center;
+  background: rgba(10, 14, 18, 0.56);
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  max-height: 46dvh;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+.kun-dua .ar {
+  font-family: var(--f-ar);
+  font-size: calc(var(--ar-size) * 1.02);
+  line-height: 1.95;
+  direction: rtl;
+  text-align: center;
+  color: #fff3d9;
+}
+.kun-dua .tr {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.45;
+  font-style: italic;
+  color: rgba(255, 255, 255, 0.84);
+}
+.kun-dua .uz {
+  margin-top: 8px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.kun-dua.azon .ar {
+  font-size: 30px;
+  line-height: 1.7;
+}
+
+/* ─── qadam ─── */
+.feet {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  gap: 26px;
+  margin-bottom: 18px;
+}
+.foot {
+  width: 104px;
+  height: 104px;
+  border-radius: 34px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.1);
+  opacity: 0.45;
+  transition:
+    opacity 0.2s,
+    transform 0.25s var(--spring),
+    background 0.2s;
+}
+.foot.l svg {
+  transform: scaleX(-1) rotate(4deg);
+}
+.foot.r svg {
+  transform: rotate(4deg);
+}
+.foot svg path {
+  fill: rgba(255, 238, 205, 0.92);
+  stroke: #6b4a26;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.foot.now {
+  opacity: 1;
+  background: rgba(255, 224, 168, 0.26);
+  transform: translateY(-6px);
+}
+.foot.now:active {
+  transform: translateY(2px) scale(0.95);
+}
+
+/* ─── tanlov ─── */
+.kun-ui .col {
+  position: relative;
+  z-index: 3;
+}
+.opt {
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 18px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  font-size: 16.5px;
+  line-height: 1.35;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition:
+    background 0.3s,
+    opacity 0.3s,
+    transform 0.2s var(--ease);
+}
+.opt:active {
+  transform: scale(0.98);
+}
+.opt.ok {
+  background: #1d7a59;
+}
+.opt.bad {
+  opacity: 0.42;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.kun-card {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+  padding: 14px 18px;
+  border-radius: 20px;
+  background: rgba(10, 14, 18, 0.56);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.kun-card svg {
+  flex: none;
+  color: #ffd58a;
+}
+.kun-card b {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.kun-card p {
+  margin-top: 2px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+/* ─── nonushta ─── */
+.eat {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+.zone {
+  position: absolute;
+  top: 29%;
+  width: 116px;
+  height: 116px;
+  margin: -58px;
+  border-radius: 40px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: rgba(10, 14, 18, 0.42);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.zone img {
+  width: 92px;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.4));
+}
+.zone span {
+  position: absolute;
+  top: calc(100% + 8px);
+  width: max-content;
+  font-size: 15px;
+  font-weight: 600;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
+}
+.zone .halo {
+  width: 116px;
+  height: 116px;
+  margin: -58px;
+}
+
+/* ─── g'azab ─── */
+.rage {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(ellipse at 50% 42%, transparent 34%, rgba(200, 42, 8, calc(0.62 * var(--r))) 100%);
+  animation: rage 1s ease-in-out infinite;
+}
+.rage.hit {
+  animation:
+    rage 1s ease-in-out infinite,
+    shake 0.4s linear;
+}
+@keyframes rage {
+  50% {
+    opacity: 0.72;
+  }
+}
+@keyframes shake {
+  25% {
+    transform: translateX(-9px);
+  }
+  75% {
+    transform: translateX(9px);
+  }
+}
+.btn.shout {
+  color: #fff;
+  background: rgb(calc(70 + 118 * var(--r)), 44, 28);
+  transform: scale(calc(0.9 + 0.1 * var(--r)));
+}
+
+/* ─── ko'zani ko'zdan kechirish ─── */
+.jar {
+  position: absolute;
+  left: 50%;
+  top: 41%;
+  width: min(84vw, 380px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background-size: 600% 400%;
+  filter: drop-shadow(0 26px 24px rgba(0, 0, 0, 0.5));
+}
+.crack {
+  position: absolute;
+  width: 84px;
+  height: 100px;
+  margin: -50px -42px;
+  border-radius: 40px;
+  box-shadow: 0 0 0 2px rgba(255, 226, 168, 0.9);
+  animation: crack 1.2s ease-in-out infinite alternate;
+}
+.crack.ok {
+  animation: none;
+  box-shadow: 0 0 0 3px #7ed3a6;
+}
+@keyframes crack {
+  to {
+    box-shadow: 0 0 0 7px rgba(255, 226, 168, 0.2);
+  }
+}
+
+/* ─── o'yga kelgan narsalar ─── */
+.sort {
+  position: relative;
+  z-index: 3;
+  height: 132px;
+  margin-bottom: 14px;
+}
+.thought {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px 24px;
+  border-radius: 22px;
+  text-align: center;
+  text-wrap: balance;
+  font-family: var(--f-read);
+  font-size: 20px;
+  line-height: 1.35;
+  color: #2a2013;
+  background: linear-gradient(170deg, #fbf4e4, #efe2c6);
+  box-shadow: 0 16px 34px -12px rgba(0, 0, 0, 0.6);
+  touch-action: none;
+  cursor: grab;
+}
+
+/* ─── yotish ─── */
+.lie {
+  position: absolute;
+  left: 50%;
+  top: 36%;
+  width: 62px;
+  height: 112px;
+  margin: -56px -31px;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, calc(0.12 + 0.3 * var(--r)));
+  animation: lie 2.8s var(--ease) infinite;
+}
+.lie i {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  width: 18px;
+  height: 3px;
+  margin-left: -9px;
+  border-radius: 2px;
+  background: #fff;
+}
+@keyframes lie {
+  0%,
+  22% {
+    transform: none;
+  }
+  70%,
+  100% {
+    transform: rotate(90deg);
+  }
+}
+
+/* ─── sabab va oqibat ─── */
+.kun-link-card {
+  position: relative;
+  z-index: 3;
+  margin-bottom: 18px;
+  text-align: center;
+}
+.kun-link-card p {
+  font-family: var(--f-read);
+  font-size: 22px;
+  line-height: 1.4;
+  text-wrap: balance;
+  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.7);
+}
+.chain {
+  display: block;
+  width: 54px;
+  height: 20px;
+  margin: 0 auto 14px;
+  background:
+    radial-gradient(circle, #ffd58a 4px, transparent 4.6px) 0 50% / 20px 20px no-repeat,
+    radial-gradient(circle, #ffd58a 4px, transparent 4.6px) 100% 50% / 20px 20px no-repeat,
+    linear-gradient(#ffd58a, #ffd58a) 50% 50% / 26px 2px no-repeat;
+}
+
+/* ─── kirish va yakun ─── */
+.kun-ui.intro {
+  text-align: center;
+}
+.kun h1 {
+  font-family: var(--f-read);
+  font-size: clamp(32px, 9.4vw, 44px);
+  line-height: 1.12;
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+  margin-bottom: 12px;
+}
+.kun-ask {
+  margin: 4px 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffdb9c;
+}
+.life {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  margin-bottom: 16px;
+}
+.life button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 13px 8px 12px;
+  border-radius: 20px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.13);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition:
+    background 0.25s,
+    color 0.25s;
+}
+.life b {
+  font-size: 16px;
+}
+.life small {
+  font-size: 13px;
+  line-height: 1.3;
+  opacity: 0.86;
+  text-wrap: balance;
+}
+.life button.on {
+  background: #f7efdf;
+  color: #2a2013;
+}
+.kun-foot {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.8);
+}
+.kun-foot.left {
+  margin: 4px 0 14px;
+  font-size: 15px;
+}
+.kun-scroll {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.kun-end {
+  max-width: 470px;
+  margin: 0 auto;
+  padding: 44dvh 20px calc(var(--bot) + 26px);
+}
+.kun.end .kun-shade {
+  background: linear-gradient(0deg, rgba(6, 9, 12, 0.9), rgba(6, 9, 12, 0.72) 52%, rgba(6, 9, 12, 0.1));
+}
+.kun-end .kun-say {
+  text-align: left;
+  font-weight: 400;
+}
+.kun-end h2 {
+  margin-top: 26px;
+  font-family: var(--f-read);
+  font-size: 23px;
+  line-height: 1.25;
+}
+.chainlist {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.chainlist li {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  padding-bottom: 18px;
+}
+.chainlist li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 31px;
+  top: 64px;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(#ffd58a, rgba(255, 213, 138, 0.3));
+}
+.chainlist .photo {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+}
+.chainlist .photo .live {
+  position: absolute;
+  inset: 0;
+}
+.chainlist .num {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffdb9c;
+}
+.chainlist p {
+  margin-top: 1px;
+  font-size: 16px;
+  line-height: 1.42;
+}
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.picks button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 15px;
+  border-radius: 22px;
+  font-size: 15px;
+  line-height: 1.25;
+  font-weight: 500;
+  text-align: left;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+}
+.picks button.on {
+  background: #f7efdf;
+  color: #2a2013;
+}
+.picks button:disabled:not(.on) {
+  opacity: 0.45;
+}
+
+/* kun yo'li ro'yxati */
+.daymap {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.daymap button {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--text-3);
+  text-align: left;
+  font-size: 16px;
+}
+.daymap .num {
+  width: 46px;
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+}
+.daymap b {
+  flex: 1;
+  font-weight: 500;
+}
+.daymap i {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--line-2);
+}
+.daymap li:not(:last-child) i::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 14px;
+  width: 2px;
+  height: 32px;
+  background: var(--line-2);
+}
+.daymap .past button {
+  color: var(--text);
+}
+.daymap .past i {
+  background: var(--primary);
+  box-shadow: none;
+}
+.daymap .now button {
+  color: var(--text);
+  opacity: 1;
+}
+.daymap .now b {
+  font-weight: 700;
+}
+.daymap .now i {
+  background: var(--gold);
+  box-shadow: 0 0 0 4px var(--gold-soft);
+}
+
+@media (max-height: 640px) {
+  .kun h1 {
+    font-size: 28px;
+    margin-bottom: 8px;
+  }
+  .kun-ui.intro .kun-say {
+    font-size: 16px;
+    padding-bottom: 10px;
+  }
+  .kun-ui.intro .kun-foot {
+    display: none;
+  }
+  .kun-dua {
+    padding: 12px 16px;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .kun-ui {
+    padding-left: 46vw;
+  }
+  .kun-say {
+    font-size: 16px;
+    padding-bottom: 10px;
+  }
+  .foot {
+    width: 76px;
+    height: 76px;
+  }
+  .life small {
+    display: none;
+  }
+}

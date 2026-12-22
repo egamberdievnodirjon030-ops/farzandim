@@ -599,8 +599,11 @@ p {
 .stage-t :is(a, button) {
   pointer-events: auto;
 }
-.stage-t a {
+.stage-t a:not(.btn) {
   display: block;
+}
+.stage-t a.btn {
+  display: flex;
 }
 .stage-t h3 {
   font-family: var(--f-read);

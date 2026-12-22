@@ -87,6 +87,12 @@ export interface View {
   touch?: [number, number, number];
   /** ekran nuqtasi (-1..1) -> lavha nuqtasi (0..1) va ekran nuqtasiga to'g'ri keladigan kenglik */
   at?: (nx: number, ny: number) => [number, number, number] | null;
+  /** teskarisi: lavha nuqtasi (yoki atrofdagi yo'nalish, radian) ekranning qayerida: x, y (-1..1) va oldindami */
+  put?: (x: number, y: number, dir?: boolean) => [number, number, boolean];
+  /** kun vaqtining tusi (chiziqli fazoda ko'paytuvchi) */
+  grade?: number[];
+  /** sahnadan olingan buyumlar (3 tagacha): markaz x,y, radius x,y, o'rniga ko'rinadigan joy x,y, masshtab, ulush */
+  hole?: Float32Array;
 }
 
 export interface Lamp {
@@ -607,6 +613,20 @@ export function toggleLamps(id: string): boolean | null {
   return r;
 }
 
+/** Chiroqlarni aniq holatga qo'yadi (o'z-o'zidan o'chib-yonishini ham to'xtatadi) */
+export function setLamps(v: View, on: boolean, now = false) {
+  for (const g of flames(v.m)) {
+    const l = v.lamps.get(g);
+    if (!l) v.lamps.set(g, { on: !on, k: on ? 1 : 0, off: 0 });
+    if (now) v.lamps.get(g)!.k = on ? 1 : 0;
+    light(v, g, on);
+    if (now && !on) v.lamps.get(g)!.off = -1e6;
+  }
+  if (now) v.dusk = on || !v.m.fl.length ? 0 : 1;
+}
+/** Sahnadan chiqilganda: chiroqlar yana o'z holicha yonadi */
+export const freeLamps = (id: string) => lampSets.get(id)?.clear();
+
 /** Sahnaga bosildi: chiroqqa tegsa — o'chadi yoki yonadi (true), suvga tegsa — halqa tarqaladi */
 export function tap(v: View, x: number, y: number): boolean | "out" | "lit" {
   const r = v.el.getBoundingClientRect();
@@ -760,6 +780,7 @@ function draw(v: View, x: Tex, at: number, pan: Pan | null) {
   if (m.v) v.look.pp = (2 * m.v[1] * cw) / Math.max(1, v.el.clientWidth);
   const zm = still ? 1.01 : cam[0] + 0.012 * Math.sin(a * 0.5);
   v.at = (nx, ny) => [(cx + (nx * 0.5 + 0.5) * cw - 0.5) / zm + 0.5, (cy + (0.5 - ny * 0.5) * ch - 0.5) / zm + 0.5, cw / zm / Math.max(1, v.el.clientWidth)];
+  v.put = (x, y, dir) => (dir ? [x * 4, y * 4, Math.abs(x) < 0.4] : [((x - 0.5) * zm + 0.5 - cx) / (cw / 2) - 1, 1 - ((y - 0.5) * zm + 0.5 - cy) / (ch / 2), true]);
   let crop: { cx: number; cy: number; cw: number; ch: number; away?: boolean } = { cx, cy, cw, ch };
   if (pan && turnp) crop = turnView(v, pan, W, H, crop, lev);
   const vw = m.v ?? VIEW0;
@@ -767,6 +788,9 @@ function draw(v: View, x: Tex, at: number, pan: Pan | null) {
   g.uniform2f(U.pit, Math.cos(vw[0]), Math.sin(vw[0]));
   g.uniform1f(U.vig, m.vig ?? 0.42);
   g.uniform1f(U.expo, 1 + 0.55 * v.dusk);
+  const gr = v.grade || WHITE;
+  g.uniform3f(U.gr, gr[0], gr[1], gr[2]);
+  g.uniform4fv(U.ho, v.hole || NOHOLE);
   g.drawArrays(g.TRIANGLES, 0, 3);
   const x2 = v.ctx;
   x2.globalCompositeOperation = "source-over";
@@ -774,6 +798,9 @@ function draw(v: View, x: Tex, at: number, pan: Pan | null) {
   x2.drawImage(glc!, 0, glc!.height - H, W, H, 0, 0, W, H);
   v.parts.draw(x2, W, H, t, u, crop, v.lamps.get("fire")?.k ?? 1);
 }
+
+const WHITE = [1, 1, 1];
+const NOHOLE = new Float32Array(24);
 
 /** 360° kadr: ekran nurlarini dunyo yo'nalishiga buradi. Zarralar uchun asosiy kadrning ekrandagi o'rnini qaytaradi */
 function turnView(v: View, pan: Pan, W: number, H: number, c: { cx: number; cy: number; cw: number; ch: number }, lev: (k: string, c: Live["L"][string] | undefined, s: number) => number) {
@@ -793,7 +820,7 @@ function turnView(v: View, pan: Pan, W: number, H: number, c: { cx: number; cy: 
   const w = Math.max(far, L.wide);
   const hy0 = th * c.ch;
   // katta sahnada asosiy kadrning butun eni sig'adi, tepa va pasti atrofdan to'ladi
-  const goal = (L.tall ? Math.max((tw * H) / W, th * 0.92) : L.full ? Math.max(0.84, hy0) : Math.max(0.56, hy0)) / L.zoom;
+  const goal = (L.tall ? (L.full ? Math.max((tw * 0.8 * H) / W, th * 1.1) : Math.max((tw * H) / W, th * 0.92)) : L.full ? Math.max(0.84, hy0) : Math.max(0.56, hy0)) / L.zoom;
   const hy = mixn(hy0, goal, w);
   const hx = (hy * W) / H;
   L.pp = (2 * hx) / Math.max(1, v.el.clientWidth);
@@ -835,6 +862,22 @@ function turnView(v: View, pan: Pan, W: number, H: number, c: { cx: number; cy: 
     const b = ray(nx + 0.02, ny);
     if (a[2] < 0.2 || a[0] < 0 || a[0] > 1 || a[1] < 0 || a[1] > 1) return null;
     return [a[0], a[1], Math.max(1e-5, Math.hypot(b[0] - a[0], (b[1] - a[1]) * 1.5) / (0.01 * Math.max(1, v.el.clientWidth)))];
+  };
+  v.put = (x, y, dir) => {
+    let wx = Math.cos(y) * Math.sin(x);
+    let wy = Math.sin(y);
+    let wz = Math.cos(y) * Math.cos(x);
+    if (!dir) {
+      const Y = sy + th * (1 - 2 * y);
+      wx = sx + tw * (2 * x - 1);
+      wy = cp * Y + sp;
+      wz = cp - sp * Y;
+    }
+    const z = e * b * wx + f * wy + e * a * wz;
+    const X = a * wx - b * wz;
+    const Y = -f * b * wx + e * wy - f * a * wz;
+    if (z < 0.02) return [Math.sign(X || 1) * 9, Y * 4, false];
+    return [(X / z - xc) / hx, (Y / z - yc) / hy, true];
   };
   const o = ray(0, 0);
   const dx = ray(0.2, 0);

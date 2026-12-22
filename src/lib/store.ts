@@ -65,6 +65,18 @@ export interface State {
   bookmarks: string[];
   /** mushaf: oxirgi sahifa, xatcho'plar, kunlik o'qilgan sahifalar soni */
   quran: { page: number; marks: number[]; read: Record<string, number> };
+  /** «Bir kun» o'yini: qaysi sahnada to'xtagani, qo'lidagi narsalar va kun zanjiri */
+  kun: Kun;
+}
+
+export interface Kun {
+  /** hozirgi sahna (bo'sh — boshlanmagan) */
+  at: string;
+  bag: Record<string, number>;
+  /** sabab va oqibat: [sahna, matn] */
+  links: [string, string][];
+  /** necha marta oxirigacha yashalgan */
+  runs: number;
 }
 
 const KEY = "ihyo-state-v1";
@@ -113,6 +125,7 @@ export const defaultState = (): State => ({
   tasbih: {},
   bookmarks: [],
   quran: { page: 1, marks: [], read: {} },
+  kun: { at: "", bag: {}, links: [], runs: 0 },
 });
 
 /** Saqlangan JSON dan holat (yangi sozlamalar standart qiymat bilan to'ldiriladi) */
@@ -125,6 +138,7 @@ export function parseState(raw: string): State {
     profile: { ...base.profile, ...(s.profile || {}) },
     settings: { ...base.settings, ...(s.settings || {}) },
     quran: { ...base.quran, ...(s.quran || {}) },
+    kun: { ...base.kun, ...(s.kun || {}) },
   } as State;
 }
 

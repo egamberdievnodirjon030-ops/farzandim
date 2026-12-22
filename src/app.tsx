@@ -10,6 +10,7 @@ import { Counter } from "./tasbih";
 import { AdhanOverlay } from "./ui/adhan";
 import { LookView } from "./live/look";
 import { Mushaf } from "./mushaf";
+import { Play } from "./play";
 import { useAdhanClock } from "./lib/adhan";
 import { Eras } from "./screens/Eras";
 import { AppHadiths, ArtGallery, Book, HadithHome } from "./screens/Hadith";
@@ -154,6 +155,16 @@ export function App() {
     return (
       <>
         <Mushaf key={hash} s={r.s} a={r.a} p={r.p} />
+        <Toasts />
+        <AdhanOverlay />
+      </>
+    );
+
+  if (r.name === "kun")
+    return (
+      <>
+        <Play />
+        <Counter />
         <Toasts />
         <AdhanOverlay />
       </>

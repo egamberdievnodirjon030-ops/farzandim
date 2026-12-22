@@ -8,7 +8,7 @@ import { addTasbih, getState, setState, toggleDone, useStore } from "../lib/stor
 import { LiveArt, posterUrl } from "../live";
 import { allowTurn } from "../live/turn";
 import { Icon } from "../ui/icons";
-import { celebrate, haptic, useBus } from "../ui/kit";
+import { celebrate, emit, haptic, useBus } from "../ui/kit";
 import { click, wake } from "./click";
 import { STONES, tasbih, type Beads, type Stone } from "./gl";
 
@@ -20,7 +20,7 @@ export function Counter() {
     setSid(v as string);
   });
   if (!sid || !byId[sid]) return null;
-  return <CounterView s={byId[sid]} onClose={() => setSid(null)} />;
+  return <CounterView s={byId[sid]} onClose={() => (setSid(null), emit("counter-off", sid))} />;
 }
 
 const STAGE_TEXT: Record<string, string[]> = {

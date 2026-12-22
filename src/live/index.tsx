@@ -46,6 +46,8 @@ export interface LiveProps {
   tall?: boolean;
   /** mazmuni chiroqni o'chirish bo'lgan lavhada — shu ishni bajaradigan tugma */
   lamp?: boolean;
+  /** jonli ko'rinish tayyor bo'lganda (null — jonli chizib bo'lmaydi) */
+  onView?: (v: View | null, eng: Eng | null) => void;
 }
 
 /** Shu lavhaning 360° atrofi bormi (va qurilma chiza oladimi) */
@@ -67,12 +69,17 @@ function lampChanged(k: string, on: boolean) {
   puff(on);
   window.dispatchEvent(new CustomEvent("ihyo-lamp", { detail: { k, on } }));
 }
+/** Chiroqlarni aniq o'chirish yoki yoqish (ovozi bilan) */
+export function lampsTo(v: View, e: Eng, on: boolean) {
+  e.setLamps(v, on);
+  lampChanged(v.id, on);
+}
 export function flipLamps(k: string) {
   const on = eng?.toggleLamps(k);
   if (on != null) lampChanged(k, on);
 }
 
-export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: cl = "", full, tall, lamp }: LiveProps) {
+export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: cl = "", full, tall, lamp, onView }: LiveProps) {
   const box = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const [vis, setVis] = useState(false);
@@ -133,8 +140,12 @@ export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: 
           .then(() => {
             const m = man?.[k];
             if (dead || !m || !cv.current || !eng) return;
-            if (tall && !eng.liveSupported()) return setFlat(true);
+            if (tall && !eng.liveSupported()) {
+              onView?.(null, null);
+              return setFlat(true);
+            }
             view = eng.addView({ id: k, m, el: cv.current, focus, fps, once: !motionOn(), full, tall, look: kept.current?.k === k ? kept.current.look : undefined, onReady: () => !dead && setOn(true) });
+            if (view) onView?.(view, eng);
             if (!view || !eng.canTurn(m) || !box.current) return;
             const v = view;
             const e = eng;
