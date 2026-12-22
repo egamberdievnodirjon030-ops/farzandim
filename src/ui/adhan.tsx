@@ -426,10 +426,18 @@ export function AdhanSettings() {
 }
 
 /** Android ilovasi: bildirishnoma va batareya ruxsatlari, keyingi azon */
+/** Oxirgi ma'lum holat: qatorlar sahifa bilan birga chiqadi, keyin qo'shilib tugmalarni siljitmaydi */
+let lastStatus: NativeStatus | null = null;
+
 function NativeAdhanRows() {
-  const [st, setSt] = useState<NativeStatus | null>(null);
+  const [st, setSt] = useState<NativeStatus | null>(lastStatus);
   const sig = useStore((s) => JSON.stringify([s.settings.adhanPrayers, s.settings.method, s.settings.asr, s.settings.offsets, s.profile.lat, s.profile.lng]));
-  const refresh = () => void Native.status().then(setSt, () => undefined);
+  const refresh = () =>
+    void Native.status().then(
+      (s) => setSt((lastStatus = s)),
+      () => undefined,
+    );
+  useEffect(refresh, []);
   useEffect(() => {
     // jadval yangilangach (sozlamalar o'zgarganda) holatni qayta o'qiymiz
     const t = setTimeout(refresh, 1200);

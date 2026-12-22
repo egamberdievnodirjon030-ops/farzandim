@@ -4,6 +4,9 @@ import "./fonts.css";
 import "./styles.css";
 import { initNative } from "./lib/native";
 
+// Har sahifa boshidan ochiladi (brauzer eski joyga sakratmasin)
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+
 const root = document.getElementById("app")!;
 root.innerHTML = "";
 render(<App />, root);

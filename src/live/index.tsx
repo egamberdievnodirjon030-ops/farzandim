@@ -109,7 +109,7 @@ export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: 
         x === k && !ok ? null : (
           <img
             key={x}
-            class={x === shown || x !== k ? "in" : ""}
+            class={x === shown || x !== k ? "ready" : ""}
             src={posterUrl(x)}
             alt=""
             loading={eager ? "eager" : "lazy"}

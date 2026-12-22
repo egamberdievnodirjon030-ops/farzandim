@@ -14,7 +14,7 @@ const ORDER = [
   ['nasai', "Sunani Nasoiy", "Imom Nasoiy", ['eng']],
   ['ibnmajah', "Sunani Ibn Moja", "Ibn Moja al-Qazviniy", ['eng']],
   ['malik', "Muvatto", "Imom Molik", ['eng']],
-  ['nawawi', "Arba'in an-Navaviy", "Imom Navaviy — 42 hadis", ['eng']],
+  ['nawawi', "Arba'in an-Navaviy", "Imom Navaviy (1233–1277)", ['eng']],
   ['qudsi', "40 qudsiy hadis", "Qudsiy hadislar to'plami", ['eng']],
 ];
 const out = ORDER.map(([id, name, author, langs]) => {

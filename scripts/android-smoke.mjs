@@ -122,7 +122,7 @@ async function main() {
     return [...new Set([...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family.replace(/"/g, "")))].join(", ");
   });
   check("Shriftlar ilova ichidan", /Onest/.test(fonts) && /Literata/.test(fonts), fonts);
-  const pics = await until(() => page.locator(".live img.in").count(), 15000);
+  const pics = await until(() => page.locator(".live img.ready").count(), 15000);
   check("Lavhalar chizildi", pics > 0 && !(await page.locator(".window .live.bad").count()), `${pics} ta`);
   await shot(page, "01-bugun.png");
   screencap("01-bugun-ekran");
@@ -146,11 +146,22 @@ async function main() {
   const adhanRow = await page.getByText(/Ilova yopiq bo.lsa ham/).count();
   check("Sozlamalar: azon ilova yopiq bo'lsa ham", adhanRow > 0);
   // Sozlamani o'zgartirish → holat saqlanadi (zaxira nusxa ham)
-  await page.getByText(/^O.rta$/).first().click().catch(() => undefined);
-  await sleep(600);
-  await page.getByText(/^Baland$/).first().click().catch(() => undefined);
-  await sleep(1500);
-  const saved = await native(page, "loadState");
+  // Emulyator oynasi fokusni yo'qotsa bosish yetib bormaydi — tugma holatini tekshirib, kerak bo'lsa qayta bosamiz
+  const pick = async (re) => {
+    const b = page.getByRole("radio", { name: re }).first();
+    await b.click({ timeout: 8000 }).catch((e) => console.log("[smoke] bosish:", String(e).split("\n")[0]));
+    const on = () => b.getAttribute("aria-checked").then((v) => v === "true");
+    if (await until(on, 2500, 250)) return;
+    console.log("[smoke] bosish yetib bormadi, qayta:", String(re));
+    await b.evaluate((el) => el.click());
+    await until(on, 2500, 250);
+  };
+  await pick(/^O.rta$/);
+  await pick(/^Baland$/);
+  const saved = (await until(async () => {
+    const s = await native(page, "loadState");
+    return s.data ? s : null;
+  }, 6000, 500)) || {};
   check("Holat zaxirasi qurilmada", !!saved.data && saved.ts > 0, `${(saved.data || "").length} bayt`);
   await page.getByText(/Keyingi azon/).first().scrollIntoViewIfNeeded().catch(() => undefined);
   await shot(page, "03-sozlamalar.png");
