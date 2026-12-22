@@ -29,7 +29,7 @@ for f in sorted(glob.glob(f"{R}/meta/*.json")):
     if os.path.exists(pf) and os.path.exists(a + ".p.avif") and os.path.exists(a + ".q.avif"):
         q = json.load(open(pf))
         m["v"] = [round(x, 4) for x in q["v"]]
-        m["p"] = {"s": round(q["s"], 3), "g": q["g"], "n": q["n"], "l": q["l"]}
+        m["p"] = {"s": round(q["s"], 3), "g": q["g"], "n": q["n"], "l": q["l"], **({"b": q["b"]} if "b" in q else {})}
     out[k] = m
 p = f"{R}/../../src/live/manifest.json"
 json.dump(out, open(p, "w"), ensure_ascii=False, separators=(",", ":"), sort_keys=True)

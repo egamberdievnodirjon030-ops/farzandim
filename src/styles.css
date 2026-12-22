@@ -369,6 +369,22 @@ p {
 .live-ui.on .look-btn {
   pointer-events: auto;
 }
+.look-btn.lamp {
+  right: auto;
+  left: 10px;
+  opacity: 1;
+}
+.look-btn.lamp svg,
+.icon-btn.glass.lamp-btn svg {
+  transition: color 0.5s;
+}
+.look-btn.lamp.on svg {
+  color: #ffcf7d;
+}
+.icon-btn.glass.lamp-btn.on {
+  background: rgba(14, 20, 24, 0.34);
+  color: #ffcf7d;
+}
 .compass {
   --yaw: 0rad;
   right: 12px;

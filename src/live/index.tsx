@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, useState } from "preact/hooks";
 import { gestures } from "./drag";
+import { puff } from "./puff";
 import { allowTurn } from "./turn";
 import { Icon } from "../ui/icons";
 import type { Live } from "./types";
@@ -42,6 +43,8 @@ export interface LiveProps {
   full?: boolean;
   /** burchakda «360°» tugmasi */
   look?: string;
+  /** mazmuni chiroqni o'chirish bo'lgan lavhada — shu ishni bajaradigan tugma */
+  lamp?: boolean;
 }
 
 /** Shu lavhaning 360° atrofi bormi (va qurilma chiza oladimi) */
@@ -50,13 +53,32 @@ export const whenLook = (k: string) =>
     .then(() => !!(man?.[k]?.p && eng?.liveSupported()))
     .catch(() => false);
 
-export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: cl = "", full, look }: LiveProps) {
+/** Shu lavhada qo'l bilan o'chirib-yoqsa bo'ladigan chiroq bormi */
+export const whenLamp = (k: string) =>
+  loadLive()
+    .then(() => !!(man?.[k] && eng?.liveSupported() && eng.hasLamps(man[k])))
+    .catch(() => false);
+
+/** Chiroqlari avval o'chirib qo'yilganmi */
+export const lampsOff = (k: string) => loadLive().then(() => !!(man?.[k] && eng?.lampsOut(k, man[k])), () => false);
+
+function lampChanged(k: string, on: boolean) {
+  puff(on);
+  window.dispatchEvent(new CustomEvent("ihyo-lamp", { detail: { k, on } }));
+}
+export function flipLamps(k: string) {
+  const on = eng?.toggleLamps(k);
+  if (on != null) lampChanged(k, on);
+}
+
+export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: cl = "", full, look, lamp }: LiveProps) {
   const box = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const [vis, setVis] = useState(false);
   const [on, setOn] = useState(false);
   const [ok, setOk] = useState(true);
   const [turn, setTurn] = useState(false);
+  const [burn, setBurn] = useState(true);
   const comp = useRef<HTMLButtonElement>(null);
   /** yuklangan surat; yangi lavha to'liq ochilguncha ostida eskisi (prev) ko'rinib turadi */
   const [shown, setShown] = useState<string | null>(null);
@@ -77,7 +99,16 @@ export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: 
   useEffect(() => {
     setOn(false);
     setOk(true);
-  }, [k]);
+    if (!lamp) return;
+    setBurn(true);
+    lampsOff(k).then((x) => x && setBurn(false));
+    const f = (e: Event) => {
+      const d = (e as CustomEvent).detail;
+      if (d.k === k) setBurn(d.on);
+    };
+    window.addEventListener("ihyo-lamp", f);
+    return () => window.removeEventListener("ihyo-lamp", f);
+  }, [k, lamp]);
 
   useEffect(() => {
     if (shown !== k) return;
@@ -102,7 +133,7 @@ export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: 
             const v = view;
             const e = eng;
             setTurn(true);
-            off = gestures(box.current, v, e);
+            off = gestures(box.current, v, e, (r) => lampChanged(k, r === "lit"));
             // kichik kompas: qayerga burilganini ko'rsatadi, bosilsa asosiy ko'rinishga qaytaradi
             v.look.onTurn = (yaw, pitch) => {
               const c = comp.current;
@@ -158,10 +189,22 @@ export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: 
       )}
       {!still && <canvas ref={cv} />}
       {!still && (
-        <div class={`live-ui ${turn ? "on" : ""}`}>
+        <div class={`live-ui ${turn || (lamp && on) ? "on" : ""}`}>
           <button class="compass" ref={comp} aria-label="Asosiy ko'rinishga qaytish" tabIndex={-1}>
             <i />
           </button>
+          {lamp && on && (
+            <button
+              class={`look-btn lamp ${burn ? "on" : ""}`}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                flipLamps(k);
+              }}
+            >
+              <Icon n="lamp" s={17} /> {burn ? "Chiroqni o'chiring" : "Chiroqni yoqing"}
+            </button>
+          )}
           {look && turn && (
             <button
               class="look-btn"

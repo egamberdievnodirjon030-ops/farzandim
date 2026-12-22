@@ -170,7 +170,7 @@ def pano(key, prev=False):
     PW = 1024 if prev else 4096
     PH = PW // 2
     s.render.resolution_x, s.render.resolution_y = PW, PH
-    s.cycles.samples = int(os.environ.get("SPP", 6 if prev else 6))
+    s.cycles.samples = int(os.environ.get("SPP", 6 if prev else 4))
     s.cycles.adaptive_threshold = 0.06 if prev else 0.04
     loc = cam.matrix_world.translation.copy()
     cam.data.type = "PANO"
@@ -222,7 +222,7 @@ def pano(key, prev=False):
     G = 3.0
     sc = max(0.25, min(12.0, float(np.percentile(F.max(-1), 99.99))))
     img = (np.clip(F / sc, 0, 1) ** (1 / G) * 255 + 0.5).astype(np.uint8)
-    Image.fromarray(img).save(f"{OUT}/{fk}.p.avif", quality=52, speed=4, subsampling="4:2:0")
+    Image.fromarray(img).save(f"{OUT}/{fk}.p.avif", quality=52, speed=5, subsampling="4:2:0")
     # ma'lumot: asosiy lavhaning masofa shkalasida
     zz = np.clip(np.where(sky, 1e9, Z), hd["zn"], 1e9)
     disp = np.clip((1 / zz - 1 / hd["zf"]) / max(1e-6, 1 / hd["zn"] - 1 / hd["zf"]), 0, 1)
@@ -236,9 +236,14 @@ def pano(key, prev=False):
         ch.append(np.zeros_like(ch[0]))
     if len(order) or (IX == 2).any():
         rows += [np.stack(ch[i : i + 3], -1) for i in range(0, len(ch), 3)]
+    if order:  # chiroqlar o'chganda qoladigan yorug'lik (oy, osmon): eng katta kanal — ulushning kub ildizi, nisbati — tusi
+        bb = blur(m(np.maximum(base, 0)), 0.8) + 1e-7
+        tt = blur(m(np.maximum(base + sum(L.values()), 0)), 0.8) + 1e-7
+        rr = np.clip((bb @ W3) / (tt @ W3), 0, 1) ** (1 / 3)
+        rows.append(np.clip(bb / bb.max(-1, keepdims=True) * rr[..., None], 0, 1))
     dat = np.clip(np.concatenate(rows, 0), 0, 1)
     Image.fromarray((dat * 255 + 0.5).astype(np.uint8)).save(f"{OUT}/{fk}.q.avif", quality=60, speed=5, subsampling="4:4:4")
-    info = {"s": round(sc, 4), "g": G, "n": len(rows), "l": order[:5], "v": [round(v[q], 5) for q in ("pitch", "tw", "th", "sx", "sy", "roll")]}
+    info = {"s": round(sc, 4), "g": G, "n": len(rows), "l": order[:5], **({"b": len(rows) - 1} if order else {}), "v": [round(v[q], 5) for q in ("pitch", "tw", "th", "sx", "sy", "roll")]}
     os.makedirs(f"{MO}", exist_ok=True)
     json.dump(info, open(f"{MO}/{key}.p.json", "w"))
     im = tonemap(full)

@@ -11,7 +11,7 @@ const inScroller = (el: HTMLElement) => {
   return false;
 };
 
-export function gestures(box: HTMLElement, v: View, eng: Eng): () => void {
+export function gestures(box: HTMLElement, v: View, eng: Eng, onLamp?: (r: "out" | "lit") => void): () => void {
   const L = v.look;
   // matn va tugmalar lavha ustida turadi — hodisalar umumiy idishda tinglanadi
   const el = L.full ? box : (box.closest(".photo") as HTMLElement | null);
@@ -109,9 +109,19 @@ export function gestures(box: HTMLElement, v: View, eng: Eng): () => void {
     L.hold = false;
     mode = "idle";
   };
-  /** aylantirgandan keyin havola ochilib ketmasin */
+  const link = !L.full && !!el.closest("a,button");
+  /** aylantirgandan keyin havola ochilib ketmasin; qimirlamay bosilsa — sahnaga tegildi */
   const click = (e: MouseEvent) => {
-    if (!moved) return;
+    if (!moved) {
+      if (link || (e.target as HTMLElement).closest("a,button,input,select,[data-nodrag]")) return;
+      const r = eng.tap(v, e.clientX, e.clientY);
+      if (typeof r === "string") {
+        onLamp?.(r);
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      return;
+    }
     moved = false;
     e.preventDefault();
     e.stopPropagation();

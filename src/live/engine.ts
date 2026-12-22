@@ -75,6 +75,22 @@ export interface View {
   once?: boolean;
   /** 360°: burilish holati (radian) */
   look: Look;
+  /** qo'l bilan o'chirilgan/yoqilgan chiroqlar (guruh nomi bo'yicha) */
+  lamps: Map<string, Lamp>;
+  /** ko'z qorong'iga o'rganishi: 0 — odatiy, 1 — hamma chiroq o'chgan */
+  dusk: number;
+  /** suvga tegish: lavhadagi nuqta va vaqti */
+  touch?: [number, number, number];
+  /** ekran nuqtasi (-1..1) -> lavha nuqtasi (0..1) va ekran nuqtasiga to'g'ri keladigan kenglik */
+  at?: (nx: number, ny: number) => [number, number, number] | null;
+}
+
+export interface Lamp {
+  on: boolean;
+  /** hozirgi yonish kuchi 0..1 */
+  k: number;
+  /** o'chirilgan vaqt — tutuni shundan boshlanadi */
+  off: number;
 }
 
 export interface Look {
@@ -531,6 +547,82 @@ function tilt() {
   );
 }
 
+/** Chiroqlar holati lavhaga tegishli: ro'yxatdagi va to'liq ekrandagi ko'rinishda bir xil, ilova yopilguncha saqlanadi */
+const lampSets = new Map<string, Map<string, Lamp>>();
+const lampsOf = (id: string) => {
+  let l = lampSets.get(id);
+  if (!l) lampSets.set(id, (l = new Map()));
+  return l;
+};
+/** Foydalanuvchi hamma chiroqni o'chirib qo'yganmi */
+export const lampsOut = (id: string, m: Live) => m.fl.length > 0 && flames(m).every((g) => lampSets.get(id)?.get(g)?.on === false);
+
+/** Yonib turgan alangasi bor chiroq guruhlari */
+const flames = (m: Live) => [...new Set(m.fl.map((f) => f[5]))];
+export const hasLamps = (m: Live) => m.fl.length > 0 && !failed;
+
+function light(v: View, g: string, on: boolean) {
+  const l = v.lamps.get(g) || { on: !on, k: on ? 0 : 1, off: 0 };
+  l.on = on;
+  if (!on) l.off = performance.now();
+  v.lamps.set(g, l);
+  for (const x of views)
+    if (x.id === v.id && x.once) {
+      l.k = on ? 1 : 0;
+      x.dusk = lampsOut(v.id, v.m) ? 1 : 0;
+      x.ready = false;
+    }
+  start();
+}
+/** Guruh hozir yonib turibdimi (o'zi o'chib-yonadigan sahnalarda ayni lahzadagi holati) */
+const lit = (v: View, g: string) => {
+  const l = v.lamps.get(g);
+  if (l) return l.on;
+  if (v.once) return true;
+  const T = v.m.T || 14;
+  const s = (performance.now() - v.t0) / 1000;
+  return curve(v.m.L[g] ?? "f", ((s + T * 0.12) % T) / T, s, v.seed) > 0.25;
+};
+/** Shu lavhaning barcha chiroqlarini birdan o'chiradi yoki yoqadi. Qaytaradi: endi yonyaptimi */
+export function toggleLamps(id: string): boolean | null {
+  const v = [...views].find((x) => x.id === id && x.m.fl.length);
+  if (!v) return null;
+  const gs = flames(v.m);
+  const r = !gs.some((g) => lit(v, g));
+  for (const g of gs) light(v, g, r);
+  return r;
+}
+
+/** Sahnaga bosildi: chiroqqa tegsa — o'chadi yoki yonadi (true), suvga tegsa — halqa tarqaladi */
+export function tap(v: View, x: number, y: number): boolean | "out" | "lit" {
+  const r = v.el.getBoundingClientRect();
+  const p = v.at?.(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2);
+  if (!p) return false;
+  const [u, w, du] = p;
+  const ia = v.m.w / v.m.h;
+  let best = "";
+  let bd = 1e9;
+  for (const f of v.m.fl) {
+    // alanga o'rni; barmoq uchun yetarli kenglik
+    const d = Math.hypot((u - f[0]) / du, (w - f[1] + f[3] * f[4] * 0.3) / ia / du);
+    const lim = Math.max(30, (f[3] * f[4] * 1.5) / ia / du);
+    if (d < lim && d < bd) {
+      bd = d;
+      best = f[5];
+    }
+  }
+  if (best) {
+    const on = !lit(v, best);
+    light(v, best, on);
+    return on ? "lit" : "out";
+  }
+  if (v.m.fx?.water && !v.once) {
+    v.touch = [u, w, performance.now()];
+    start();
+  }
+  return false;
+}
+
 const F3 = (c: number[] | undefined, d: [number, number, number]) => (c && c.length >= 3 ? c : d) as [number, number, number];
 
 function draw(v: View, x: Tex, at: number, pan: Pan | null) {
@@ -548,6 +640,11 @@ function draw(v: View, x: Tex, at: number, pan: Pan | null) {
   const t = (now - v.t0) / 1000 + v.seed * 40;
   const T = m.T || 14;
   const u = ((((now - v.t0) / 1000 + T * 0.12) % T) + T) % T / T;
+  // qo'l tekkan chiroq o'z maromidan chiqib, foydalanuvchiga bo'ysunadi
+  const lev = (k: string, c: Live["L"][string] | undefined, s: number) => {
+    const l = v.lamps.get(k);
+    return l ? l.k * (still ? 1 : flick(t, s)) : level(c, u, t, s);
+  };
   const W = v.el.width;
   const H = v.el.height;
   if (glc!.width < W || glc!.height < H) {
@@ -585,12 +682,12 @@ function draw(v: View, x: Tex, at: number, pan: Pan | null) {
   g.uniform1f(U.gam, m.g ?? 2.4);
   g.uniform1f(U.hr, m.cr ?? 0);
   g.uniform3f(U.sc, m.s[0], m.s[1] || 0, m.s[2] || 0);
-  g.uniform2f(U.li, m.c[0] ? level(m.L[m.c[0]] ?? (m.c[0] === "fire" ? "f" : 1), u, t, v.seed) : 0, m.c[1] ? level(m.L[m.c[1]] ?? (m.c[1] === "fire" ? "f" : 1), u, t, v.seed + 1) : 0);
+  g.uniform2f(U.li, m.c[0] ? lev(m.c[0], m.L[m.c[0]] ?? (m.c[0] === "fire" ? "f" : 1), v.seed) : 0, m.c[1] ? lev(m.c[1], m.L[m.c[1]] ?? (m.c[1] === "fire" ? "f" : 1), v.seed + 1) : 0);
   const mk = Object.keys(m.m);
   const mv = new Float32Array(24);
   mk.slice(0, 6).forEach((k, i) => {
     const [c, s, tint] = m.m[k];
-    const l = level(m.L[k], u, t, v.seed + i) * s;
+    const l = lev(k, m.L[k], v.seed + i) * s;
     mv.set([tint[0] * l, tint[1] * l, tint[2] * l, c], i * 4);
   });
   g.uniform4fv(U.m0, mv);
@@ -602,15 +699,25 @@ function draw(v: View, x: Tex, at: number, pan: Pan | null) {
   const f = m.fx || {};
   const sv = new Float32Array(12);
   const scv = new Float32Array(12);
-  (f.steam || []).slice(0, 3).forEach((s, i) => {
+  const smoke = [...(v.lamps.size && f.steam && m.fl.length ? f.steam.filter((s) => !s[5]) : f.steam || [])];
+  // o'chgan pilikdan ingichka tutun ko'tariladi
+  if (v.lamps.size && !still)
+    for (const q of m.fl) {
+      const l = v.lamps.get(q[5]);
+      const a = l && !l.on ? (at - l.off) / 1000 : 99;
+      if (a > 6 || smoke.length > 2) continue;
+      const z = Math.max(0.1, Math.min(0.34, q[3] * q[4] * 7));
+      smoke.push([q[0], q[1], z, 0.62 * Math.min(1, a * 3) * Math.exp(-Math.max(0, a - 0.6) * 0.62), [0.2, 0.2, 0.225]]);
+    }
+  smoke.slice(0, 3).forEach((s, i) => {
     sv.set([s[0], s[1], s[2], s[3] * (s[5] ? level(s[5] as number[], u, t, 0) : 1)], i * 4);
     scv.set([...F3(s[4] as number[], [0.75, 0.75, 0.72]), 0], i * 4);
   });
   g.uniform4fv(U.st, sv);
   g.uniform4fv(U.stc, scv);
-  g.uniform1i(U.sn, Math.min(3, (f.steam || []).length));
+  g.uniform1i(U.sn, Math.min(3, smoke.length));
   const r = f.ray;
-  g.uniform4f(U.ray, r ? r[0] : 0, r ? r[1] : 0, r ? r[2] * (r[5] ? level(m.L[r[5]], u, t, 0) : 1) : 0, r ? r[3] : 1);
+  g.uniform4f(U.ray, r ? r[0] : 0, r ? r[1] : 0, r ? r[2] * (r[5] ? lev(r[5], m.L[r[5]], 0) : 1) : 0, r ? r[3] : 1);
   g.uniform3fv(U.rayc, F3(r?.[4], [1, 0.86, 0.62]));
   const c = f.cloud;
   g.uniform4f(U.cloud, c ? c[0] : 0, c ? c[1] : 0, c?.[2] ?? 1, f.stars || 0);
@@ -624,21 +731,25 @@ function draw(v: View, x: Tex, at: number, pan: Pan | null) {
   const rg = f.ring;
   g.uniform4f(U.ring, rg ? rg[0] : 0, rg ? rg[1] : 0, rg ? rg[2] * (rg[5] ? level(rg[5] as unknown as number[], u, t, 0) : 1) : 0, rg ? rg[3] : 3);
   g.uniform3fv(U.ringc, F3(rg?.[4], [1, 0.82, 0.5]));
+  const wt = v.touch ? (at - v.touch[2]) / 1000 : 99;
+  g.uniform3f(U.tap, v.touch?.[0] ?? 0, v.touch?.[1] ?? 0, wt < 6 ? wt : -1);
   if (m.v) v.look.pp = (2 * m.v[1] * cw) / Math.max(1, v.el.clientWidth);
+  const zm = still ? 1.01 : cam[0] + 0.012 * Math.sin(a * 0.5);
+  v.at = (nx, ny) => [(cx + (nx * 0.5 + 0.5) * cw - 0.5) / zm + 0.5, (cy + (0.5 - ny * 0.5) * ch - 0.5) / zm + 0.5, cw / zm / Math.max(1, v.el.clientWidth)];
   let crop: { cx: number; cy: number; cw: number; ch: number; away?: boolean } = { cx, cy, cw, ch };
-  if (pan && turnp) crop = turnView(v, pan, W, H, crop, level, u, t);
+  if (pan && turnp) crop = turnView(v, pan, W, H, crop, lev);
   g.uniform1f(U.vig, m.vig ?? 0.42);
-  g.uniform1f(U.expo, 1);
+  g.uniform1f(U.expo, 1 + 0.55 * v.dusk);
   g.drawArrays(g.TRIANGLES, 0, 3);
   const x2 = v.ctx;
   x2.globalCompositeOperation = "source-over";
   x2.globalAlpha = 1;
   x2.drawImage(glc!, 0, glc!.height - H, W, H, 0, 0, W, H);
-  v.parts.draw(x2, W, H, t, u, crop);
+  v.parts.draw(x2, W, H, t, u, crop, v.lamps.get("fire")?.k ?? 1);
 }
 
 /** 360° kadr: ekran nurlarini dunyo yo'nalishiga buradi. Zarralar uchun asosiy kadrning ekrandagi o'rnini qaytaradi */
-function turnView(v: View, pan: Pan, W: number, H: number, c: { cx: number; cy: number; cw: number; ch: number }, level: typeof curve, u: number, t: number) {
+function turnView(v: View, pan: Pan, W: number, H: number, c: { cx: number; cy: number; cw: number; ch: number }, lev: (k: string, c: Live["L"][string] | undefined, s: number) => number) {
   const g = gl!;
   const m = v.m;
   const L = v.look;
@@ -675,9 +786,10 @@ function turnView(v: View, pan: Pan, W: number, H: number, c: { cx: number; cy: 
   g.uniformMatrix3fv(U.rot, false, [a, 0, -b, -f * b, e, -f * a, e * b, f, e * a]);
   const P = m.p!;
   g.uniform4f(U.pa, P.s, P.g, P.n, w);
-  const lv = P.l.map((k, i) => level(m.L[k] ?? (k === "fire" ? "f" : 1), u, t, v.seed + i) - 1);
+  const lv = P.l.map((k, i) => lev(k, m.L[k] ?? (k === "fire" ? "f" : 1), v.seed + i) - 1);
   g.uniform3f(U.pl0, lv[0] || 0, lv[1] || 0, lv[2] || 0);
   g.uniform2f(U.pl1, lv[3] || 0, lv[4] || 0);
+  g.uniform1f(U.qb, P.b ?? 0);
   const hor = m.fx?.hor ?? 0.6;
   const real = 0.5 - 0.5 * ((Math.tan(-p0) - sy) / th);
   g.uniform3f(U.sh, wrap(L.yaw) / (2 * tw), -L.pitch / (2 * th), (hor - real) * (1 - w));
@@ -690,6 +802,12 @@ function turnView(v: View, pan: Pan, W: number, H: number, c: { cx: number; cy: 
     const wz = -b * X - f * a * Y + e * a;
     const hz = sp * wy + cp * wz;
     return [0.5 + (0.5 * (wx / hz - sx)) / tw, 0.5 - (0.5 * ((cp * wy - sp * wz) / hz - sy)) / th, hz];
+  };
+  v.at = (nx, ny) => {
+    const a = ray(nx, ny);
+    const b = ray(nx + 0.02, ny);
+    if (a[2] < 0.2 || a[0] < 0 || a[0] > 1 || a[1] < 0 || a[1] > 1) return null;
+    return [a[0], a[1], Math.max(1e-5, Math.hypot(b[0] - a[0], (b[1] - a[1]) * 1.5) / (0.01 * Math.max(1, v.el.clientWidth)))];
   };
   const o = ray(0, 0);
   const dx = ray(0.2, 0);
@@ -736,6 +854,15 @@ function frame(now: number) {
     const dt = Math.min(0.1, Math.max(0.001, (now - (v.w || now - 33)) / 1000));
     v.w = now;
     const pan = steer(v, now, dt);
+    if (v.lamps.size && !v.once) {
+      let off = 0;
+      for (const l of v.lamps.values()) {
+        l.k += ((l.on ? 1 : 0) - l.k) * (1 - Math.exp(-dt * (l.on ? 4.5 : 10)));
+        if (!l.on) off++;
+      }
+      const all = off >= flames(v.m).length ? 1 : 0;
+      v.dusk += (all - v.dusk) * (1 - Math.exp(-dt * (all ? 0.8 : 3)));
+    }
     // burilayotganda harakat silliq bo'lsin
     v.next = now + (v.once && !v.look.full ? 0 : 1000 / (pan ? 60 : v.fps));
     draw(v, x, now, pan);
@@ -799,7 +926,7 @@ export function addView(o: { id: string; m: Live; el: HTMLCanvasElement; focus: 
   if (!o.once || o.full) listen();
   let s = 0;
   for (const c of o.id) s = (s * 31 + c.charCodeAt(0)) % 997;
-  const v: View = { ...o, look: newLook(!!o.full), once: o.once || frozen, ctx, w: 0, h: 0, t0: performance.now(), seed: s / 997, next: 0, scroll: 0, parts: new Particles(o.m, s) };
+  const v: View = { ...o, look: newLook(!!o.full), once: o.once || frozen, ctx, w: 0, h: 0, t0: performance.now(), seed: s / 997, next: 0, scroll: 0, lamps: lampsOf(o.id), dusk: 0, parts: new Particles(o.m, s) };
   views.add(v);
   start();
   return v;

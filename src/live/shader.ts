@@ -49,6 +49,7 @@ uniform vec3 mistc;
 uniform vec4 ring;        // to'lqin: x,y,kuch,davr
 uniform vec3 ringc;
 uniform float vig,expo;
+uniform vec3 tap;         // suvga tegilgan nuqta va o'tgan vaqt (manfiy — yo'q)
 #ifdef PANO
 uniform sampler2D P,Q;    // atrof: rang va ma'lumot (ekvidistant)
 uniform vec4 pa;          // rang masshtabi, kodlash darajasi, qatorlar soni, burilish ulushi
@@ -57,6 +58,7 @@ uniform vec2 pit;         // asosiy kamera egilishi: cos, sin
 uniform mat3 rot;         // ekran nuri -> dunyo yo'nalishi
 uniform vec4 scr;         // ekran: markaz x,y va yarim o'lchamlar
 uniform vec3 pl0;uniform vec2 pl1; // atrofdagi chiroqlar darajasi
+uniform float qb;         // chiroqsiz yorug'lik ulushi va tusi turgan qator (0 — yo'q)
 uniform vec3 sh;          // yomg'ir siljishi x,y; ufq tuzatmasi
 vec4 dq(vec2 u,float r){return texture2D(Q,vec2(clamp(fract(u.x),.0006,.9994),(clamp(u.y,.003,.997)+r)/pa.z));}
 #endif
@@ -113,7 +115,14 @@ vec3 hero(vec2 u,float ez,out vec2 w,out vec4 q,out vec3 base,out vec3 spec){
     vec4 a=nz(g*.11+vec2(t*.021,t*.013)),b=nz(g*.23-vec2(t*.031,t*.017));
     vec2 k=(vec2(a.r+b.g,a.g+b.r)-1.)*wm;
     w+=k*.021*fx.x;
-    spec=vec3(pow(max(0.,b.a*a.a*2.4),5.))*wm*fx.x;
+    // barmoq tekkan joydan tarqaladigan halqalar
+    if(tap.z>=0.){
+      vec2 d=(u-tap.xy)*vec2(asp,2.1);float r=length(d)+1e-4,f=r-tap.z*.13;
+      float am=exp(-abs(f)*15.)*exp(-tap.z*.95)*smoothstep(-.02,.05,tap.z*.13+.03-f)*wm;
+      float rp=sin(f*95.);
+      w+=d/r*vec2(1.,.6)*rp*am*.02;spec+=vec3(.5)*max(0.,rp)*am;
+    }
+    spec+=vec3(pow(max(0.,b.a*a.a*2.4),5.))*wm*fx.x;
   }
   // alanga tebranishi
   for(int i=0;i<4;i++){if(i>=fn)break;vec4 f=fl[i];
@@ -149,7 +158,7 @@ vec3 around(vec3 r,out vec4 q,out vec3 spec){
     vec4 a=nz(w*vec2(1.6,1.2)+vec2(t*.035,t*.021)),b=nz(w*vec2(5.,4.)+vec2(-t*.08,t*.06));
     m+=(vec2(sin(t*1.1+a.r*9.)*.6+a.g-.5,(b.r-.5)*.7)*.0011+vec2(b.g-.5,b.r-.5)*.0005)*fx.y*q.g*vec2(1.,1.6);
   }
-  vec3 c=vec3(1.);
+  vec3 c=vec3(1.),kk=vec3(0.);vec2 kz=vec2(0.);
   if(pa.z>1.5){
     vec4 k=dq(m,1.);
     if(fx.x>0.&&k.r>.02){
@@ -157,9 +166,18 @@ vec3 around(vec3 r,out vec4 q,out vec3 spec){
       m+=(vec2(a.r+b.g,a.g+b.r)-1.)*.0045*fx.x*k.r;
       spec=vec3(pow(max(0.,b.a*a.a*2.4),5.))*k.r*fx.x;
     }
-    float l=1.+k.g*pl0.x+k.b*pl0.y;
-    if(pa.z>2.5){vec4 k2=dq(m,2.);l+=dot(k2.rgb,vec3(pl0.z,pl1));}
-    c*=max(l,.02);
+    kk.xy=k.gb;
+    float l=dot(kk.xy,pl0.xy);
+    if(qb>2.5){vec4 k2=dq(m,2.);l+=dot(k2.rgb,vec3(pl0.z,pl1));kk.z=k2.r;kz=k2.gb;}
+    vec3 p=pow(texture2D(P,vec2(m.x,clamp(m.y,.0004,.9996))).rgb,vec3(pa.y))*pa.x;
+    if(qb>.5){
+      // chiroq so'nsa qolgan yorug'lik o'z tusiga (oy, osmon) qaytadi
+      float ks=kk.x+kk.y+kk.z+kz.x+kz.y;vec3 b=dq(m,qb).rgb,W=vec3(.3,.5,.2);
+      float r=max(b.r,max(b.g,b.b));
+      b*=r*r*r*dot(p,W)/max(.004,dot(b,W));
+      return max(b+(p-b)*max(0.,1.+l/max(ks,.004)),0.);
+    }
+    return p*max(1.+l,.02);
   }
   return c*pow(texture2D(P,vec2(m.x,clamp(m.y,.0004,.9996))).rgb,vec3(pa.y))*pa.x;
 }

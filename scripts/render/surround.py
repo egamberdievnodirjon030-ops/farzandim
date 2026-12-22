@@ -341,7 +341,9 @@ def backyard(xd, xw, yb, z0, cy, dark, seed):
     x, y = t(xd - 0.3, 5.2)
     for i in range(3):
         o.append(T(jug(0.6 - 0.1 * i, ("red", "buff", "red")[i], seed=seed + i), (x + 0.42 * i, y - 0.15 * (i % 2), z0 - 0.02)))
-    if not dark:
+    if dark:  # oy yorug'i
+        sun(46, 34, 11 * skylum(), "#c3d2f4", 1.0)["hovli"] = 1
+    else:
         sun(38, 28, 14 * skylum(), "#ffe6c0", 0.6)["hovli"] = 1
     for q in list(o):
         YARD.append(q)

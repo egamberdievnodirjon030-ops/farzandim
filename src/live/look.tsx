@@ -2,7 +2,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { Icon } from "../ui/icons";
 import { SoundButton } from "../ui/sound";
-import { LiveArt, openLook, whenLook } from "./index";
+import { flipLamps, lampsOff, LiveArt, openLook, whenLamp, whenLook } from "./index";
 import { heading } from "./turn";
 
 /** Sahna sarlavhasidagi tugma: atrofi chizilgan sahnalardagina ko'rinadi */
@@ -19,6 +19,34 @@ export function LookButton({ k, title }: { k: string; title: string }) {
   return (
     <button class="icon-btn glass" onClick={() => openLook(k, title)} aria-label="Atrofga qarash (360°)" title="Atrofga qarash">
       <Icon n="around" s={22} />
+    </button>
+  );
+}
+
+/** Sahnadagi chiroqni o'chirish/yoqish: alanganing o'ziga bossa ham bo'ladi, bu tugma — qulaylik uchun */
+export function LampButton({ k }: { k: string }) {
+  const [has, setHas] = useState(false);
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    let dead = false;
+    setOn(true);
+    whenLamp(k).then((x) => !dead && setHas(x));
+    lampsOff(k).then((x) => !dead && x && setOn(false));
+    const f = (e: Event) => {
+      const d = (e as CustomEvent).detail;
+      if (d.k === k) setOn(d.on);
+    };
+    window.addEventListener("ihyo-lamp", f);
+    return () => {
+      dead = true;
+      window.removeEventListener("ihyo-lamp", f);
+    };
+  }, [k]);
+  if (!has) return null;
+  const say = on ? "Chiroqni o'chirish" : "Chiroqni yoqish";
+  return (
+    <button class={`icon-btn glass lamp-btn ${on ? "on" : ""}`} onClick={() => flipLamps(k)} aria-label={say} title={say}>
+      <Icon n="lamp" s={21} />
     </button>
   );
 }
@@ -66,6 +94,7 @@ function Full({ k, title, onClose }: { k: string; title: string; onClose: () => 
           <Icon n="x" s={20} />
         </button>
         <p>{title}</p>
+        <LampButton k={k} />
         <SoundButton />
       </div>
       <div class={`look-hint ${hint ? "show" : ""}`} aria-hidden="true">

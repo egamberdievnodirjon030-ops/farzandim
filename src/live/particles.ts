@@ -49,7 +49,7 @@ export class Particles {
     private s: number,
   ) {}
 
-  draw(x: CanvasRenderingContext2D, W: number, H: number, t: number, u: number, c: { cx: number; cy: number; cw: number; ch: number; away?: boolean }) {
+  draw(x: CanvasRenderingContext2D, W: number, H: number, t: number, u: number, c: { cx: number; cy: number; cw: number; ch: number; away?: boolean }, fire = 1) {
     const f = this.m.fx;
     if (!f) return;
     const X = (a: number) => ((a - c.cx) / c.cw) * W;
@@ -91,7 +91,7 @@ export class Particles {
         x.drawImage(g, X(px) - r, Y(py) - r, r * 2, r * 2);
       }
     }
-    if (f.ember && !c.away) {
+    if (f.ember && !c.away && fire > 0.3) {
       const [ex, ey, n] = f.ember;
       x.globalCompositeOperation = "lighter";
       const g = glow("255,140,48");
