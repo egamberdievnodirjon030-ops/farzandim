@@ -67,7 +67,7 @@ def _():
         vs = np.stack([X.ravel(), Y.ravel(), Z.ravel()], 1)
         uv = np.stack([X.ravel() / 11 + 0.5, Q.ravel()], 1)
         a = (np.arange(ny)[:, None] * (nx + 1) + np.arange(nx)[None]).ravel()
-        mesh("foam", vs.tolist(), np.stack([a, a + 1, a + nx + 2, a + nx + 1], 1).tolist(), foam(1.0 if k == 1 else 0.8), uvs=uv.tolist())
+        mesh("foam", vs.tolist(), np.stack([a, a + 1, a + nx + 2, a + nx + 1], 1).tolist(), foam(1.0 if k == 1 else 0.8), uvs=uv.tolist()).pass_index = 2  # suv bilan birga chayqaladi
     fm = plain("#fbfdfc", 0.35, sss=0.7, ssss=0.004)
     bub = [T(lathe([(0, 1), (0.5, 0.87), (0.87, 0.5), (1, 0), (0.87, -0.5), (0, -1)], fm, 14), (0, 0, -9)) for _ in range(1)]
     for i in range(2600):  # labdagi mayda pufakchalar
