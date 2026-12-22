@@ -5,6 +5,7 @@
  *
  * O'lchov: sahifa eni 1, bo'yi 1,5; umurtqa x = 0; o'ngda toq, chapda juft sahifa (o'ngdan chapga o'qiladi).
  */
+import { calm } from "../live/calm";
 import type { Quran } from "./data";
 import { PAGES } from "./names";
 import { drawCover, drawPage, dropBacking, type Look } from "./page";
@@ -138,6 +139,11 @@ export class Book {
   private opening = false;
   /** Kadrlar orasidagi o'rtacha vaqt (s): sekin telefonda ham harakat o'z vaqtida tugaydi */
   private pace = 0.016;
+  private moving = false;
+  /** Bitta kadr chizish qurilmaga necha ms ga tushadi: sham jilvasi qurilmani band qilib qo'ymaydi */
+  private cost = 16;
+  private beat = 0;
+  private drew = false;
   private cover: WebGLTexture | null = null;
   private queue: number[] = [];
   private raf = 0;
@@ -455,11 +461,17 @@ export class Book {
     this.raf = requestAnimationFrame(this.frame);
     if (document.hidden) return;
     const busy = !!this.turn || this.touch.size > 0 || this.opening;
-    if (!busy && !this.dirty && (this.o.calm || now - this.last < 40)) {
+    if (this.drew) this.cost += (Math.min(2000, now - this.beat) - this.cost) * 0.3;
+    this.drew = false;
+    this.beat = now;
+    const rest = Math.max(calm.level ? 90 : 40, this.cost > 50 ? this.cost * 4 : 0);
+    if (!busy && !this.dirty && (this.o.calm || calm.level === 2 || now - this.last < rest)) {
+      this.moving = false;
       this.idle();
       return;
     }
-    const gap = Math.min(1, (now - (this.last || now - 16)) / 1000);
+    const gap = Math.min(this.moving ? 1 : 0.034, (now - (this.last || now - 16)) / 1000);
+    this.moving = busy;
     // bitta kadr tutilib qolsa harakat sakramaydi, qurilma doim sekin bo'lsa haqiqiy vaqtga ergashadi
     if (busy) this.pace += (gap - this.pace) * 0.3;
     let dt = Math.min(gap, Math.max(0.034, this.pace * 1.4));
@@ -467,6 +479,7 @@ export class Book {
     this.dirty = false;
     for (; dt > 0.0001; dt -= 0.02) this.step(Math.min(dt, 0.02));
     this.draw(now / 1000);
+    this.drew = true;
     if (!busy) this.idle();
   };
   /** Bo'sh vaqtda qo'shni sahifalar tayyorlab qo'yiladi */

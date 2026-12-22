@@ -1,4 +1,5 @@
 /** Mushaf: sham yorug'ida, varaqlab o'qiladigan Qur'on. Matn telefon ichida — internet kerak emas */
+import { calm } from "../live/calm";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { dkey, today } from "../lib/dates";
 import { useAmbience } from "../lib/ambience";
@@ -102,6 +103,14 @@ function Reader({ d, first, aim }: { d: Quran; first: number; aim?: [number, num
   const busy = rec.phase === "load" || rec.phase === "on" || rec.phase === "end";
   const live = useRef(busy);
   live.current = busy;
+  // ustida oyna turganda fon to'xtaydi, tilovat tinglanayotganda tejaladi — kuch tahlilga qoladi
+  const over = setup || list || rec.phase === "err" || rec.phase === "done";
+  useEffect(() => {
+    calm.level = over ? 2 : busy ? 1 : 0;
+    return () => {
+      calm.level = 0;
+    };
+  }, [over, busy]);
 
   /** O'qilgan sahifani hisobga olish */
   const leave = () => {

@@ -2,6 +2,7 @@
  * Jonli sahna dvigateli: bitta umumiy WebGL konteksti, ko'rinib turgan sahnalarni navbat bilan chizadi va
  * har birining o'z tuvaliga ko'chiradi. Ko'rinmagan sahna hech narsa sarflamaydi.
  */
+import { calm } from "./calm";
 import { FRAG, NOISE, VERT } from "./shader";
 import { Particles } from "./particles";
 import { heading, listen } from "./turn";
@@ -38,6 +39,8 @@ const pending = new Map<string, Promise<Tex | null>>();
 const views = new Set<View>();
 let raf = 0;
 let last = 0;
+/** oldingi kadr chaqirilgan vaqt (0 — aylanish endi boshlandi) */
+let beatAt = 0;
 let quality = 1;
 let slow = 0;
 const MAXTEX = 7;
@@ -900,6 +903,8 @@ function frame(now: number) {
   raf = 0;
   if (document.hidden || ![...views].some((v) => !resting(v) && !bad.has(v.id))) return;
   raf = requestAnimationFrame(frame);
+  const beat = beatAt ? now - beatAt : 0;
+  beatAt = now;
   tiltX += (tX - tiltX) * 0.08;
   tiltY += (tY - tiltY) * 0.08;
   if (!gl && !init()) {
@@ -917,6 +922,10 @@ function frame(now: number) {
   const t0 = performance.now();
   for (const v of views) {
     if (now < v.next - 4 || resting(v)) continue;
+    if (calm.level === 2 && v.ready) {
+      v.next = now + 120;
+      continue;
+    }
     const ask = (id: string) => !cache.has(id) && !bad.has(id) && (pending.has(id) || !!load(id, v.m.base!));
     ask(v.id);
     for (let i = 1; i <= (v.bares || 0); i++) ask(bareId(v.id, i));
@@ -950,7 +959,7 @@ function frame(now: number) {
     }
     // burilayotganda harakat silliq bo'lsin
     const busy = v.look.tall ? v.look.moved || v.look.hold || (!!pan && v.look.open < 1) : !!pan;
-    v.next = now + (v.once && !v.look.full ? 0 : 1000 / (busy ? 60 : v.thin ? v.fps / 2 : v.fps));
+    v.next = now + (v.once && !v.look.full ? 0 : 1000 / (busy ? 60 : v.thin ? v.fps / 2 : calm.level ? v.fps * 0.4 : v.fps));
     draw(v, x, now, pan);
     worked = true;
     if (!v.ready) {
@@ -959,13 +968,16 @@ function frame(now: number) {
     }
   }
   // sekin qurilmada aniqlikni pasaytirish
-  if (worked) {
+  if (worked && !calm.level) {
     const gap = now - last;
     const cost = performance.now() - t0;
-    if (cost > 26 || (gap > 70 && gap < 400)) slow++;
+    // kadrlar orasi 0,4 s dan oshsa — juda sekin qurilma: tezroq xulosa qilinadi
+    const crawl = beat >= 400 && beat < 5000;
+    if (crawl) slow += 3;
+    else if (cost > 26 || (gap > 70 && gap < 400)) slow++;
     else slow = Math.max(0, slow - 0.25);
     if (slow > 14) {
-      if (quality > 0.5) quality = Math.max(0.5, quality * 0.8);
+      if (quality > 0.5) quality = crawl ? 0.5 : Math.max(0.5, quality * 0.8);
       else if (!forced()) {
         // jonli harakat to'xtaydi, har lavhaning oxirgi kadri to'liq aniqlikda chiziladi
         frozen = true;
@@ -975,8 +987,8 @@ function frame(now: number) {
       }
       slow = 0;
     }
-    last = now;
   }
+  if (worked) last = now;
 }
 
 function size(v: View) {
@@ -997,7 +1009,9 @@ function size(v: View) {
 }
 
 export function start() {
-  if (!raf) raf = requestAnimationFrame(frame);
+  if (raf) return;
+  beatAt = 0;
+  raf = requestAnimationFrame(frame);
 }
 if (typeof window !== "undefined")
   window.addEventListener("resize", () => {
