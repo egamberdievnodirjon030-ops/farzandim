@@ -7,7 +7,7 @@
  */
 import type { Quran } from "./data";
 import { PAGES } from "./names";
-import { drawCover, drawPage } from "./page";
+import { drawCover, drawPage, dropBacking, type Look } from "./page";
 
 const HH = 0.75;
 const NX = 44;
@@ -240,7 +240,7 @@ export class Book {
       return;
     }
     const gl = this.gl;
-    drawPage(this.tmp, this.d, n, q);
+    drawPage(this.tmp, this.d, n, q, this.look);
     const t = c?.t || gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, this.tmp);
@@ -261,6 +261,27 @@ export class Book {
     }
     this.dirty = true;
   }
+  /**
+   * Tilovat belgilari: ko'rinib turgan sahifa darhol qayta chiziladi, boshqalari kerak bo'lganda.
+   * `pages` berilsa, faqat o'sha sahifalar o'zgargan hisoblanadi.
+   */
+  mark(look: Look | null, pages?: number[]) {
+    this.look = look;
+    if (!look) dropBacking();
+    const seen = this.two ? [2 * spread(this.n) + 1, 2 * spread(this.n) + 2] : [this.n];
+    for (const [n, t] of [...this.tx]) {
+      if (pages && !pages.includes(n)) continue;
+      const q = t.q;
+      if (seen.includes(n)) {
+        t.q = 0;
+        this.load(n, q);
+      } else if (n !== this.turn?.to && n !== this.turn?.from) {
+        this.gl.deleteTexture(t.t);
+        this.tx.delete(n);
+      } else t.q = 0;
+    }
+  }
+  private look: Look | null = null;
   /** Shu zahoti kerak bo'ladigan sahifalar, muhimidan boshlab */
   private need() {
     const n = this.turn && this.turn.goal === 1 ? this.turn.to : this.n;

@@ -3629,6 +3629,238 @@ input[type="range"] {
   opacity: 1;
   transform: translate(-50%, 0);
 }
+/* Tilovatni tekshirish */
+.rec-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 17px 0 14px;
+  border-radius: 22px;
+  font-size: 14.5px;
+  font-weight: 600;
+  background: rgba(38, 14, 8, 0.52);
+  color: #ffeccb;
+  animation: fade 0.5s;
+}
+.rec-open svg {
+  color: #ffc15a;
+}
+.rec-open:active {
+  background: rgba(58, 24, 12, 0.7);
+}
+.mushaf.rec .mushaf-top {
+  opacity: 0;
+}
+.mushaf.rec .mushaf-top button {
+  pointer-events: none;
+}
+.rec-now {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  padding-left: 9px;
+  text-align: left !important;
+}
+.rec-now b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rec-mic {
+  --v: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  background: rgba(255, 193, 90, 0.2);
+  color: #ffc15a;
+}
+.rec-mic.on {
+  background: #ffc15a;
+  color: #3a1a08;
+}
+.rec-mic.on::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid #ffc15a;
+  opacity: calc(var(--v) * 0.75);
+  transform: scale(calc(1 + var(--v) * 0.36));
+  transition:
+    transform 0.12s linear,
+    opacity 0.12s linear;
+}
+.rec-now span.num {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rec-load {
+  display: block;
+  height: 4px;
+  margin: 7px 12px 3px 0;
+  border-radius: 2px;
+  background: linear-gradient(#ffc15a, #ffc15a) 0 / var(--v) 100% no-repeat rgba(255, 236, 203, 0.2);
+  transition: background-size 0.2s;
+}
+.btn.rec-end {
+  flex: none;
+  padding: 0 14px;
+  background: #ffeccb;
+  color: #3a1a08;
+}
+.rec-note {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bot) + 66px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  padding: 8px 18px 8px 16px;
+  border-radius: 18px;
+  font-size: 15px;
+  line-height: 1.35;
+  background: rgba(32, 12, 7, 0.92);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42);
+  opacity: 0;
+  transform: translate(-50%, 10px);
+  transition:
+    opacity 0.3s,
+    transform 0.3s var(--ease);
+  pointer-events: none;
+}
+.rec-note.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.rec-note .q-ar {
+  font-size: 25px;
+  font-weight: 400;
+  line-height: 1.75;
+  color: #ffd48a;
+  flex: none;
+}
+.rec-note small,
+.rec-slip small {
+  display: block;
+  font-size: 13px;
+  opacity: 0.75;
+}
+.rec-set,
+.rec-res {
+  display: grid;
+  gap: 16px;
+}
+.rec-range {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.rec-range .field > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rec-opt {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.rec-opt b {
+  display: block;
+  font-size: 16px;
+}
+.rec-opt small {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+.rec-sum b {
+  display: block;
+  font: 600 19px/1.3 var(--f-read);
+}
+.rec-sum span {
+  font-size: 14.5px;
+  color: var(--text-2);
+}
+.rec-ok {
+  display: flex;
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--r-m);
+  background: var(--primary-soft);
+  line-height: 1.5;
+}
+.rec-ok svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--primary);
+}
+.rec-ok b {
+  display: block;
+}
+.rec-ayah {
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--line);
+}
+.rec-ayah header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.rec-ayah > .q-ar {
+  margin: 4px 0 8px;
+  font-size: 24px;
+  line-height: 2;
+}
+.rec-ayah mark {
+  padding: 2px 3px;
+  border-radius: 6px;
+  color: inherit;
+  background: rgba(196, 54, 36, 0.2);
+  box-shadow: inset 0 -2px #c4402b;
+}
+.rec-ayah mark.owed {
+  background: rgba(224, 140, 30, 0.24);
+  box-shadow: inset 0 -2px #c27a12;
+}
+.rec-slip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  border-top: 1px dashed var(--line);
+  font-size: 15px;
+  line-height: 1.35;
+}
+.rec-slip .q-ar {
+  min-width: 64px;
+  font-size: 21px;
+  font-weight: 400;
+  line-height: 1.9;
+}
+.rec-slip button {
+  flex: none;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--text-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rec-go {
+  display: grid;
+  gap: 10px;
+}
 .pcard.mushaf-card .photo {
   aspect-ratio: 2 / 1;
 }

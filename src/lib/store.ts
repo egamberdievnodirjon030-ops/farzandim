@@ -51,6 +51,9 @@ export interface Settings {
   beadSound: boolean;
   /** mushaf varag'i ovozi */
   pageSound: boolean;
+  /** tilovatni tekshirish: yoddan o'qish; talaffuz va tajvid ham */
+  reciteHeart: boolean;
+  reciteTajwid: boolean;
 }
 
 export interface State {
@@ -118,6 +121,8 @@ export const defaultState = (): State => ({
     stone: "yogoch",
     beadSound: true,
     pageSound: true,
+    reciteHeart: false,
+    reciteTajwid: false,
   },
   plans: {},
   done: {},

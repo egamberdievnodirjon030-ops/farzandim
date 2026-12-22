@@ -12,8 +12,11 @@ import { ChipRow, haptic, Sheet, toast } from "../ui/kit";
 import { Book } from "./book";
 import { ayahPage, juzOf, loadQuran, suraOf, type Quran } from "./data";
 import { PAGES, plain, SURA } from "./names";
-import { drawPage } from "./page";
+import { canListen } from "./engine";
+import { drawPage, type Look } from "./page";
+import { ReciteBar, ReciteError, ReciteNote, ReciteResult, ReciteSetup, useRecite } from "./recite";
 import { rustle, wakeAudio } from "./rustle";
+import type { Part } from "./track";
 
 const SUNNAH = "quron-har-kuni";
 /** Shuncha vaqt ochiq turgan sahifa o'qilgan hisoblanadi (ms) */
@@ -34,7 +37,7 @@ export function Mushaf({ s, a, p }: { s?: number; a?: number; p?: number }) {
       dead = true;
     };
   }, []);
-  if (d) return <Reader d={d} first={p || (s ? (a ? ayahPage(d, s, a) : d.s[s - 1][1]) : 0)} />;
+  if (d) return <Reader d={d} first={p || (s ? (a ? ayahPage(d, s, a) : d.s[s - 1][1]) : 0)} aim={s ? [s, a || 1] : undefined} />;
   return (
     <div class="mushaf" data-esc>
       <Room />
@@ -61,7 +64,7 @@ function Room() {
   return <LiveArt k={wide ? "m-mushaf-w" : "m-mushaf"} class="dk" focus={0} fps={40} eager />;
 }
 
-function Reader({ d, first }: { d: Quran; first: number }) {
+function Reader({ d, first, aim }: { d: Quran; first: number; aim?: [number, number] }) {
   const saved = useStore((x) => x.quran);
   const { motion, pageSound } = useStore((x) => x.settings);
   const [page, setPage] = useState(() => first || saved.page);
@@ -72,6 +75,9 @@ function Reader({ d, first }: { d: Quran; first: number }) {
   const [list, setList] = useState(false);
   const [flat, setFlat] = useState(false);
   const [tip, setTip] = useState(false);
+  const [setup, setSetup] = useState(false);
+  /** WebGL'siz sahifa uchun: belgilar har o'zgarganda yangi qiymat */
+  const [look, setLook] = useState<{ l: Look | null }>({ l: null });
   const cv = useRef<HTMLCanvasElement>(null);
   const foot = useRef<HTMLDivElement>(null);
   const book = useRef<Book | null>(null);
@@ -82,6 +88,20 @@ function Reader({ d, first }: { d: Quran; first: number }) {
   const sound = useRef(pageSound);
   sound.current = pageSound;
   useAmbience("quran", "isha");
+  const rec = useRecite(d, {
+    paint: (l, pages) => {
+      setLook({ l });
+      book.current?.mark(l, pages);
+    },
+    turn: (n) => {
+      const b = book.current;
+      const at = b ? b.n : seen.current.n;
+      if (n !== at && !(b?.two && (n - 1) >> 1 === (at - 1) >> 1)) go(n);
+    },
+  });
+  const busy = rec.phase === "load" || rec.phase === "on" || rec.phase === "end";
+  const live = useRef(busy);
+  live.current = busy;
 
   /** O'qilgan sahifani hisobga olish */
   const leave = () => {
@@ -131,10 +151,11 @@ function Reader({ d, first }: { d: Quran; first: number }) {
         onTap: (z) => {
           if (z === "l") book.current?.next();
           else if (z === "r") book.current?.prev();
-          else setBare((x) => !x);
+          else if (!live.current) setBare((x) => !x);
         },
         onTurn: (k) => {
-          if (sound.current) rustle(k);
+          // tinglash paytida varaq ovozi mikrofonga tushmasin
+          if (sound.current && !live.current) rustle(k);
           haptic(7);
         },
         onZoom: (z) => setZoom(z > 1.02),
@@ -173,6 +194,7 @@ function Reader({ d, first }: { d: Quran; first: number }) {
     }
   };
   const close = () => {
+    if (live.current) return rec.cancel();
     leave();
     const st = getState();
     if ((st.quran.read[dk] || 0) > 0 && !Object.keys(st.done[dk] || {}).some((k) => sidOf(k) === SUNNAH)) {
@@ -205,6 +227,14 @@ function Reader({ d, first }: { d: Quran; first: number }) {
     };
   }, []);
 
+  const last = useRef<Part | null>(null);
+  const recite = (p: Part) => {
+    setSetup(false);
+    setBare(false);
+    setTip(false);
+    last.current = p;
+    rec.start(p);
+  };
   const mark = () => {
     setState((x) => {
       const m = x.quran.marks.filter((n) => n !== page);
@@ -221,17 +251,50 @@ function Reader({ d, first }: { d: Quran; first: number }) {
   };
   const sajda = useMemo(() => d.sj.some((k) => ayahPage(d, +k.split(":")[0], +k.split(":")[1]) === page), [page]);
 
+  const bar = (
+    <>
+      <button
+        class="icon-btn"
+        aria-pressed={pageSound}
+        aria-label={pageSound ? "Varaq ovozini o'chirish" : "Varaq ovozini yoqish"}
+        onClick={() => {
+          if (!pageSound) rustle(0.7);
+          setState((x) => {
+            x.settings.pageSound = !pageSound;
+          });
+        }}
+      >
+        <Icon n={pageSound ? "volume" : "volume-off"} s={20} />
+      </button>
+      <button class="grow" onClick={() => setList(true)} aria-live="polite">
+        <b>{SURA[suraOf(d, page)]} surasi</b>
+        <span class="num">
+          {page}-sahifa · {juzOf(d, page) + 1}-juz
+          {sajda ? " · sajda oyati" : read > 0 ? ` · bugun ${read} sahifa` : ""}
+        </span>
+      </button>
+      <button class={`icon-btn ${marked ? "on" : ""}`} onClick={mark} aria-pressed={marked} aria-label="Xatcho'p">
+        <Icon n="bookmark" s={20} fill={marked} />
+      </button>
+    </>
+  );
+
   return (
-    <div class={`mushaf ${open ? "open" : ""} ${bare || zoom ? "bare" : ""}`} data-esc role="dialog" aria-modal="true" aria-label="Qur'on">
+    <div class={`mushaf ${open ? "open" : ""} ${(bare || zoom) && !busy ? "bare" : ""} ${busy ? "rec" : ""}`} data-esc role="dialog" aria-modal="true" aria-label="Qur'on">
       <Room />
-      {flat ? <Flat d={d} n={page} onTurn={turn} /> : <canvas class="mushaf-cv" ref={cv} aria-hidden="true" />}
+      {flat ? <Flat d={d} n={page} look={look} onTurn={turn} /> : <canvas class="mushaf-cv" ref={cv} aria-hidden="true" />}
       <p class="sr-only" lang="ar" dir="rtl">
-        {open ? d.p[page - 1].join(" ") : ""}
+        {open && !(busy && rec.track?.part.heart) ? d.p[page - 1].join(" ") : ""}
       </p>
       <div class="mushaf-top">
         <button class="icon-btn glass" onClick={close} aria-label="Yopish">
           <Icon n="x" s={20} />
         </button>
+        {canListen() && open && (
+          <button class="rec-open" onClick={() => setSetup(true)}>
+            <Icon n="mic" s={17} /> Tilovatni tekshirish
+          </button>
+        )}
         <button class="icon-btn glass" onClick={() => setList(true)} aria-label="Suralar ro'yxati">
           <Icon n="list" s={21} />
         </button>
@@ -247,43 +310,25 @@ function Reader({ d, first }: { d: Quran; first: number }) {
       <div class={`mushaf-tip ${tip ? "show" : ""}`} aria-hidden="true">
         Varaqni o'ngga suring — keyingi sahifa
       </div>
+      <ReciteNote d={d} r={rec} />
       <div class="mushaf-foot" ref={foot}>
-        <button
-          class="icon-btn"
-          aria-pressed={pageSound}
-          aria-label={pageSound ? "Varaq ovozini o'chirish" : "Varaq ovozini yoqish"}
-          onClick={() => {
-            if (!pageSound) rustle(0.7);
-            setState((x) => {
-              x.settings.pageSound = !pageSound;
-            });
-          }}
-        >
-          <Icon n={pageSound ? "volume" : "volume-off"} s={20} />
-        </button>
-        <button class="grow" onClick={() => setList(true)} aria-live="polite">
-          <b>{SURA[suraOf(d, page)]} surasi</b>
-          <span class="num">
-            {page}-sahifa · {juzOf(d, page) + 1}-juz
-            {sajda ? " · sajda oyati" : read > 0 ? ` · bugun ${read} sahifa` : ""}
-          </span>
-        </button>
-        <button class={`icon-btn ${marked ? "on" : ""}`} onClick={mark} aria-pressed={marked} aria-label="Xatcho'p">
-          <Icon n="bookmark" s={20} fill={marked} />
-        </button>
+        {busy ? <ReciteBar d={d} r={rec} /> : bar}
       </div>
       {list && <Index d={d} page={page} onGo={go} onClose={() => setList(false)} />}
+      {setup && <ReciteSetup d={d} page={page} aim={aim} onStart={recite} onClose={() => setSetup(false)} />}
+      {rec.phase === "err" && <ReciteError why={rec.why} onRetry={() => last.current && recite(last.current)} onClose={rec.cancel} />}
+      {rec.phase === "done" && <ReciteResult d={d} r={rec} onStart={recite} onClose={rec.cancel} />}
     </div>
   );
 }
 
 /** WebGL bo'lmagan qurilmada: tekis sahifa */
-function Flat({ d, n, onTurn }: { d: Quran; n: number; onTurn: (k: 1 | -1) => void }) {
+function Flat({ d, n, look, onTurn }: { d: Quran; n: number; look: { l: Look | null }; onTurn: (k: 1 | -1) => void }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const x0 = useRef(0);
   useEffect(() => {
-    if (cv.current) drawPage(cv.current, d, n);
-  }, [n]);
+    if (cv.current) drawPage(cv.current, d, n, 1, look.l);
+  }, [n, look]);
   return (
     <div
       class="mushaf-flat"

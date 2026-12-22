@@ -1,5 +1,6 @@
 /** Mushaf sahifasini chizadi: hoshiya, sarlavhalar va matn. Matn satrlari bosma nusxadagidek — hech narsa ko'chirilmaydi */
 import { FONT, juzOf, suraOf, type Quran } from "./data";
+import { isSign, wordsOf } from "./words";
 
 export const PW = 1240;
 export const PH = 1860;
@@ -185,8 +186,26 @@ function title(x: X, d: Quran, sura: number, y: number, l: number, w: number, h:
 
 const isMark = (t: string) => t.charCodeAt(0) === 0x06dd;
 
-/** Bitta satr: so'zlar oralig'i (kerak bo'lsa eni) satrni to'ldirguncha tekis taqsimlanadi */
-function line(x: X, s: string, y: number, cx: number, w: number, f: number, mid: boolean) {
+/** Tilovat paytida so'zlar ko'rinishi (k — so'zning mushafdagi tartib raqami) */
+export interface Look {
+  /** yoddan o'qishda hali aytilmagan so'z */
+  hide(k: number): boolean;
+  /** now — hozir o'qilayotgan, slip — xato, owed — tushib qolgan ko'rinadi */
+  tint(k: number): "read" | "now" | "slip" | "owed" | null;
+}
+const TINT = { read: "rgba(52,122,92,.13)", now: "rgba(222,158,44,.42)", slip: "rgba(196,54,36,.2)", owed: "rgba(224,140,30,.26)" };
+const EDGE = { slip: "#b5301c", owed: "#c27a12" } as Record<string, string>;
+
+/** Yumaloq burchakli to'rtburchak; eski WebView'da (99 dan past) — oddiy */
+function slab(x: X, l: number, t: number, w: number, h: number, r: number) {
+  x.beginPath();
+  if (r && x.roundRect) x.roundRect(l, t, w, h, r);
+  else x.rect(l, t, w, h);
+  x.fill();
+}
+
+/** Bitta satr: so'zlar oralig'i (kerak bo'lsa eni) satrni to'ldirguncha tekis taqsimlanadi. k0 — birinchi so'zining raqami */
+function line(x: X, s: string, y: number, cx: number, w: number, f: number, mid: boolean, look?: Look | null, k0 = 0) {
   x.font = F(f);
   x.textAlign = "right";
   const t = s.split(" ");
@@ -209,11 +228,35 @@ function line(x: X, s: string, y: number, cx: number, w: number, f: number, mid:
   x.save();
   x.translate(cx + (full * k) / 2, y);
   x.scale(k, 1);
+  const at: number[] = [];
   let q = 0;
+  ws.forEach((o) => {
+    at.push(q);
+    q -= o + gap;
+  });
+  const ks = look ? t.map((o) => (isSign(o) ? -1 : k0++)) : null;
+  if (look && ks)
+    ks.forEach((o, i) => {
+      const c = o < 0 ? null : look.tint(o);
+      if (!c) return;
+      const l = at[i] - ws[i];
+      // yonma-yon o'qilgan so'zlar uzluksiz tasma bo'lib ko'rinadi
+      const pad = c === "read" ? gap / 2 + 0.3 : Math.min(gap / 2, f * 0.1);
+      x.fillStyle = TINT[c];
+      slab(x, l - pad, -f * 0.94, ws[i] + pad * 2, f * 1.42, c === "read" ? 0 : f * 0.16);
+      if (EDGE[c]) {
+        x.fillStyle = EDGE[c];
+        x.fillRect(l, f * 0.4, ws[i], f * 0.055);
+      }
+    });
   t.forEach((o, i) => {
+    if (look && ks && ks[i] >= 0 && look.hide(ks[i])) {
+      x.fillStyle = "rgba(120,88,46,.45)";
+      slab(x, at[i] - ws[i], f * 0.04, ws[i], f * 0.05, f * 0.03);
+      return;
+    }
     x.fillStyle = isMark(o) ? GOLD : o === "۞" ? RED : INK;
-    x.fillText(o, q, 0);
-    q -= ws[i] + gap;
+    x.fillText(o, at[i], 0);
   });
   x.restore();
 }
@@ -257,15 +300,42 @@ function opening(x: X, l: number, t: number, w: number, h: number) {
   x.restore();
 }
 
-export function drawPage(c: HTMLCanvasElement, d: Quran, n: number, q = 1) {
-  c.width = Math.round(PW * q);
-  c.height = Math.round(PH * q);
+let base: { n: number; q: number; c: HTMLCanvasElement } | null = null;
+/** Tilovat paytida sahifa tez-tez qayta chiziladi: hoshiya va sarlavhalar bir marta chizib qo'yiladi */
+function backing(d: Quran, n: number, q: number) {
+  if (base?.n !== n || base.q !== q) {
+    const c = base?.c || document.createElement("canvas");
+    paint(c, d, n, q, 1);
+    base = { n, q, c };
+  }
+  return base.c;
+}
+/** Tilovat tugagach xotira bo'shatiladi */
+export const dropBacking = () => (base = null);
+
+export function drawPage(c: HTMLCanvasElement, d: Quran, n: number, q = 1, look?: Look | null) {
+  if (!look || n < 1 || n > 604) return paint(c, d, n, q, 0);
+  const b = backing(d, n, q);
+  c.width = b.width;
+  c.height = b.height;
+  c.getContext("2d")!.drawImage(b, 0, 0);
+  paint(c, d, n, q, 2, look);
+}
+
+/** part: 0 — hammasi, 1 — matnsiz sahifa, 2 — faqat matn */
+function paint(c: HTMLCanvasElement, d: Quran, n: number, q: number, part: 0 | 1 | 2, look?: Look | null) {
+  if (part < 2) {
+    c.width = Math.round(PW * q);
+    c.height = Math.round(PH * q);
+  }
   const x = c.getContext("2d")!;
   x.setTransform(c.width / PW, 0, 0, c.height / PH, 0, 0);
   x.direction = "rtl";
   x.textBaseline = "alphabetic";
-  x.fillStyle = PAPER;
-  x.fillRect(0, 0, PW, PH);
+  if (part < 2) {
+    x.fillStyle = PAPER;
+    x.fillRect(0, 0, PW, PH);
+  }
   if (n < 1 || n > 604) return;
   // muqova tomoni (tashqi hoshiya) bir oz kengroq
   const out = n % 2 ? 1 : -1; // toq sahifa — o'ngda
@@ -282,60 +352,77 @@ export function drawPage(c: HTMLCanvasElement, d: Quran, n: number, q = 1) {
     x.textAlign = al;
     x.fillText(t, px, y);
   };
-  const sura = suraOf(d, n);
-  small(`سُورَةُ ${d.s[sura][0]}`, L + W - 8, 92, 35, "#5b4326", "right");
-  small(`الجُزْءُ ${ar(juzOf(d, n) + 1)}`, L + 8, 92, 35, "#5b4326", "left");
-  // sahifa raqami
-  star(x, cx, 1806, 38, 0.86, Math.PI / 8);
-  x.fillStyle = "#efe0ba";
-  x.fill();
-  x.strokeStyle = GOLD;
-  x.lineWidth = 3;
-  x.stroke();
-  small(ar(n), cx, 1818, 34, "#4a3418");
+  if (part < 2) {
+    const sura = suraOf(d, n);
+    small(`سُورَةُ ${d.s[sura][0]}`, L + W - 8, 92, 35, "#5b4326", "right");
+    small(`الجُزْءُ ${ar(juzOf(d, n) + 1)}`, L + 8, 92, 35, "#5b4326", "left");
+    // sahifa raqami
+    star(x, cx, 1806, 38, 0.86, Math.PI / 8);
+    x.fillStyle = "#efe0ba";
+    x.fill();
+    x.strokeStyle = GOLD;
+    x.lineWidth = 3;
+    x.stroke();
+    small(ar(n), cx, 1818, 34, "#4a3418");
+  }
+  let k = look ? wordsOf(d).span(n)[0] : 0;
+  /** satr chizilgach raqam keyingi satrning birinchi so'ziga o'tadi */
+  const row = (s: string, y: number, w: number, f: number, mid: boolean) => {
+    if (part !== 1) line(x, s, y, cx, w, f, mid, look, k);
+    if (look) k += s.split(" ").filter((o) => !isSign(o)).length;
+  };
 
   const heads = d.h[n] || [];
   const ls = d.p[n - 1];
   const bis = d.p[0][0].split(" ").slice(0, 4).join(" ");
   if (n < 3) {
-    opening(x, L, T, W, H);
     const w = 1010;
     const h = 1100;
     const t = T + (H - h) / 2;
-    x.fillStyle = PAPER;
-    x.fillRect(cx - w / 2, t, w, h);
-    frame(x, cx - w / 2, t, w, h, 30, GREEN);
-    x.strokeStyle = GOLD;
-    x.lineWidth = 7;
-    x.strokeRect(L, T, W, H);
-    title(x, d, n, T + 140, L + 76, W - 152, 124);
+    if (part < 2) {
+      opening(x, L, T, W, H);
+      x.fillStyle = PAPER;
+      x.fillRect(cx - w / 2, t, w, h);
+      frame(x, cx - w / 2, t, w, h, 30, GREEN);
+      x.strokeStyle = GOLD;
+      x.lineWidth = 7;
+      x.strokeRect(L, T, W, H);
+      title(x, d, n, T + 140, L + 76, W - 152, 124);
+    }
     const rows = [...(n === 2 ? [bis] : []), ...ls];
     const st = (h - 150) / rows.length;
     x.font = F(100);
     const f = Math.min(68, ((w - 116) / Math.max(...rows.map((s) => x.measureText(s).width))) * 100);
-    rows.forEach((s, i) => line(x, s, t + 75 + st * (i + 0.5) + f * 0.27, cx, w - 100, f, true));
+    rows.forEach((s, i) => {
+      const y = t + 75 + st * (i + 0.5) + f * 0.27;
+      if (s === bis && n === 2) part !== 1 && line(x, s, y, cx, w - 100, f, true);
+      else row(s, y, w - 100, f, true);
+    });
     return;
   }
-  frame(x, L, T, W, H, B, GREEN);
+  if (part < 2) frame(x, L, T, W, H, B, GREEN);
   const l = L + B + 24;
   const w = W - 2 * (B + 24);
   const top = T + B + 22;
   const st = (H - 2 * (B + 22)) / 15;
   const f = size(x, d, n, w);
   let r = 0;
-  const base = (i: number) => top + st * (i + 0.5) + 66 * 0.25;
+  const yOf = (i: number) => top + st * (i + 0.5) + 66 * 0.25;
   ls.forEach((s, i) => {
     const hd = heads.find((q) => q[0] === i);
     if (hd) {
-      title(x, d, hd[1], top + st * (r + 0.5), l - 12, w + 24, st * 0.9);
+      if (part < 2) title(x, d, hd[1], top + st * (r + 0.5), l - 12, w + 24, st * 0.9);
       r++;
-      if (hd[1] !== 1 && hd[1] !== 9) line(x, bis, base(r++), cx, w, f * 1.02, true);
+      if (hd[1] !== 1 && hd[1] !== 9) {
+        if (part !== 1) line(x, bis, yOf(r), cx, w, f * 1.02, true);
+        r++;
+      }
     }
     // sura oxiridagi qisqa satr o'rtaga yoziladi
     const end = i === ls.length - 1 || heads.some((q) => q[0] === i + 1);
     x.font = F(f);
     const nat = x.measureText(s).width / w;
-    line(x, s, base(r++), cx, w, f, nat < (end ? 0.74 : n > 599 ? 0.62 : 0));
+    row(s, yOf(r++), w, f, nat < (end ? 0.74 : n > 599 ? 0.62 : 0));
   });
 }
 
