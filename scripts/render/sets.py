@@ -640,5 +640,5 @@ def _rec(name, f):
     return w
 
 
-for _n in ("hall", "room", "table", "ground", "yard", "meadow", "village", "back_wall", "win_wall", "niche_wall", "wallpiece", "dunes", "light", "soft", "night_amb"):
+for _n in ("hall", "room", "table", "ground", "yard", "meadow", "village", "back_wall", "win_wall", "niche_wall", "wallpiece", "dunes", "light", "soft", "night_amb", "moonball"):
     globals()[_n] = _rec(_n, globals()[_n])

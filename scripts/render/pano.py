@@ -215,8 +215,8 @@ def pano(key, prev=False):
     ex = float(np.exp(np.median(np.log(ratio))))
     full *= ex
     full, err = seam(full, hf, v)
-    if kind not in ("xona", "masjid", "yoq"):
-        full = luminary(full, sky, suns, "moon" in groups, float(np.median((full @ W3)[: PH // 3])))
+    if kind not in ("xona", "masjid", "yoq", "gor", "dengiz"):
+        full = luminary(full, sky, suns, "moon" in groups or bool(surround.calls("moonball")), float(np.median((full @ W3)[: PH // 3])))
     F = np.minimum(full, 12)
     l3 = np.maximum(full @ W3, 1e-5)
     G = 3.0
