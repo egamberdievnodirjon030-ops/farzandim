@@ -2,6 +2,41 @@
 from sets import *
 
 
+def tongue(loc, h, w, seed=0, g="fire"):
+    """Egilgan alanga tili: tagi ko'kimtir-shaffof, o'rtasi yorug', uchi ingichka va so'nuvchi"""
+    r = random.Random(seed * 7 + 3)
+    n = N("flame")
+    z = n.n("SeparateXYZ", {"Vector": n.co.outputs["UV"]}).outputs[1]
+    lw = n.n("LayerWeight", {"Blend": 0.42}).outputs[1]
+    v = n.obj((1, 1, 0.35))
+    ns = n.noise(v, 30, 3, 0.55, 0.8)
+    col = n.ramp(z, [(0.0, "#c43a10"), (0.18, "#ff7a1c"), (0.5, "#ffc061"), (1.0, "#ff6a14")])
+    st = n.math("MULTIPLY", n.math("MULTIPLY", n.ramp(z, [(0.0, 0.05), (0.2, 0.55), (0.45, 1.0), (1.0, 0.18)]), n.ramp(ns, [(0.3, 0.35), (0.65, 1.0)])), 17.0)
+    e = n.n("Emission", {"Color": col, "Strength": st})
+    op = n.math("MINIMUM", n.math("ADD", n.math("POWER", lw, 0.8), n.ramp(z, [(0.0, 0.7), (0.2, 0.0), (0.7, 0.1), (1.0, 0.8)])), 1.0)
+    n.done(n.n("MixShader", {0: op, 1: e.outputs[0], 2: n.n("BsdfTransparent").outputs[0]}))
+    N_, S = 44, 20
+    p1, p2, tw, b1, b2 = r.uniform(0, 6.28), r.uniform(0, 6.28), r.uniform(2, 4), r.uniform(0.05, 0.13), r.uniform(0.03, 0.09)
+    vs, uv, fs = [], [], []
+    for j in range(N_ + 1):
+        t = j / N_
+        rad = w * (math.sin(math.pi * min(1, t * 1.5 + 0.12) ** 0.75) ** 0.9 if t < 0.4 else 1.0 * (1 - (t - 0.4) / 0.6) ** 1.35) * (1 + 0.13 * math.sin(t * 11 + p1))
+        rad = max(rad, 0.0004)
+        cx = h * t ** 1.4 * (b1 * math.sin(t * 5.2 + p1) + b2 * math.sin(t * 11 + p2))
+        cy = h * t ** 1.4 * (b1 * math.cos(t * 4.6 + p2) * 0.7)
+        for i in range(S):
+            a = 2 * math.pi * i / S
+            k = rad * (1 + 0.2 * math.sin(2 * a + tw * t * 3 + p1))
+            vs.append((cx + math.cos(a) * k, cy + math.sin(a) * k * 0.7, t * h))
+            uv.append((i / S, t))
+    for j in range(N_):
+        for i in range(S):
+            fs.append((j * S + i, j * S + (i + 1) % S, (j + 1) * S + (i + 1) % S, (j + 1) * S + i))
+    o = T(mesh("flame", vs, fs, n.m, uvs=uv), loc)
+    o.visible_shadow = o.visible_diffuse = False
+    return setlg(o, g)
+
+
 def campfire(s=1.0, g="fire", power=120, n=7, flames=3, embers=True):
     """Gulxan: o'tin, cho'g', alanga tillari"""
     r = random.Random(5)
@@ -27,7 +62,14 @@ def campfire(s=1.0, g="fire", power=120, n=7, flames=3, embers=True):
         k = [7.4, 5.4, 4.6, 3.8][i % 4]
         x, y = [(0, 0), (0.05, 0.02), (-0.05, -0.02), (0.01, -0.05)][i % 4]
         f = flame((x, y, 0.03), k, g, power / flames, "#ffa050")
+        for q in f:
+            if q.type == "MESH":  # konus emas: o'rniga pastdagi egilgan tillar
+                q.hide_render = True
         o += f
+    h0 = 0.043 * 7.4 * (0.8 + 0.07 * flames)
+    for i in range(5 + 3 * flames):
+        a, q = r.uniform(0, 6.28), 0.085 * math.sqrt(r.random())
+        o.append(tongue((math.cos(a) * q, math.sin(a) * q, 0.035 + r.uniform(0, 0.02)), h0 * (1.15 - 6.5 * q) * r.uniform(0.7, 1.15), r.uniform(0.024, 0.04), i, g))
     return group("campfire", o, s=s)
 
 
@@ -166,8 +208,8 @@ def apple(c1="#7fa82e", c2="#c9d46a", r=0.036):
     b = lathe(spline([(0.0005, -0.72 * r), (0.35 * r, -0.86 * r), (0.86 * r, -0.5 * r), (1.0 * r, 0.12 * r), (0.72 * r, 0.76 * r), (0.32 * r, 0.8 * r), (0.0005, 0.52 * r)], 8), n.m, 56, wob=0.02)
     st = tube([(0, 0, 0.5 * r), (0.003, 0, 0.9 * r), (0.009, 0.002, 1.2 * r)], 0.0012, plain("#5a4022", 0.8))
     g = group("apple", [b, st])
-    T(g, (0, 0, 0.83 * r))
-    return g
+    T(g, (0, 0, 0.84 * r))  # tubi stol ustida
+    return group("apple", [g])
 
 
 def egg(r=0.022, c="#f1e3cf"):

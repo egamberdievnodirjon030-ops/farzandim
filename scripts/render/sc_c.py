@@ -33,8 +33,9 @@ def _():
     T(beads(loop(0.12, 0.075, 11, 0.12, 6), 100, 0.0052, plain("#c9d6da", 0.06, coat=1.0, sss=0.2), split=(0, 33, 66), m2=metal("#c9c7c0", 0.2, 0.02, 0.1)), (0.02, 0.0, 0.0))
     puddle(0.07, 4).location = (-0.2, -0.05, 0.001)
     drops(46, lambda r: (r.gauss(-0.03, 0.2), r.gauss(-0.03, 0.09)), 0, 0.0014, 0.006)
-    arabic("أَسْتَغْفِرُ اللهَ", 0, (0.02, 0.36, 0.13), width=0.4, depth=0.01, bev=0.001, m=metal("#e6d6ae", 0.2, 0.02, 0.1, "#8a7a56"))
-    back_wall(0.38, lime("#8d94a2", 1.4, 0.5))
+    arabic("أَسْتَغْفِرُ اللهَ", 0, (0.02, 0.36, 0.13), width=0.4, depth=0.01, bev=0.001, m=metal("#e6d6ae", 0.34, 0.02, 0.1, "#8a7a56"))
+    area((-0.1, -0.35, 0.75), (0.02, 0.36, 0.17), 0.5, 3.2, "#ffdcae")
+    back_wall(0.366, lime("#8d94a2", 1.4, 0.5))
     gobo_sun(38, -52, 2.6, "#bcd2ff", tgt=(0.03, 0.0, 0), dist=1.1, g="moon")
     T(oil_lamp(power=2.6, s=0.9), (0.27, 0.12, 0), (0, 0, 205))
     world("#2c3b5e", 0.4)
@@ -49,26 +50,54 @@ def _():
     def f(x, y):
         y0 = y + 14.0
         w = np.sin(y0 * 0.55 + (fbm(x * 0.12, y * 0.12, 3, 3) - 0.5) * 6) * 0.16 * np.clip(y0 / 8, 0.12, 1)
-        return w + (fbm(x * 0.5, y * 0.9, 5, 6, ridged=True) - 0.5) * 0.28 * np.clip(y0 / 6, 0.05, 1)
+        far = np.clip(1.15 - y0 / 34, 0.06, 1)  # ufqqa yaqin to'lqin tekislanadi
+        return (w + (fbm(x * 0.5, y * 0.9, 5, 6, ridged=True) - 0.5) * 0.28 * np.clip(y0 / 6, 0.05, 1)) * far
     sea = T(grid(120, 90, 420, 420, f, seawater()), (0, 47, -0.04))
     sea.pass_index = 2
     shore = T(grid(30, 14, 300, 200, lambda x, y: -0.06 * (y + 0.1) + (fbm(x * 1.2, y * 1.2, 4, 3) - 0.5) * 0.04, sand("#94734a", "#cda975", 0.12, 1.6)), (0, 3.4, -0.02))
-    # ko'pik chizig'i
-    fm = plain("#fbfdfc", 0.55, sss=0.7, bump=0.8, bs=60, ssss=0.02)
+    # ko'pik: qirg'oqqa yoyilgan to'lqinning oq labi va ortidagi ko'pik to'ri
     r = random.Random(4)
-    base = [rock_like(1.0, None, (0, 0, 0), k, fm, 0.7) for k in range(3)]
-    for i in range(5200):
-        x = r.uniform(-4.5, 4.5)
-        y = 3.35 + 0.42 * math.sin(x * 0.9 + 0.5) + 0.2 * math.sin(x * 2.3) + r.gauss(0, 0.05) + (r.random() ** 4) * 1.3
-        s = 0.004 + 0.02 * r.random() ** 3
-        dup(r.choice(base), (x, y, max(-0.02, -0.06 * (y - 3.3) - 0.012)), (r.uniform(0, 360), 0, r.uniform(0, 360)), s)
-    for b in base:
-        bpy.data.objects.remove(b)
+    line = lambda x: 2.84 + 0.28 * np.sin(x * 0.9 + 0.5) + 0.15 * np.sin(x * 2.3) + 0.05 * np.sin(x * 6.1 + 1)
+    for base, deep, lift, k in ((0.0, 1.9, 0.0, 1), (1.7, 1.5, 0.02, 2)):
+        nx, ny = 520, 130
+        X, Q = np.meshgrid(np.linspace(-5.5, 5.5, nx + 1), np.linspace(0, 1, ny + 1))
+        Y = line(X * (1 if k == 1 else 0.8) + k) + base + (Q ** 1.6) * deep
+        lip = np.exp(-(((Q - 0.08) / 0.038) ** 2))
+        Z = np.maximum(-0.06 * (Y - 3.3) - 0.012, -0.03) + (lift + 0.012) * (1 - np.exp(-Q * 25)) + 0.001 + lip * (0.022 + 0.04 * (fbm(X * 5, Y * 5, 7 + k, 4) - 0.4))
+        vs = np.stack([X.ravel(), Y.ravel(), Z.ravel()], 1)
+        uv = np.stack([X.ravel() / 11 + 0.5, Q.ravel()], 1)
+        a = (np.arange(ny)[:, None] * (nx + 1) + np.arange(nx)[None]).ravel()
+        mesh("foam", vs.tolist(), np.stack([a, a + 1, a + nx + 2, a + nx + 1], 1).tolist(), foam(1.0 if k == 1 else 0.8), uvs=uv.tolist())
+    fm = plain("#fbfdfc", 0.35, sss=0.7, ssss=0.004)
+    bub = [T(lathe([(0, 1), (0.5, 0.87), (0.87, 0.5), (1, 0), (0.87, -0.5), (0, -1)], fm, 14), (0, 0, -9)) for _ in range(1)]
+    for i in range(2600):  # labdagi mayda pufakchalar
+        x = r.uniform(-3.2, 3.2)
+        y = float(line(np.float64(x + 1))) + 0.03 + abs(r.gauss(0, 0.05))
+        dup(bub[0], (x, y, max(-0.02, -0.06 * (y - 3.3) - 0.012) + r.uniform(0.0, 0.03)), None, 0.0025 + 0.007 * r.random() ** 3)
     for i in range(16):
         x, y = r.uniform(-1.6, 1.6), r.uniform(1.4, 2.8)
         T(shell_(r.uniform(0.03, 0.06), i), (x, y, -0.06 * (y - 3.3) - 0.01), (r.uniform(-10, 10), 0, r.uniform(0, 360)))
     camera((0.0, -0.4, 1.35), (0, 6, 0.35), 32, (0, 3.2, 0.1), 7)
     return merge(m, fx=dict(water=1.5, birds=[0.22, 6, 0.9], hor=0.36))
+
+
+@mat
+def foam(k=1.0):
+    """Shaffof plyonka ustidagi ko'pik: labda yaxlit oq, ortida to'rsimon siyraklashadi"""
+    n = N("foam")
+    v = n.obj()
+    q = n.n("SeparateXYZ", {"Vector": n.co.outputs["UV"]}).outputs[1]
+    wob = n.n("VectorMath", {0: v, 1: n.n("TexNoise", {"Vector": v, "Scale": 2.2, "Detail": 4}).outputs[1]}, operation="ADD").outputs[0]
+    thin = n.ramp(q, [(0.0, 0.0), (0.02, 0.9), (0.1, 0.62), (0.35, 0.2), (0.75, 0.07), (1.0, 0.0)])
+    al = None
+    for sc, g in ((3.2, 1.0), (9.0, 0.62), (24.0, 0.42)):
+        e = n.n("TexVoronoi", {"Vector": wob, "Scale": sc}, feature="DISTANCE_TO_EDGE").outputs[0]
+        a = n.n("MapRange", {0: e, 1: 0.0, 2: n.math("ADD", n.math("MULTIPLY", thin, g), 0.002), 3: 1.0, 4: 0.0}).outputs[0]
+        al = a if al is None else n.math("MAXIMUM", al, a)
+    patch = n.ramp(n.noise(v, 1.1, 5, 0.6), [(0.36, 0.25), (0.6, 1.0)])
+    al = n.math("MULTIPLY", n.math("MULTIPLY", al, n.math("MAXIMUM", patch, n.ramp(q, [(0.1, 1.0), (0.22, 0.0)]))), n.ramp(q, [(0.0, 0.0), (0.012, 1.0), (0.8, 0.9), (1.0, 0.0)]))
+    h = n.math("ADD", al, n.math("MULTIPLY", n.noise(v, 60, 5, 0.6), 0.5))
+    return n.done(n.bsdf("#f7fbfa", 0.5, n.bump(h, 0.6, 0.02), sss=0.4, ssss=0.02, alpha=n.math("MULTIPLY", al, k)))
 
 
 @mat
@@ -263,13 +292,14 @@ def _():
     T(bread(0.11, 4, torn=True), (0.0, 0.05, 0.024), (0, 0, 20))
     T(bowl(0.06, 0.045, "white"), (0.22, 0.12, 0.016))
     T(liquid(0.052, 0.03, "honey"), (0.22, 0.12, 0.016))
-    arabic("بِسْمِ اللهِ أَوَّلَهُ وَآخِرَهُ", 0, (0.0, 0.62, 0.17), width=0.72, depth=0.012, bev=0.0012)
-    back_wall(0.64, lime("#dccba9", 1.3, 0.5))
+    arabic("بِسْمِ اللهِ أَوَّلَهُ وَآخِرَهُ", 0, (0.0, 0.62, 0.17), width=0.72, depth=0.012, bev=0.0012, m=metal("#f2c873", 0.34, 0.04, 0.12, "#a9742c"))
+    back_wall(0.63, lime("#dccba9", 1.3, 0.5))
     area((-1.2, -0.3, 1.3), (0, 0, 0), 0.4, 16, "#ffe3b8")
-    noor((0.05, 0.1, 1.25), (0, 0.05, 0.02), 14, 0.2, "#ffe0a0", "noor", 40)
+    area((0.0, -0.25, 0.7), (0, 0.62, 0.22), 0.6, 13, "#ffe6bd")
+    noor((0.05, 0.1, 1.25), (0, 0.05, 0.02), 9, 0.2, "#ffe0a0", "noor", 40)
     world("#b0b9c4", 0.32)
     camera((0.0, -0.8, 0.52), (0, 0.13, 0.08), 45, (0, 0.05, 0.03), 5.6)
-    return dict(fit="plate bowl", key=0.16, L=dict(noor=[0, 0, 0.45, 0, 0.6, 1, 0.9, 1, 1, 0]), T=12, fx=dict(steam=[[0.2, 0.75, 0.55, 0.75, [0.02, 0.018, 0.02], [0, 1, 0.42, 1, 0.6, 0, 1, 0]]], spark=[[0.5, 0.6, 0.3, 14, "255,226,150", [0, 0, 0.5, 0, 0.65, 1, 0.9, 1, 1, 0], 0.4]]))
+    return dict(fit="plate bowl", key=0.21, L=dict(noor=[0, 0, 0.45, 0, 0.6, 1, 0.9, 1, 1, 0]), T=12, fx=dict(steam=[[0.2, 0.75, 0.55, 0.75, [0.02, 0.018, 0.02], [0, 1, 0.42, 1, 0.6, 0, 1, 0]]], spark=[[0.5, 0.6, 0.3, 14, "255,226,150", [0, 0, 0.5, 0, 0.65, 1, 0.9, 1, 1, 0], 0.4]]))
 
 
 @scene("birga-ovqatlanish")
@@ -344,7 +374,7 @@ def _():
     T(plate(0.12, 0.024, "white"), (-0.13, 0.1, 0.01))
     T(dates(5, 0.05, 3, layers=1), (-0.13, 0.1, 0.017))
     T(date_mesh(2), (0.12, -0.045, 0.0155), (90, 0, 35), 1.15)
-    noor((0.18, -0.12, 0.9), (0.12, -0.045, 0.0), 7, 0.08, "#ffe6ae", "noor", 22)
+    noor((0.18, -0.12, 0.9), (0.12, -0.045, 0.0), 2.2, 0.1, "#ffe6ae", "noor", 24)
     T(bread(0.08, 6, torn=True), (0.23, 0.15, 0.01), (0, 0, 10))
     back_wall(0.9, mudplaster())
     gobo_sun(30, -56, 8, "#ffdca6", tgt=(-0.05, 0.08, 0), dist=1.1)

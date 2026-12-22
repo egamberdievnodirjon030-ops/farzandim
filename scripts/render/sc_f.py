@@ -24,17 +24,41 @@ def _():
     return merge(m, fit="saddle waterskin", fx=dict(wind=0.8, dust=0.6, birds=[0.14, 5, 0.7]))
 
 
-def footprints(path, m=None, r=0.13, rnd=1):
-    """Tuya izlari zanjiri"""
-    m = m or sand("#8a6640", "#b48e60", 0.0, 4)
+def footprints(path, m=None, r=0.13, gz_=None):
+    """Tuya izlari: qum yuzasidagi haqiqiy botiqlar (yo'l bo'ylab mayda to'rli yer parchasi)"""
+    m = m or sand("#b98d5d", "#e0bd90", 0.0, 1.6)
+    base = gz_ or (lambda x, y: (fbm(x * 0.25, (y - 7) * 0.25, 4, 3) - 0.5) * 0.5 + 0.014 * np.sin(((y - 7) + (fbm(x * 0.8, (y - 7) * 0.8, 3, 5) - 0.5) * 2.6) * 26) * np.clip(1.3 - np.abs(y - 7) / 11, 0, 1) - 0.12)
+    P_ = np.array(path)
+    xs, ys = P_[:, 0], P_[:, 1]
+    y0, y1 = ys[0] - 0.3, ys[-1] + 0.5
+    ny, nx, W = 950, 116, 0.6
+    Y = np.linspace(0, 1, ny + 1) ** 1.35 * (y1 - y0) + y0
+    U = np.linspace(-W, W, nx + 1)
+    cx = np.interp(Y, ys, xs)
+    X = cx[:, None] + U[None]
+    YY = np.repeat(Y[:, None], nx + 1, 1)
+    Z = base(X, YY)
+    e = np.clip((W - np.abs(U)) / 0.12, 0, 1)[None] * np.clip((Y - y0) / 0.15, 0, 1)[:, None] * np.clip((y1 - Y) / 0.4, 0, 1)[:, None]
+    Z = Z + 0.003 * e - 0.02 * (1 - e)
+    dn_ = np.zeros_like(Z)
+    rn = random.Random(4)
     for i in range(1, len(path)):
-        (x0, y0), (x1, y1) = path[i - 1], path[i]
-        a = math.degrees(math.atan2(y1 - y0, x1 - x0)) - 90
+        (ax, ay), (bx, by) = path[i - 1], path[i]
+        L = math.hypot(bx - ax, by - ay) or 1
+        tx, ty = (bx - ax) / L, (by - ay) / L
         s = 1 if i % 2 else -1
-        nx, ny = -(y1 - y0), (x1 - x0)
-        q = math.hypot(nx, ny) or 1
-        for t in (-0.5, 0.5):
-            T(lathe([(0, -0.012), (r * 0.7, -0.008), (r * 0.92, 0.012), (r * 1.1, 0.0)], m, 28, wob=0.05), (x1 + nx / q * 0.22 * s + t * r * 0.9 * math.cos(math.radians(a)), y1 + ny / q * 0.22 * s + t * r * 0.9 * math.sin(math.radians(a)), 0.03), (0, 0, a), (0.6, 1.25, 1))
+        ox, oy = bx - ty * 0.2 * s + rn.uniform(-0.03, 0.03), by + tx * 0.2 * s + rn.uniform(-0.05, 0.05)
+        j0, j1 = np.searchsorted(Y, [oy - 0.4, oy + 0.4])
+        dx, dy = X[j0:j1] - ox, YY[j0:j1] - oy
+        a, b = dx * ty - dy * tx, dx * tx + dy * ty  # ko'ndalang, bo'ylama
+        k = r * 0.62
+        q = np.minimum(np.hypot((a - k * 0.62) / k, b / (k * 1.5)), np.hypot((a + k * 0.62) / k, b / (k * 1.5)))
+        w = q + (fbm(X[j0:j1] * 9, YY[j0:j1] * 9, 3, 2) - 0.5) * 0.16
+        dn_[j0:j1] += -0.028 * np.clip((1.05 - w) / 0.35, 0, 1) + 0.007 * np.exp(-(((w - 1.2) / 0.15) ** 2))
+    Z = Z + dn_
+    vs = np.stack([X.ravel(), YY.ravel(), Z.ravel()], 1)
+    a = (np.arange(ny)[:, None] * (nx + 1) + np.arange(nx)[None]).ravel()
+    return mesh("ground", vs.tolist(), np.stack([a, a + 1, a + nx + 2, a + nx + 1], 1).tolist(), m)
 
 
 @scene("safar-duosi")
@@ -378,8 +402,8 @@ def _():
     # uch to'lin oy kechasi: suvda aks
     T(grid(120, 90, 400, 400, lambda x, y: (fbm(x * 0.4, y * 0.9, 5, 6) - 0.5) * 0.05, nightsea()), (0, 48, -0.1)).pass_index = 2
     T(grid(12, 6, 300, 200, lambda x, y: (fbm(x * 1.2, y * 1.2, 4, 3) - 0.5) * 0.12 + 0.1 - 0.05 * np.clip(y, 0, 3), sand("#a98453", "#d9b684", 0.2, 2)), (0, 1.0, 0.0))
-    moonball((0.6, 74, 24), 3.4, (0.05, -1.0, 0.05), 9)
-    spot((0.5, 60, 24), (0.3, 16, 0), 1600, "#c8d8ff", 40, 1.0, 1.0)
+    moonball((0.6, 74, 21.5), 3.2, (0.05, -1.0, 0.05), 9)
+    moonpath()
     for i in range(3):
         T(lantern(0.36, power=17, lit="o%d" % i), (-0.85 + i * 0.85, 3.0 + 0.12 * (i % 2), 0.03))
     P(-3.6, 5.5, 5.4, 5, 3)
@@ -388,19 +412,24 @@ def _():
     return merge(m, T=13, L={"o%d" % i: seq(3, i, 1, 0.12) for i in range(3)}, fx=dict(water=1.4, wind=0.5))
 
 
+def moonpath(p=0.55):
+    """Suvdagi oy yo'li: mayda to'lqin qirralarida ufqdan qirg'oqqacha cho'zilgan yaltirash"""
+    spot((0.6, 74, 21.5), (0.25, 22, -0.1), 15000 * p, "#cfdcff", 70, 1.0, 1.4)
+
+
 @mat
 def nightsea():
     n = N("water")
-    v = n.obj()
+    v = n.obj((0.34, 1, 1))  # to'lqinlar qirg'oqqa parallel cho'zilgan
     h = n.math("ADD", n.noise(v, 1.6, 6, 0.6, 0.6), n.math("MULTIPLY", n.noise(v, 7, 4, 0.55), 0.3))
-    return n.done(n.bsdf("#0c2436", 0.08, n.bump(h, 0.4, 0.12), spec=0.7))
+    return n.done(n.bsdf("#0c2436", 0.2, n.bump(h, 0.75, 0.3), spec=0.7))
 
 
 @scene("oq-kunlar#1")
 def _():
     win_wall(wx=0.0, wz=0.62, ww=0.95, wh=1.2, y=1.0, m=lime("#a89a7f", 1, 0.5), lat=False)
     box(5, 1.6, 0.08, wood("#3d2413", "#75492a", 1.0, "X", 0.45), 0.006, (0, 0.5, 0.42))
-    moonball((4.0, 60, 15.2), 2.7, (0.05, -1.0, 0.05), 8, "moon")
+    moonball((1.0, 60, 13.4), 2.5, (0.05, -1.0, 0.05), 8, "moon")
     sun(18, 4, 1.7, "#bfd2ff", 0.5, "moon")
     starsky(0.45)
     T(plate(0.12, 0.03, "white"), (-0.12, 0.3, 0.46))
@@ -844,7 +873,7 @@ def _():
     H(-3.6, 8.6, 4.6, 4, 2.9, 14, 1, windows=1, lit="win", stairs=True)
     H(4.6, 12, 4.6, 4, 2.7, -12, 4, windows=2, lit="win")
     P(1.7, 7.2, 5.4, 5, 3)
-    moonball((-1.6, 70, 25.5), 3.0, (0.78, 0.5, 0.36), 12, "moon")
+    moonball((-9.5, 70, 25.0), 3.0, (0.78, 0.5, 0.36), 12, "moon")
     stones(60, -8, 8, 1, 9)
     camera((0.1, -1.6, 1.45), (0.1, 9, 2.85), 29, (0, 9, 2), 9)
     return merge(m, T=13, L=dict(win="f", moon=[0, 0.35, 0.4, 1, 0.85, 1, 1, 0.35]), fx=dict(wind=0.5, stars=0.6, hor=0.42))
@@ -932,63 +961,65 @@ def _():
 
 
 def jug_broken(h=0.24):
-    """Singan ko'za: pastki yarmi va parchalari"""
+    """Singan ko'za: pastki yarmi, singan qirrasi va yerda yotgan parchalari"""
     m = plain("#b0603c", 0.8, bump=0.4, bs=60)
-    p = shell(spline([(0, 0), (0.05, 0), (0.056, 0.006), (0.092, 0.075), (0.096, 0.12), (0.07, 0.18), (0.036, 0.205), (0.034, 0.225), (0.044, 0.245)], 9), 0.0055)
-    b = lathe(p, m, 96)
-    bm = bmesh.new()
-    bm.from_mesh(b.data)
-    kill = []
-    for f in bm.faces:
-        c = f.calc_center_median()
-        a = math.atan2(c.y, c.x)
-        lim = 0.125 + 0.03 * math.sin(a * 3 + 1) + 0.018 * math.sin(a * 7) + 0.012 * math.sin(a * 13 + 2)
-        if c.z > lim:
-            kill.append(f)
-    bmesh.ops.delete(bm, geom=kill, context="FACES")
-    bm.to_mesh(b.data)
-    bm.free()
-    o = [b]
     r = random.Random(5)
-    for i in range(9):
-        a0, z0 = r.uniform(0, 6.28), r.uniform(0.05, 0.14)
-        w, hh = r.uniform(0.25, 0.6), r.uniform(0.03, 0.06)
-        s = lathe(p, m, 96)
-        bm = bmesh.new()
-        bm.from_mesh(s.data)
-        kill = []
-        for f in bm.faces:
-            c = f.calc_center_median()
-            a = (math.atan2(c.y, c.x) - a0 + math.pi) % (2 * math.pi) - math.pi
-            if abs(a) > w * (1 - abs(c.z - z0) / hh * 0.7) or abs(c.z - z0) > hh or math.hypot(c.x, c.y) < 0.03:
-                kill.append(f)
-        bmesh.ops.delete(bm, geom=kill, context="FACES")
-        if not bm.verts:
-            bm.free()
-            continue
-        c = sum((v.co for v in bm.verts), V((0, 0, 0))) / len(bm.verts)
-        nrm = V((math.cos(a0), math.sin(a0), 0))
-        q = nrm.rotation_difference(V((0, 0, 1))).to_matrix()
-        for v in bm.verts:
-            v.co = q @ (v.co - c)
-        z = min(v.co.z for v in bm.verts)
-        for v in bm.verts:
-            v.co.z -= z
-        bm.to_mesh(s.data)
-        bm.free()
-        ang = r.uniform(3.5, 6.1)
-        d = r.uniform(0.13, 0.24)
-        T(s, (math.cos(ang) * d * 1.3, math.sin(ang) * d * 0.7, 0.0), (0, 0, r.uniform(0, 360)))
-        o.append(s)
+    p = spline([(0.0, 0), (0.05, 0), (0.056, 0.006), (0.092, 0.075), (0.096, 0.12), (0.07, 0.18)], 12)
+    s = np.concatenate([[0], np.cumsum([math.dist(p[i], p[i + 1]) for i in range(len(p) - 1)])])
+    pr, pz = np.array([q[0] for q in p]), np.array([q[1] for q in p])
+    # singan qirra: to'g'ri bo'laklardan iborat notekis chiziq
+    kn = sorted(r.uniform(0, 1) for _ in range(15))
+    kv = [r.uniform(0.1, 0.165) for _ in kn]
+    lim = lambda q: float(np.interp(q, [kn[-1] - 1] + kn + [kn[0] + 1], [kv[-1]] + kv + [kv[0]]))
+    S, J = 300, 50
+    vs, fs = [], []
+    zs = np.interp(np.linspace(0, 1, 200) * s[-1], s, pz)
+    for i in range(S):
+        top = float(np.interp(lim(i / S), zs, np.linspace(0, 1, 200) * s[-1]))
+        a = 2 * math.pi * i / S
+        for j in range(J + 1):
+            d = top * j / J
+            q = float(np.interp(d, s, pr))
+            vs.append((q * math.cos(a), q * math.sin(a), float(np.interp(d, s, pz))))
+    for i in range(S):
+        for j in range(J):
+            a, b = i * (J + 1) + j, ((i + 1) % S) * (J + 1) + j
+            fs.append((a, b, b + 1, a + 1))
+    o = [solid(mesh("jugb", vs, fs, m), 0.006, -1)]
+    # parchalar: egri, qirrali bo'laklar — do'ng tomoni tepada
+    for i, (x, y, w, up) in enumerate(((-0.17, -0.035, 0.045, 0), (-0.235, 0.035, 0.034, 1), (-0.115, -0.105, 0.026, 0), (0.215, -0.02, 0.04, 0), (-0.29, -0.05, 0.02, 0), (0.165, -0.085, 0.017, 0), (-0.2, -0.1, 0.014, 0))):
+        n = r.randint(5, 7)
+        an = sorted((k + r.uniform(-0.32, 0.32)) * 2 * math.pi / n for k in range(n))
+        pt = [(math.cos(a) * w * r.uniform(0.75, 1.2), math.sin(a) * w * r.uniform(0.6, 1.0)) for a in an]
+        ring = []
+        for k in range(n):
+            (ax, ay), (bx, by) = pt[k], pt[(k + 1) % n]
+            ring += [(ax + (bx - ax) * t / 8, ay + (by - ay) * t / 8) for t in range(8)]
+        R0, K = 0.095, 9
+        f = lambda X, Y: math.sqrt(R0 * R0 - X * X) - R0 - 1.2 * Y * Y
+        v2, f2 = [(0, 0, f(0, 0))], []
+        for q in range(1, K + 1):
+            v2 += [(X * q / K, Y * q / K, f(X * q / K, Y * q / K)) for X, Y in ring]
+        L = len(ring)
+        for k in range(L):
+            f2.append((0, 1 + k, 1 + (k + 1) % L))
+            for q in range(K - 1):
+                a, b = 1 + q * L + k, 1 + q * L + (k + 1) % L
+                f2.append((a, a + L, b + L, b))
+        z = min(v[2] for v in v2)
+        g = solid(mesh("shard", [(X, Y, Z - z) for X, Y, Z in v2], f2, m), 0.0055, 0)
+        if up:
+            T(g, (0, 0, 0.012), (180, 0, 0))
+        o.append(T(group("sh", [g]), (x, y, 0.003), (r.uniform(-5, 5), r.uniform(-5, 5), r.uniform(0, 360))))
     return group("jug", o)
 
 
 @scene("shukr-sajdasi")
 def _():
     m = light("morning", key=0.19, sun=(13, 6, 6.4, "#ffcf8e", 0.8), warm=(4, "#ffd59a", 1.6, 7, 6))
-    meadow(y0=0.6, y1=13, x=6, n=16000, flowers=70, h=0.13, keep=lambda a, b: not (abs(a) < 0.62 and 1.5 < b < 3.3))
-    T(mat_rug("mat2", 0.95, 1.5, 0.012), (0.0, 2.45, 0.1))
-    T(beads(loop(0.07, 0.05), 66, 0.0062), (0.22, 1.98, 0.118))
+    meadow(y0=0.6, y1=13, x=6, n=16000, flowers=70, h=0.13, flat=(0, 2.3, 2.6), keep=lambda a, b: not (abs(a) < 0.485 and 1.69 < b < 3.21))
+    T(mat_rug("mat2", 0.95, 1.5, 0.012), (0.0, 2.45, 0.012))
+    T(beads(loop(0.07, 0.05), 66, 0.0062), (0.22, 1.98, 0.032))
     dunes(300, 300, 300, 9, 6, (0, 180, -7))
     P(-3.0, 7.0, 5.4, 5, 3)
     P(3.4, 9.0, 5.8, 4, 7)

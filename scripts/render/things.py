@@ -549,42 +549,78 @@ def folded(w=0.26, d=0.2, n=4, m=None, t=0.013, seed=1):
 
 
 def hanging(kind="shirt", m=None, w=0.62, h=0.95, seed=1, wind=0.05):
-    """Arqonda ilingan kiyim (ko'ylak/rido/salla) — yuqori qirrasi z=0"""
+    """Arqonda ilingan kiyim (ko'ylak/rido) — yuqori qirrasi z=0. Ko'ylak: old va orqa bo'lak, yenglar, yoqa hoshiyasi"""
     m = m or fabric("#f8f5ee", thin=True)
-    nx, ny = 90, 110
-    vs, uv, keep = [], [], []
-    for j in range(ny + 1):
-        t = j / ny
-        for i in range(nx + 1):
-            u = i / nx * 2 - 1
-            if kind == "shirt":
-                body = 0.52 + 0.2 * t
-                sl = 1.0 if t < 0.24 else 0
-                hw = max(body, sl)
-                x = u * w * 0.82
-                inside = abs(u) * 0.82 * 1.22 <= body or (t < 0.25 + 0.05 * abs(u) and t > 0.0)
-                neck = (u * 0.82) ** 2 / 0.016 + (t / 0.055) ** 2 < 1
-                inside = inside and not neck
-            else:
-                x = u * w / 2
-                inside = True
-            fold = math.sin(u * 13 + seed + t * 1.5) * 0.02 * (0.35 + t) + math.sin(u * 27 + seed * 3) * 0.006 * (0.3 + t) + wind * t * t * math.sin(u * 2.2 + seed)
-            z = -t * h - 0.012 * math.sin(u * 6 + seed) * (1 if t < 0.02 else 0.3)
-            vs.append((x * (1 - 0.03 * t), fold + wind * t * 0.6, z))
-            uv.append((i / nx, 1 - t))
-            keep.append(inside)
-    fs = []
-    for j in range(ny):
-        for i in range(nx):
-            q = (j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i)
-            if all(keep[k] for k in q):
-                fs.append(q)
+    full = w * 0.82 if kind == "shirt" else w / 2  # yarim kenglik
+    vs, uv, fs = [], [], []
+
+    def fold(x, t):
+        u = x / full
+        return (math.sin(u * 13 + seed + t * 1.5) * 0.02 * (0.35 + t) + math.sin(u * 27 + seed * 3) * 0.006 * (0.3 + t)
+                + wind * t * t * math.sin(u * 2.2 + seed) + wind * t * 0.6)
+
+    def sheet(nx, ny, f):
+        """f(p, q) -> (x, t, dy): p kenglik, q balandlik bo'ylab 0..1"""
+        k = len(vs)
+        for j in range(ny + 1):
+            for i in range(nx + 1):
+                x, t, dy = f(i / nx, j / ny)
+                vs.append((x * (1 - 0.03 * t), fold(x, t) + dy, -t * h - 0.004 * math.sin(x / full * 6 + seed)))
+                uv.append((x / full / 2 + 0.5, 1 - t))
+        for j in range(ny):
+            for i in range(nx):
+                c = k + j * (nx + 1) + i
+                fs.append((c, c + 1, c + nx + 2, c + nx + 1))
+
+    if kind == "shirt":
+        rn = 0.17 * full  # yoqa yarim kengligi
+        edge = lambda t: full * (0.5 + 0.03 * math.cos(min(1, t / 0.3) * math.pi) + 0.2 * t)  # yon chok
+
+        def neck(x, d):
+            q = min(1.0, abs(x) / rn)
+            return d * math.sqrt(1 - q * q) if q < 1 else 0.0
+
+        def body(d, dy):
+            def f(p, q):
+                u = p * 2 - 1
+                x = u * edge(0)
+                t = neck(x, d) + (1 - neck(x, d)) * q
+                hem = 0.003 * math.exp(-(((t - 0.975) / 0.006) ** 2))
+                return u * edge(t), t, dy(u, t) - hem
+            return f
+
+        puff = lambda u, t: 0.03 * (1 - u * u) ** 0.5 * min(1, t * 6)
+        sheet(150, 130, body(0.075, lambda u, t: -puff(u, t)))
+        sheet(80, 60, body(0.016, lambda u, t: puff(u, t) + 0.004))
+        for sg in (1, -1):
+            for back in (0, 1):
+                def f(p, q, sg=sg, back=back):
+                    d = 0.235 + 0.075 * (1 - p) ** 5  # qo'ltiq yumaloqlanib tushadi
+                    t = q * d
+                    x = edge(t) + p * (full - edge(t))
+                    pf = 0.022 * math.sin(math.pi * q) * p
+                    cuff = 0.003 * math.exp(-(((p - 0.95) / 0.012) ** 2))
+                    return sg * x, t, (pf + 0.004) if back else (-pf - cuff)
+                sheet(60, 44, f)
+        # yoqa hoshiyasi
+        k, n = len(vs), 40
+        for i in range(n + 1):
+            a = math.pi * i / n
+            cx, ct = -math.cos(a) * rn, 0.075 * math.sin(a)
+            nx_, nz_ = math.cos(a) * 0.5, math.sin(a)
+            for g in range(6):
+                b_ = g * math.pi / 3
+                r = 0.0065 * w
+                off = math.cos(b_) * r
+                vs.append((cx - nx_ * off, fold(cx, ct) - math.sin(b_) * r * 0.8 - 0.03 * min(1, ct * 6), -ct * h - nz_ * off))
+                uv.append((cx / full / 2 + 0.5, 1 - ct))
+        for i in range(n):
+            for g in range(6):
+                c, d_ = k + i * 6 + g, k + i * 6 + (g + 1) % 6
+                fs.append((c, d_, d_ + 6, c + 6))
+    else:
+        sheet(110, 110, lambda p, q: ((p * 2 - 1) * full, q, -0.003 * math.exp(-(((q - 0.97) / 0.006) ** 2))))
     o = mesh("garment", vs, fs, m, uvs=uv)
-    bm = bmesh.new()
-    bm.from_mesh(o.data)
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
-    bm.to_mesh(o.data)
-    bm.free()
     solid(o, 0.0025, 0)
     return o
 
@@ -801,9 +837,9 @@ def hourglass(h=0.17, fill=0.55, m=None):
     sm = sand("#c98f4e", "#e8bf85", 0.0, 40)
     o = [g]
     # pastki uyum va yuqori qoldiq
-    lo = [(r - 0.0016, z) for r, z in p if z < H * 0.2]
+    lo = [(r - 0.0007, z) for r, z in p if z < H * 0.2]  # qum shishaga tegib turadi (orada qora halqa bo'lmasin)
     o.append(lathe([(0, 0.0012)] + [(r, max(z, 0.0012)) for r, z in lo] + [(0.02, H * 0.27), (0.0, H * 0.36)], sm, 64, loc=(0, 0, 0.013)))
-    up = [(max(0.0004, r - 0.0016), z) for r, z in p if H * 0.51 < z < H * (0.52 + 0.2 * fill)]
+    up = [(max(0.0004, r - 0.0007), z) for r, z in p if H * 0.51 < z < H * (0.52 + 0.2 * fill)]
     o.append(lathe([(0, H * 0.505)] + up + [(up[-1][0] * 0.5, up[-1][1] - 0.004), (0, up[-1][1] - 0.012)], sm, 64, loc=(0, 0, 0.013)))
     o.append(tube([(0, 0, 0.013 + H * 0.34), (0, 0, 0.013 + H * 0.52)], 0.0007, sm, res=2, smooth_pts=False))
     for z in (0, h - 0.013):

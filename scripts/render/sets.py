@@ -338,10 +338,31 @@ def yard(c1="#a07a4c", c2="#d0ab78", seed=3, grass_=True, mud=False):
         grass(lambda q: (lambda c: (c[0] + q.gauss(0, 0.07), c[1] + q.gauss(0, 0.06)))(q.choice(cs)), 900, 0.13, gm, w=0.003)
 
 
-def meadow(water_=False, seed=2, y0=0.0, y1=13, x=6, n=15000, h=0.15, flowers=30, keep=None):
+def drape(o, x, y, rz=0, lift=0.004, f=None):
+    """To'shamani (guruh) notekis yerga yotqizish: har nuqtasi yer balandligiga ergashadi"""
+    f = f or gz
+    c, s = math.cos(math.radians(rz)), math.sin(math.radians(rz))
+    for q in o.children:
+        if q.type == "MESH":
+            a = np.empty(len(q.data.vertices) * 3, np.float32)
+            q.data.vertices.foreach_get("co", a)
+            a = a.reshape(-1, 3)
+            a[:, 2] += f(x + a[:, 0] * c - a[:, 1] * s, y + a[:, 0] * s + a[:, 1] * c) + lift
+            q.data.vertices.foreach_set("co", a.ravel())
+            q.data.update()
+        else:
+            for sp in q.data.splines:
+                for p in (sp.bezier_points if sp.type == "BEZIER" else sp.points):
+                    p.co.z += float(np.asarray(f(np.array([x + p.co.x * c - p.co.y * s]), np.array([y + p.co.x * s + p.co.y * c]))).ravel()[0]) + lift
+    return T(o, (x, y, 0), (0, 0, rz))
+
+
+def meadow(water_=False, seed=2, y0=0.0, y1=13, x=6, n=15000, h=0.15, flowers=30, keep=None, flat=None):
     """Yashil maysazor va gullar (bog', jannat ramzi)"""
     m = sand("#4f5f2c", "#7a8a45", 0.0, 1.5)
-    T(grid(60, 60, 200, 200, lambda a, b: (fbm(a * 0.2, b * 0.2, 4, seed) - 0.5) * 0.25, m), (0, 28, -0.06))
+    # flat=(x, y, r): shu joy atrofida yer tekis — to'shalgan narsa muallaq turmasin
+    w = (lambda a, b: np.clip(1.6 - np.hypot(a - flat[0], b + 28 - flat[1]) / flat[2], 0, 1)) if flat else (lambda a, b: 0.0)
+    T(grid(60, 60, 400, 400, lambda a, b: (fbm(a * 0.2, b * 0.2, 4, seed) - 0.5) * 0.25 * (1 - w(a, b)) + 0.056 * w(a, b), m), (0, 28, -0.06))
     ok = keep or (lambda a, b: True)
 
     def ar(q):
