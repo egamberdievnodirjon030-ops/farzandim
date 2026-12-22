@@ -160,7 +160,7 @@ export function Progress() {
       {top.length > 0 && (
         <section class="section">
           <div class="section-h">
-            <h2>Eng ko'p tiriltirilganlar</h2>
+            <h2>Eng ko'p amal qilinganlar</h2>
           </div>
           <div class="group">
             {top.map(([id, n]) => (

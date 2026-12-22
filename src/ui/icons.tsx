@@ -132,7 +132,7 @@ export function Icon({ n, s = 22, w = 1.8, class: cls, fill }: { n: string; s?: 
 }
 
 /** Ilova belgisi — sakkiz qirrali yulduz ichida chiroq nuri */
-/** Belgi: mehrob ichida unib chiqqan nihol — ihyo, tiriltirish */
+/** Belgi: mehrob ichida unib chiqqan nihol */
 export function Logo({ s = 32 }: { s?: number }) {
   return (
     <svg width={s} height={s} viewBox="0 0 48 48" aria-hidden="true">

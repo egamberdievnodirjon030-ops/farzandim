@@ -509,7 +509,7 @@ export function Settings() {
       <section class="section">
         <h2 class="sub-h">Ilova haqida</h2>
         <div class="card">
-          <h3 class="display" style="font-size:22px">Ihyo — sunnatni tiriltir</h3>
+          <h3 class="display" style="font-size:22px">Ihyo — sunnatga amal qiling</h3>
           <p class="small muted" style="margin-top:6px">
             Rasululloh (s.a.v.) sunnatlarini kundalik hayotga olib kirish uchun. {SUNNAHS.length} ta amaliy sunnat — har biri sahih yoki hasan dalil, oson bajarish yo'li va siyratdan lavha bilan.
           </p>

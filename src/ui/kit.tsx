@@ -202,7 +202,7 @@ export function Toasts() {
 /* ─────────── Bayram: sunnat bajarilganda ─────────── */
 
 const CHEERS = [
-  ["Sunnat tirildi!", "«Kim sunnatimni sevsa, meni sevibdi»."],
+  ["Sunnatga amal qilindi!", "«Kim sunnatimni sevsa, meni sevibdi»."],
   ["Barakalla!", "Kichik bo'lsa ham, doimiy amal Allohga eng sevimlisidir."],
   ["Nur ustiga nur", "Har bir sunnat — kuningizga qo'shilgan bir chiroq."],
   ["Mashaalloh!", "Rasululloh (s.a.v.) yo'llaridan yana bir qadam."],

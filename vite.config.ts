@@ -53,7 +53,7 @@ export default defineConfig(({ mode }) => ({
         injectRegister: 'auto',
         includeAssets: ['icon.svg'],
         manifest: {
-          name: 'Ihyo — Sunnatni tiriltir',
+          name: 'Ihyo — Sunnatga amal qiling',
           short_name: 'Ihyo',
           description:
             "Payg'ambarimiz Muhammad (s.a.v.) sunnatlarini kundalik rejangizga moslab, oson tatbiq etish ilovasi",

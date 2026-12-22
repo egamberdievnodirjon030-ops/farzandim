@@ -1,4 +1,4 @@
-# Ihyo — sunnatni tiriltir
+# Ihyo — sunnatga amal qiling
 
 Payg'ambarimiz Muhammad (s.a.v.) sunnatlarini kundalik hayotga olib kirish uchun ilova.
 Kuningizni rejalaysiz, ilova esa har bir ishingizga mos sunnatni topib, uni bajarishning eng oddiy yo'lini ko'rsatadi.

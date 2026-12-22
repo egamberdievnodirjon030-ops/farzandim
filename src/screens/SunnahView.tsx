@@ -167,7 +167,7 @@ export function SunnahView({ id, tod: tod0 }: { id: string; tod?: Tod }) {
   };
 
   const share = () => {
-    const text = `${s.title}\n\n${s.short}\n\n«${s.hadith.uz}»\n(${s.hadith.refs.map(refLabel).join("; ")})\n\n— Ihyo: sunnatni tiriltir`;
+    const text = `${s.title}\n\n${s.short}\n\n«${s.hadith.uz}»\n(${s.hadith.refs.map(refLabel).join("; ")})\n\n— Ihyo: sunnatga amal qiling`;
     shareText(s.title, text);
   };
 

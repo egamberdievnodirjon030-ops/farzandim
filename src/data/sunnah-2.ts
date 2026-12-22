@@ -542,7 +542,7 @@ export const part2: Sunnah[] = [
         g: "muttafaq",
       },
     ],
-    virtue: "Bir kunda o'nlab marta takrorlanadigan sunnat — har birida savob. Eng oson tiriltiriladigan sunnatlardan.",
+    virtue: "Bir kunda o'nlab marta takrorlanadigan sunnat — har birida savob. Amal qilish eng oson sunnatlardan.",
     tip: "Ertalab kiyinayotganda «o'ng» so'zini o'zingizga eslatib qo'ying — bir haftada odatga aylanadi.",
   },
   {

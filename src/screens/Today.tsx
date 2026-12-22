@@ -335,7 +335,7 @@ export function Today() {
         {sug && (
           <section class="section">
             <div class="section-h">
-              <h2>Bugun tiriltiring</h2>
+              <h2>Bugun amal qiling</h2>
               <a class="link" href={`#sunnatlar-${sug.cat}`}>
                 {catById[sug.cat].name}
               </a>

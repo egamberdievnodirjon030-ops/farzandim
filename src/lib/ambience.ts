@@ -50,12 +50,12 @@ export const LAYER_NAMES: Record<Layer, string> = {
 /* ─────────────── Sahna va vaqtga qarab aralashma ─────────────── */
 
 const BASE: Record<Tod, Mix> = {
-  fajr: { wind: 0.35, rustle: 0.2, crickets: 0.45, birds: 0.16 },
+  fajr: { wind: 0.35, rustle: 0.2, crickets: 0.22, birds: 0.16 },
   morning: { wind: 0.3, rustle: 0.3, birds: 1, doves: 0.55 },
-  noon: { wind: 0.4, rustle: 0.35, birds: 0.3, doves: 0.5, cicadas: 0.4 },
+  noon: { wind: 0.4, rustle: 0.35, birds: 0.3, doves: 0.5, cicadas: 0.25 },
   asr: { wind: 0.35, rustle: 0.3, birds: 0.55, doves: 0.6, cicadas: 0.12 },
-  maghrib: { wind: 0.3, rustle: 0.25, birds: 0.7, crickets: 0.3 },
-  isha: { wind: 0.25, rustle: 0.2, crickets: 1 },
+  maghrib: { wind: 0.3, rustle: 0.25, birds: 0.7, crickets: 0.15 },
+  isha: { wind: 0.34, rustle: 0.28, crickets: 0.4 },
 };
 
 /** Vaqti qat'iy sahnalar va vaqt berilmaganda sahnaning odatiy vaqti */
@@ -85,7 +85,7 @@ export function mixFor(scene: SceneId, tod?: Tod): Mix {
   const atLeast = (k: Layer, v: number) => (m[k] = Math.max(m[k] || 0, v));
   switch (scene) {
     case "dawn":
-      Object.assign(m, { crickets: 0.15, birds: 0.8, doves: 0.3 });
+      Object.assign(m, { crickets: 0.06, birds: 0.8, doves: 0.3 });
       break;
     case "water":
       atLeast("pour", 0.8);
@@ -134,11 +134,11 @@ export function mixFor(scene: SceneId, tod?: Tod): Mix {
     case "rain":
       return { rain: 1, wind: 0.3, drips: 0.4 };
     case "quran":
-      return { crickets: 0.55, fire: 0.35, wind: 0.12 };
+      return { crickets: 0.2, fire: 0.35, wind: 0.16 };
     case "sleep":
-      return { crickets: 0.6, wind: 0.18, rustle: 0.1 };
+      return { crickets: 0.2, wind: 0.24, rustle: 0.14 };
     case "moon":
-      Object.assign(m, { crickets: 0.6, birds: 0.2 });
+      Object.assign(m, { crickets: 0.25, birds: 0.2 });
       break;
   }
   return m;
@@ -346,10 +346,10 @@ const rustle: Maker = (E) => {
   return { out, tick, stop: () => (a.stop(), out.disconnect()) };
 };
 
-/** Tungi chigirtkalar: har biri o'z ohangida, o'z maromida */
+/** Tungi chigirtkalar: uzoqdan, bitta-ikkitasi, orada uzoq jimlik bilan — manzaraning orqasida turadi */
 const crickets: Maker = (E) => {
   const out = outWith(E, 0.25);
-  const lp = filt(E, "lowpass", 7000, 0.5);
+  const lp = filt(E, "lowpass", 5200, 0.5);
   lp.connect(out);
   const bugs = [
     { f: 4350, amp: 0.2, pan: -0.55, pulses: 3 },
@@ -364,9 +364,9 @@ const crickets: Maker = (E) => {
     chain(o, g, p, lp);
     o.start();
     const pp = rr(0.026, 0.036);
-    const rate = rr(0.42, 0.75);
+    const rate = rr(0.65, 1.05);
     const run = every(
-      () => rate * rr(0.92, 1.08) + (R() < 0.07 ? rr(1.5, 4.5) : 0),
+      () => rate * rr(0.92, 1.08) + (R() < 0.14 ? rr(3, 8) : 0),
       (T) => {
         for (let k = 0; k < b.pulses; k++) {
           const s = T + k * pp;
@@ -382,7 +382,7 @@ const crickets: Maker = (E) => {
   });
   return {
     out,
-    tick: (t, u, l) => bugs.forEach((b, i) => (i < 2 + Math.round(l * 3) ? b.run(t, u, l) : 0)),
+    tick: (t, u, l) => bugs.forEach((b, i) => (i < 1 + Math.round(l * 2.5) ? b.run(t, u, l) : 0)),
     stop: () => (bugs.forEach((b) => b.o.stop()), out.disconnect()),
   };
 };
@@ -807,7 +807,7 @@ export const MAKERS: Record<Layer, Maker> = { wind, rustle, crickets, birds, dov
 export const LAYER_GAIN: Record<Layer, number> = {
   wind: 0.5,
   rustle: 0.22,
-  crickets: 0.5,
+  crickets: 0.3,
   birds: 0.8,
   doves: 0.75,
   cicadas: 0.35,
