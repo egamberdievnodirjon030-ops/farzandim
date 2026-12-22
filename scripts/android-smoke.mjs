@@ -17,7 +17,7 @@ const [, , APK = "out/ihyo-debug.apk", OUT = "smoke"] = process.argv;
 const PKG = "uz.ihyo.sunnat";
 fs.mkdirSync(OUT, { recursive: true });
 
-const adb = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 64 << 20 });
+const adb = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 64 << 20, timeout: 90000 });
 const sh = (cmd) => {
   try {
     return adb("shell", cmd);
@@ -86,10 +86,37 @@ const STATE = JSON.stringify({
   bookmarks: [],
 });
 
+/** Javob kelmasa cheksiz kutilmaydi */
+const within = (p, ms, what) => {
+  let t;
+  return Promise.race([p, new Promise((_, no) => (t = setTimeout(() => no(new Error(`${what}: ${ms / 1000} s ichida javob yo'q`)), ms)))]).finally(() => clearTimeout(t));
+};
 /** Ilovaning plaginini sahifa ichidan chaqirish */
-const native = (page, method, args = {}) => page.evaluate(([m, a]) => window.Capacitor.nativePromise("IhyoNative", m, a), [method, args]);
+const plugin = (page, id, method, args) => within(page.evaluate(([i, m, a]) => window.Capacitor.nativePromise(i, m, a), [id, method, args]), 30000, `${id}.${method}`);
+const native = (page, method, args = {}) => plugin(page, "IhyoNative", method, args);
+const care = (page, method, args = {}) => plugin(page, "IhyoCare", method, args);
 
-const care = (page, method, args = {}) => page.evaluate(([m, a]) => window.Capacitor.nativePromise("IhyoCare", m, a), [method, args]);
+/**
+ * Ekrandagi (tirik) oyna. Tizim oynani qayta yaratganda (yangi yoqilgan emulyatorda mavzu yuklanganda shunday bo'ladi)
+ * eskisi ham ro'yxatda qolib turadi: uning eni 0 va plaginlari javob bermaydi.
+ */
+const livePage = async (device, ms = 60000) => {
+  const p = await until(
+    async () => {
+      const first = await within((await device.webView({ pkg: PKG }, { timeout: 30000 })).page(), 30000, "WebView");
+      for (const x of first.context().pages().reverse()) {
+        const w = await within(x.evaluate(() => (document.visibilityState === "visible" ? innerWidth : 0)), 5000, "sahifa").catch(() => 0);
+        if (w > 0) return x;
+      }
+      return null;
+    },
+    ms,
+    1500,
+  );
+  if (!p) throw new Error("ekranda ilova oynasi topilmadi");
+  return p;
+};
+
 
 const screenXml = () => sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null; cat /sdcard/ui.xml");
 const boxOf = (xml, attr, text) => {
@@ -131,7 +158,7 @@ async function careTest(device, page) {
     sh("cmd statusbar collapse");
     sh(`am start -n ${PKG}/.MainActivity`);
     await sleep(2500);
-    page = await (await device.webView({ pkg: PKG }, { timeout: 30000 })).page();
+    page = await livePage(device);
   };
   sh("cmd location set-location-enabled true");
   sh(`pm grant ${PKG} android.permission.ACCESS_BACKGROUND_LOCATION`);
@@ -178,7 +205,7 @@ async function careTest(device, page) {
   await sleep(1500);
   const other = await tapNotif("Hozir nima bilan bandsiz?", "Boshqa javob");
   await sleep(3500);
-  page = await (await device.webView({ pkg: PKG }, { timeout: 30000 })).page();
+  page = await livePage(device);
   check("Savol: «Boshqa javob» ilovada ochildi", other && (await until(() => page.evaluate(() => location.hash === "#hozir"), 10000)), await page.evaluate(() => location.hash));
   await sleep(600);
   await shot(page, "09-hozir.png");
@@ -268,8 +295,10 @@ async function main() {
   sh(`am start -W -n ${PKG}/.MainActivity`);
 
   const [device] = await android.devices();
-  let wv = await device.webView({ pkg: PKG }, { timeout: 90000 });
-  let page = await wv.page();
+  await device.webView({ pkg: PKG }, { timeout: 90000 });
+  // oyna qayta yaratilishi mumkin bo'lgan birinchi soniyalar o'tsin
+  await sleep(12000);
+  let page = await livePage(device);
   await page.waitForLoadState("domcontentloaded");
   check("Ilova ochildi (WebView)", true, await page.evaluate(() => navigator.userAgent));
 
@@ -281,7 +310,7 @@ async function main() {
     location.reload();
   }, STATE);
   await sleep(4000);
-  page = await wv.page();
+  page = await livePage(device);
   const tl = await until(() => page.locator(".tl-item").count(), 20000);
   check("Bosh sahifa: kun rejasi chizildi", tl > 3, `${tl} ta band`);
   check("Native rejim", await page.evaluate(() => document.documentElement.classList.contains("native") && window.Capacitor?.isNativePlatform?.()));
@@ -375,8 +404,7 @@ async function main() {
     sh(`am start -n ${PKG}/.MainActivity`);
   }
   await sleep(3500);
-  wv = await device.webView({ pkg: PKG }, { timeout: 30000 });
-  page = await wv.page();
+  page = await livePage(device);
   const overlay = await until(() => page.locator(".adhan").count(), 10000);
   const ovText = overlay ? await page.locator(".adhan-player").innerText() : "";
   check("Bildirishnomadan: azon oynasi (kalimalar bilan) ochildi", overlay > 0 && /yangramoqda|tugadi/.test(ovText), ovText.replace(/\s+/g, " "));
@@ -405,7 +433,7 @@ async function main() {
   await sleep(1000);
   sh(`am start -n ${PKG}/.MainActivity`);
   await sleep(4000);
-  page = await (await device.webView({ pkg: PKG }, { timeout: 30000 })).page();
+  page = await livePage(device);
   const st3 = await until(async () => {
     const s = await native(page, "status");
     return s.scheduled >= 100 ? s : null;
@@ -446,7 +474,7 @@ async function main() {
       }, [hash, lang]);
       if (lang) {
         await sleep(3000);
-        page = await (await device.webView({ pkg: PKG }, { timeout: 30000 })).page();
+        page = await livePage(device);
       }
       const n = await until(() => page.locator(sel).count(), 45000);
       await sleep(1500);
@@ -543,7 +571,7 @@ async function main() {
 }
 
 try {
-  await main();
+  await within(main(), 22 * 60000, "Butun sinov");
 } catch (e) {
   check("Sinov yakunlandi", false, e.stack || e.message);
   screencap("xato");
