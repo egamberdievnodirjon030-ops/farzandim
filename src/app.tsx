@@ -9,6 +9,7 @@ import { Celebration, Toasts } from "./ui/kit";
 import { Counter } from "./tasbih";
 import { AdhanOverlay } from "./ui/adhan";
 import { LookView } from "./live/look";
+import { Mushaf } from "./mushaf";
 import { useAdhanClock } from "./lib/adhan";
 import { Eras } from "./screens/Eras";
 import { AppHadiths, ArtGallery, Book, HadithHome } from "./screens/Hadith";
@@ -146,6 +147,15 @@ export function App() {
       <>
         <Onboarding />
         <Toasts />
+      </>
+    );
+
+  if (r.name === "quron")
+    return (
+      <>
+        <Mushaf key={hash} s={r.s} a={r.a} p={r.p} />
+        <Toasts />
+        <AdhanOverlay />
       </>
     );
 

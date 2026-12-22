@@ -49,6 +49,7 @@ interface IhyoNativePlugin {
   consumeLaunch(): Promise<{ prayer?: string; playing?: boolean }>;
   saveState(o: { data: string; ts: number }): Promise<void>;
   loadState(): Promise<{ data?: string; ts?: number }>;
+  keepAwake(o: { on: boolean }): Promise<void>;
   addListener(ev: "adhan" | "adhanOpen" | "adhanEnded", f: (d: { prayer?: string; playing?: boolean }) => void): Promise<PluginListenerHandle>;
 }
 
@@ -90,7 +91,7 @@ function photoUnderBar() {
   const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--safe-area-inset-top")) || 0;
   // eski WebView'da sahifa holat satridan pastda boshlanadi — u yerda faqat mavzu rangi
   if (!top) return false;
-  return !!document.elementFromPoint(window.innerWidth / 2, top / 2)?.closest(".live, .shade-t, .shade-b, .photo, .counter, .celebrate, .sheet-wrap");
+  return !!document.elementFromPoint(window.innerWidth / 2, top / 2)?.closest(".live, .shade-t, .shade-b, .photo, .counter, .mushaf, .celebrate, .sheet-wrap");
 }
 
 function syncBars() {
@@ -126,6 +127,30 @@ export function nativeTheme(dark: boolean) {
       queueBars();
     }),
   );
+}
+
+/** O'qish paytida ekran o'chib qolmasin; qaytarilgan funksiya bekor qiladi */
+export function keepAwake(): () => void {
+  if (isNative) {
+    void Native.keepAwake({ on: true }).catch(() => undefined);
+    return () => void Native.keepAwake({ on: false }).catch(() => undefined);
+  }
+  let lock: { release(): Promise<void> } | null = null;
+  let off = false;
+  const take = () => {
+    if (document.hidden || off) return;
+    (navigator as unknown as { wakeLock?: { request(t: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock
+      ?.request("screen")
+      .then((l) => (off ? void l.release() : void (lock = l)))
+      .catch(() => undefined);
+  };
+  take();
+  document.addEventListener("visibilitychange", take);
+  return () => {
+    off = true;
+    document.removeEventListener("visibilitychange", take);
+    void lock?.release().catch(() => undefined);
+  };
 }
 
 /** Matnni telefonning ulashish oynasi orqali yuborish */

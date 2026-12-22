@@ -58,13 +58,13 @@ export default defineConfig(({ mode }) => ({
         },
         workbox: {
           // Suratlarning statik ko'rinishi (webp) oldindan, jonli qatlamlari (avif) ko'rilganda saqlanadi
-          globPatterns: ['**/*.{js,css,html,svg,png,json,woff2,webp}'],
+          globPatterns: ['**/*.{js,css,html,svg,png,json,woff2,ttf,webp}'],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           runtimeCaching: [
             {
               urlPattern: /\/art\/.*\.avif$/,
               handler: 'CacheFirst',
-              options: { cacheName: 'art', expiration: { maxEntries: 700 }, cacheableResponse: { statuses: [0, 200] } },
+              options: { cacheName: 'art', expiration: { maxEntries: 1800 }, cacheableResponse: { statuses: [0, 200] } },
             },
             {
               urlPattern: /^https:\/\/(cdn\.jsdelivr\.net|raw\.githubusercontent\.com)\/.*hadith-api/,

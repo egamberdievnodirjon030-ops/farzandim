@@ -3380,3 +3380,234 @@ input[type="range"] {
     padding-top: 28px;
   }
 }
+
+/* ─────────── Mushaf ─────────── */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.q-ar {
+  font-family: "KFGQPC Hafs", var(--f-ar);
+}
+.mushaf {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: #180604;
+  color: #fff3dc;
+  overflow: hidden;
+  animation: fade 0.5s;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mushaf > .live {
+  position: absolute;
+  inset: 0;
+}
+.mushaf .sheet-wrap {
+  color: var(--text);
+  text-shadow: none;
+}
+.mushaf-cv {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: pointer;
+}
+.mushaf-flat {
+  position: absolute;
+  inset: 15% 0 calc(var(--bot) + 58px);
+  display: grid;
+  place-items: center;
+}
+.mushaf-flat canvas {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 4px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+}
+.mushaf-top {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  padding: calc(var(--top) + 12px) 16px 0;
+  pointer-events: none;
+  transition: opacity 0.35s;
+}
+.mushaf-top button {
+  pointer-events: auto;
+}
+.mushaf .icon-btn.glass {
+  background: rgba(38, 14, 8, 0.44);
+  color: #ffeccb;
+}
+.mushaf-foot {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px calc(var(--bot) + 5px);
+  transition: opacity 0.35s;
+}
+.mushaf-foot .icon-btn {
+  background: none;
+  color: rgba(255, 236, 203, 0.74);
+}
+.mushaf-foot .icon-btn.on {
+  color: #ffc15a;
+}
+.mushaf-foot .grow {
+  min-height: 46px;
+  text-align: center;
+  line-height: 1.25;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+.mushaf-foot b {
+  display: block;
+  font: 600 16px/1.25 var(--f-read);
+}
+.mushaf-foot .grow span {
+  font-size: 12.5px;
+  color: rgba(255, 236, 203, 0.78);
+}
+.mushaf:not(.open) .mushaf-foot {
+  opacity: 0;
+  pointer-events: none;
+}
+.mushaf.bare .mushaf-top,
+.mushaf.bare .mushaf-foot {
+  opacity: 0;
+  pointer-events: none;
+}
+.mushaf.bare .mushaf-top button {
+  pointer-events: none;
+}
+.mushaf-ask {
+  position: absolute;
+  inset: auto 20px calc(var(--bot) + 18px);
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7);
+  animation: fade 0.8s 0.3s both;
+}
+.mushaf-ask .btn {
+  pointer-events: auto;
+  margin-top: 12px;
+}
+.mushaf-ask .q-ar {
+  font-size: 23px;
+  line-height: 1.7;
+}
+.mushaf-ask span {
+  font-size: 14px;
+  color: rgba(255, 236, 203, 0.8);
+}
+.mushaf-tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bot) + 74px);
+  width: max-content;
+  max-width: calc(100% - 40px);
+  padding: 10px 18px;
+  border-radius: 22px;
+  font-size: 15px;
+  font-weight: 500;
+  background: rgba(32, 12, 7, 0.82);
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  transition:
+    opacity 0.4s,
+    transform 0.4s var(--ease);
+  pointer-events: none;
+}
+.mushaf-tip.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.pcard.mushaf-card .photo {
+  aspect-ratio: 2 / 1;
+}
+.mushaf-card .tx p {
+  margin-top: 3px;
+  font-size: 15px;
+}
+.q-slide {
+  padding: 2px 0 16px;
+}
+.q-slide > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.q-slide b {
+  font: 600 18px var(--f-read);
+}
+.q-slide span {
+  font-size: 14px;
+  color: var(--text-2);
+}
+.q-slide input {
+  width: 100%;
+  height: 34px;
+  margin: 4px 0 0;
+}
+.q-slide .btn {
+  margin-top: 8px;
+}
+.q-index .search {
+  display: block;
+  margin: 14px 0 6px;
+}
+.q-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 8px;
+  min-height: 60px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.q-row > i {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  font-style: normal;
+  font-size: 13.5px;
+  font-weight: 600;
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+.q-row b {
+  display: block;
+  font: 600 17px/1.3 var(--f-read);
+}
+.q-row small {
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+.q-row .q-ar {
+  font-size: 23px;
+  color: var(--text);
+}
+.q-row.on {
+  background: var(--primary-soft);
+  border-radius: 14px;
+  border-color: transparent;
+}
+.q-row.on > i {
+  background: var(--primary);
+  color: var(--on-primary, #fff);
+}

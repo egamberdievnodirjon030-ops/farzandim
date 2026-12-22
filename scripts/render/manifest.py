@@ -6,7 +6,7 @@ R = os.path.dirname(os.path.abspath(__file__))
 KNOWN = {"steam", "ray", "cloud", "stars", "hor", "water", "wind", "rain", "heat", "mist", "ring", "dust", "spark", "birds", "leaf", "drop", "ember", "rainbow", "bubble"}
 KEEP = {"w", "h", "s", "c", "m", "n", "g", "cr", "fl", "L", "T", "cam", "fz", "fx0", "vig", "fx"}
 out = {}
-tint = {}
+tint = {"m-mushaf-k": "3a120a"}  # mushaf kartochkasi: ilovaning o'zidan olingan kadr
 for f in sorted(glob.glob(f"{R}/meta/*.json")):
     k = os.path.basename(f)[:-5]
     if k.endswith(".p"):  # 360° atrof ma'lumoti — pastda o'z sahnasiga qo'shiladi

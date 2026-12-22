@@ -502,6 +502,14 @@ export function Settings() {
               <p>Madina ko'rinishlari va hadis lavhalari ilova uchun maxsus uch o'lchamda yasalgan. Odam va payg'ambarlar tasvirlanmagan.</p>
             </div>
             <div class="note">
+              <Icon n="quran" s={22} />
+              <b>Mushaf</b>
+              <p>
+                Qur'on matni va shrifti: Qirol Fahd nomidagi Mushaf nashr etish majmuasi (Madina), Hafs rivoyati, 604 sahifalik nashr; raqamli matn «quran.ws» ochiq to'plamidan (CC BY 4.0), hech bir harfi o'zgartirilmagan. Ilova ichida saqlanadi, internet
+                kerak emas.
+              </p>
+            </div>
+            <div class="note">
               <Icon n="book" s={22} />
               <b>Manbalar</b>
               <p>

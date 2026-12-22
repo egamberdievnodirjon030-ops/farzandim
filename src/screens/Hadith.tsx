@@ -10,6 +10,7 @@ import { copyText, Empty, Seg, toast } from "../ui/kit";
 import { HadithBlock } from "./SunnahView";
 import { HadithArt } from "../art";
 import { LiveArt } from "../live";
+import { MushafCard } from "../mushaf/card";
 
 const fmtN = (n: number) => n.toLocaleString("uz-UZ").replace(/,/g, " ");
 
@@ -46,7 +47,9 @@ export function HadithHome() {
         <h1>Hadislar</h1>
       </div>
 
-      <a href="#hadislar-ilova" class="pcard tap">
+      <MushafCard />
+
+      <a href="#hadislar-ilova" class="pcard tap" style="margin-top:12px">
         <div class="photo shade-b">
           <LiveArt k="ilm-yoli" />
           <div class="over">

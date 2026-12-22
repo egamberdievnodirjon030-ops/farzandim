@@ -49,6 +49,8 @@ export interface Settings {
   stone: "yogoch" | "aqiq" | "kahrabo" | "feruza";
   /** dona urilgan ovoz */
   beadSound: boolean;
+  /** mushaf varag'i ovozi */
+  pageSound: boolean;
 }
 
 export interface State {
@@ -61,6 +63,8 @@ export interface State {
   favs: string[];
   tasbih: Record<string, number>;
   bookmarks: string[];
+  /** mushaf: oxirgi sahifa, xatcho'plar, kunlik o'qilgan sahifalar soni */
+  quran: { page: number; marks: number[]; read: Record<string, number> };
 }
 
 const KEY = "ihyo-state-v1";
@@ -101,12 +105,14 @@ export const defaultState = (): State => ({
     adhanVol: 1,
     stone: "yogoch",
     beadSound: true,
+    pageSound: true,
   },
   plans: {},
   done: {},
   favs: [],
   tasbih: {},
   bookmarks: [],
+  quran: { page: 1, marks: [], read: {} },
 });
 
 /** Saqlangan JSON dan holat (yangi sozlamalar standart qiymat bilan to'ldiriladi) */
@@ -118,6 +124,7 @@ export function parseState(raw: string): State {
     ...s,
     profile: { ...base.profile, ...(s.profile || {}) },
     settings: { ...base.settings, ...(s.settings || {}) },
+    quran: { ...base.quran, ...(s.quran || {}) },
   } as State;
 }
 

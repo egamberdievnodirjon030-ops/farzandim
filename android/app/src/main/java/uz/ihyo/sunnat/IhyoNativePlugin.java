@@ -272,6 +272,18 @@ public class IhyoNativePlugin extends Plugin {
         call.resolve();
     }
 
+    /** Mushaf o'qilayotganda ekran o'chmaydi */
+    @PluginMethod
+    public void keepAwake(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        getActivity().runOnUiThread(() -> {
+            Window w = getActivity().getWindow();
+            if (on) w.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
+        call.resolve();
+    }
+
     /** Holatning zaxira nusxasi (WebView xotirasi ilova to'satdan yopilganda oxirgi o'zgarishlarni yo'qotishi mumkin) */
     @PluginMethod
     public void saveState(PluginCall call) {

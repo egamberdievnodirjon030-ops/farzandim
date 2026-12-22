@@ -15,9 +15,12 @@ import { Icon } from "../ui/icons";
 import { celebrate, ChipRow, copyText, Empty, openCounter, shareText, Sheet, toast } from "../ui/kit";
 import { SoundButton } from "../ui/sound";
 import { SunnahCard } from "./Library";
+import { MushafCard } from "../mushaf/card";
+import { ayahLink, SUNNAH_QURAN } from "../mushaf/names";
 import { HadithArt } from "../art";
 
 export function refLink([b, n]: Ref) {
+  if (b === "quran") return ayahLink(n);
   if (n == null || !LIBRARY_BOOKS.includes(b)) return null;
   const num = typeof n === "number" ? n : parseInt(String(n), 10);
   if (!num) return null;
@@ -41,7 +44,7 @@ export function HadithBlock({ h, title, art, sid }: { h: Hadith; title?: string;
           {h.refs.map((r, i) => {
             const link = refLink(r);
             return link ? (
-              <a key={i} class="tag" href={link} title="Kutubxonada asl matnini ochish">
+              <a key={i} class="tag" href={link} title={r[0] === "quran" ? "Mushafda ochish" : "Kutubxonada asl matnini ochish"}>
                 <Icon n="book" s={13} /> {refLabel(r)}
               </a>
             ) : (
@@ -220,6 +223,12 @@ export function SunnahView({ id, tod: tod0 }: { id: string; tod?: Tod }) {
             </span>
           )}
         </div>
+
+        {SUNNAH_QURAN[id] && (
+          <section class="section">
+            <MushafCard sid={id} />
+          </section>
+        )}
 
         <section class="section">
           <div class="section-h">

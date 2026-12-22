@@ -12,6 +12,7 @@ export type Route =
   | { name: "ilova" }
   | { name: "hlavha" }
   | { name: "kitob"; book: string; sec?: number; h?: number }
+  | { name: "quron"; s?: number; a?: number; p?: number }
   | { name: "natija" }
   | { name: "sozlamalar" }
   | { name: "boshlash" }
@@ -32,6 +33,11 @@ export function parse(hash: string): Route {
   if (h === "hadis-lavhalari") return { name: "hlavha" };
   if ((m = h.match(/^kitob-([a-z]+)(?:-(\d+))?(?:-h(\d+))?$/)))
     return { name: "kitob", book: m[1], sec: m[2] ? +m[2] : undefined, h: m[3] ? +m[3] : undefined };
+  // mushaf: #quron, #quron-s18 (sura), #quron-2-255 (oyat), #quron-b293 (sahifa)
+  if (h === "quron") return { name: "quron" };
+  if ((m = h.match(/^quron-s(\d+)$/)) && +m[1] >= 1 && +m[1] <= 114) return { name: "quron", s: +m[1] };
+  if ((m = h.match(/^quron-b(\d+)$/)) && +m[1] >= 1 && +m[1] <= 604) return { name: "quron", p: +m[1] };
+  if ((m = h.match(/^quron-(\d+)-(\d+)$/)) && +m[1] >= 1 && +m[1] <= 114) return { name: "quron", s: +m[1], a: +m[2] };
   if (h === "natija") return { name: "natija" };
   if (h === "sozlamalar") return { name: "sozlamalar" };
   if (h === "boshlash") return { name: "boshlash" };

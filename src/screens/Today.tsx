@@ -19,6 +19,7 @@ import { markDone, SunnahRow, TimelineItem } from "../ui/timeline";
 import { HadithArt } from "../art";
 import { LiveArt } from "../live";
 import { HadithBlock } from "./SunnahView";
+import { MushafCard } from "../mushaf/card";
 
 export function entryStates(entries: Entry[], nm: number) {
   let cur = -1;
@@ -248,6 +249,10 @@ export function Today() {
             </div>
           </section>
         )}
+
+        <section class="section">
+          <MushafCard />
+        </section>
 
         {entries.length > 0 && (
           <section class="section">
