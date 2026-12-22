@@ -828,23 +828,26 @@ def _():
     H(3.6, 9.8, 4.6, 4, 2.8, -14, 4)
     uhud((60, 900, -8), 1700, 460, 165, 4)
     lm = leaf("#3f7a2a", "#8fc255", 0.3, 0.5)
-    tube([(-0.5, 1.7, 0.2), (0.1, 1.72, 0.78), (0.72, 1.7, 0.95)], 0.007, plain("#5d6f3a", 0.6), radii=[1.3, 1, 0.5])
+    tw = spline([(-0.5, 1.7, 0.2), (0.1, 1.72, 0.78), (0.72, 1.7, 0.95)], 24)
+    tube(tw, 0.007, plain("#5d6f3a", 0.6), radii=[1.3, 1, 0.5])
     r = random.Random(3)
     wm = water("#ffffff", 0.0, 10)
     for i in range(6):
         t = 0.3 + i * 0.13
-        p = V((-0.5 + 1.22 * t, 1.71, 0.2 + 0.95 * t - 0.2 * t * t))
+        p = V(tw[min(len(tw) - 1, round(t * (len(tw) - 1)))])
         l = grid(0.13, 0.3, 14, 22, lambda x, y: -1.6 * y * y + 3 * x * x, lm, "leaves")
         for v in l.data.vertices:
             q = v.co.y / 0.15
             v.co.x *= max(0.03, max(0, 1 - q * q) ** 0.65)
             v.co.y += 0.15
+            v.co.z += 0.036  # bargning bandi novdaga tegib turadi
         T(l, tuple(p), (r.uniform(-34, -14), 0, (-60 if i % 2 else 120) + r.uniform(-24, 24)))
         for k in range(5):
             d = lathe([(0.0001, 0)] + [(0.0085 * math.sin(math.pi * j / 12), 0.0065 * (1 - math.cos(math.pi * j / 12))) for j in range(1, 12)] + [(0.0001, 0.013)], wm, 18)
             a = math.radians(r.uniform(0, 360))
             d.parent = l
-            d.location = (r.gauss(0, 0.022), r.uniform(0.05, 0.22), 0.002)
+            dy = r.uniform(0.05, 0.22)
+            d.location = (r.gauss(0, 0.02), dy, 0.036 - 1.6 * (dy - 0.15) ** 2)
             d.scale = (r.uniform(0.5, 1.2),) * 3
     camera((0.05, -0.2, 0.95), (0.05, 5, 1.05), 36, (0.1, 1.71, 0.75), 2.4)
     return merge(m, fx=dict(wind=1.0, rain=0.25, rainbow=0.6, birds=[0.14, 5, 0.7], drop=[[0.56, 0.62, 0.95, 2.6, 4]], ray=[0.0, 0.0, 0.18, 1.2, [1, .88, .62]]))
@@ -922,15 +925,18 @@ def _():
     r = random.Random(3)
     rocks(60, lambda q: (q.uniform(-9, 9), q.uniform(3, 18)), 0.15, 0.8, stone("#1f3c40", "#43686a", 1.6), 4, lambda x, y: -3.4 + 3.6 * (float(fbm(np.array([x * 0.14]), np.array([(y - 22) * 0.14]), 5, 3)[0]) - 0.5))
     km = leaf("#1f5a3a", "#5a9a5c", 0.4, 0.5)
-    for i in range(26):
-        x, y = r.choice([-1, 1]) * r.uniform(2.2, 7), r.uniform(4, 13)
+    for i in range(17):  # dengiz o'tlari: bir ildizdan chiqqan, uchi ingichka, cheti jimjimador tasmalar
+        x, y = r.choice([-1, 1]) * r.uniform(1.9, 6.5), r.uniform(4, 13)
         z = -3.4 + 3.6 * (float(fbm(np.array([x * 0.14]), np.array([(y - 22) * 0.14]), 5, 3)[0]) - 0.5)
-        L = r.uniform(1.2, 3.0)
-        q = grid(0.16, L, 6, 40, lambda u, v: 0.12 * np.sin(v * 4 + i), km, "leaves")
-        for v in q.data.vertices:
-            v.co.x += 0.12 * math.sin(v.co.y * 3 + i)
-            v.co.y += L / 2
-        T(q, (x, y, z), (90, 0, r.uniform(0, 180)))
+        L0, lean = r.uniform(0.9, 2.3), r.uniform(-0.25, 0.25)
+        for k in range(r.randint(5, 9)):
+            L, W, p1, p2, sp = L0 * r.uniform(0.45, 1.0), r.uniform(0.05, 0.1), r.uniform(0, 6.3), r.uniform(0, 6.3), r.uniform(-0.35, 0.35)
+            q = grid(1, 1, 7, 46, lambda u, v: u * 0, km, "leaves")
+            for v in q.data.vertices:
+                u, t = v.co.x * 2, v.co.y + 0.5
+                w = W * (0.35 + 0.65 * math.sin(math.pi * min(1, t * 1.6 + 0.06) / 2)) * (1 - t ** 3.2)
+                v.co = V((u * w + (lean + sp) * L * t ** 1.5 + 0.09 * L * t * math.sin(t * 5.5 + p1), 0.05 * abs(u) * math.sin(t * 34 + p2 + (2 if u > 0 else 0)) + 0.10 * L * t * math.sin(t * 4 + p2), t * L * (1 - 0.12 * abs(lean + sp))))
+            T(q, (x + r.uniform(-0.08, 0.08), y + r.uniform(-0.08, 0.08), z - 0.05), (0, 0, r.uniform(-55, 55)))
     camera((0.0, -1.5, -1.6), (0.2, 12, 1.7), 27, (0, 13, 1), 11)
     return dict(key=0.1, haze=("#17707c", 34, 0.9, False, 0.36), T=15, L=dict(noor=PULSE), fx=dict(water=0, wind=0.7, ray=[0.5, -0.12, 0.34, 1.6, [.62, .95, .92], "noor"], bubble=[0.36, 0.8, 14], caustic=0.6, dust=1.4))
 

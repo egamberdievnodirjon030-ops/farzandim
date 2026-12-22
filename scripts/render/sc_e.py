@@ -1,6 +1,6 @@
 """Muomala, oila, qo'shnichilik, savdo, ilm"""
 from props import *
-from sc_d import lid, rose, petal, giftbox, vase_flowers, cloth_heap, striped
+from sc_d import bouquet, lid, rose, petal, giftbox, vase_flowers, cloth_heap, striped
 
 
 @scene("tabassum")
@@ -8,8 +8,9 @@ def _():
     win_wall(wx=0.12, wz=0.62, ww=0.95, wh=1.15, y=1.0, lat=False)
     box(5, 1.5, 0.08, lime("#e2d3b4", 2, 0.4), 0.01, (0, 0.55, 0.42))
     T(jug(0.17, "white", handle=False, spout=False), (0.0, 0.42, 0.46))
-    for i, (x, y, a, b) in enumerate(((0.0, 0.42, 8, 0), (-0.05, 0.4, 14, 30), (0.05, 0.44, 4, -28))):
-        T(rose(["#e2637f", "#f0a2ae", "#f6d9cf"][i], 0.034 - 0.004 * i), (x, y, 0.735 - 0.03 * i), (a + 14, b, 0))
+    hd = [("#dd5674", 0.032, (0.0, 0.405, 0.748)), ("#f0a2ae", 0.027, (-0.068, 0.395, 0.712)), ("#f8e3d8", 0.027, (0.07, 0.4, 0.708)), ("#f0a2ae", 0.022, (0.045, 0.46, 0.762)), ("#f8e3d8", 0.022, (-0.045, 0.465, 0.768))]
+    bouquet((0.0, 0.42, 0.628), [(rose(c, q), p) for c, q, p in hd])
+    area((-0.7, -0.45, 1.35), (0, 0.42, 0.7), 0.5, 7, "#fff0dc")
     m = light("morning", sun=(24, 128, 6, "#ffd59b", 0.6), sung="sun", key=0.2)
     P(-1.2, 7, 4.6, 4, 4)
     P(2.0, 10, 5.4, 4, 7)

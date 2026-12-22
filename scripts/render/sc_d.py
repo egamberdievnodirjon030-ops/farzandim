@@ -164,6 +164,33 @@ def rose(c="#c8476c", R0=0.026):
     return group("rose", o)
 
 
+def bouquet(mouth, heads, stem=0.0021):
+    """Guldonga solingan gullar: mouth — guldon og'zi, heads — (gul, (x, y, z)) ro'yxati. Poyalar og'izga kiradi, gullar poya bo'ylab buriladi"""
+    mx = V(mouth)
+    gm, lm = plain("#4c6b2f", 0.6), leaf("#2f5a24", "#6a9440", 0.42, 0.35)
+    o = []
+    for i, (f, h) in enumerate(heads):
+        h = V(h)
+        d = (h - mx).normalized()
+        side = V((-d.y, d.x, 0)) * (0.006 if i % 2 else -0.006)
+        inner = V((mx.x - d.x * 0.02, mx.y - d.y * 0.02, mx.z - 0.05))
+        mid = mx + (h - mx) * 0.5 + side
+        o.append(tube([tuple(inner), tuple(mx + V((d.x * 0.012, d.y * 0.012, 0))), tuple(mid), tuple(h)], stem, gm, res=5))
+        e = V((d.x * 1.25, d.y * 1.25 - 0.25, max(0.45, d.z))).to_track_quat("Z", "Y").to_euler()
+        T(f, tuple(h), [math.degrees(q) for q in e])
+        o.append(f)
+        for k in (0, 1):  # poyadagi barglar
+            l = grid(0.022, 0.05, 9, 16, lambda x, y: -5 * y * y + 9 * x * x, lm, "leaves")
+            for v in l.data.vertices:
+                q = v.co.y / 0.025
+                v.co.x *= max(0.03, max(0, 1 - q * q) ** 0.6)
+                v.co.z += 5 * 0.025 ** 2
+                v.co.y += 0.025
+            T(l, tuple(mx + (h - mx) * (0.42 + 0.3 * k) + side * (1 - k * 0.5)), (28, 0, math.degrees(math.atan2(d.y, d.x)) - 90 + (70 if k else -75) + i * 9))
+            o.append(l)
+    return group("bouquet", o)
+
+
 def censer(h=0.09, m=None, lit="fire"):
     """Tutatqi idishi (mabxara) — cho'g' bilan"""
     m = m or metal("#b9853c", 0.3, 0.2, 0.5)
