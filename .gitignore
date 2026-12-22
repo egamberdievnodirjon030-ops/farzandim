@@ -3,3 +3,7 @@ dist
 *.local
 .DS_Store
 .hadith-cache
+
+# Sahna renderi uchun qayta yaratiladigan teksturalar
+scripts/render/tex/*.png
+scripts/render/__pycache__/
