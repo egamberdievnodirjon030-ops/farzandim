@@ -106,7 +106,7 @@ def _():
     T(waterskin(), (1.55, 2.7, 0.0), (0, 0, -30))
     P(3.4, 9.5, 5.4, 5, 5)
     camera((0.0, -1.0, 1.25), (0.0, 5, 1.55), 31, (0.5, 3.5, 0.4), 7)
-    return merge(m, fit="campfire jug waterskin", L={"fire": "f", "in": "f"}, fx=dict(ember=[0.62, 0.68, 18], wind=0.5, steam=[[0.62, 0.62, 0.4, 0.5, [0.05, 0.04, 0.04]]]))
+    return merge(m, fit="campfire jug waterskin", L={"fire": "f", "in": "f"}, fx=dict(ember=[0.651, 0.77, 18], wind=0.5, steam=[[0.651, 0.72, 0.45, 0.4, [0.05, 0.04, 0.04]]]))
 
 
 @scene("safardan-qaytish")
@@ -203,7 +203,7 @@ def _():
     sp = spot((-0.6, -0.8, 2.2), (0, 0.95, 0.7), 60, "#ffe0b0", 34, 0.8, 0.08)
     world("#7f8da3", 0.36)
     camera((0.0, -1.0, 1.05), (0, 0.85, 1.0), 40, (0, 0.95, 0.7), 6)
-    return dict(fit="folded turban jug attar", key=0.17, L=dict(fire="f"), fx=dict(dust=0.6, steam=[[0.66, 0.5, 0.2, 0.3, [0.5, 0.48, 0.45]]]))
+    return dict(fit="folded turban jug attar", key=0.17, L=dict(fire="f"), fx=dict(dust=0.6, steam=[[0.707, 0.82, 0.26, 0.2, [0.5, 0.48, 0.45]]]))
 
 
 @scene("juma-tayyorgarlik#1")
@@ -297,7 +297,7 @@ def _():
     spot((-0.6, -0.8, 2.2), (0, 0.95, 0.75), 46, "#ffe0b0", 34, 0.8, 0.08)
     world("#8d9bb0", 0.36)
     camera((0.0, -0.9, 1.05), (0, 0.85, 0.95), 42, (0, 0.95, 0.8), 6)
-    return dict(fit="vase censer beads", key=0.18, L=dict(noor=PULSE, fire="f"), fx=dict(steam=[[0.72, 0.62, 0.3, 0.45, [0.72, 0.71, 0.7]]], spark=[[0.5, 0.42, 0.4, 16, "255,226,160", PULSE, 0.4]], leaf=[4, "rgba(214,110,135,.9)"], dust=0.5))
+    return dict(fit="vase censer beads", key=0.18, L=dict(noor=PULSE, fire="f"), fx=dict(steam=[[0.69, 0.8, 0.42, 0.3, [0.72, 0.71, 0.7]]], spark=[[0.5, 0.42, 0.4, 16, "255,226,160", PULSE, 0.4]], leaf=[4, "rgba(214,110,135,.9)"], dust=0.5))
 
 
 def vase_roses(n=9):
@@ -329,7 +329,7 @@ def _():
     spot((-2.6, 1.0, 2.7), (0.0, 3.4, 0), 700, "#ffcb80", 15, 0.5, 0.05, "sun")
     spot((-0.6, 4.2, 2.4), (0.0, 3.4, 0.0), 60, "#ffe6b0", 26, 0.9, 0.06, "noor")
     camera((-0.1, 0.4, 1.35), (0.05, 5, 0.85), 30, (0, 3.4, 0.2), 8)
-    return merge(m, fit="rug hourglass", key=0.13, T=14, L=dict(fire="f", sun=[0, 0.7, 0.5, 1, 1, 0.7], noor=[0, 0, 0.4, 0, 0.6, 1, 0.9, 1, 1, 0]), fx=dict(dust=1.0, ray=[0.1, 0.0, 0.18, 1.4, [1, .8, .5], "sun"], spark=[[0.5, 0.68, 0.24, 16, "255,226,160", [0, 0, 0.4, 0, 0.62, 1, 0.9, 1, 1, 0], 0.5]]))
+    return merge(m, fit="rug hourglass", key=0.13, T=14, L=dict(fire="f", sun=[0, 0.7, 0.5, 1, 1, 0.7], noor=[0, 0, 0.4, 0, 0.6, 1, 0.9, 1, 1, 0]), fx=dict(dust=1.0, ray=[0.1, 0.0, 0.18, 1.4, [1, .8, .5], "sun"], spark=[[0.5, 0.78, 0.24, 16, "255,226,160", [0, 0, 0.4, 0, 0.62, 1, 0.9, 1, 1, 0], 0.5]]))
 
 
 @scene("juma-ijobat-soati#1")
@@ -456,7 +456,7 @@ def _():
     P(-1.0, 9, 5.2, 5, 4)
     H(3.0, 14, 4.4, 4, 2.8, -10, 3)
     camera((0.02, -0.72, 1.0), (0.0, 0.6, 0.72), 40, (0, 0.27, 0.5), 5)
-    return merge(m, fit="plate bread cup jug lantern", L=dict(fire="f"), fx=dict(dust=0.5, steam=[[0.64, 0.6, 0.18, 0.26, [0.4, 0.38, 0.36]]]))
+    return merge(m, fit="plate bread cup jug lantern", L=dict(fire="f"), fx=dict(dust=0.5, steam=[[0.672, 0.668, 0.2, 0.13, [0.4, 0.38, 0.36]]]))
 
 
 @scene("iftorni-tezlatish")
@@ -528,7 +528,7 @@ def _():
     H(4.6, 10, 5.0, 3.6, 2.7, -10, 4, windows=1, lit="win")
     P(0.5, 13, 5.8, 4, 7)
     camera((0.0, 0.0, 1.55), (0.0, 5, 0.75), 30, (0, 3.4, 0.2), 7)
-    return merge(m, fit="plate", L=dict(fire="f", win="f"), fx=dict(wind=0.4, ember=[0.5, 0.6, 5]))
+    return merge(m, fit="plate", L=dict(fire="f", win="f"), fx=dict(wind=0.4))
 
 
 @scene("mavsumiy-rozalar")
@@ -663,7 +663,7 @@ def _():
     P(2.6, 6.2, 4.8, 5, 3)
     H(-3.8, 10.5, 4.6, 4, 2.8, 14, 4)
     camera((0.0, -0.2, 1.3), (0.05, 3.6, 0.72), 34, (0.3, 2.6, 0.2), 6)
-    return merge(m, fit="bowl", fx=dict(wind=0.8, water=1.2, birds=[0.12, 5, 0.6], drop=[[0.72, 0.4, 0.7, 2.8, 5]]))
+    return merge(m, fit="bowl", fx=dict(wind=0.8, water=1.2, birds=[0.12, 5, 0.6]))
 
 
 @scene("daraxt-ekish")
@@ -692,7 +692,7 @@ def _():
     for i in range(4):
         P(-4.5 + i * 3, 11 + (i % 2) * 2, 5.6, 4, i)
     camera((0.0, 0.1, 0.85), (0.02, 3, 0.45), 37, (0, 2.6, 0.3), 3.5)
-    return merge(m, fit="spade jug", fx=dict(wind=1.2, birds=[0.14, 5, 0.7], drop=[[0.5, 0.35, 0.7, 2.6, 4]], dust=0.4))
+    return merge(m, fit="spade jug", fx=dict(wind=1.2, birds=[0.14, 5, 0.7], dust=0.4))
 
 
 @scene("ogriqqa-ruqya")
@@ -793,7 +793,7 @@ def _():
     tree(3.0, (-1.8, 5.2, 0), 1.0, 6, blossom=("#f6dfe2", 420, 1.6))
     T(jar(0.3, 0.1), (-0.55, 2.2, 0.08)) if False else None
     camera((0.0, -0.4, 1.2), (0.05, 4, 1.05), 34, (0.4, 2.9, 0.5), 5)
-    return merge(m, fx=dict(wind=1.1, spark=[[0.58, 0.55, 0.3, 26, "255,196,70", [0, 1], 0.12]], birds=[0.12, 4, 0.6], leaf=[4, "rgba(248,222,228,.9)"]))
+    return merge(m, fx=dict(wind=1.1, spark=[[0.68, 0.54, 0.34, 26, "255,196,70", [0, 1], 0.12]], birds=[0.12, 4, 0.6], leaf=[4, "rgba(248,222,228,.9)"]))
 
 
 @scene("yomgir-duosi")
@@ -810,7 +810,7 @@ def _():
     grass(lambda q: (q.gauss(0.9, 0.5), q.gauss(2.6, 0.4)), 1300, 0.13, gm, w=0.005)
     bush(0.4, (-1.5, 3.2, 0.2), 4)
     camera((0.0, -0.8, 1.25), (0.1, 6, 1.35), 32, (0, 4, 0.5), 7)
-    return dict(key=0.13, haze=("#95a2ae", 120, 0.6, False, 1.0), fit="leaves", L=dict(win="f"), fx=dict(rain=1.0, water=2.2, wind=1.3, mist=[0.45, 0.35, [0.6, 0.65, 0.7]], drop=[[0.45, 0.2, 0.78, 1.1, 14], [0.62, 0.2, 0.84, 1.3, 14]]))
+    return dict(key=0.13, haze=("#95a2ae", 120, 0.6, False, 1.0), fit="leaves", L=dict(win="f"), fx=dict(rain=1.0, water=2.2, wind=1.3, mist=[0.45, 0.35, [0.6, 0.65, 0.7]], drop=[[0.44, 0.875, 0.875, 1.1, 2.4], [0.52, 0.895, 0.895, 1.4, 2.4], [0.4, 0.93, 0.93, 0.9, 2.6], [0.26, 0.945, 0.945, 1.7, 2.6], [0.33, 0.97, 0.97, 1.3, 2.8]]))
 
 
 def rainlight():
@@ -850,7 +850,7 @@ def _():
             d.location = (r.gauss(0, 0.02), dy, 0.036 - 1.6 * (dy - 0.15) ** 2)
             d.scale = (r.uniform(0.5, 1.2),) * 3
     camera((0.05, -0.2, 0.95), (0.05, 5, 1.05), 36, (0.1, 1.71, 0.75), 2.4)
-    return merge(m, fx=dict(wind=1.0, rain=0.25, rainbow=0.6, birds=[0.14, 5, 0.7], drop=[[0.56, 0.62, 0.95, 2.6, 4]], ray=[0.0, 0.0, 0.18, 1.2, [1, .88, .62]]))
+    return merge(m, fx=dict(wind=1.0, rain=0.25, rainbow=0.6, birds=[0.14, 5, 0.7], drop=[[0.616, 0.772, 0.95, 2.6, 3, 0], [0.934, 0.615, 0.9, 4.3, 2.6, 0]], ray=[0.0, 0.0, 0.18, 1.2, [1, .88, .62]]))
 
 
 @scene("shamol-duosi")

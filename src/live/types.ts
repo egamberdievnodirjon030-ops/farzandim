@@ -27,8 +27,8 @@ export interface Fx {
   birds?: [number, number, number];
   /** uchib yuruvchi barg/gulbarg: [soni, rang] */
   leaf?: [number, string];
-  /** tomchi: [x, y0, y1, davr, o'lcham] */
-  drop?: [number, number, number, number, number][];
+  /** tomchi: [x, y0, y1, davr, o'lcham, halqa — 0 bo'lsa yo'q (yerga tushadi)] */
+  drop?: [number, number, number, number, number, number?][];
   /** cho'g': [x, y, soni] */
   ember?: [number, number, number];
   /** kamalak kuchi */

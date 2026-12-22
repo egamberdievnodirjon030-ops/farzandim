@@ -214,7 +214,7 @@ def _(tod):
     P(3.2, 12, 6.0, 6, 5)
     P(4.6, 14, 6.6, 5, 8)
     cam(0.1, -1.6, 1.6, 0.1, 0.16)
-    return merge(m, L=L_(tod), fx=dict(wind=0.8, dust=0.6, ember=[0.56, 0.62, 10] if LIT[tod] else None, birds=[0.2, 7, 0.7] if not LIT[tod] else None))
+    return merge(m, L=L_(tod), fx=dict(wind=0.8, dust=0.6, ember=[0.543, 0.745, 10] if LIT[tod] else None, birds=[0.2, 7, 0.7] if not LIT[tod] else None))
 
 
 @main("garden")
@@ -314,7 +314,7 @@ def _(tod):
     T(bowl(0.24, 0.12, "buff"), (-0.7, 3.9, 0.02))
     T(liquid(0.22, 0.095, "water"), (-0.7, 3.9, 0.02))
     cam(0.0, -1.7, 1.6, 0.0, 0.15)
-    return dict(key=0.14, haze=("#95a2ae", 120, 0.6, False, 1.0), L=dict(fire="f"), fx=dict(rain=1.0, water=2.2, wind=1.3, mist=[0.52, 0.3, [0.6, 0.65, 0.7]], drop=[[0.34, 0.3, 0.79, 1.1, 14], [0.66, 0.3, 0.86, 1.3, 14]]))
+    return dict(key=0.14, haze=("#95a2ae", 120, 0.6, False, 1.0), L=dict(fire="f"), fx=dict(rain=1.0, water=2.2, wind=1.3, mist=[0.52, 0.3, [0.6, 0.65, 0.7]], drop=[[0.18, 0.885, 0.885, 1.1, 2.6], [0.41, 0.9, 0.9, 1.4, 2.8], [0.34, 0.862, 0.862, 0.9, 2.2], [0.565, 0.894, 0.894, 1.7, 2.4], [0.1, 0.93, 0.93, 1.3, 2.8], [0.377, 0.822, 0.822, 1.6, 1.1], [0.53, 0.935, 0.935, 1.9, 2.6]]))
 
 
 @main("moon", ("maghrib",))
@@ -509,7 +509,7 @@ def _(tod):
         T(pillow(0.62, 0.5, 0.15, fabric(["#7c3527", "#2f6650", "#c39b4f", "#2f6650"][i])), (a, b, 0.012), (0, 0, r_))
     T(jug(0.5, "red"), (-1.55, 3.2, 0))
     icam(1.5, 0.93)
-    return merge(m, L=L_(tod), fx=dict(steam=[[0.5, 0.74, 0.2, 0.24, [0.7, 0.66, 0.6]]] if tod in ("noon", "asr", "isha") else None))
+    return merge(m, L=L_(tod), fx=dict(steam=[[0.5, 0.692, 0.2, 0.2, [0.7, 0.66, 0.6]]] if tod in ("noon", "asr", "isha") else None))
 
 
 @main("family")

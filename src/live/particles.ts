@@ -127,7 +127,7 @@ export class Particles {
         x.restore();
       }
     }
-    for (const [dx, y0, y1, per, sz] of c.away ? [] : f.drop || []) {
+    for (const [dx, y0, y1, per, sz, ring = 1] of c.away ? [] : f.drop || []) {
       const p = (t / per) % 1;
       const a = X(dx);
       const r = sz * k;
@@ -144,7 +144,7 @@ export class Particles {
         x.beginPath();
         x.ellipse(a, y, r * 0.8, r * (1 + q * 0.5), 0, 0, 6.3);
         x.fill();
-      } else if (p < 0.9) {
+      } else if (p < 0.9 && ring) {
         const q = (p - 0.32) / 0.58;
         x.strokeStyle = "rgba(255,255,255,.75)";
         for (let i = 0; i < 2; i++) {

@@ -123,7 +123,7 @@ def _():
     gobo_sun(28, -56, 12, "#ffdca6", tgt=(0, 0.04, 0.02), dist=1.1, w=0.42, h=0.55)
     world("#c2cad2", 0.42)
     camera((0.02, -0.5, 0.24), (-0.01, 0.04, 0.06), 50, (0, -0.01, 0.05), 4)
-    return dict(fit="attar censer rose", key=0.18, fx=dict(steam=[[0.18, 0.5, 0.48, 0.5, [0.75, 0.74, 0.74]]], dust=0.6))
+    return dict(fit="attar censer rose", key=0.18, fx=dict(steam=[[0.16, 0.28, 0.34, 0.3, [0.75, 0.74, 0.74]]], dust=0.6))
 
 
 def petal(r=0.012, m=None):
@@ -222,7 +222,7 @@ def _():
     gobo_sun(28, 56, 9, "#ffdca6", tgt=(0, 0.04, 0.02), dist=1.1)
     world("#c2cad2", 0.42)
     camera((-0.02, -0.5, 0.29), (0.0, 0.04, 0.045), 48, (0, 0.02, 0.05), 4)
-    return dict(fit="giftbox attar rose censer", key=0.18, L=dict(noor=PULSE), fx=dict(steam=[[0.84, 0.46, 0.42, 0.42, [0.75, 0.74, 0.74]]], spark=[[0.5, 0.5, 0.16, 10, "255,226,150", PULSE, 0.4]]))
+    return dict(fit="giftbox attar rose censer", key=0.18, L=dict(noor=PULSE), fx=dict(steam=[[0.848, 0.32, 0.36, 0.3, [0.75, 0.74, 0.74]]], spark=[[0.5, 0.5, 0.16, 10, "255,226,150", PULSE, 0.4]]))
 
 
 def giftbox(w=0.17, d=0.12, h=0.05, m=None, rib="#c9a052"):
@@ -319,7 +319,7 @@ def _():
     tube([(-1.25, 5.3, 2.28), (-1.25, 5.45, 2.32)], 0.012, wood())
     stones(50, -6, 6, 0.6, 6)
     camera((0.3, -0.8, 1.35), (0.0, 6, 1.5), 32, (0, 5.4, 1.2), 7)
-    return merge(m, fit="jug lantern", L=dict(win="f", noor=[0, 0.2, 0.35, 1, 0.85, 1, 1, 0.2], fire="f"), fx=dict(wind=0.6, spark=[[0.42, 0.72, 0.1, 12, "255,220,150", PULSE, 0.35]]))
+    return merge(m, fit="jug lantern", L=dict(win="f", noor=[0, 0.2, 0.35, 1, 0.85, 1, 1, 0.2], fire="f"), fx=dict(wind=0.6, spark=[[0.45, 0.72, 0.12, 12, "255,220,150", PULSE, 0.35]]))
 
 
 @scene("uyga-kirish#1")
@@ -427,7 +427,7 @@ def _():
     area((-1.6, -0.6, 2.0), (0, 2, 0.6), 0.8, 7, "#8fb0ea")
     world("#26334d", 0.35)
     camera((0.05, -0.75, 1.2), (0.0, 2.2, 0.72), 36, (0.5, 2, 0.5), 6)
-    return dict(fit="jug bowl lamp waterskin", key=0.09, T=14, L=dict(fire=dict(k=[0, 1, 0.55, 1, 0.72, 0.03, 0.92, 0.03, 1, 1], f=0.5)), fx=dict(steam=[[0.84, 0.5, 0.3, 0.5, [0.2, 0.2, 0.24], [0, 0, 0.62, 0, 0.72, 1, 0.9, 0.2, 1, 0]]]))
+    return dict(fit="jug bowl lamp waterskin", key=0.09, T=14, L=dict(fire=dict(k=[0, 1, 0.55, 1, 0.72, 0.03, 0.92, 0.03, 1, 1], f=0.5)), fx=dict(steam=[[0.826, 0.443, 0.3, 0.5, [0.2, 0.2, 0.24], [0, 0, 0.62, 0, 0.72, 1, 0.9, 0.2, 1, 0]]]))
 
 
 def lid(r=0.08, m=None):

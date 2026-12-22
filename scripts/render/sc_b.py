@@ -63,7 +63,7 @@ def _():
     gobo_sun(32, 58, 12, "#ffdba6", tgt=(0, 0.08, 0), dist=1.1)
     world("#c2cad2", 0.42)
     camera((0.02, -0.64, 0.33), (0.0, 0.04, 0.06), 50, (0.05, 0.0, 0.04), 4.5)
-    return dict(fit="jug bowl cup", key=0.2, fx=dict(water=1, drop=[[0.565, 0.16, 0.6, 3.4, 5]], dust=0.5))
+    return dict(fit="jug bowl cup", key=0.2, fx=dict(water=1, dust=0.5))
 
 
 @scene("tahorat-duosi")
@@ -261,7 +261,7 @@ def _():
     P(6.8, 8, 5.2, 4, 5)
     stones(70, -8, 8, 1, 9)
     camera((0.2, -2.0, 1.5), (0.1, 9, 2.3), 29, (0, 9, 1.5), 9)
-    return merge(m, T=9, L=dict(win=[0, 0.4, 0.2, 1, 0.45, 0.4, 1, 0.4], home=[0, 0.3, 0.5, 0.3, 0.7, 1.1, 0.95, 0.3, 1, 0.3]), fx=dict(wind=0.6, ring=[0.24, 0.36, 0.13, 3.0, [1, .78, .5], [0, 0.2, 0.2, 1, 0.5, 0, 1, 0]]))
+    return merge(m, T=9, L=dict(win=[0, 0.4, 0.2, 1, 0.45, 0.4, 1, 0.4], home=[0, 0.3, 0.5, 0.3, 0.7, 1.1, 0.95, 0.3, 1, 0.3]), fx=dict(wind=0.6, ring=[0.22, 0.2, 0.13, 3.0, [1, 0.78, 0.5], [0, 0.2, 0.2, 1, 0.5, 0, 1, 0]]))
 
 
 @scene("azon-iqoma-orasi")
@@ -272,7 +272,7 @@ def _():
     T(mat_rug("mat2", 0.8, 1.3, 0.008), (0.1, 2.4, 0.012), (0, 0, 4))
     T(beads(loop(0.09, 0.06), r=0.0085), (0.68, 2.0, 0.01))
     camera((-0.9, 0.2, 1.05), (0.2, 4.4, 1.1), 27, (0.1, 2.4, 0.2), 7)
-    return dict(fit="rug beads", key=0.13, L=dict(fire="f", noor=PULSE), fx=dict(dust=0.8, ray=[0.55, -0.12, 0.24, 1.0, [1, .86, .58], "noor"], spark=[[0.5, 0.72, 0.2, 16, "255,224,150", PULSE, 0.6]]))
+    return dict(fit="rug beads", key=0.13, L=dict(fire="f", noor=PULSE), fx=dict(dust=0.8, ray=[0.55, -0.12, 0.24, 1.0, [1, .86, .58], "noor"], spark=[[0.67, 0.7, 0.24, 16, "255,224,150", PULSE, 0.6]]))
 
 
 @scene("masjidga-piyoda")
@@ -526,4 +526,4 @@ def _():
     spot((0.0, 1.95, 3.7), (0, 1.95, 0), 900, "#fff0cf", 17, 0.9, 0.12, "noor")
     world("#33456b", 0.3)
     camera((0.55, 0.0, 0.62), (0.0, 2.1, 0.28), 30, (0, 1.95, 0.0), 5)
-    return dict(fit="rug", key=0.105, L=dict(fire="f", noor=PULSE), fx=dict(dust=0.8, ray=[0.5, -0.1, 0.24, 1.2, [1, .88, .62], "noor"], spark=[[0.48, 0.62, 0.16, 18, "255,230,170", PULSE, 0.62]]))
+    return dict(fit="rug", key=0.105, L=dict(fire="f", noor=PULSE), fx=dict(dust=0.8, ray=[0.5, -0.1, 0.24, 1.2, [1, .88, .62], "noor"], spark=[[0.6, 0.48, 0.2, 18, "255,230,170", PULSE, 0.62]]))

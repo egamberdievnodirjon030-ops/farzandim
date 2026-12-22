@@ -40,7 +40,7 @@ def _():
     T(oil_lamp(power=2.6, s=0.9), (0.27, 0.12, 0), (0, 0, 205))
     world("#2c3b5e", 0.4)
     camera((0.0, -0.56, 0.35), (0, 0.08, 0.04), 46, (0, 0.0, 0.01), 5)
-    return dict(fit="beads lamp", key=0.1, L=dict(moon=[0, 0.4, 0.4, 1, 0.8, 1, 1, 0.4], fire="f"), fx=dict(water=1, drop=[[0.3, 0.3, 0.72, 3.2, 5]], dust=0.4))
+    return dict(fit="beads lamp", key=0.1, L=dict(moon=[0, 0.4, 0.4, 1, 0.8, 1, 1, 0.4], fire="f"), fx=dict(water=1, dust=0.4))
 
 
 @scene("subhanallohi-va-bihamdihi")
@@ -174,7 +174,7 @@ def _():
     gobo_sun(33, -48, 13, "#ffdba4", tgt=(0, 0.06, 0.1), dist=1.1, w=0.46, h=0.62, g="sun")
     world("#bfc8d0", 0.42)
     camera((0.0, -0.62, 0.52), (0, 0.1, 0.13), 46, (0, 0.05, 0.14), 4.5)
-    return dict(fit="mushaf beads", key=0.19, L=dict(sun=[0, 0.5, 0.45, 1.1, 1, 0.5]), fx=dict(dust=1.0, spark=[[0.5, 0.45, 0.3, 10, "255,232,170", [0, 1], 0.4]]))
+    return dict(fit="mushaf beads", key=0.19, L=dict(sun=[0, 0.5, 0.45, 1.1, 1, 0.5]), fx=dict(dust=1.0, spark=[[0.36, 0.36, 0.3, 10, "255,232,170", [0, 1], 0.4]]))
 
 
 @scene("quron-har-kuni#1")
@@ -226,7 +226,7 @@ def _():
         if i < 60:
             T(petal_flower("#6f8f3a", "#8aa84a", 5, 0.012, 0.006, stem=0.01, seed=i, leaves=False), (x, y, 0.09))
     camera((-0.05, -0.5, 0.5), (0, 0.45, 0.16), 40, (0, 0.38, 0.13), 3.5)
-    return merge(m, fx=dict(water=1.2, wind=0.6, cloud=None, drop=[[0.5, 0.0, 0.57, 2.0, 8]], dust=0.5))
+    return merge(m, fx=dict(water=1.2, wind=0.6, cloud=None, drop=[[0.518, 0.0, 0.535, 2.0, 6]], dust=0.5))
 
 
 # ── taom ─────────────────────────────────────────────────────────
@@ -337,7 +337,7 @@ def _():
     sun(20, -22, 6, "#ffbf80", 0.7)
     world("#5f79aa", 0.35)
     camera((0.1, -1.0, 1.5), (0.1, 2.0, 0.55), 29, (0.1, 1.6, 0.1), 8)
-    return dict(fit="plate pillow", key=0.16, L=dict(fire="f"), fx=dict(steam=[[0.5, 0.68, 0.22, 0.3, [0.8, 0.76, 0.7]]], dust=0.7))
+    return dict(fit="plate pillow", key=0.16, L=dict(fire="f"), fx=dict(steam=[[0.5, 0.57, 0.24, 0.17, [0.8, 0.76, 0.7]]], dust=0.7))
 
 
 @scene("taomni-aybsitmaslik")
@@ -356,7 +356,7 @@ def _():
     gobo_sun(33, 54, 12, "#ffdca6", tgt=(0, 0.03, 0), dist=1.1, w=0.42, h=0.55)
     world("#c2cad2", 0.42)
     camera((0.0, -0.5, 0.36), (0.02, 0.03, 0.02), 46, (-0.03, 0.0, 0.035), 4.5)
-    return dict(fit="bowl bread", key=0.2, fx=dict(steam=[[0.4, 0.5, 0.46, 0.5, [0.85, 0.82, 0.78]]], water=0.3))
+    return dict(fit="bowl bread", key=0.2, fx=dict(steam=[[0.33, 0.48, 0.44, 0.45, [0.85, 0.82, 0.78]]], water=0.3))
 
 
 def spoon(L=0.16, m=None):
@@ -380,7 +380,7 @@ def _():
     gobo_sun(30, -56, 8, "#ffdca6", tgt=(-0.05, 0.08, 0), dist=1.1)
     world("#b6bfc9", 0.34)
     camera((0.06, -0.46, 0.3), (0.02, 0.04, 0.0), 48, (0.12, -0.045, 0.01), 3.5)
-    return dict(fit="plate dateg", key=0.17, L=dict(noor=PULSE), fx=dict(spark=[[0.7, 0.66, 0.08, 9, "255,226,150", PULSE, 0.35]]))
+    return dict(fit="plate dateg", key=0.17, L=dict(noor=PULSE), fx=dict(spark=[[0.875, 0.61, 0.08, 9, "255,226,150", PULSE, 0.35]]))
 
 
 @scene("luqma-va-barmoq#1")
