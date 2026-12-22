@@ -91,8 +91,9 @@ export interface View {
   put?: (x: number, y: number, dir?: boolean) => [number, number, boolean];
   /** kun vaqtining tusi (chiziqli fazoda ko'paytuvchi) */
   grade?: number[];
-  /** sahnadan olingan buyumlar (3 tagacha): markaz x,y, radius x,y, o'rniga ko'rinadigan joy x,y, masshtab, ulush */
-  hole?: Float32Array;
+  /** sahnadan nechta buyum olingan (0 — hammasi joyida) va jami nechta olib bo'ladi: har biriga alohida chizilgan surat bor */
+  bare?: number;
+  bares?: number;
 }
 
 export interface Lamp {
@@ -272,6 +273,8 @@ function upload(unit: number, im: Pic) {
   return x;
 }
 
+const bareId = (id: string, n?: number) => (n ? `${id}.b${n}` : id);
+
 function load(id: string, base: string): Promise<Tex | null> {
   const c = cache.get(id);
   if (c) return Promise.resolve(c);
@@ -284,7 +287,7 @@ function load(id: string, base: string): Promise<Tex | null> {
         const t: Tex = { a: upload(gl.TEXTURE0, a), d: upload(gl.TEXTURE1, d), used: performance.now() };
         cache.set(id, t);
         if (cache.size > MAXTEX) {
-          const live = new Set([...views].map((v) => v.id));
+          const live = new Set([...views].flatMap((v) => Array.from({ length: (v.bares || 0) + 1 }, (_, i) => bareId(v.id, i))));
           const old = [...cache].filter(([k]) => !live.has(k)).sort((x, y) => x[1].used - y[1].used);
           for (const [k, x] of old.slice(0, cache.size - MAXTEX)) {
             gl.deleteTexture(x.a);
@@ -743,7 +746,7 @@ function draw(v: View, x: Tex, at: number, pan: Pan | null) {
   const f = m.fx || {};
   const sv = new Float32Array(12);
   const scv = new Float32Array(12);
-  const smoke = [...(v.lamps.size && f.steam && m.fl.length ? f.steam.filter((s) => !s[5]) : f.steam || [])];
+  const smoke = [...(v.bare ? [] : v.lamps.size && f.steam && m.fl.length ? f.steam.filter((s) => !s[5]) : f.steam || [])];
   // o'chgan pilikdan ingichka tutun ko'tariladi
   if (v.lamps.size && !still)
     for (const q of m.fl) {
@@ -790,17 +793,15 @@ function draw(v: View, x: Tex, at: number, pan: Pan | null) {
   g.uniform1f(U.expo, 1 + 0.55 * v.dusk);
   const gr = v.grade || WHITE;
   g.uniform3f(U.gr, gr[0], gr[1], gr[2]);
-  g.uniform4fv(U.ho, v.hole || NOHOLE);
   g.drawArrays(g.TRIANGLES, 0, 3);
   const x2 = v.ctx;
   x2.globalCompositeOperation = "source-over";
   x2.globalAlpha = 1;
   x2.drawImage(glc!, 0, glc!.height - H, W, H, 0, 0, W, H);
-  v.parts.draw(x2, W, H, t, u, crop, v.lamps.get("fire")?.k ?? 1);
+  v.parts.draw(x2, W, H, t, u, crop, v.lamps.get("fire")?.k ?? 1, !!v.bare);
 }
 
 const WHITE = [1, 1, 1];
-const NOHOLE = new Float32Array(24);
 
 /** 360° kadr: ekran nurlarini dunyo yo'nalishiga buradi. Zarralar uchun asosiy kadrning ekrandagi o'rnini qaytaradi */
 function turnView(v: View, pan: Pan, W: number, H: number, c: { cx: number; cy: number; cw: number; ch: number }, lev: (k: string, c: Live["L"][string] | undefined, s: number) => number) {
@@ -915,11 +916,13 @@ function frame(now: number) {
   const t0 = performance.now();
   for (const v of views) {
     if (now < v.next - 4 || resting(v)) continue;
-    const x = cache.get(v.id);
-    if (!x) {
-      if (!pending.has(v.id) && !bad.has(v.id)) void load(v.id, v.m.base!);
-      continue;
-    }
+    const ask = (id: string) => !cache.has(id) && !bad.has(id) && (pending.has(id) || !!load(id, v.m.base!));
+    ask(v.id);
+    for (let i = 1; i <= (v.bares || 0); i++) ask(bareId(v.id, i));
+    const now1 = bareId(v.id, v.bare);
+    // buyumi olingan surati kelmasa — asl sahna; hali kelayotgan bo'lsa — kutiladi
+    const x = cache.get(now1) || (bad.has(now1) || v.ready ? cache.get(v.id) : null);
+    if (!x) continue;
     if (!size(v)) continue;
     const dt = Math.min(0.1, Math.max(0.001, (now - (v.w || now - 33)) / 1000));
     v.w = now;

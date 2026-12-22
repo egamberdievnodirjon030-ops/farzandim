@@ -193,8 +193,13 @@ async function main() {
   screencap("04-bildirishnoma");
 
   // Bildirishnomani bosib ilovaga kirish
-  const ui = sh("uiautomator dump /sdcard/ui.xml >/dev/null && cat /sdcard/ui.xml");
-  const m = ui.match(/text="Peshin azoni"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+  let m = null;
+  for (let i = 0; i < 4 && !m; i++) {
+    const ui = sh("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null; cat /sdcard/ui.xml");
+    m = ui.match(/text="Peshin azoni"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+    if (!m) await sleep(1200);
+  }
+  console.log(`[smoke] ilovaga kirish: ${m ? "bildirishnomani bosib" : "belgisidan (bildirishnoma ro'yxatda ko'rinmadi)"}`);
   if (m) {
     sh(`input tap ${(+m[1] + +m[3]) >> 1} ${(+m[2] + +m[4]) >> 1}`);
   } else {

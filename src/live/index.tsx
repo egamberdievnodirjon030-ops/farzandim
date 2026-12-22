@@ -12,7 +12,7 @@ import type { View } from "./engine";
 import TINT from "./tint.json";
 
 export const ART = `${import.meta.env.BASE_URL}art/`;
-export const posterUrl = (k: string) => `${ART}${k.replace("#", "_")}.webp`;
+export const posterUrl = (k: string, bare = 0) => `${ART}${k.replace("#", "_")}${bare ? `.b${bare}` : ""}.webp`;
 
 type Man = Record<string, Live>;
 type Eng = typeof import("./engine");
@@ -46,6 +46,8 @@ export interface LiveProps {
   tall?: boolean;
   /** mazmuni chiroqni o'chirish bo'lgan lavhada — shu ishni bajaradigan tugma */
   lamp?: boolean;
+  /** sahnadan nechta buyum olingan (surat uchun; jonli ko'rinishda View.bare) */
+  bare?: number;
   /** jonli ko'rinish tayyor bo'lganda (null — jonli chizib bo'lmaydi) */
   onView?: (v: View | null, eng: Eng | null) => void;
 }
@@ -79,7 +81,7 @@ export function flipLamps(k: string) {
   if (on != null) lampChanged(k, on);
 }
 
-export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: cl = "", full, tall, lamp, onView }: LiveProps) {
+export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: cl = "", full, tall, lamp, bare, onView }: LiveProps) {
   const box = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const [vis, setVis] = useState(false);
@@ -185,7 +187,7 @@ export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: 
     <div
       ref={box}
       class={`live ${on ? "on" : ""} ${ok ? "" : "bad"} ${flat ? "flat" : ""} ${cl}`}
-      style={`${tint ? `background-color:#${tint};` : ""}${flat ? `--pic:url("${new URL(posterUrl(k), location.href).href}")` : ""}`}
+      style={`${tint ? `background-color:#${tint};` : ""}${flat ? `--pic:url("${new URL(posterUrl(k, bare), location.href).href}")` : ""}`}
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
@@ -195,7 +197,7 @@ export function LiveArt({ k, focus = 0.5, fps = 30, still, eager, label, class: 
           <img
             key={x}
             class={x === shown || x !== k ? "ready" : ""}
-            src={posterUrl(x)}
+            src={posterUrl(x, x === k ? bare : 0)}
             alt=""
             loading={eager ? "eager" : "lazy"}
             decoding="async"

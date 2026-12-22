@@ -407,7 +407,17 @@ async function listenNative() {
   const l = await Native.consumeLaunch().catch(() => ({}) as { prayer?: string });
   if (l.prayer) openFromNotification(l);
   const { App } = await import("@capacitor/app");
-  await App.addListener("resume", () => syncNativeAdhan());
+  // azon yangrab turganda ilova belgisidan (bildirishnomadan emas) ochilsa ham azon oynasi chiqsin
+  const ringing = async () => {
+    const s = await Native.status().catch(() => null);
+    if (s?.playing && s.ringing && !S.open) openFromNotification({ prayer: s.ringing, playing: true });
+  };
+  if (!l.prayer) void ringing();
+  await App.addListener("resume", () => {
+    syncNativeAdhan();
+    // bildirishnomadan kelgan bo'lsa, uning xabari birinchi yetib keladi
+    setTimeout(() => void ringing(), 400);
+  });
 }
 
 /** Ilova ochiq turganda vaqtni kuzatib turadi */

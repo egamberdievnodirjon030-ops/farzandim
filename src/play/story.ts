@@ -27,13 +27,6 @@ export interface Opt {
   set?: Bag;
 }
 /** Sahnaning o'zidan olinadigan buyum: o'rni, kattaligi va o'rnida ko'rinadigan yer (x, y, masshtab) */
-export interface Hole {
-  at: [number, number];
-  r: [number, number];
-  by: [number, number, number?];
-  /** boshidan yo'q (qo'lda yoki hali qo'yilmagan) */
-  gone?: boolean;
-}
 export interface Thing {
   id: string;
   at: At;
@@ -43,7 +36,7 @@ export interface Thing {
   /** shu ish bo'lmaguncha mumkin emas */
   after?: string;
   fx?: "splash" | "dust" | "lamp" | "tok" | "step";
-  /** sahnadan olinadigan buyum tartibi (Step.holes) */
+  /** olingach sahnada nechta buyum yo'q bo'ladi (Step.bare) */
   takes?: number;
   /** bajarilganda chiqadigan izoh */
   re?: string;
@@ -82,7 +75,8 @@ export interface Step {
   grade?: number[];
   /** chiroqlar boshidan o'chiq */
   dark?: boolean;
-  holes?: Hole[];
+  /** sahnadan olinadigan buyumlar: boshida nechtasi yo'q, jami nechtasi olinadi */
+  bare?: [number, number];
   /** soat: namoz vaqtlariga nisbatan daqiqa */
   clock: (t: Record<PrayerKey, number>, wake: number, sleep: number) => number;
   when?: (c: Ctx) => boolean;
@@ -302,7 +296,7 @@ export const STEPS: Step[] = [
     id: "luqma",
     title: "Tushgan luqma",
     k: "luqma-va-barmoq",
-    holes: [{ at: [0.876, 0.622], r: [0.055, 0.075], by: [0.76, 0.64] }],
+    bare: [0, 1],
     sid: "luqma-va-barmoq",
     amb: ["meal", "morning"],
     clock: (t) => t.sunrise + 40,
@@ -310,7 +304,7 @@ export const STEPS: Step[] = [
       {
         t: "spots",
         say: "Bitta xurmo dasturxonga dumalab tushdi. Baraka aynan shundadir, bilmaysiz.",
-        things: [{ id: "xurmo", at: { x: 0.876, y: 0.62 }, label: "Olib, tozalab yeyish", fx: "tok", takes: 0, re: "Isrof bo'lmadi." }],
+        things: [{ id: "xurmo", at: { x: 0.876, y: 0.62 }, label: "Olib, tozalab yeyish", fx: "tok", takes: 1, re: "Isrof bo'lmadi." }],
       },
       { t: "dua", sid: "taomdan-keyin-hamd", say: "Yedirgan va rizq qilib bergan Zotga hamd ayting." },
     ],
@@ -319,10 +313,7 @@ export const STEPS: Step[] = [
     id: "kiyish",
     title: "Kovush kiyish",
     k: "ongdan-boshlash",
-    holes: [
-      { at: [0.572, 0.765], r: [0.062, 0.15], by: [0.8, 0.8] },
-      { at: [0.4, 0.685], r: [0.1, 0.12], by: [0.215, 0.7] },
-    ],
+    bare: [0, 2],
     sid: "ongdan-boshlash",
     h: 1,
     amb: ["clothing", "morning"],
@@ -333,8 +324,8 @@ export const STEPS: Step[] = [
         say: "Ko'chaga chiqasiz. Kovushingizni kiying.",
         early: "Kiyishda o'ngidan boshlanadi. Chapdan faqat yechiladi.",
         things: [
-          { id: "ong", at: { x: 0.575, y: 0.76 }, label: "O'ng kovush", fx: "step", takes: 0 },
-          { id: "chap", at: { x: 0.425, y: 0.69 }, label: "Chap kovush", after: "ong", fx: "step", takes: 1 },
+          { id: "ong", at: { x: 0.575, y: 0.76 }, label: "O'ng kovush", fx: "step", takes: 1 },
+          { id: "chap", at: { x: 0.425, y: 0.69 }, label: "Chap kovush", after: "ong", fx: "step", takes: 2 },
         ],
       },
     ],
@@ -377,7 +368,7 @@ export const STEPS: Step[] = [
     id: "tikan",
     title: "Yo'ldagi tikan",
     k: "yoldan-ozor-olish",
-    holes: [{ at: [0.785, 0.8], r: [0.12, 0.17], by: [0.42, 0.8], gone: true }],
+    bare: [1, 1],
     sid: "yoldan-ozor-olish",
     h: 1,
     amb: ["road", "morning"],
@@ -450,7 +441,7 @@ export const STEPS: Step[] = [
     id: "yumush",
     title: "Uy yumushi",
     k: "uy-yumushiga-yordam",
-    holes: [{ at: [0.822, 0.36], r: [0.055, 0.22], by: [0.52, 0.36], gone: true }],
+    bare: [1, 1],
     sid: "uy-yumushiga-yordam",
     amb: ["family", "noon"],
     when: ({ life }) => life === 2,
@@ -571,7 +562,7 @@ export const STEPS: Step[] = [
     amb: ["home", "maghrib"],
     grade: [0.92, 0.66, 0.56],
     clock: (t) => t.maghrib + 65,
-    holes: [{ at: [0.5, 0.725], r: [0.125, 0.1], by: [0.505, 0.62, 0.34], gone: true }],
+    bare: [1, 1],
     acts: [{ t: "carry", say: "Bir kosa sho'rvani qo'shniga olib boring. Kosa to'la: sekin yuring, to'kilmasin.", item: "kosa", w: 210, n: 8, to: { x: 0.497, y: 0.7 }, puts: 0, re: "Kosa devor ustida. Qo'shni ochiq yuz bilan duo qildi." }],
     link: () => "Bir kosa ortiqcha suv ikki xonadonni to'ydirdi.",
   },

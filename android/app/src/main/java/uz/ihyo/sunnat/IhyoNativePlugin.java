@@ -175,6 +175,7 @@ public class IhyoNativePlugin extends Plugin {
         r.put("next", AdhanScheduler.prefs(c).getLong("next", 0));
         r.put("nextPrayer", AdhanScheduler.prefs(c).getString("nextPrayer", ""));
         r.put("playing", AdhanService.playing);
+        r.put("ringing", AdhanService.playing ? AdhanService.ringing : "");
         return r;
     }
 

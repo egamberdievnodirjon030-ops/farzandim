@@ -144,6 +144,8 @@ function Runner() {
   const [note, setNote] = useState<{ t: string; ok: boolean; id: number } | null>(null);
   const [had, setHad] = useState(false);
   const [map, setMap] = useState(false);
+  /** sahnadan olingan buyumlar soni (jonli chizib bo'lmaydigan qurilmada surat almashadi) */
+  const [bare, setBare] = useState(step.bare?.[0] ?? 0);
   /** shu sahnaning ishlari boshida qotiriladi: suv yoki xurmo o'zgarsa ham sahna almashib qolmaydi */
   const acts = useMemo(() => (typeof step.acts === "function" ? step.acts(ctxOf(getState())) : step.acts), [step]);
   useAmbience(step.amb[0], step.amb[1]);
@@ -152,6 +154,7 @@ function Runner() {
     const s = new Scene(root.current!);
     const f = new Fx(cv.current!);
     s.after = (now, dt) => f.frame(now, dt);
+    s.onBare = setBare;
     sc.current = s;
     fx.current = f;
     const prev = document.body.style.overflow;
@@ -169,7 +172,8 @@ function Runner() {
     setNote(null);
     const s = sc.current!;
     s.zoom = 1;
-    s.takeable(step.holes);
+    s.takeable(step.bare);
+    setBare(step.bare?.[0] ?? 0);
     s.tint(step.grade, true);
     const t = setTimeout(() => setPhase((p) => (p === "title" ? "act" : p)), 2300);
     return () => clearTimeout(t);
@@ -250,7 +254,7 @@ function Runner() {
   const title = phase === "title" || ready !== step.k;
   return (
     <div class="kun" ref={root} style={`--dim:${step.dark ? 0.42 : step.grade ? Math.min(1, 0.36 + 0.9 * step.grade[1]).toFixed(2) : 1}`}>
-      <LiveArt k={step.k} full tall eager fps={60} onView={onView} />
+      <LiveArt k={step.k} bare={bare} full tall eager fps={60} onView={onView} />
       <canvas class="kun-fx" ref={cv} aria-hidden="true" />
       <div class="kun-shade" />
 

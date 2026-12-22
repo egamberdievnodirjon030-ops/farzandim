@@ -41,6 +41,8 @@ public class AdhanService extends Service implements MediaPlayer.OnCompletionLis
     private static final int NOTIF_ID = 7101;
 
     static volatile boolean playing = false;
+    /** hozir qaysi namoz azoni yangrayapti */
+    static volatile String ringing = "";
 
     private MediaPlayer mp;
     private AudioManager am;
@@ -135,6 +137,7 @@ public class AdhanService extends Service implements MediaPlayer.OnCompletionLis
             mp.setOnPreparedListener(p -> {
                 requestFocus();
                 p.start();
+                ringing = prayer;
                 playing = true;
             });
             mp.prepareAsync();

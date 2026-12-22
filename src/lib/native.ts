@@ -33,6 +33,8 @@ export interface NativeStatus {
   next: number;
   nextPrayer: string;
   playing: boolean;
+  /** hozir azoni yangrayotgan namoz */
+  ringing?: string;
 }
 
 interface IhyoNativePlugin {

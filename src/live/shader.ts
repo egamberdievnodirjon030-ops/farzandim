@@ -50,7 +50,6 @@ uniform vec4 ring;        // to'lqin: x,y,kuch,davr
 uniform vec3 ringc;
 uniform float vig,expo;
 uniform vec3 gr;          // kun vaqtining umumiy tusi
-uniform vec4 ho[6];       // olingan buyumlar: (markaz, radius) va o'rniga olinadigan joy (markaz, masshtab, ulush)
 uniform vec3 tap;         // suv tekisligida tegilgan nuqta va o'tgan vaqt (manfiy — yo'q)
 uniform vec4 hv;          // asosiy kadr: yarim burchak tangenslari va linza siljishi
 uniform vec2 pit;         // asosiy kamera egilishi: cos, sin
@@ -134,8 +133,6 @@ float water(vec3 d,out vec2 k){
 vec3 hero(vec2 u,float ez,out vec2 w,out vec4 q){
   float gl=0.;
   u=(u-.5)/mix(1.,zoom,ez)+.5;
-  for(int i=0;i<3;i++){vec4 a=ho[i*2],b=ho[i*2+1];if(b.w<=0.)continue;
-    vec2 d=u-a.xy;u=mix(u,b.xy+d*b.z,smoothstep(b.w,b.w*.93,length(d/a.zw)));}
   // jazirama
   if(fx.w>0.){vec4 q=nz(vec2(u.x*3.,u.y*5.-t*.12));float g=exp(-pow((u.y-hor-.02)/.07,2.));u+=vec2(q.r-.5,q.g-.5)*.006*fx.w*g;}
   // chuqurlik bo'yicha siljish (parallaks)

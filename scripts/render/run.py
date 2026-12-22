@@ -268,19 +268,21 @@ def render(key, prev=False):
     print(f"{key}: qurish {tb - t0:.1f}s render {tr - tb:.1f}s ishlov {time.time() - tr:.1f}s, {sz} KB, guruh {groups}", flush=True)
 
 
-def encode(key, fk, W, H, base, L, full, Z, sky, IX, groups, keyv, meta, fl, prev):
-    """Yorug'lik qatlamlari, chuqurlik va posterni fayllarga yozadi"""
+def encode(key, fk, W, H, base, L, full, Z, sky, IX, groups, keyv, meta, fl, prev, like=None):
+    """Yorug'lik qatlamlari, chuqurlik va posterni fayllarga yozadi.
+    like — asl sahna ma'lumoti: shkalalar undan olinadi, fayl yozilmaydi, qatlamlar qaytariladi (bare.py)"""
     # ranglarni kodlash
     # G=3: 8 bitda ham qorong'i joylar rangi dog'siz chiqadi; shkala mayda yorug' nuqtani (hilol, chiroq)
     # kesmaydigan, lekin ton egri chizig'i oqqa chiqadigan joydan (12) oshmaydigan qilib olinadi
-    G = 3.0
+    G = like.get("g", 2.4) if like else 3.0  # eski 175 sahna 2.4 bilan yozilgan
     top = lambda a, lo: max(lo, min(12.0, float(np.percentile(a, 99.997))))
 
     def enc(a):
-        sc = top(a.max(-1), 0.25)
+        sc = like["s"][len(lay)] if like else top(a.max(-1), 0.25)
         return np.clip(a / sc, 0, 1) ** (1 / G), round(sc, 4)
 
-    lay = [enc(base)]
+    lay = []
+    lay.append(enc(base))
     names = []
     color = meta.pop("color", None)
     if color is None:
@@ -292,13 +294,17 @@ def encode(key, fk, W, H, base, L, full, Z, sky, IX, groups, keyv, meta, fl, pre
         lay.append(enc(L[g]))
         names.append(g)
     stack = np.concatenate([a for a, _ in lay], 0)
-    Image.fromarray((stack * 255 + 0.5).astype(np.uint8)).save(f"{OUT}/{fk}.avif", quality=meta.pop("q", 66 if keyv < 0.12 else 60), speed=4, subsampling="4:2:0")
+    if not like:
+        Image.fromarray((stack * 255 + 0.5).astype(np.uint8)).save(f"{OUT}/{fk}.avif", quality=meta.pop("q", 66 if keyv < 0.12 else 60), speed=4, subsampling="4:2:0")
 
     # ma'lumot qatlami
     fin = np.where(sky, np.nan, Z)
     zn = float(np.nanpercentile(fin, 0.4)) if np.isfinite(fin).any() else 1.0
     zf = min(float(np.nanpercentile(fin, 99.5)) if np.isfinite(fin).any() else 2.0, zn * 60)
     zz = np.clip(np.where(sky, 1e9, Z), zn, 1e9)
+    if like:
+        zn, zf = like["zn"], like["zf"]
+        zz = np.maximum(zz, zn)
     disp = np.clip((1 / zz - 1 / zf) / max(1e-6, (1 / zn - 1 / zf)), 0, 1)
 
     def dil(m, r=2):
@@ -326,7 +332,7 @@ def encode(key, fk, W, H, base, L, full, Z, sky, IX, groups, keyv, meta, fl, pre
         hue = np.clip((tot + 0.003 * avg) / (at + 0.003), 0, 3)
     for g in mono:
         a = np.maximum(L[g] @ W3, 0)
-        sc = top(a, 0.05)
+        sc = like["m"][g][1] if like else top(a, 0.05)
         # guruh rangining umumiy rangga nisbati
         w8 = a[..., None]
         tint = (L[g] * w8).sum((0, 1)) / np.maximum(1e-6, (w8 * w8 * hue).sum((0, 1)))
@@ -341,6 +347,8 @@ def encode(key, fk, W, H, base, L, full, Z, sky, IX, groups, keyv, meta, fl, pre
         cr = len(rows)
         rows.append(np.sqrt(dn(hue, 2) / 3))
     dat = np.clip(np.concatenate(rows, 0), 0, 1)
+    if like:
+        return stack, dat
     Image.fromarray((dat * 255 + 0.5).astype(np.uint8)).save(f"{OUT}/{fk}.d.avif", quality=72, speed=5, subsampling="4:4:4")
 
     img = tonemap(full)

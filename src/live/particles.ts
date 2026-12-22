@@ -49,7 +49,7 @@ export class Particles {
     private s: number,
   ) {}
 
-  draw(x: CanvasRenderingContext2D, W: number, H: number, t: number, u: number, c: { cx: number; cy: number; cw: number; ch: number; away?: boolean }, fire = 1) {
+  draw(x: CanvasRenderingContext2D, W: number, H: number, t: number, u: number, c: { cx: number; cy: number; cw: number; ch: number; away?: boolean }, fire = 1, bare = false) {
     const f = this.m.fx;
     if (!f) return;
     const X = (a: number) => ((a - c.cx) / c.cw) * W;
@@ -74,7 +74,7 @@ export class Particles {
       }
     }
     // asosiy kadrga bog'langan zarralar undan yuz o'girilganda chizilmaydi
-    for (const e of c.away ? [] : f.spark || []) {
+    for (const e of c.away || bare ? [] : f.spark || []) {
       const [ex, ey, w, n, col, cur, hh = 0.42] = e;
       const lv = cur ? curve(cur, u, t, 0) : 1;
       if (lv < 0.02) continue;

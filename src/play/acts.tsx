@@ -42,7 +42,7 @@ function Spot({ q, at, label, n = 1, got = 0, lock, edge, onTap }: { q: Kit; at:
   const done = got >= n;
   return (
     <div class={`pin ${done ? "done" : ""} ${lock ? "lock" : ""}`} ref={el}>
-      <button class="spot" onClick={onTap} disabled={done} aria-label={label}>
+      <button class="spot" onClick={() => (edge && q.sc.face(at) ? haptic(6) : onTap())} disabled={done} aria-label={label}>
         <i class="halo" />
         <i class="core">{done ? <Icon n="check" s={18} w={3} /> : n > 1 ? <b>{got}</b> : null}</i>
         <span>{label}</span>
@@ -86,7 +86,7 @@ function Spots({ a, q }: P<"spots">) {
       }
     } else sfx.tok();
     if (x.takes != null) {
-      q.sc.take(x.takes);
+      q.sc.left(x.takes);
       q.fx.dust(px, py + 12, 8);
     }
     if (x.re && full(x, g)) q.note(x.re);
@@ -389,7 +389,7 @@ function Balance({ a, q }: P<"carry">) {
         y += (ty - y) * e;
         k = 1 - 0.32 * e;
         el.style.opacity = String(Math.min(1, (1 - w.put) * 3.4));
-        if (w.put > 0.7 && a.puts != null) q.sc.take(a.puts, false);
+        if (w.put > 0.7 && a.puts != null) q.sc.left(a.puts);
       }
       el.style.transform = `translate3d(${x - a.w / 2}px,${y - el.offsetHeight / 2}px,0) scale(${k}) rotate(${w.ang.toFixed(2)}deg)`;
     };
@@ -937,7 +937,7 @@ function DragAct({ a, q }: P<"drag">) {
       q.fx.dust(tx, ty, 18);
       sfx.step();
     } else sfx.tok();
-    if (a.puts != null) q.sc.take(a.puts, false);
+    if (a.puts != null) q.sc.left(a.puts);
     q.fx.glow(tx, ty - 10, 10);
     if (m >= all) {
       if (a.item === "xurmo") q.set({ berdi: 1 });

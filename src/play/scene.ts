@@ -1,7 +1,7 @@
 /** Sahna bilan bog'lanish: buyumlarni sahnaga mixlash, kamerani burish va oldinga yurish */
 import { lampsTo } from "../live";
 import type { View } from "../live/engine";
-import type { At, Hole } from "./story";
+import type { At } from "./story";
 
 type Eng = typeof import("../live/engine");
 
@@ -31,8 +31,10 @@ export class Scene {
   private last = 0;
   private grade: number[] = [1, 1, 1];
   private bob = 0;
-  private holes = new Float32Array(24);
-  private want = [0, 0, 0];
+  private turn: At | null = null;
+  private bare: [number, number] = [0, 0];
+  /** buyum olinganda (surat rejimi uchun) */
+  onBare: ((n: number) => void) | null = null;
 
   constructor(private box: HTMLElement) {
     const f = (now: number) => {
@@ -49,22 +51,22 @@ export class Scene {
   attach(v: View | null, eng: Eng | null) {
     this.v = v;
     this.eng = eng;
+    this.turn = null;
     if (v) {
       v.grade = [...this.grade];
-      v.hole = this.holes;
+      [v.bare, v.bares] = this.bare;
     }
   }
-  /** Sahnadagi olib bo'ladigan buyumlar */
-  takeable(list: Hole[] = []) {
-    this.holes.fill(0);
-    list.forEach((h, i) => {
-      this.holes.set([h.at[0], h.at[1], h.r[0], h.r[1], h.by[0], h.by[1], h.by[2] ?? 1, h.gone ? 1 : 0], i * 8);
-      this.want[i] = h.gone ? 1 : 0;
-    });
+  /** Sahnada nechta buyum yo'qligi va jami nechtasini olib bo'lishi */
+  takeable([n, all]: [number, number] = [0, 0]) {
+    this.bare = [n, all];
+    this.left(n);
   }
-  /** Buyum olindi (true) yoki joyiga qo'yildi (false) */
-  take(i: number, on = true) {
-    this.want[i] = on ? 1 : 0;
+  /** Buyum olindi yoki joyiga qo'yildi: sahnada endi n tasi yo'q */
+  left(n: number) {
+    if (this.bare[0] !== n) this.onBare?.(n);
+    this.bare[0] = n;
+    if (this.v) [this.v.bare, this.v.bares] = this.bare;
   }
   tint(g?: number[], now = false) {
     this.grade = g || [1, 1, 1];
@@ -85,6 +87,14 @@ export class Scene {
   pin(p: Pin) {
     this.pins.add(p);
     return () => this.pins.delete(p);
+  }
+  /** Nuqta yon tomonda yoki orqada qolgan bo'lsa o'sha tomonga o'giriladi (true). Ko'rinib turgan bo'lsa — false */
+  face(at: At) {
+    if (!this.v || !this.eng?.canTurn(this.v.m)) return false;
+    const [x, , front] = this.where(at);
+    if (front && x > 20 && x < this.w - 20) return false;
+    this.turn = at;
+    return true;
   }
   /** Suvga tegish: halqa tarqaladi */
   ripple(at: At) {
@@ -113,6 +123,12 @@ export class Scene {
     if (v) {
       const L = v.look;
       L.zoom += (this.zoom - L.zoom) * Math.min(1, dt * 2.6);
+      if (this.turn) {
+        const [x, , front] = this.where(this.turn);
+        const off = front ? (x - this.w / 2) * L.pp : Math.sign(x - this.w / 2) * 2;
+        L.dy += Math.max(-2.6, Math.min(2.6, off * 3.2)) * dt;
+        if (L.hold || Math.abs(off) < 0.05) this.turn = null;
+      }
       if (this.bob > 0) {
         const d = dt * 2.6;
         const a = Math.sin((1 - this.bob) * Math.PI * 2) * 0.05;
@@ -121,11 +137,6 @@ export class Scene {
       }
       const g = v.grade;
       if (g) for (let i = 0; i < 3; i++) g[i] += (this.grade[i] - g[i]) * Math.min(1, dt * 1.1);
-    }
-    for (let i = 0; i < 3; i++) {
-      const a = this.holes[i * 8 + 7];
-      const d = this.want[i] - a;
-      if (d) this.holes[i * 8 + 7] = Math.abs(d) < 0.02 ? this.want[i] : a + Math.sign(d) * Math.min(Math.abs(d), dt * 3.4);
     }
     for (const p of this.pins) {
       let [x, y, front] = this.where(p.at);
