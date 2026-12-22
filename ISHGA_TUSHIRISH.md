@@ -842,7 +842,8 @@ RingCentral ulangach:
 - ulanishdan oldingi 30 kunlik qo'ng'iroqlar faqat tarix sifatida olinadi: ulardan vazifa ham, yangi lid ham ochilmaydi.
 
 **Nima kerak.** RingCentral hisobi, raqam va har bir qo'ng'iroq qiladigan xodimga alohida RingCentral foydalanuvchisi
-(login). O'zbekiston raqamlariga qo'ng'iroq uchun hisobda xalqaro qo'ng'iroqlar yoqilgan bo'lsin. Yozuvlar paydo bo'lishi
+(login) va unga biriktirilgan **raqamli liniya (Digital Line)**: liniyasiz foydalanuvchi panel telefonidan chiquvchi
+qo'ng'iroq qila olmaydi («Your extension is not allowed to make outbound calls with browser»). O'zbekiston raqamlariga qo'ng'iroq uchun hisobda xalqaro qo'ng'iroqlar yoqilgan bo'lsin. Yozuvlar paydo bo'lishi
 uchun RingCentral boshqaruvida avtomatik yozib olish (Automatic Call Recording) yoqiladi.
 
 ### 1-ilova: qo'ng'iroqlar tarixi va yozuvlar
@@ -871,6 +872,11 @@ uchun RingCentral boshqaruvida avtomatik yozib olish (Automatic Call Recording) 
 3. Pastdagi ro'yxatda RingCentral foydalanuvchilarini xodimlarga bog'lang (ismi bir xil bo'lsa o'zi bog'lanadi).
 4. Har bir xodim panelda **«Telefon»** ni bosib, o'z RingCentral logini bilan bir marta kiradi va mikrofonga ruxsat beradi.
    Shundan keyin panel ochiq turganda kiruvchi qo'ng'iroqlar ham jiringlaydi.
+
+**Telefon oynasidagi xabarlar:**
+- «Web Phone Unavailable» (qizil) — brauzer mikrofonni ko'rmayapti: mikrofon ulang, yozuvni bosib ruxsat bering, F5.
+- «Your extension is not allowed to make outbound calls with browser» (sariq) — shu foydalanuvchida raqamli liniya yo'q:
+  RingCentral Admin Portal'da unga liniya (Digital Line) qo'shing yoki RingCentral'dan so'rang (odatda pullik).
 
 Telefon oynasi faqat kompyuterdagi panelda (brauzerda) ishlaydi; telefon ekranida raqam bosilsa odatdagidek telefonning
 o'zidan qo'ng'iroq ketadi. **Client Secret va JWT ni chatga, Telegram'ga yoki skrinshotga chiqarmang** — faqat `.env` ga.
