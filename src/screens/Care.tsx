@@ -112,7 +112,7 @@ export function CareScreen() {
         <Head
           icon="clock"
           title="Hozir nima bilan bandsiz?"
-          sub={`Kun davomida so'rab turadi (${p.wake}–${p.sleep}). Javobingizga mos sunnatni ko'rsatadi.`}
+          sub={`${PHONE ? `Kun davomida so'rab turadi (${p.wake}–${p.sleep})` : "Bosh sahifada turadi"}. Javobingizga mos sunnatni ko'rsatadi.`}
           on={c.ask.on}
           onChange={(v) =>
             set((s) => {

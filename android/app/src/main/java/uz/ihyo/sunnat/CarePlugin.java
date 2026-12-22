@@ -47,6 +47,12 @@ public class CarePlugin extends Plugin {
         if (instance == this) instance = null;
     }
 
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        Care.resume(getContext());
+    }
+
     /** Bildirishnomadagi tugma bosildi — ilova ochiq bo'lsa darhol yangilansin */
     static void changed() {
         CarePlugin p = instance;

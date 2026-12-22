@@ -112,12 +112,22 @@ final class Care {
 
     /** Hammasini qayta rejalash: sozlama o'zgarganda, telefon yonganda, soat o'zgarganda */
     static void sync(Context c) {
+        alarms(c);
+        Places.sync(c);
+    }
+
+    /** Ilovaga qaytilganda: ruxsat telefon sozlamasida berilgan yoki olib qo'yilgan bo'lishi mumkin */
+    static void resume(Context c) {
+        alarms(c);
+        Places.resume(c);
+    }
+
+    private static void alarms(Context c) {
         channels(c);
         JSONObject cfg = cfg(c);
         scheduleAsk(c, cfg);
         scheduleKin(c, cfg);
         scheduleTick(c, part(cfg, "social").optBoolean("on") && canUsage(c) ? CareLogic.MIN : 0);
-        Places.sync(c);
     }
 
     /* ─────────── «Hozir nima bilan bandsiz?» ─────────── */

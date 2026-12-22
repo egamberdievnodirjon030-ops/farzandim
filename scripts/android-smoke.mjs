@@ -133,7 +133,6 @@ async function careTest(device, page) {
     await sleep(2500);
     page = await (await device.webView({ pkg: PKG }, { timeout: 30000 })).page();
   };
-  sh(`appops set ${PKG} GET_USAGE_STATS allow`);
   sh("cmd location set-location-enabled true");
   sh(`pm grant ${PKG} android.permission.ACCESS_BACKGROUND_LOCATION`);
   await page.evaluate((c) => {
@@ -151,7 +150,13 @@ async function careTest(device, page) {
   }, 30000);
   check("Eslatmalar: savol va silai rahm vaqti belgilandi", !!st, JSON.stringify(st || (await care(page, "status"))));
   const al = sh("dumpsys alarm");
-  check("Eslatmalar tizim budilnigida", ["CARE_ASK", "CARE_KIN", "CARE_TICK"].every((x) => al.includes(x)));
+  check("Eslatmalar tizim budilnigida", ["CARE_ASK", "CARE_KIN"].every((x) => al.includes(x)));
+  // ruxsat telefon sozlamasida berilib, ilovaga qaytilganda nazorat o'zi boshlanadi
+  sh(`appops set ${PKG} GET_USAGE_STATS allow`);
+  sh("input keyevent 3");
+  await sleep(1500);
+  await back();
+  check("Ijtimoiy tarmoq: ruxsatdan keyin nazorat boshlandi", await until(() => sh("dumpsys alarm").includes("CARE_TICK"), 10000));
   await shot(page, "09-eslatmalar.png");
 
   /* savol → javob → sunnat → «Bajardim» → ilovada belgilanadi */

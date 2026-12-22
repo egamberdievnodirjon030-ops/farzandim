@@ -75,11 +75,22 @@ final class Places {
         return GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(c) == ConnectionResult.SUCCESS;
     }
 
+    private static boolean wanted(Context c) {
+        return Care.part(Care.cfg(c), "places").optBoolean("on") && list(c).length() > 0 && "always".equals(access(c));
+    }
+
+    /** Kuzatuv kerak bo'lib, ishlamayotgan bo'lsa (yoki aksincha) — tiklash; ishlayotganiga tegilmaydi */
+    static void resume(Context c) {
+        String s = Care.prefs(c).getString("places_state", "off");
+        boolean running = "google".equals(s) || "android".equals(s);
+        if (running != wanted(c)) sync(c);
+    }
+
     @SuppressLint("MissingPermission")
     static void sync(Context app) {
         Context c = app.getApplicationContext();
         JSONArray a = list(c);
-        boolean on = Care.part(Care.cfg(c), "places").optBoolean("on") && a.length() > 0 && "always".equals(access(c));
+        boolean on = wanted(c);
         boolean gms = google(c);
         clearSystem(c);
         if (!on) {
