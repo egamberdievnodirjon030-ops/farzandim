@@ -27287,8 +27287,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       <h3>Videodagi fikrlar</h3><ol class="mosl">${M.F.map((x,i)=>`<li><span class="chip ${H.F.has(i+1)?'ok':''}">${H.F.has(i+1)?'Ishlatilgan':'Aytilmagan'}</span><div><p>${esc((x.t?x.t+' · ':'')+x.m)}</p></div></li>`).join('')}</ol>${btn('Qayta solishtirish')}`
   }
   let aiP = null;
-  // Avval tizim ichidagi model, u bo'lmasa claude.ai dagi Claude
-  const aiOl = () => aiP || (aiP = Moslik.ulan().then(m => m || (window.claude && typeof window.claude.use === 'function' ? Promise.resolve(window.claude.use('sample')).catch(() => null) : null)).then(m => (m || (aiP = null), m), e => {
+  const aiOl = () => aiP || (aiP = Moslik.ulan().then(m => (m || (aiP = null), m), e => {
     aiP = null;
     throw e
   }));
@@ -27299,7 +27298,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     const ai = await aiOl().catch(e => {
       if (e.code === 'tayyorlanmoqda') setTimeout(mosNavbat, 15e3)
     });
-    if (!ai || !ai.ichki || mosIsh || view !== 'te') return;
+    if (!ai || !mosIsh || view !== 'te') return;
     const r = (DATA || []).find(r => r.sub && ['yangi', 'eski'].includes(mosOl(r).n) && Moslik.fikrlar(A.fakt).length && mosXato[r.id] !== Moslik.kalit(r.text, A.fakt));
     if (r) mosTekshir(r)
   }
@@ -27308,13 +27307,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     tayyorlanmoqda: "Modellar tayyorlanmoqda. Bir necha daqiqadan keyin qayta bosing.",
     ovoz: "Videoning ovozini o'qib bo'lmadi. Videoni tekshirib, qayta bosing.",
     server: "Tahlil modeli javob bermadi. Birozdan keyin qayta bosing.",
-    not_granted: "Claude'dan foydalanishga ruxsat berilmadi. Sahifani yangilab, ruxsat bering.",
-    sampling_disabled: "Hisobingizda Claude bu sahifa uchun yopiq.",
-    rate_limited: 'Hozircha limit tugadi. Birozdan keyin qayta bosing.',
-    session_expired: 'claude.ai ga qayta kiring.',
     invalid_json: "To'liq natija kelmadi, shuning uchun foiz chiqarilmadi. Qayta bosing.",
-    prompt_too_large: "Matn juda uzun.",
-    images_unavailable: "Bu yerda video kadrlarini yuborib bo'lmaydi. Subtitr matnini qo'yib, qayta bosing.",
     video: "Videoni o'qib bo'lmadi."
   })[e && e.code] || "Bajarilmadi. Internetni tekshirib, qayta bosing.";
   // Faqat moslikka tegishli joylar yangilanadi: o'qituvchi yozayotgan izoh va ijro buzilmaydi
@@ -27395,7 +27388,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       });
       $('#a-fakt').value = V.fikr;
       $('#a-sub').value = V.nutq;
-      $('#a-ais').textContent = (V.nutq ? "Tayyor: nutq va ekrandagi yozuv tahlil qilindi." : V.ovozsiz ? "Tayyor. Videoda nutq topilmadi, faqat ekrandagi yozuv olindi." : "Tayyor, lekin bu yerda ovoz eshitilmaydi, faqat ekrandagi yozuv olindi.") + " Fikrlarni o'qib chiqing, keyin saqlang."
+      $('#a-ais').textContent = (V.nutq ? "Tayyor: nutq va ekrandagi yozuv tahlil qilindi." : V.ovozsiz ? "Tayyor. Videoda nutq topilmadi, faqat ekrandagi yozuv olindi." : "Diqqat: nutq modeli ishlamayapti, faqat ekrandagi yozuv olindi.") + " Fikrlarni o'qib chiqing, keyin saqlang."
     } catch (e) {
       $('#a-ais').textContent = aiXato(e)
     }
