@@ -903,6 +903,7 @@ button.lm-stat:hover{border-color:var(--line-2)}
 .lb{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .lb-divider,.lb-button{background:none;border:0;padding:4px 0}
 .lb-t{margin:0;font-size:1rem;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.lb-audio{display:block;width:100%;margin-top:8px}
 .lb-desc{color:var(--ink-2);white-space:pre-wrap;font-size:.92rem}
 .lb-img{display:block;width:100%;padding:0;border:0;background:var(--surface-2);border-radius:10px;overflow:hidden;cursor:zoom-in}
 .lb-img img{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain}
@@ -918,7 +919,9 @@ button.lm-stat:hover{border-color:var(--line-2)}
 .lms-html blockquote{margin:.7em 0;padding:8px 14px;border-left:3px solid var(--brand);background:var(--surface-2);border-radius:0 8px 8px 0;color:var(--ink-2)}
 .lms-html table{border-collapse:collapse;width:100%;font-size:.92rem;display:block;overflow-x:auto}
 .lms-html td,.lms-html th{border:1px solid var(--line-2);padding:6px 10px;text-align:left}
+.lms-html td,.lms-html th{overflow-wrap:break-word}
 .lms-html th{background:var(--surface-2);font-weight:600}
+@media (max-width:640px){.lms-html td,.lms-html th{padding:6px 8px}}
 .lms-html hr{border:0;border-top:1px solid var(--line);margin:1em 0}
 .lms-html code{background:var(--surface-2);padding:1px 5px;border-radius:4px;font-size:.88em}
 .lm-files{display:flex;flex-direction:column;gap:8px}

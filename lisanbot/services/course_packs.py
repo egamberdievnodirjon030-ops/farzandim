@@ -1,4 +1,4 @@
-"""Kod bilan keladigan kurs paketlari: ``lisanbot/data/packs/<nom>/pack.json`` + ``media/`` (rasmlar).
+"""Kod bilan keladigan kurs paketlari: ``lisanbot/data/packs/<nom>/pack.json`` + ``media/`` (rasm, audio).
 
 Paketlar ``scripts/build_course_packs.py`` bilan yasaladi. Bot ishga tushganda (Exode kurslaridan keyin, o'sha fon
 ishida) har bir paket **bir marta** qo'llanadi, natija ``Setting["course_packs"]`` ga yoziladi:
@@ -8,8 +8,10 @@ ishida) har bir paket **bir marta** qo'llanadi, natija ``Setting["course_packs"]
   qilinadi. Kurs hali yo'q bo'lsa — paket belgilanmaydi, keyingi ishga tushishda yana tekshiriladi.
 - ``kind: "course"`` — yangi kurs (``source`` bo'yicha bir marta), e'lon qilingan, o'z yo'nalishiga
   (``platform_course``) avtomatik ochiq. Shu ``source`` li kurs bor bo'lsa — ikkinchi nusxa yaratilmaydi.
+- ``kind: "upgrade"`` — avvalgi paketdan (``base``) yaratilgan kursni yangi material (audio, rasm, mashq) bilan
+  boyitadi: darslar va o'quvchilar natijasi joyida qoladi, xodim tahrirlagan dars matniga tegilmaydi.
 
-Rasmlar Ta'lim kutubxonasiga (``Material``, papka — paket nomi) bir marta ko'chiriladi (``source = pack:<nom>/<fayl>``).
+Rasm va audio Ta'lim kutubxonasiga (``Material``, papka — paket nomi) bir marta ko'chiriladi (``source = pack:<nom>/<fayl>``).
 O'quvchilarga yashirin audio bloklar — audio fayli hali yo'q joylar: muharrir faylni tanlab, ko'rinadigan qiladi.
 """
 from __future__ import annotations
@@ -53,7 +55,7 @@ def available(folder: Path = PACK_DIR) -> list[Path]:
 
 def load(folder: Path) -> dict:
     pack = json.loads((folder / "pack.json").read_text("utf-8"))
-    if pack.get("format") != "lisan-pack" or pack.get("kind") not in ("fill", "course"):
+    if pack.get("format") != "lisan-pack" or pack.get("kind") not in ("fill", "course", "upgrade"):
         raise ValueError(f"noma'lum paket: {folder.name}")
     return pack
 
@@ -71,12 +73,15 @@ class Writer:
         self.counts = {"lessons": 0, "blocks": 0, "tasks": 0, "media": 0, "kept": 0, "missing_audio": 0}
         self.missing: list[str] = []
 
-    async def material(self, session: AsyncSession, rel: str) -> int | None:
-        src = (self.folder / rel).resolve()
-        if self.folder.resolve() not in src.parents or not src.is_file():
-            log.warning("Kurs paketi %s: fayl topilmadi %s", self.name, rel)
+    async def material(self, session: AsyncSession, spec: dict) -> int | None:
+        """``spec["file"]`` — shu paketning (yoki ``spec["pack"]`` — qo'shni paketning) fayli."""
+        rel, name = spec["file"], str(spec.get("pack") or self.name)
+        root = self.folder if name == self.name else self.folder.parent / Path(name).name
+        src = (root / rel).resolve()
+        if root.resolve() not in src.parents or not src.is_file():
+            log.warning("Kurs paketi %s: fayl topilmadi %s/%s", self.name, name, rel)
             return None
-        key = f"pack:{self.name}/{rel}"[:1000]
+        key = f"pack:{name}/{rel}"[:1000]
         old = await session.scalar(select(Material.id).where(Material.source == key, Material.deleted_at.is_(None),
                                                              Material.file_path.is_not(None)).limit(1))
         if old:
@@ -88,9 +93,9 @@ class Writer:
         mime = mimetypes.guess_type(src.name)[0] or "application/octet-stream"
         kind = ("photo" if mime.startswith("image/") else "audio" if mime.startswith("audio/")
                 else "video" if mime.startswith("video/") else "document")
-        m = Material(author_id=self.actor.id, library=True, folder=self.name[:120], public=False, kind=kind,
-                     title=MS.title_from(src.name, "Rasm"), file_path=disk, file_name=src.name[:200], mime=mime[:100],
-                     size=src.stat().st_size, source=key)
+        m = Material(author_id=self.actor.id, library=True, folder=name[:120], public=False, kind=kind,
+                     title=str(spec.get("name") or MS.title_from(src.name, "Rasm"))[:200], file_path=disk,
+                     file_name=src.name[:200], mime=mime[:100], size=src.stat().st_size, source=key)
         session.add(m)
         await session.flush()
         self.counts["media"] += 1
@@ -98,10 +103,15 @@ class Writer:
 
     async def lesson(self, session: AsyncSession, x: LmsLesson, ld: dict) -> None:
         await L.update_lesson(session, self.actor, x, dict(ld.get("practice") or {}, status="published"))
-        for spec in ld.get("blocks") or []:
+        await self.blocks(session, x, ld.get("blocks") or [])
+        await self.tasks(session, x, ld.get("tasks") or [])
+        self.counts["lessons"] += 1
+
+    async def blocks(self, session: AsyncSession, x: LmsLesson, specs: list[dict]) -> None:
+        for spec in specs:
             data = dict(spec.get("data") or {})
             if spec.get("file"):
-                mid = await self.material(session, spec["file"])
+                mid = await self.material(session, spec)
                 if not mid:
                     continue
                 data["material_id"] = mid
@@ -111,12 +121,13 @@ class Writer:
             if spec.get("audio"):
                 self.counts["missing_audio"] += 1
                 self.missing.append(str(spec["audio"]))
-        for td in ld.get("tasks") or []:
+
+    async def tasks(self, session: AsyncSession, x: LmsLesson, items: list[dict]) -> None:
+        for td in items:
             await L.create_task(session, self.actor, x, td["type"], title=td.get("title") or "",
                                 data=td.get("data") or {}, points=td.get("points") or 1,
                                 explanation=td.get("explanation") or "")
             self.counts["tasks"] += 1
-        self.counts["lessons"] += 1
 
 
 async def _has_content(session: AsyncSession, lesson_id: int) -> bool:
@@ -186,6 +197,57 @@ async def apply_course(session: AsyncSession, w: Writer, pack: dict) -> dict:
     return {"course_id": c.id}
 
 
+def _same(b: LmsBlock, spec: dict, sources: dict[int, str], base: str) -> bool:
+    """Blok asosiy paketdagidek turibdimi (hech kim tahrirlamagan)."""
+    want, have = L.normalize_block(spec["type"], spec.get("data")), dict(b.data or {})
+    file = f"pack:{base}/{spec['file']}" if spec.get("file") else None
+    if b.type != spec["type"] or bool(b.visible) != bool(spec.get("visible", True)) \
+            or sources.get(have.get("material_id")) != file:
+        return False
+    return dict(have, material_id=None) == dict(want, material_id=None)
+
+
+async def apply_upgrade(session: AsyncSession, w: Writer, pack: dict, done: dict) -> dict | None:
+    """Asosiy paketdan (``pack["base"]``) yaratilgan kursni yangi materiallar bilan boyitadi.
+
+    Darslar, o'quvchilar natijasi va eski mashqlar joyida qoladi. Hech kim tahrirlamagan darsning bloklari yangisiga
+    almashadi; tahrirlangan darsda bloklar qoladi, faqat audiolar oxiriga qo'shiladi. Yangi mashqlar eskilaridan
+    keyin qo'shiladi. O'chirilgan dars qaytarilmaydi. Kurs hali yaratilmagan bo'lsa — None (keyinroq)."""
+    base = str(pack["base"])
+    c = await session.scalar(select(LmsCourse).where(LmsCourse.source == pack["target"]["source"]).limit(1))
+    if c is None:
+        return {"skipped": True} if base in done else None  # yaratilgan, keyin o'chirilgan — qaytarmaymiz
+    old = {ld["code"]: ld for md in load(w.folder.parent / Path(base).name)["modules"] for ld in md["lessons"]}
+    lessons = list(await session.scalars(select(LmsLesson).where(LmsLesson.course_id == c.id).order_by(LmsLesson.id)))
+    w.counts.update(edited=0, removed=0)
+    for ld in (x for md in pack["modules"] for x in md["lessons"]):
+        code = ld["code"]
+        x = (next((y for y in lessons if _norm(y.title) == _norm(old.get(code, ld)["title"])), None)
+             or next((y for y in lessons if str(y.title or "").startswith(code + " ")), None))
+        if x is None:
+            w.counts["removed"] += 1
+            continue
+        blocks = list(await session.scalars(select(LmsBlock).where(LmsBlock.lesson_id == x.id)
+                                            .order_by(LmsBlock.position, LmsBlock.id)))
+        ids = {(b.data or {}).get("material_id") for b in blocks} - {None}
+        sources = dict((await session.execute(select(Material.id, Material.source).where(Material.id.in_(ids)))).all())
+        specs = old.get(code, {}).get("blocks") or []
+        if len(blocks) == len(specs) and all(_same(b, sp, sources, base)
+                                             for b, sp in zip(blocks, specs, strict=True)):
+            for b in blocks:
+                await L.delete_block(session, w.actor, b)
+            await w.blocks(session, x, ld["blocks"])
+            w.counts["lessons"] += 1
+        else:
+            audio = [sp for sp in ld["blocks"] if sp["type"] == "audio"]
+            await w.blocks(session, x, [{"type": "divider", "data": {"title": "Audio"}}, *audio] if audio else [])
+            w.counts["edited"] += 1
+        await w.tasks(session, x, ld["tasks"])
+    c.updated_at = utcnow()
+    await audit(session, w.actor, "lms.pack.upgrade", "lms_course", c.id, {"pack": w.name, **w.counts})
+    return {"course_id": c.id}
+
+
 async def _state(ctx) -> dict:
     async with ctx.sessionmaker() as s:
         row = await s.get(Setting, STATE_KEY)
@@ -225,7 +287,10 @@ async def run(ctx, folder: Path = PACK_DIR) -> list[str]:
             async with ctx.sessionmaker() as s:
                 actor = await s.get(User, owner.id)
                 w = Writer(ctx, actor, p, p.name)
-                res = await (apply_fill(s, w, pack) if pack["kind"] == "fill" else apply_course(s, w, pack))
+                if pack["kind"] == "upgrade":
+                    res = await apply_upgrade(s, w, pack, done)
+                else:
+                    res = await (apply_fill if pack["kind"] == "fill" else apply_course)(s, w, pack)
                 if res is None:
                     log.info("Kurs paketi %s: kurs (%s) hali yo'q — keyinroq", p.name, pack["target"]["source"])
                     await s.rollback()
@@ -234,7 +299,8 @@ async def run(ctx, folder: Path = PACK_DIR) -> list[str]:
         except Exception:  # bitta paket xatosi qolganlarini to'xtatmasin
             log.exception("Kurs paketi qo'llanmadi: %s", p.name)
             continue
-        await _mark(ctx, p.name, dict(res, counts=w.counts, missing_audio=w.missing))
+        done[p.name] = dict(res, counts=w.counts, missing_audio=w.missing)
+        await _mark(ctx, p.name, done[p.name])
         applied.append(p.name)
         log.info("Kurs paketi qo'llandi: %s — %s%s", p.name, w.counts,
                  f"; audio fayli yo'q: {', '.join(w.missing)}" if w.missing else "")

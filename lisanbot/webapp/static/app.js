@@ -6086,7 +6086,7 @@ function lmsMediaHtml(kind, b) {
   }
   const url = m?.url || d.url;
   if (!url) return "";
-  if (m?.url || lmsIsFile(url, "mp3|m4a|ogg|oga|wav|webm|aac|opus")) return `<div class="mv-audio"><span class="mp-wave">${"<i></i>".repeat(24)}</span><audio controls preload="metadata" src="${esc(url)}"></audio></div>`;
+  if (m?.url || lmsIsFile(url, "mp3|m4a|ogg|oga|wav|webm|aac|opus")) return `<audio class="lb-audio" controls preload="metadata" ${prot() ? 'controlsList="nodownload"' : ""} src="${esc(url)}"></audio>`;
   return `<button class="btn soft block" data-act="open-url" data-url="${esc(url)}">${icon("music", 18)} ${esc(d.title || "Audio")}</button>`;
 }
 
@@ -6327,6 +6327,14 @@ function lmsTocSheet(d) {
 const LT = {};
 const ltDis = (s) => (s.locked ? "disabled" : "");
 
+// «Complete the sentences: I ___ here.» — gap pastda kataklari bilan turibdi, sarlavhada takrorlanmasin
+function ltTitle(x) {
+  const title = x.title || "";
+  if (!x.segments?.length) return title;
+  const line = x.segments.map((g) => (g.t != null ? g.t : "___")).join("").trim();
+  return line && title.endsWith(line) ? title.slice(0, -line.length).replace(/[:\s]+$/, "") : title;
+}
+
 function ltInput(key) {
   const s = LT[key], task = s.task, a = s.ans || {}, dis = ltDis(s);
   const sol = s.result?.solution || {}, det = s.result?.detail || {};
@@ -6519,7 +6527,7 @@ function lmsTaskCard(x, i, n, live, learning) {
   const key = "a" + x.id, s = LT[key];
   const canCheck = live && learning && !s.locked && !["essay", "speaking"].includes(x.type) && lmsStudent();
   return `<section class="card lt-card" id="ltw-${key}"><div class="lt-h"><span class="lt-n">${i + 1}</span><span class="tiny">${esc(x.label)} · ${esc(t("lms_pts", { n: x.points }))}</span></div>
-    ${x.title ? `<div class="lt-q">${esc(x.title)}</div>` : ""}${x.media ? lmsTaskMedia(x.media) : ""}
+    ${ltTitle(x) ? `<div class="lt-q">${esc(ltTitle(x))}</div>` : ""}${x.media ? lmsTaskMedia(x.media) : ""}
     <div class="lt-in" id="lt-${key}">${ltInput(key)}</div>
     <div id="ltres-${key}">${ltResult(key)}</div>
     ${canCheck ? `<button class="btn soft sm" data-act="lt-check" data-k="${key}">${icon("check", 15)} ${esc(t("lms_check"))}</button>` : ""}</section>`;
@@ -8227,6 +8235,11 @@ function wmSync() {
 }
 new MutationObserver(() => { if (!wmRaf) wmRaf = requestAnimationFrame(() => { wmRaf = 0; wmSync(); }); }).observe(document.body, { childList: true, subtree: true });
 setInterval(() => { if (prot()) wmSync(); }, 20000);
+// Darsda bir nechta audio bor: birini bossa, oldingisi to'xtaydi
+document.addEventListener("play", (e) => {
+  const box = e.target.closest?.(".lm-lesson");
+  if (box) box.querySelectorAll("audio,video").forEach((x) => { if (x !== e.target && !x.paused) x.pause(); });
+}, true);
 // Video: yuklab olish / boshqa oynaga chiqarish (PiP) / tizim to'liq ekrani yo'q — o'zimizning to'liq ekran (belgi ustida qoladi)
 function vGuard(v) {
   v.dataset.guard = "1";

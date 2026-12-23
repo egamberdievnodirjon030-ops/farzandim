@@ -1368,9 +1368,9 @@ docker compose exec bot python -m lisanbot.services.exode /app/materials/exode.j
 # --publish — darhol e'lon; --replace — qaytadan yozish; --no-media — fayllarni yuklamasdan, havolalar bilan
 ```
 
-### Kurs paketlari: General English 11–12-unitlar va Truck English Level 0
+### Kurs paketlari: General English 11–12-unitlar, Truck English Level 0 va Level 1
 
-Kod bilan yana ikki **paket** keladi (`lisanbot/data/packs/`). `bash deploy/update.sh` dan keyin bot ishga
+Kod bilan yana to'rtta **paket** keladi (`lisanbot/data/packs/`). `bash deploy/update.sh` dan keyin bot ishga
 tushganda (Exode kurslaridan keyin, o'sha fon ishida) har biri **bir marta** qo'llanadi:
 
 - **General English 11–12** (`general_units_11_12`) — «Boshlang'ich Speaking» kursining bo'sh darslari
@@ -1385,11 +1385,20 @@ tushganda (Exode kurslaridan keyin, o'sha fon ishida) har biri **bir marta** qo'
   va takrorlash (48 dars). Dars: maqsad, so'zlar (talaffuz bilan), iboralar, dialog, maslahat, savol-javob, rol
   o'yini, «Yo'lda takrorlang»; amaliyot — bitta to'g'ri javobli savollar (o'zbekcha ↔ inglizcha), takrorlashda
   «nimani qila olasiz» chek-listi. Kurs e'lon qilingan va faqat **«English for Truck Drivers»** yo'nalishi
-  o'quvchilariga ochiq. Mini-ilovadagi ovoz telefonning sun'iy ovozi edi — yozilgan audio fayllar yo'q.
+  o'quvchilariga ochiq. Audiolar keyingi paket bilan qo'shiladi (pastda).
   Rasmlarning bir qismi internetdan olingan (mini-ilova README'sida yozilgan): tijoriy kurs uchun o'z rasmlaringiz
   yoki litsenziyali rasm kerak — rasm blokini tahrirlab almashtiring.
+- **Truck Level 0 — audio va mashqlar** (`truck_level0_audio`) — yangi kurs ochmaydi, yuqoridagi Level 0 kursini
+  boyitadi: 156 ta audio (so'zlar, iboralar, dialog, savollar), barcha unitlarga rasm, yo'l belgilari rasmi va 319 ta
+  «bo'sh joyni to'ldiring» mashqi (eski savollardan keyin qo'shiladi). **O'quvchilarning o'tgan darslari va natijasi
+  saqlanadi.** Ekspert tahrirlagan darsning matniga tegilmaydi — audiolar dars oxiriga «Audio» ajratgichi bilan
+  qo'shiladi; yashirilgan dars yashirin qoladi; o'chirilgan dars qaytarilmaydi.
+- **English for Truck Drivers · Level 1** (`truck_level1`) — yangi kurs (A1): 12 unit, 48 dars, 192 ta audio, 384 ta
+  mashq. Darsda qo'shimcha: grammatika jadvali, «Ko'p uchraydigan xato», «Complete the sentences», «Now I can»
+  chek-listi. Shu yo'nalish o'quvchilariga ochiq; Level 0 dan mustaqil — A1 darajadagi o'quvchi to'g'ridan-to'g'ri
+  Level 1 dan boshlay oladi.
 
-Rasmlar Ta'lim kutubxonasiga (papka — paket nomi) bir marta qo'shiladi. Paket qo'llangani `Setting["course_packs"]`
+Rasm va audiolar Ta'lim kutubxonasiga (papka — paket nomi) bir marta qo'shiladi. Paket qo'llangani `Setting["course_packs"]`
 da yoziladi: kursni yoki darsni o'chirsangiz ham qaytadan qo'shilmaydi. «Boshlang'ich Speaking» hali yo'q bo'lsa
 (Exode kursi ko'chmagan) — paket keyingi ishga tushishda yana tekshiriladi.
 
@@ -1398,7 +1407,14 @@ Yangi unitlar (masalan 13–14) shu ko'rinishda kelsa — paket kompyuterda yasa
 ```bash
 python -I scripts/build_course_packs.py ge unit_13 unit_14 --out lisanbot/data/packs/general_units_13_14
 python -I scripts/build_course_packs.py truck lisan-miniapp --out lisanbot/data/packs/truck_level0
+python -I scripts/build_course_packs.py evolve L0_1-6 L0_7-12 --base lisanbot/data/packs/truck_level0 \
+    --out lisanbot/data/packs/truck_level0_audio
+python -I scripts/build_course_packs.py evolve L1_1-4 L1_5-8 L1_9-12 --out lisanbot/data/packs/truck_level1
 ```
+
+`evolve` — «Truck_Level_N_Evolve» papkalari (dars matni + `AUDIO*.mp3` + `IMAGE*`). ffmpeg bo'lsa audio nutq uchun
+siqiladi (71 MB → 30 MB). Tushunilmagan qator yoki yo'q fayl bo'lsa skript to'xtaydi. Level 2 ham shu ko'rinishda
+kelsa — xuddi shu buyruq yetadi.
 
 `ge` — `LESSON_13_1_messages_for_Exode_AI.txt` + `images/` papkalari (Tahrirchi → matn, Xabar → xabar,
 Bo'lish belgisi → ajratgich, `[IMAGE …]` → rasm, `[AUDIO …]` → yashirin audio blok, MESSAGE 2 → mashqlar);
