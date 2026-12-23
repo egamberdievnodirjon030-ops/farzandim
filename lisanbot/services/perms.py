@@ -143,6 +143,7 @@ CATALOG: list[tuple[str, str, list[Perm]]] = [
         Perm("crm.delete", "Lidni o'chirish", "", (O, F, D), _crm, True),
         Perm("crm.report", "Sotuv hisoboti", "", OFFICE + (M,)),
         Perm("crm.settings", "CRM sozlamalari", "Voronka, bosqich, maydon va ulanishlar", (O, F, D), _crm, True),
+        Perm("calls.view", "Qo'ng'iroqlar va suhbat tahlili", "Yozuv, AI bahosi, bog'lanish darajasi. Sotuv menejeri faqat o'zinikini ko'radi", (O, F, S, D)),
         Perm("calls.use", "Paneldan qo'ng'iroq qilish", "IP telefon oynasi", SELL),
         Perm("calls.map", "Telefon raqamini xodimga biriktirish", "", LEAD, ("settings.view", "calls.settings")),
         Perm("calls.settings", "IP telefoniya sozlamalari", "Ulanish holati va tekshirish", (O, F, D), ("settings.view",)),

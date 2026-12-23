@@ -113,6 +113,9 @@ async def lead_get(session, ctx, user, request, body):
         lead.unread = 0
     card = await C.lead_card(session, sc, lead)
     card["platform"] = C.platform_view(await session.get(User, lead.user_id) if lead.user_id else None)
+    from .calls_api import attach
+
+    await attach(session, user, card["notes"], "call_id")  # qo'ng'iroq qatorida AI bahosi
     card["reply"] = await I.reply_info(session, ctx, lead)
     card["users"] = sc.staff_options()
     card["pipelines"] = C.pipelines_json(sc, user)

@@ -156,6 +156,7 @@ async def run() -> int:
         ("Twilio (panel ichidan qo'ng'iroq)", cfg.twilio_enabled,
          "TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_API_KEY, TWILIO_API_SECRET, TWILIO_NUMBER"),
         ("Claude (sinov darsi tahlili)", cfg.ai_enabled, "ANTHROPIC_API_KEY"),
+        ("AI suhbat tahlili (qo'ng'iroqlar)", cfg.callai_enabled, "ELEVENLABS_API_KEY va ANTHROPIC_API_KEY"),
         ("Tashqi monitoring", bool(cfg.healthcheck_url), "HEALTHCHECK_URL (healthchecks.io)"),
     ]:
         r.line(OK if on else WARN, f"{name}: {ON_TXT if on else OFF_TXT}", "" if on else f"Yoqish uchun: {hint}")
@@ -174,6 +175,7 @@ async def run() -> int:
         r.line(WARN, "Twilio: PUBLIC_BASE_URL https:// emas — Twilio webhooklari kelmaydi")
 
     await check_ringcentral(r, cfg)
+    await check_callai(r, cfg)
     await check_instagram(r, cfg)
     await check_meta(r, cfg)
     await check_meta_ads(r, cfg)
@@ -191,6 +193,21 @@ async def _graph(http: aiohttp.ClientSession, base: str, path: str, **params: st
 
 def _err(d: dict) -> str:
     return str((d.get("error") or {}).get("message") or "")[:160]
+
+
+async def check_callai(r: Report, cfg: Config) -> None:
+    """AI suhbat tahlili: ikkala kalit eng kichik haqiqiy so'rov bilan tekshiriladi (1 soniyalik jimlik — deyarli bepul)."""
+    if not cfg.callai_enabled:
+        if cfg.elevenlabs_api_key:
+            r.line(WARN, "AI suhbat tahlili: ANTHROPIC_API_KEY yo'q — matn bo'ladi, tahlil bo'lmaydi, shuning uchun o'chiq")
+        return
+    from .services import callai
+    from .services.core import Ctx
+
+    res = await callai.probe(Ctx(config=cfg, sessionmaker=None))  # type: ignore[arg-type]
+    r.line(FAIL if res["stt"] else OK, "ElevenLabs (yozuvni matnga aylantirish): " + (res["stt"] or "ishlayapti"),
+           "ElevenLabs → API Keys: kalitda «Speech to Text» ruxsati bo'lsin, hisobda mablag' bo'lsin" if res["stt"] else "")
+    r.line(FAIL if res["ai"] else OK, "Claude (suhbat tahlili): " + (res["ai"] or "ishlayapti"))
 
 
 async def check_instagram(r: Report, cfg: Config, sm=None) -> None:

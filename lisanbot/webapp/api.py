@@ -130,6 +130,22 @@ def view_fetch_ok(request: web.Request) -> bool:
     return site not in ("cross-site",)
 
 
+def _audio(request: web.Request, data: bytes, ctype: str) -> web.Response:
+    """Xotiradagi yozuv: butun fayl yoki pleyer so'ragan bo'lagi (Range → 206)."""
+    head = {"Cache-Control": "private, max-age=3600", "X-Robots-Tag": "noindex", "Accept-Ranges": "bytes"}
+    n = len(data)
+    try:
+        rng = request.http_range
+    except ValueError:
+        return web.Response(status=416, headers={**head, "Content-Range": f"bytes */{n}"})
+    if rng.start is None and rng.stop is None:
+        return web.Response(body=data, content_type=ctype, headers=head)
+    a, b, _ = rng.indices(n)
+    if a >= b:
+        return web.Response(status=416, headers={**head, "Content-Range": f"bytes */{n}"})
+    return web.Response(status=206, body=data[a:b], content_type=ctype, headers={**head, "Content-Range": f"bytes {a}-{b - 1}/{n}"})
+
+
 def _int(v: Any, name: str) -> int:
     try:
         return int(v)
@@ -1717,8 +1733,12 @@ def setup(app: web.Application, ctx: Ctx) -> None:
         return web.Response(body=got_bytes[0], content_type=m.mime or "application/octet-stream",
                             headers={"Content-Disposition": disp, "Cache-Control": cache, **extra})
 
+    rec_cache: dict[str, tuple[float, bytes, str]] = {}
+
     async def call_recording(request: web.Request) -> web.Response:
         # Qo'ng'iroq yozuvi: imzoli (1 soatlik) havola — lid kartasidagi pleyer uchun; fayl RingCentral/Twilio'dan olinadi
+        from time import monotonic
+
         from ..models import PhoneCall
         from ..services import ringcentral as rc
         from ..services import twilio_voice as tw
@@ -1728,22 +1748,33 @@ def setup(app: web.Application, ctx: Ctx) -> None:
         got = verify(ctx.config.bot_token, "callrec", request.query.get("k", ""))
         if not got or got[0] != cid or not cid.isdigit():
             return web.Response(status=403, text="Havola eskirgan — lid kartasini qayta oching")
+        # Pleyer yozuvni bo'laklab so'raydi (oldinga o'tkazish; iPhone busiz umuman ijro etmaydi) — har bo'lak uchun
+        # telefoniyadan qayta yuklamaslik uchun oxirgi bir necha yozuv qisqa muddat xotirada turadi
+        kept = rec_cache.get(cid)
+        if kept and kept[0] > monotonic():
+            return _audio(request, kept[1], kept[2])
         async with ctx.sessionmaker() as s:
             call = await s.get(PhoneCall, int(cid))
         url = call.recording_url if call else None
+
+        def keep(data: bytes, ctype: str) -> web.Response:
+            rec_cache.pop(cid, None)
+            rec_cache[cid] = (monotonic() + 600, data, ctype)
+            while len(rec_cache) > 1 and (len(rec_cache) > 6 or sum(len(x[1]) for x in rec_cache.values()) > 80 * 2 ** 20):
+                rec_cache.pop(next(iter(rec_cache)))
+            return _audio(request, data, ctype)
+
         if rc.is_recording(ctx, url):
             got_rec = await rc.fetch_recording(ctx, url or "")
             if got_rec is None:
                 return web.Response(status=502, text="Yozuv RingCentral'dan olinmadi")
-            return web.Response(body=got_rec[0], content_type=got_rec[1],
-                                headers={"Cache-Control": "private, max-age=3600", "X-Robots-Tag": "noindex"})
+            return keep(*got_rec)
         if not url or not url.startswith(ctx.config.twilio_api_url + "/") or not ctx.config.twilio_enabled:
             return web.Response(status=404, text="Yozuv topilmadi")
         data = await tw.fetch_recording(ctx, url)
         if data is None:
             return web.Response(status=502, text="Yozuv Twilio'dan olinmadi")
-        return web.Response(body=data, content_type="audio/mpeg",
-                            headers={"Cache-Control": "private, max-age=3600", "X-Robots-Tag": "noindex"})
+        return keep(data, "audio/mpeg")
 
     r = app.router
     r.add_get("/app", redirect)

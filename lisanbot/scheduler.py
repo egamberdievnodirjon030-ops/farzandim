@@ -51,6 +51,7 @@ class Scheduler:
         self.storage_seconds = 600
         self.feeds_seconds = 300  # lidlar jadvali (Google Sheets) har 5 daqiqada o'qiladi
         self.ringcentral_seconds = 180  # RingCentral qo'ng'iroqlar jurnali har 3 daqiqada o'qiladi
+        self.callai_seconds = 30  # qo'ng'iroq suhbatlarining AI tahlili: navbat har 30 soniyada
         self.instagram_seconds = 40  # Instagram Direct: yangi xabarlar (webhook ishlab tursa — har 3 daqiqada)
         self.meta_ads_seconds = 600  # Meta reklama kabineti: tekshiruv har 10 daqiqada, so'rov — soatiga bir marta
         self._last_slow: datetime | None = None
@@ -162,6 +163,10 @@ class Scheduler:
                 await enqueue(session, ctx.config.work_group_chat_id, text, dedup=f"report:{wd}")
             else:
                 await notify_roles(session, [Role.OWNER, Role.FINANCE, Role.ADMIN], text, dedup=f"report:{wd}")
+        if (lt.hour, lt.minute) >= (rh, rm) and await _once(session, "calls_daily", str(today)):
+            from .services import callai
+
+            await callai.daily(session, ctx, today - timedelta(days=1))  # menejerga o'ziniki, rahbarga jamoa
         if lt.hour >= 11 and await _once(session, "winback", str(today)):
             from .services.ops import winback_job
 
@@ -271,10 +276,22 @@ class Scheduler:
                 except TimeoutError:
                     pass
 
+        async def callai_loop():
+            # Tugagan suhbatlar: yozuv → matn → AI tahlil. Bitta suhbat bir necha daqiqa olishi mumkin — alohida
+            from .services import callai
+
+            while not self._stop.is_set():
+                if self.ctx.config.callai_enabled:
+                    await self._run("callai", lambda s, c, n: callai.run(c, n), utcnow())
+                try:
+                    await asyncio.wait_for(self._stop.wait(), timeout=self.callai_seconds)
+                except TimeoutError:
+                    pass
+
         tasks = [asyncio.create_task(outbox_loop()), asyncio.create_task(storage_loop()),
                  asyncio.create_task(feeds_loop()), asyncio.create_task(crm_loop()),
                  asyncio.create_task(meta_ads_loop()), asyncio.create_task(ringcentral_loop()),
-                 asyncio.create_task(instagram_loop())]
+                 asyncio.create_task(instagram_loop()), asyncio.create_task(callai_loop())]
         try:
             while not self._stop.is_set():
                 await self.tick()

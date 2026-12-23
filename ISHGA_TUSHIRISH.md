@@ -544,7 +544,7 @@ kurs eksperti, dasturchi) rolida **yo'q** ishlarga ham bittalab ruxsat qo'sha ol
 | **Darslar** (9) | Hamma o'qituvchining dars jadvali, Darsni boshlash, yakunlash, bekor qilish, O'tgan darslarni tekshirish, Jadval tuzish va ko'chirish so'rovlari, O'rinbosar o'qituvchi qo'yish, O'qituvchining bo'sh vaqtini tasdiqlash, Video darsga kuzatuvchi bo'lib kirish, Dars yozuvlarini ko'rish, Yozuvni o'quvchiga ochish |
 | **Kurslar va materiallar** (20) | Kurslarni ko'rish, Hamma kursning darslarini tahrirlash, Kurs ochish, sozlash va o'chirish ⚠️, Kursga o'quvchi qo'shish, guruhlar, Kurs ekspertini biriktirish, Kurslarni fayldan ko'chirish (Exode), Amaliyotni tekshirish va baho qo'yish, Hamma o'quvchining amaliyoti va statistikasi, Kurs statistikasi va reyting, Kutubxonani ko'rish, Kutubxonaga fayl qo'shish, Kutubxona faylini o'zgartirish va o'chirish, O'quvchilarga berilgan materiallar, Mashqlar va topshirilgan ishlar, Material yuklash, Mashq tuzish va tekshirish, Boshqalarning materiali va mashqini o'zgartirish, Materiallarni darsdan tashqari ham ochish, Materiallar himoyasi jurnali, Materiallarni yuklab olish ⚠️ |
 | **Jamoa** (21) | Vazifalar, Vazifa berish, Hamma xodimning vazifalari, Xodimlar ro'yxati, O'qituvchi ma'lumotini tahrirlash, O'qituvchiga kirish havolasini berish, O'qituvchini botdan uzish, O'qituvchining kunlik dars chegarasi, Zoom havolasi va vaqt zonasi, Ish smenasi, Sotuv maqsadini qo'yish, Xodim profilini to'ldirish, Xodim hujjatlarini ko'rish ⚠️, Boshqa xodimlar ma'lumotini tahrirlash ⚠️, Yangi xodim qo'shish ⚠️, Xodimga yangi havola berish, botdan uzish ⚠️, Xodimni o'chirish va qaytarish ⚠️, Qaytarish xabarlarini yozish, Qaytarish xabarlarini tasdiqlash, Shikoyatlar, Yozishmalarni o'qish ⚠️ |
-| **CRM va qo'ng'iroqlar** (17) | Voronka va lid kartasi, Lid qo'shish, Lidni tahrirlash, Bosqichini o'zgartirish, qabul qilish, Chatlar: o'qish va javob yozish, Kontaktlar, Aloqa natijasini yozish, Sinov darsiga yozish, To'lovga o'tkazish, Lidni boshqa menejerga topshirish, O'qituvchi nomzodlari voronkasi, Lidni o'chirish ⚠️, Sotuv hisoboti, CRM sozlamalari ⚠️, Paneldan qo'ng'iroq qilish, Telefon raqamini xodimga biriktirish, IP telefoniya sozlamalari |
+| **CRM va qo'ng'iroqlar** (18) | Voronka va lid kartasi, Lid qo'shish, Lidni tahrirlash, Bosqichini o'zgartirish, qabul qilish, Chatlar: o'qish va javob yozish, Kontaktlar, Aloqa natijasini yozish, Sinov darsiga yozish, To'lovga o'tkazish, Lidni boshqa menejerga topshirish, O'qituvchi nomzodlari voronkasi, Lidni o'chirish ⚠️, Sotuv hisoboti, CRM sozlamalari ⚠️, Qo'ng'iroqlar va suhbat tahlili, Paneldan qo'ng'iroq qilish, Telefon raqamini xodimga biriktirish, IP telefoniya sozlamalari |
 | **Marketing** (4) | Marketing statistikasi, Reklama kabineti (Meta), Lid manbalarini ulash, Reklama xarajati va ROAS |
 | **Moliya** (9) | To'lovlar ro'yxati, To'lovni tasdiqlash va rad etish ⚠️, Hamma to'lovlar (faqat birinchisi emas), To'lovlarni qayta tekshirish (audit) ⚠️, Moliya: tushum va xarajat ⚠️, Oyliklarni ko'rish ⚠️, Oylikni yopish, tasdiqlash, to'landi deyish ⚠️, LTV hisoboti, Dollar kursini kiritish |
 | **Tizim** (11) | Bosh sahifa, Bosh sahifada o'quv bo'limi sonlari, Kunlik hisobot, Bot xabarlari matnini o'zgartirish, Matnlarni tasdiqlash ⚠️, Sozlamalarni ko'rish, Yangi kurs qo'shish, katalog matni, Kurs narxini o'zgartirish ⚠️, Umumiy qoidalarni o'zgartirish ⚠️, Server holati, Bazani Excel'ga yuklab olish ⚠️ |
@@ -950,6 +950,77 @@ Brauzerda «redirect_uri» haqida xato chiqsa — 2-ilovaga ikkinchi manzil qo's
 
 **Client Secret va JWT ni chatga, Telegram'ga yoki skrinshotga chiqarmang** — faqat `.env` ga.
 
+## 5q. AI suhbat tahlili — har qo'ng'iroqqa ball va tavsiya
+
+Menejer mijoz bilan gaplashib bo'lgach, bir necha daqiqada unga botda tahlil keladi: umumiy ball, davomiyligi, natija,
+muloqot balansi («siz 74%, mijoz 26%»), bosqichlar bahosi va bitta aniq tavsiya. Rahbar hamma menejerni bitta joyda ko'radi.
+
+**Qayerda ko'rinadi**
+
+| Joy | Nima bor |
+|---|---|
+| **CRM → Qo'ng'iroqlar** (panel va ilova) | yetib borilmagan qo'ng'iroqlar, bog'lanish darajasi, suhbat vaqti, o'rtacha ball; menejerlar jadvali; har bir qo'ng'iroq (qidiruv, filtr, saralash) |
+| Qo'ng'iroq ustiga bosilsa | ball, 8 ta mezon bo'yicha baho va sababi, tavsiya, e'tirozlar, yozuv va suhbat matni (vaqtiga bosilsa, o'sha joydan eshitiladi) |
+| Lid kartasi → Izohlar va tarix | qo'ng'iroq yonida ball va «AI tahlili» |
+| Bot, suhbatdan keyin | tahlil menejerning o'ziga keladi |
+| Bot, har kuni 09:00 | kechagi ish kuni yakuni: menejerga o'ziniki, rahbarga jamoaniki |
+
+**Botga oddiy gap bilan yozsa ham bo'ladi:** «Rizoiddin bilan suhbatim», «Ризоиддин билан сухбатим», raqamning oxirgi 4 ta soni bilan
+«4521 suhbat», «suhbatlarim», «bugungi natijam», «kechagi natija».
+
+**Kim ko'radi.** Sotuv menejeri — faqat o'zinikini; rahbar, moliya va dasturchi — hammasini. Boshqa xodimga rahbar
+«Qo'ng'iroqlar va suhbat tahlili» ruxsatini beradi.
+
+### Ulash (15 daqiqa)
+
+1. **Yozib olish yoqilgan bo'lsin.** RingCentral Admin Portal → **Phone System** → **Company Call Handling** (eski ko'rinishda:
+   Auto-Receptionist → General Settings) → **Call Recording** → **Enable Automatic Call Recording** → menejerlar raqamlarini tanlang. Shu yerda
+   mijoz eshitadigan ogohlantirish (Announcement) ham sozlanadi. RingCentral yordam sahifasida avtomatik yozish **Advanced va Ultra**
+   tariflarida bor deyilgan: tugma ko'rinmasa, tarifni tekshiring. Yozuvlar RingCentral'da 90 kun turadi. Yozuv bo'lmasa, tahlil ham bo'lmaydi.
+2. **Xodimlar bog'langan bo'lsin.** Panel → Sozlamalar → «RingCentral foydalanuvchilari → xodimlar».
+3. **ElevenLabs kaliti** (yozuvni matnga aylantiradi): elevenlabs.io → hisob oching → **Developers → API Keys → Create Key** →
+   ruxsatlardan **Speech to Text** ni yoqing. Hisobda mablag' yoki tarif bo'lsin.
+4. **Claude kaliti** (tahlil qiladi): platform.claude.com → **API Keys → Create Key**, **Billing** da mablag'.
+5. Serverda: `nano /opt/lisan/.env`
+
+   ```
+   ELEVENLABS_API_KEY=...
+   ANTHROPIC_API_KEY=...
+   ```
+
+   so'ng `bash deploy/update.sh`. Oxiridagi tekshiruvda ikkala kalit ham «ishlayapti» bo'lib chiqishi kerak.
+6. Panel → Sozlamalar → **AI suhbat tahlili** → «Kalitlarni tekshirish».
+
+Tahlil ulangan paytdan keyingi suhbatlardan boshlanadi. Eskisini tahlil qilish uchun qo'ng'iroqni ochib, «AI tahlil qilish» ni bosing.
+
+### Sozlamalar
+
+| Sozlama | Odatda |
+|---|---|
+| Yangi suhbatlar | o'zi tahlil qilinadi (yoki faqat qo'lda bosilganda) |
+| Kimning suhbatlari | faqat sotuv menejerlari |
+| Eng qisqa suhbat | 45 soniya — bundan qisqasi tahlil qilinmaydi |
+| Oylik limit | 50 soat yozuv; tugasa to'xtaydi va rahbarga xabar keladi |
+
+Kalit yoki hisobda muammo bo'lsa, navbat to'xtaydi, rahbarga bir marta xabar keladi va har 30 daqiqada qayta urinib ko'riladi.
+Matnga aylantirilgan yozuv uchun ikkinchi marta pul olinmaydi: qayta baholashda faqat Claude ishlaydi.
+
+### Ball qanday chiqadi
+
+Ehtiyojni aniqlash 20, kurs va narxni tushuntirish 15, e'tirozlar bilan ishlash 15, tanishuv 10, keyingi qadam 10, muloqot ohangi 10,
+nutq aniqligi 10, muloqot balansi 10. Suhbatda o'rni bo'lmagan mezon (masalan, e'tiroz bo'lmagan) hisobga kirmaydi.
+Balans, savollar soni va nutq tezligi yozuvdan o'lchanadi, qolganini Claude matn bo'yicha baholaydi.
+
+- Ohang **ovozdan emas, so'zlardan** baholanadi.
+- Telefon yozuvida matn xato chiqishi mumkin. Sifat past bo'lsa, xabarda shu aytiladi. Birinchi haftada bir nechta suhbatni o'zingiz eshitib solishtiring.
+- Ball — murabbiylik uchun. Faqat shunga qarab jarima yoki oylik belgilamang.
+
+### Qonun va maxfiylik
+
+AQShning ba'zi shtatlarida (masalan, Kaliforniya, Florida, Pensilvaniya) suhbatni yozish uchun **ikkala tomonning roziligi** kerak.
+RingCentral'dagi yozish ogohlantirishini yoqib qo'ying yoki suhbat boshida ayting. Yozuv ElevenLabs'ga, matn Anthropic'ka yuboriladi;
+bu `/privacy` sahifasida yozilgan.
+
 ## 5k-1. IP telefoniya — Quo (RingCentral o'rniga, ixtiyoriy)
 
 Quo (avvalgi nomi OpenPhone) ulangach har bir qo'ng'iroq lid kartasiga o'zi yoziladi: kim, qachon, qancha
@@ -1201,7 +1272,7 @@ CRM sozlamalari → Lid manbalari → «Sayt formasi» kartasidagi manzilni nusx
 
 | Rol | CRM'da |
 |---|---|
-| Sotuv menejeri | Voronka (birinchi ochiladi), Chatlar, Kontaktlar, Sotuv hisoboti; vazifalari — Vazifalar'da — faqat o'z lidlari va hali biriktirilmagan murojaatlar |
+| Sotuv menejeri | Voronka (birinchi ochiladi), Chatlar, Kontaktlar, Qo'ng'iroqlar (o'ziniki), Sotuv hisoboti; vazifalari — Vazifalar'da — faqat o'z lidlari va hali biriktirilmagan murojaatlar |
 | Rahbar, moliya | hammasi + CRM sozlamalari (bosqich, maydon, manbalar) va lidni o'chirish |
 | Admin | Voronka, Chatlar |
 | Dasturchi | Voronka va CRM bo'limlari, Marketing, CRM sozlamalari |
@@ -1724,6 +1795,7 @@ Rahbar — serverdagi `.env` faylidagi `OWNER_TG_IDS` qatori (Telegram ID, bir n
 - **Zoom:** Marketplace → Webhook ilova → Secret Token → `ZOOM_WEBHOOK_SECRET`; URL `https://<domen>/webhooks/zoom`;
   hodisalar `meeting.participant_joined`, `recording.completed`, `recording.transcript_completed`.
 - **Claude (sinov darsi tahlili):** `ANTHROPIC_API_KEY`.
+- **AI suhbat tahlili (qo'ng'iroqlar):** `ELEVENLABS_API_KEY` va `ANTHROPIC_API_KEY` — 5q-bo'lim.
 - **RingCentral (IP telefoniya):** `RINGCENTRAL_CLIENT_ID`, `RINGCENTRAL_CLIENT_SECRET`, `RINGCENTRAL_JWT`, `RINGCENTRAL_WIDGET_CLIENT_ID` — 5k-bo'lim.
 - **Quo (IP telefoniya, ixtiyoriy):** `QUO_API_KEY`, `QUO_WEBHOOK_SECRET` — 5k-1-bo'lim.
 - **Meta reklama kabineti (balans va xarajat):** `META_ADS_TOKEN`, `META_AD_ACCOUNT_IDS` — 5o-bo'lim.

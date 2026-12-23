@@ -167,6 +167,10 @@ class Config:
     meta_ads_token: str | None = None  # Business Settings → System users → token (ads_read + reklama hisobi)
     meta_ad_account_ids: list[str] = field(default_factory=list)  # act_123..., vergul bilan bir nechta
     anthropic_model: str = "claude-opus-5-5"
+    # Qo'ng'iroqlarning AI tahlili: yozuv → matn (ElevenLabs Scribe, o'zbekcha) → Claude (services/callai.py)
+    elevenlabs_api_key: str | None = None
+    elevenlabs_api_url: str = "https://api.elevenlabs.io"
+    elevenlabs_model: str = "scribe_v3"
     healthcheck_url: str | None = None  # healthchecks.io "dead man's switch"
     # Kompyuterda https: auto — PUBLIC_BASE_URL https bo'lmasa cloudflared tunnel o'zi ochiladi; off — o'chiq
     tunnel: str = "auto"
@@ -234,6 +238,11 @@ class Config:
     def ai_enabled(self) -> bool:
         return bool(self.anthropic_api_key)
 
+    @property
+    def callai_enabled(self) -> bool:
+        """Qo'ng'iroq suhbatlarini AI tahlil qilish: ikkala kalit ham kerak (matnga aylantirish va tahlil)."""
+        return bool(self.elevenlabs_api_key and self.anthropic_api_key)
+
     @classmethod
     def from_env(cls, env_file: str | Path | None = None) -> Config:
         load_env_file(env_file)
@@ -269,6 +278,9 @@ class Config:
             stripe_webhook_secret=g("STRIPE_WEBHOOK_SECRET"),
             zoom_webhook_secret=g("ZOOM_WEBHOOK_SECRET"),
             anthropic_api_key=g("ANTHROPIC_API_KEY"),
+            elevenlabs_api_key=g("ELEVENLABS_API_KEY"),
+            elevenlabs_api_url=(g("ELEVENLABS_API_URL", default="https://api.elevenlabs.io") or "").rstrip("/"),
+            elevenlabs_model=g("ELEVENLABS_MODEL", default="scribe_v3") or "scribe_v3",
             quo_api_key=g("QUO_API_KEY", "OPENPHONE_API_KEY"),
             quo_webhook_secret=g("QUO_WEBHOOK_SECRET", "OPENPHONE_WEBHOOK_SECRET"),
             quo_api_url=(g("QUO_API_URL", default="https://api.openphone.com") or "").rstrip("/"),

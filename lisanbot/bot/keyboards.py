@@ -72,6 +72,11 @@ class AsgCb(CallbackData, prefix="asg"):
     days: int = 0
 
 
+class CallCb(CallbackData, prefix="cl"):
+    """Qo'ng'iroq suhbati tahlilini ko'rsatish (bot/handlers/calls.py)."""
+    id: int
+
+
 def ikb(rows: list[list[tuple[str, str]]]) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[[InlineKeyboardButton(text=txt, callback_data=cb) for txt, cb in row] for row in rows]
@@ -113,7 +118,7 @@ def contact_kb(lang: str = "uz") -> ReplyKeyboardMarkup:
 # Bildirishnomadagi bot tugmalari (callback) o'rniga — ilovaning tegishli bo'limi (bot faqat start va kontakt)
 CALLBACK_TAB = {"ls": "today", "tk": "tasks", "py": "payments", "trl": "leads", "fb": "home", "mat": "materials",
                 "ad": "tasks", "asg": "students", "ex": "exercises"}
-KEEP_CALLBACKS = ("plg", "adr", "bk", "bkt")  # «bk/bkt» — botda sinovga yozilish va o'qituvchi kartasi  # «adr» — reklamadan kelib raqam bermaganga eslatma (botda davom etadi)  # kompyuter paneliga kirishni tasdiqlash botda qoladi
+KEEP_CALLBACKS = ("plg", "adr", "bk", "bkt", "cl")  # «bk/bkt» — botda sinovga yozilish va o'qituvchi kartasi  # «adr» — reklamadan kelib raqam bermaganga eslatma (botda davom etadi)  # kompyuter paneliga kirishni tasdiqlash botda qoladi
 
 
 def to_app_markup(markup: InlineKeyboardMarkup | None, lang: str = "uz") -> InlineKeyboardMarkup | None:

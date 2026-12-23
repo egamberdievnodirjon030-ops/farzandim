@@ -603,6 +603,7 @@ async def log_calls(session: AsyncSession, ctx: Ctx, sc: C.Schema) -> int:
             text += f"\nXulosa: {call.summary}"
         await C.add_note(session, None, lead, text, kind="call_in" if incoming else "call_out",
                          meta={"call_id": call.id, "recording": call.recording_url})
+        call.lead_id = lead.id
         n += 1
     await put_setting(session, CALLS_KEY, last)
     return n

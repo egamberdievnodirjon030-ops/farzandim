@@ -441,7 +441,7 @@ function navBase(role) {
   // CRM — o'zimizning voronka: Voronka (platforma lidlari ham shu yerda), Chatlar, kontaktlar, hisobot; sozlamalar — rahbariyat.
   // Vazifalar bitta: platforma va lidlar (CRM) vazifalari «Jamoa → Vazifalar»da birga. Mashq va materiallar — «Kurslar» ichida.
   const board = () => tb("board", "dash", "Bosh sahifa");  // guruhsiz — menyuning eng tepasida
-  const crmBase = () => [tb("crm", "kanban", "Voronka"), tb("crm_chats", "msg", "Chatlar"), tb("crm_contacts", "contacts", "Kontaktlar")];
+  const crmBase = () => [tb("crm", "kanban", "Voronka"), tb("crm_chats", "msg", "Chatlar"), tb("crm_contacts", "contacts", "Kontaktlar"), tb("calls", "phone", "Qo'ng'iroqlar")];
   switch (role) {
     case "owner": return list(board(), grp("Ta'lim"), tb("students", "users", "O'quvchilar"), tb("today", "calendar", "Darslar"), tb("lms", "grad", "Kurslar"), tb("lms_review", "inbox", "Amaliyot tekshiruvi"), tb("lms_library", "book", "Kutubxona"), tb("verify", "shield", "Tekshiruv"), tb("protect", "lock", "Materiallar himoyasi"),
       grp("Jamoa"), tb("tasks", "tasks", "Vazifalar"), tb("people", "user", "Xodimlar"), tb("ops", "grid", "Ish jarayonlari"), tb("complaints", "alert", "Shikoyatlar"), tb("convos", "msg", "Yozishmalar"),
@@ -487,7 +487,7 @@ const X_TABS = [
   ["Jamoa", "tasks", "tasks", "Vazifalar", "tasks.view"], ["Jamoa", "people", "user", "Xodimlar", "staff.view"],
   ["Jamoa", "ops", "grid", "Ish jarayonlari", "lessons.availability", "students.import", "winback.edit"],
   ["Jamoa", "complaints", "alert", "Shikoyatlar", "complaints"], ["Jamoa", "convos", "msg", "Yozishmalar", "convos"],
-  ["CRM", "crm", "kanban", "Voronka", "crm.view"], ["CRM", "crm_chats", "msg", "Chatlar", "crm.chats"], ["CRM", "crm_contacts", "contacts", "Kontaktlar", "crm.contacts"],
+  ["CRM", "crm", "kanban", "Voronka", "crm.view"], ["CRM", "crm_chats", "msg", "Chatlar", "crm.chats"], ["CRM", "crm_contacts", "contacts", "Kontaktlar", "crm.contacts"], ["CRM", "calls", "phone", "Qo'ng'iroqlar", "calls.view"],
   ["CRM", "crm_report", "chart", "Sotuv hisoboti", "crm.report"], ["CRM", "marketing", "trend", "Marketing", "marketing.view"], ["CRM", "adcab", "wallet", "Reklama kabineti", "marketing.ads"],
   ["CRM", "feeds", "send", "Lid manbalari", "marketing.feeds"], ["CRM", "ads", "coin", "Xarajat va ROAS", "marketing.spend"], ["CRM", "crm_settings", "cog", "CRM sozlamalari", "crm.settings"],
   ["Moliya", "dash", "chart", "Moliya", "finance.view"], ["Moliya", "payments", "inbox", "To'lovlar", "payments.view"],
@@ -514,7 +514,7 @@ const moreItems = () => { const tabs = new Set(tabsFor(S.me.user.role).map((x) =
 const pill = (cls, text) => `<span class="pill ${cls}">${esc(text)}</span>`;
 const empty = (ic, title, sub = "") => `<div class="empty"><div class="ic">${icon(ic, 26)}</div><b>${esc(title)}</b>${sub ? `<span class="tiny">${esc(sub)}</span>` : ""}</div>`;
 const skelRows = (n) => Array.from({ length: n }, (_, i) => `<div class="skel-r"><div class="skeleton"></div><div class="grow" style="flex:1"><div class="skeleton" style="width:${[46, 34, 52, 40, 30, 44][i % 6]}%"></div><div class="skeleton" style="width:${[70, 58, 64, 76, 50, 62][i % 6]}%;margin-top:8px;height:10px"></div></div></div>`).join("");
-const skeleton = () => `<div class="skel" aria-busy="true" aria-label="Yuklanmoqda">${["board", "dash", "crm_report", "lms", "marketing", "analytics"].includes(S.tab) ? `<div class="skel-k">${"<div class=\"skeleton\"></div>".repeat(S.wide ? 5 : 4)}</div>` : ""}<div class="card skel-l">${skelRows(S.wide ? 8 : 6)}</div></div>`;
+const skeleton = () => `<div class="skel" aria-busy="true" aria-label="Yuklanmoqda">${["board", "dash", "crm_report", "lms", "marketing", "analytics", "calls"].includes(S.tab) ? `<div class="skel-k">${"<div class=\"skeleton\"></div>".repeat(S.wide ? 5 : 4)}</div>` : ""}<div class="card skel-l">${skelRows(S.wide ? 8 : 6)}</div></div>`;
 function ring(value, total, color = "var(--brand)") {
   const pct = total > 0 ? Math.max(0, Math.min(1, value / total)) : 0, r = 27, c = 2 * Math.PI * r;
   return `<div class="ring"><svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="7"/>
@@ -1886,9 +1886,8 @@ const POLICY_GROUPS = [["Chegirma va narx", /discount|price|rate|fee|bonus|fine|
 SCREENS.settings = {
   load: async () => {
     const tech = can("calls.settings");
-    const [d, quo, rc] = await Promise.all([api("settings"), tech ? api("quo/status").catch(() => null) : null,
-      tech ? api("ringcentral/status").catch(() => null) : null]);
-    return { ...d, quo, rc };
+    const [d, quo, rc, ai] = await Promise.all([api("settings"), ...["quo/status", "ringcentral/status", "callai"].map((x) => (tech ? api(x).catch(() => null) : null))]);
+    return { ...d, quo, rc, ai };
   },
   view(d) {
     const group = (key) => (POLICY_GROUPS.find(([, re]) => re.test(key)) || ["Boshqa"])[0];
@@ -1914,7 +1913,8 @@ SCREENS.settings = {
         ${h.storage ? storageHtml(h.storage) : ""}
         <div class="tiny" style="margin-top:6px">${h.jobs.map((j) => `• ${esc(j.name)} ${esc(j.key || "")} (${esc(fmtDate(j.at, false))} ${fmtTime(j.at)})`).join("<br>")}</div></div>` : ""}
       ${d.rc ? rcHtml(d.rc) : ""}
-      ${d.quo && (d.quo.api_key || d.quo.webhook_secret) ? quoHtml(d.quo) : ""}`;
+      ${d.quo && (d.quo.api_key || d.quo.webhook_secret) ? quoHtml(d.quo) : ""}
+      ${d.ai ? aiHtml(d.ai) : ""}`;
   },
 };
 
@@ -2514,9 +2514,11 @@ function callsHtml(calls) {
       ${c.staff ? `<div class="tiny">${esc(c.staff)}</div>` : ""}
       ${c.summary ? `<div class="sum">${esc(c.summary)}</div>` : ""}
       ${c.transcript ? `<details class="more" style="margin-top:4px"><summary>Suhbat matni</summary><div class="sum">${esc(c.transcript)}</div></details>` : ""}
-      ${c.recording ? `<audio controls preload="none" src="${esc(c.recording)}"></audio>` : ""}</div></div>`;
+      ${c.recording ? `<audio controls preload="none" src="${esc(c.recording)}"></audio>` : ""}${callLink(c, c.id)}</div></div>`;
   }).join("");
 }
+// Qo'ng'iroq qatoridan tahlilga o'tish (lid kartasi, o'quvchi aloqalari); gaplashilmagan bo'lsa — kerak emas
+const callLink = (x, id) => (x.open && x.review ? `<button class="cl-link" data-act="call-open" data-id="${id}">${clBadge(x.review) || pill("grey", "Suhbat")}<span>${x.review.status === "done" ? "AI tahlili" : "Batafsil"}</span>${icon("chevR", 14)}</button>` : "");
 const ORIGIN_KEYS = [["campaign", "Kampaniya"], ["adset", "Reklama to'plami"], ["ad", "Reklama"], ["form", "Forma"], ["platform", "Platforma"]];
 function originHtml(list) {
   if (!list?.length) return "";
@@ -2526,6 +2528,156 @@ function originHtml(list) {
   return `<div class="card flat"><div class="between"><b>Anketa</b><span class="tiny">${esc(o.source)}${o.at ? ` · ${esc(fmtDate(o.at, false))} ${fmtTime(o.at)}` : ""}</span></div>
     ${rows.length ? `<dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : ""}
     ${list.length > 1 ? `<div class="tiny">Anketani ${list.length} marta to'ldirgan</div>` : ""}</div>`;
+}
+
+// ================================================================== QO'NG'IROQLAR: suhbatlar va ularning AI tahlili
+const CL_PERIODS = [["today", "Bugun"], ["yesterday", "Kecha"], ["7d", "7 kun"], ["30d", "30 kun"]];
+const clCls = (score) => (score === null || score === undefined ? "grey" : score >= 75 ? "ok" : score >= 60 ? "warn" : "bad");
+const clColor = (score) => ({ ok: "var(--ok)", warn: "var(--warn)", bad: "var(--bad)", grey: "var(--ink-3)" })[clCls(score)];
+const clHms = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} soat ${m} daq` : `${m} daq`; };
+const clRing = (score) => ring(score === null || score === undefined ? "—" : Math.round(score), score === null || score === undefined ? 0 : 100, clColor(score)).replace(/stroke-dashoffset="[^"]*"/, (x) => (score ? `stroke-dashoffset="${2 * Math.PI * 27 * (1 - score / 100)}"` : x));
+// Ro'yxat va lid kartasidagi belgi: ball yoki tahlil holati
+function clBadge(r) {
+  if (!r) return "";
+  if (r.status === "queued") return pill("brand", "Tahlil qilinmoqda");
+  if (r.status === "failed") return pill("bad", "Tahlil bo'lmadi");
+  if (r.status !== "done") return "";
+  if (r.score === null || r.score === undefined) return pill("grey", "Suhbat bo'lmagan");
+  return `<span class="pill ${clCls(r.score)}" title="AI bahosi: ${esc(r.level)}">${r.score.toFixed(1)}</span>`;
+}
+const clName = (c) => c.client || c.number || "Noma'lum raqam";
+const clKind = (c) => (c.talked ? (c.out ? "Chiquvchi" : "Kiruvchi") : c.out ? "Yetib borilmadi" : "Javobsiz");
+SCREENS.calls = {
+  load: () => api(`calls?period=${S.filter.clp || "7d"}${S.filter.cls ? "&staff=" + S.filter.cls : ""}`),
+  view(d) {
+    const k = d.kpi, p = S.filter.clp || "7d", ai = d.ai, who = d.managers.find((m) => String(m.id) === S.filter.cls);
+    const note = !d.telephony && !d.total ? `<div class="banner warn"><span>${icon("phone", 20)}</span><div class="grow"><b>IP telefoniya ulanmagan</b><div class="tiny">Sozlamalar → «IP telefoniya» bo'limida ulanadi. Shundan keyin qo'ng'iroqlar shu yerda ko'rinadi.</div></div></div>`
+      : d.unmapped ? `<div class="banner warn"><span>${icon("phone", 20)}</span><div class="grow"><b>Telefon raqamingiz sizga bog'lanmagan</b><div class="tiny">Rahbar «Sozlamalar → RingCentral foydalanuvchilari» ro'yxatida sizni tanlashi kerak.</div></div></div>`
+      : ai.error ? `<div class="banner bad"><span>${icon("alert", 20)}</span><div class="grow"><b>AI tahlil to'xtab turibdi</b><div class="tiny">${esc(ai.error)}</div></div>${ai.settings ? `<button class="btn soft sm" data-act="tab" data-tab="settings">Sozlamalar</button>` : ""}</div>`
+      : !ai.enabled && ai.settings ? `<div class="banner"><span>${icon("bolt", 20)}</span><div class="grow"><b>AI suhbat tahlili hali ulanmagan</b><div class="tiny">Kalitlar yozilgach, har suhbatga ball va tavsiya chiqadi.</div></div><button class="btn soft sm" data-act="tab" data-tab="settings">Ulash</button></div>` : "";
+    const Lm = ltList("cl-m", d.managers, { sorts: [["calls", "Qo'ng'iroqlar soni", (m) => m.calls, -1], ["rate", "Bog'lanish", (m) => m.rate, -1], ["talk", "Suhbat vaqti", (m) => m.talk_s, -1], ["score", "O'rtacha ball", (m) => m.score, -1], ["name", "Ism: A–Z", (m) => m.name, 1]] });
+    const L = ltList("cl", d.calls, {
+      search: (c) => `${c.client || ""} ${c.number || ""} ${c.staff || ""}`, ph: "Mijoz ismi yoki raqami…",
+      filters: [{ k: "st", label: "Holati", opts: [["talk", "Suhbat bo'ldi"], ["no", "Yetib borilmadi / javobsiz"]], get: (c) => (c.talked ? "talk" : "no") },
+        { k: "ai", label: "AI bahosi", opts: [["hi", "75 va undan yuqori"], ["mid", "60–74"], ["low", "60 dan past"], ["none", "Baholanmagan"]],
+          get: (c) => { const s = c.review?.score; return s === null || s === undefined ? "none" : s >= 75 ? "hi" : s >= 60 ? "mid" : "low"; } },
+        { k: "out", label: "Natija", get: (c) => c.review?.outcome }],
+      sorts: [["at", "Yangi qo'ng'iroqlar", (c) => c.at, -1], ["score", "AI bahosi", (c) => c.review?.score, -1], ["dur", "Davomiyligi", (c) => c.duration, -1], ["client", "Mijoz: A–Z", (c) => c.client || c.number, 1]],
+    });
+    const sub = (c) => (c.talked ? c.review?.outcome || "" : clKind(c));
+    const list = S.wide
+      ? table([["Mijoz", "", "client"], ["Vaqti", "", "at"], ["Davomiyligi", "r", "dur"], ...(d.mine ? [] : ["Menejer"]), "Natija", ["AI bahosi", "r", "score"]], L.rows.map((c) => `<tr class="click" data-act="call-open" data-id="${c.id}" tabindex="0">
+          <td><div class="row" style="gap:10px"><span class="cl-ic ${c.talked ? "" : "bad"}" title="${clKind(c)}">${icon(c.out ? "callOut" : "callIn", 15)}</span><div><b>${esc(clName(c))}</b>${c.client && c.number ? `<div class="tiny num">${esc(c.number)}</div>` : ""}</div></div></td>
+          <td class="num">${esc(fmtDate(c.at, false))} ${fmtTime(c.at)}</td><td class="r num">${c.talked ? fmtDur(c.duration) : "—"}</td>
+          ${d.mine ? "" : `<td>${c.staff ? esc(c.staff) : `<span class="tiny">bog'lanmagan</span>`}</td>`}<td>${c.talked ? esc(sub(c)) || "—" : `<span class="c-bad">${esc(sub(c))}</span>`}</td><td class="r">${clBadge(c.review) || "—"}</td></tr>`), L)
+      : `<div class="card"><div class="list">${L.rows.map((c) => `<div class="item click" data-act="call-open" data-id="${c.id}"><span class="cl-ic ${c.talked ? "" : "bad"}">${icon(c.out ? "callOut" : "callIn", 15)}</span>
+          <div class="grow"><div class="t">${esc(clName(c))}</div><div class="s">${esc([`${fmtDate(c.at, false)} ${fmtTime(c.at)}`, c.talked ? fmtDur(c.duration) : "", d.mine ? "" : c.staff, sub(c)].filter(Boolean).join(" · "))}</div></div>${clBadge(c.review)}</div>`).join("")}</div></div>`;
+    return `<div class="filters"><div class="seg" style="min-width:300px">${CL_PERIODS.map(([v, n]) => `<button data-act="cl-period" data-v="${v}" aria-pressed="${p === v}">${n}</button>`).join("")}</div>
+        ${d.managers.length > 1 || who ? ltSelect(`data-change="cl-staff"`, "Menejer", d.managers.map((m) => [m.id, m.name]), S.filter.cls || "") : ""}</div>
+      ${note}
+      <div class="kpis">
+        ${kpi("Yetib borilmagan", num(k.unreached), `${num(k.out)} ta chiquvchidan`)}
+        ${kpi("Bog'lanish darajasi", k.rate === null ? "—" : `${k.rate.toFixed(1)}%`, k.out ? `${num(k.reached)} ta suhbat bo'ldi` : "chiquvchi yo'q")}
+        ${kpi("Suhbat vaqti", clHms(k.talk_s), `${num(k.calls)} ta qo'ng'iroq`)}
+        ${kpi("O'rtacha ball", k.score === null ? "—" : `<span style="color:${clColor(k.score)}">${k.score.toFixed(1)}</span>`, `${num(k.reviewed)} ta suhbat baholandi`)}
+        ${kpi("Kiruvchi", num(k.in), "mijozlar qilgan")}
+        ${kpi("Javobsiz qolgan", `<span${k.missed ? ' class="c-bad"' : ""}>${num(k.missed)}</span>`, "kiruvchidan")}
+      </div>
+      ${d.managers.length ? `<section class="card"><div class="card-h"><b>Menejerlar</b><span class="tiny">tanlangan davr</span></div>
+        ${S.wide ? table([["Menejer", "", "name"], ["Qo'ng'iroq", "r", "calls"], ["Bog'lanish", "", "rate"], ["Suhbat vaqti", "r", "talk"], ["O'rtacha ball", "r", "score"], "Ko'proq ishlash kerak"], Lm.rows.map((m) => `<tr class="click" data-act="cl-pick" data-id="${m.id}" tabindex="0"><td><b>${esc(m.name)}</b></td><td class="r num">${num(m.calls)}</td><td>${rateCell(m.reached, m.out)}</td>
+            <td class="r num">${clHms(m.talk_s)}</td><td class="r">${m.score === null ? "—" : `<span class="pill ${clCls(m.score)}">${m.score.toFixed(1)}</span>`}</td><td>${m.weak ? `${esc(m.weak.name)} <span class="tiny num">${m.weak.score}</span>` : `<span class="tiny">—</span>`}</td></tr>`), Lm)
+        : `<div class="list">${Lm.rows.map((m) => `<div class="item click" data-act="cl-pick" data-id="${m.id}"><div class="grow"><div class="t">${esc(m.name)}</div><div class="s">${num(m.calls)} ta · bog'lanish ${m.rate === null ? "—" : m.rate + "%"} · ${clHms(m.talk_s)}${m.weak ? ` · e'tibor: ${esc(m.weak.name.toLowerCase())}` : ""}</div></div>${m.score === null ? "" : `<span class="pill ${clCls(m.score)}">${m.score.toFixed(1)}</span>`}</div>`).join("")}</div>`}</section>` : ""}
+      <h2 class="sec">${who ? `Qo'ng'iroqlar: ${esc(who.name)}` : "Qo'ng'iroqlar"}<small>${num(d.total)}</small></h2>
+      ${L.bar}${L.rows.length ? list : ltNone(L, `<div class="card">${empty("phone", "Bu davrda qo'ng'iroq yo'q")}</div>`)}
+      ${d.total > d.calls.length ? `<div class="tiny">Oxirgi ${d.calls.length} tasi ko'rsatilgan. Qisqaroq davrni tanlang.</div>` : ""}`;
+  },
+};
+
+// ---- bitta suhbat: ball, nutq, bosqichlar, tavsiya, yozuv va matn
+const clTime = (s) => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`;
+function callHtml(d) {
+  const r = d.report, rv = d.review, you = d.own ? "Siz" : "Menejer";
+  const li = (xs) => `<ul class="cl-ul">${xs.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+  const why = !d.talked ? (d.out ? "Mijoz bilan suhbat bo'lmagan." : "Qo'ng'iroqqa javob berilmagan.")
+    : !d.recording ? "Suhbat yozuvi yo'q. Telefoniyada yozib olish yoqilgan bo'lsa, yozuv bir necha daqiqada keladi."
+    : !d.ai.enabled ? "AI tahlil hali ulanmagan." : (d.duration || 0) < d.ai.min_s ? `Suhbat ${d.ai.min_s} soniyadan qisqa, o'zi tahlil qilinmaydi.` : "Bu suhbat hali tahlil qilinmagan.";
+  let main;
+  if (rv?.status === "queued") main = `<div class="card flat cl-wait"><span class="spin"></span><div class="grow"><b>Tahlil qilinmoqda</b><div class="tiny">${rv.error ? esc(rv.error) : "Yozuv matnga aylantirilyapti va baholanyapti. Odatda bir necha daqiqa."}</div></div></div>`;
+  else if (!r) main = `<div class="card flat"><b>${rv?.status === "failed" ? "Tahlil bo'lmadi" : "Tahlil yo'q"}</b><div class="tiny" style="margin-top:2px">${esc(rv?.error || why)}</div>
+      ${d.talked && d.recording && d.ai.enabled && rv?.status !== "skipped" ? `<div class="btns"><button class="btn primary sm" data-act="call-review" data-id="${d.id}">${icon(rv ? "refresh" : "bolt", 15)} ${rv ? "Qayta urinish" : "AI tahlil qilish"}</button></div>` : ""}</div>`;
+  else {
+    const sc = rv.score, scored = r.criteria.filter((c) => c.score !== null), diff = r.day_avg === null || sc === null ? null : sc - r.day_avg;
+    const stat = (k, v, h = "") => `<div><span class="tiny">${k}</span><b class="num">${v}</b>${h ? `<span class="tiny">${h}</span>` : ""}</div>`;
+    main = `${sc === null ? `<div class="card flat"><b>Suhbat bo'lmagan</b><div class="tiny" style="margin-top:2px">${esc(r.summary || "")}</div></div>` : `
+      <div class="card flat cl-score">${clRing(sc)}<div class="grow"><b>${sc.toFixed(1)} ball — ${esc(rv.level)}</b><div>${esc(rv.outcome || "")}</div>
+        ${diff === null ? "" : `<div class="tiny">Shu kungi boshqa suhbatlar o'rtachasi ${r.day_avg}: bunisi ${diff >= 1 ? "yuqori" : diff <= -1 ? "past" : "bir xil"}</div>`}</div></div>
+      <p class="cl-sum">${esc(r.summary || "")}</p>`}
+      ${r.wrong_facts.length ? `<div class="banner bad"><span>${icon("alert", 18)}</span><div class="grow"><b>Rasmiy ma'lumotga to'g'ri kelmadi</b>${li(r.wrong_facts.map(esc))}</div></div>` : ""}
+      ${r.share === null || r.share === undefined ? "" : `<section><h4>Muloqot balansi</h4>
+        <div class="cl-bal" role="img" aria-label="${you} ${r.share}%, mijoz ${100 - r.share}% gapirgan"><i class="s1" style="flex:${r.share}"></i><i class="s2" style="flex:${100 - r.share}"></i></div>
+        <div class="between cl-key"><span><i class="s1"></i>${you} <b class="num">${r.share}%</b></span><span><i class="s2"></i>Mijoz <b class="num">${100 - r.share}%</b></span></div>
+        <div class="cl-stats">${stat("Berilgan savol", r.me.questions)}${stat("Eng uzun gap", clTime(r.me.longest), "to'xtovsiz")}${stat("Nutq tezligi", r.me.wpm ?? "—", "so'z/daqiqa")}</div></section>`}
+      ${scored.length ? `<section><h4>Baholar</h4><div class="cl-crit">${r.criteria.map((c) => `<div class="${c.score === null ? "off" : ""}"><div class="between"><span>${esc(c.name)}</span><b class="num">${c.score === null ? "—" : c.score}</b></div>
+        ${c.score === null ? "" : `<div class="bar"><i style="width:${c.score}%;background:${clColor(c.score)}"></i></div>`}${c.why ? `<div class="tiny">${esc(c.why)}</div>` : c.score === null ? `<div class="tiny">Bu suhbatda o'rni bo'lmagan</div>` : ""}</div>`).join("")}</div></section>` : ""}
+      ${r.advice.length ? `<section><h4>Keyingi suhbat uchun</h4>${r.advice.map((a) => `<div class="cl-adv"><b>${esc(a.what)}</b>${a.phrase ? `<div>«${esc(a.phrase)}»</div>` : ""}</div>`).join("")}</section>` : ""}
+      ${r.strengths.length ? `<section><h4>Yaxshi chiqqani</h4>${li(r.strengths.map(esc))}</section>` : ""}
+      ${r.objections.length ? `<section><h4>Mijoz e'tirozlari</h4>${li(r.objections.map((o) => `${esc(o.text)} ${o.handled ? pill("ok", "javob berildi") : pill("warn", "javobsiz qoldi")}`))}</section>` : ""}
+      ${r.need || r.next_step ? `<dl class="kv">${r.need ? `<dt>Mijozga kerak</dt><dd>${esc(r.need)}</dd>` : ""}${r.next_step ? `<dt>Keyingi qadam</dt><dd>${esc(r.next_step)}</dd>` : ""}</dl>` : ""}`;
+  }
+  const lines = r?.lines || [];
+  return `<div class="cl-head"><h3>${esc(clName(d))}</h3><div class="tiny">${esc([clKind(d), `${fmtDate(d.at, false)} ${fmtTime(d.at)}`, d.talked ? clTime(d.duration || 0) : "", d.staff || (d.own ? "" : "menejer bog'lanmagan"), d.client && d.number].filter(Boolean).join(" · "))}</div></div>
+    ${main}
+    ${d.recording ? `<section><h4>Yozuv</h4><audio id="cl-audio" controls preload="none" src="${esc(d.recording)}"></audio></section>` : ""}
+    ${lines.length ? `<details class="more" ${rv.score === null ? "" : "open"}><summary>Suhbat matni</summary>${r.conf !== null && r.conf < 60 ? `<div class="tiny c-warn" style="margin-top:6px">Yozuv sifati past: matnda xato ko'p bo'lishi mumkin.</div>` : ""}
+      <div class="cl-lines">${lines.map((x) => `<div class="${x.who === "m" ? "m" : ""}"><button class="lnk num" data-act="call-seek" data-t="${x.t}" title="Shu joydan eshitish">${clTime(x.t)}</button><div><b>${x.who === "m" ? you : x.who === "c" ? "Mijoz" : x.who + " so'zlovchi"}</b> ${esc(x.x)}</div></div>`).join("")}</div></details>` : ""}
+    ${r ? `<div class="tiny">Baho AI tomonidan yozuv matni bo'yicha qo'yiladi va xato qilishi mumkin. Ohang ovozdan emas, so'zlardan baholanadi.</div>` : ""}
+    <div class="btns">${d.lead_id ? `<button class="btn soft sm" data-act="crm-lead" data-id="${d.lead_id}">${icon("kanban", 15)} Lidni ochish</button>` : ""}
+      ${d.number ? `<a class="btn soft sm" href="tel:${esc(d.number)}">${icon("phone", 15)} Qo'ng'iroq qilish</a>` : ""}
+      ${r && d.can_redo && d.ai.enabled ? `<button class="btn ghost sm" data-act="call-review" data-id="${d.id}" data-redo="1">${icon("refresh", 15)} Qayta baholash</button>` : ""}</div>`;
+}
+let clPoll = null;
+function callShow(d, fresh) {
+  const html = `<div class="cl-sheet" data-call="${d.id}">${callHtml(d)}</div>`;
+  if (fresh) openSheet(html); else sheetUpdate(html);
+  $("#sheet-root .sheet")?.classList.add("nofocus");
+  clearTimeout(clPoll);
+  if (d.review?.status === "queued") clPoll = setTimeout(() => callPoll(d.id), 6000);
+}
+async function callPoll(id) {
+  const open = () => document.querySelector(`#sheet-root .cl-sheet[data-call="${id}"]`);
+  if (!open()) return;
+  if (document.hidden) { clPoll = setTimeout(() => callPoll(id), 6000); return; }
+  const d = await api("calls/" + id).catch(() => null);
+  if (!open()) return;
+  if (d && d.review?.status !== "queued") { callShow(d); if (S.tab === "calls") load("calls", true); } else clPoll = setTimeout(() => callPoll(id), 6000);
+}
+
+// ---- Sozlamalar: AI suhbat tahlili
+function aiHtml(q) {
+  const line = (cls, x) => `<div class="status-line"><span class="dot ${cls}"></span><div class="grow">${x}</div></div>`;
+  const sel = (k, label, items, hint = "") => `<div class="field"><label for="ai-${k}">${label}</label><select class="input" id="ai-${k}" data-change="ai-set" data-k="${k}">${items.map(([v, n]) => `<option value="${v}" ${String(q[k]) === String(v) ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>${hint ? `<div class="tiny">${hint}</div>` : ""}</div>`;
+  const state = !q.enabled ? "ulanmagan" : q.error ? "to'xtab turibdi" : q.on ? "ishlayapti" : "o'chirilgan";
+  return `<h2 class="sec">AI suhbat tahlili<small>${state}</small></h2>
+    <section class="card">
+      ${line(q.stt ? "ok" : "bad", q.stt ? "ElevenLabs kaliti yozilgan (suhbatni matnga aylantiradi)" : "ElevenLabs kaliti yo'q: <code>ELEVENLABS_API_KEY</code>")}
+      ${line(q.ai ? "ok" : "bad", q.ai ? "Claude kaliti yozilgan (tahlil qiladi)" : "Claude kaliti yo'q: <code>ANTHROPIC_API_KEY</code>")}
+      ${q.enabled ? line(q.error ? "bad" : q.ok_at ? "ok" : "", q.error ? `<span class="c-bad">${esc(q.error)}</span>` : q.ok_at ? `Oxirgi tahlil: ${esc(fmtDate(q.ok_at, false))} ${fmtTime(q.ok_at)}` : "Hali tahlil qilinmagan. Yangi suhbat yozuvi kelishi bilan boshlanadi") : ""}
+      ${q.recordings ? "" : line("bad", "Oxirgi 30 kunda birorta suhbat yozuvi kelmagan. Telefoniyada avtomatik yozib olishni yoqing (RingCentral → Call Recording → Automatic)")}
+      <div class="tiny">Shu oyda ${q.done} ta suhbat tahlil qilindi${q.queued ? `, navbatda ${q.queued} ta` : ""}${q.failed ? `, ${q.failed} tasi bo'lmadi` : ""}. Matnga aylantirilgan vaqt: ${q.used_h} / ${q.hours} soat</div>
+      <div class="map-grid" style="margin-top:12px">
+        ${sel("on", "Yangi suhbatlar", [["true", "O'zi tahlil qilinsin"], ["false", "Faqat qo'lda bosilganda"]])}
+        ${sel("who", "Kimning suhbatlari", [["sales", "Faqat sotuv menejerlari"], ["all", "Hamma xodimlar"]])}
+        ${sel("min_s", "Eng qisqa suhbat", q.min_choices.map((s) => [s, s < 60 ? `${s} soniya` : s % 60 ? `${Math.floor(s / 60)} daqiqa ${s % 60} soniya` : `${s / 60} daqiqa`]))}
+        <div class="field"><label for="ai-hours">Oylik limit, soat</label><input class="input" id="ai-hours" type="number" min="1" max="2000" inputmode="numeric" value="${q.hours}" data-change="ai-set" data-k="hours"></div></div>
+      ${q.enabled ? "" : `<details class="more" open><summary>Qanday ulanadi</summary><ol class="crm-steps">
+        <li>Telefoniyada <b>avtomatik yozib olish</b> yoqilgan bo'lsin (RingCentral: Phone System → Call Recording). Yozuvsiz tahlil bo'lmaydi.</li>
+        <li>elevenlabs.io saytida hisob oching → <b>Developers → API Keys → Create Key</b>. Ruxsatlardan <b>Speech to Text</b> ni yoqing.</li>
+        <li>platform.claude.com saytida <b>API Keys → Create Key</b>. Hisobga mablag' soling (Billing).</li>
+        <li>Ikkalasini serverdagi <code>.env</code> fayliga yozing: <code>ELEVENLABS_API_KEY=…</code>, <code>ANTHROPIC_API_KEY=…</code>. Kalitni chatga yubormang.</li>
+        <li><code>bash deploy/update.sh</code>, so'ng shu yerda <b>«Kalitlarni tekshirish»</b>.</li></ol></details>`}
+      <div class="tiny">AQSh mijozlari bilan suhbat yozib olinishi va tahlil qilinishi haqida suhbat boshida ogohlantiring: ba'zi shtatlarda ikkala tomonning roziligi shart.</div>
+      <div class="btns"><button class="btn soft sm" data-act="ai-check" ${q.stt || q.ai ? "" : "disabled"}>${icon("check", 15)} Kalitlarni tekshirish</button></div>
+    </section>`;
 }
 
 // ---- RingCentral bloki (Sozlamalar)
@@ -3285,7 +3437,7 @@ const ACT_PERM = {
   "policy-edit": "settings.policy", "ltv-target": "settings.policy", "price-edit": "settings.price", "course-new": "settings.courses", "cat-ed-save": "settings.courses", "cat-edit": "settings.courses admin finance",
   "fx-save": "settings.fx", export: "export", "tx-edit": "texts.edit", "tx-decide": "texts.approve", "ads-add": "marketing.spend", "ads-del": "marketing.spend",
   "feed-new": "marketing.feeds", "feed-edit": "marketing.feeds", "feed-sync": "marketing.feeds", "feed-delete": "marketing.feeds", "adl-new": "marketing.feeds", "adl-edit": "marketing.feeds", "bf-edit": "marketing.feeds",
-  "adc-sync": "marketing.ads", "adc-check": "marketing.ads", "rc-check": "calls.settings", "rc-sync": "calls.settings", "quo-check": "calls.settings",
+  "adc-sync": "marketing.ads", "adc-check": "marketing.ads", "rc-check": "calls.settings", "rc-sync": "calls.settings", "quo-check": "calls.settings", "ai-check": "calls.settings", "call-open": "calls.view", "call-review": "calls.view",
   "lead-claim": "sales.attempt", "lead-call": "sales.attempt", "lead-trial": "sales.trial", "lead-invite": "sales.trial sales.enroll", "lead-enroll": "sales.enroll", "lead-transfer": "leads.transfer", "lead-back": "leads.transfer",
   "crm-lead": "crm.view", "crm-by-user": "crm.view", "crm-new": "crm.create", "crm-accept": "crm.move", "crm-decline": "crm.move", "crm-save": "crm.edit", "crm-note": "crm.edit", "crm-task-add": "crm.edit", "crm-task-done": "crm.edit",
   "crm-platform": "crm.edit", "crm-send": "crm.chats", "crm-del": "crm.delete", "crm-contact": "crm.contacts",
@@ -4983,6 +5135,30 @@ const A = {
     if (!(await confirmDialog("Jadval uzilsinmi? Undan kelgan lidlar va statistika qoladi."))) return;
     if (await run(() => api(`leadfeeds/${el.dataset.id}/delete`, { method: "POST" }), "Jadval uzildi")) { closeSheet(); load(S.tab, true); }
   },
+  // ---- Qo'ng'iroqlar va AI tahlil
+  "cl-period": (el) => { S.filter.clp = el.dataset.v; haptic("select"); load("calls", true); },
+  "cl-staff": (el) => { S.filter.cls = el.value; load("calls", true); },
+  "cl-pick": (el) => { S.filter.cls = S.filter.cls === el.dataset.id ? "" : el.dataset.id; load("calls", true); },
+  "call-open": async (el) => { const d = await run(() => api("calls/" + el.dataset.id), ""); if (d) callShow(d, true); },
+  "call-review": async (el) => {
+    el.disabled = true;
+    const d = await run(() => api(`calls/${el.dataset.id}/review`, { method: "POST", body: { redo: !!el.dataset.redo } }), "Tahlil boshlandi");
+    if (d) { callShow(d); if (S.tab === "calls") load("calls", true); } else el.disabled = false;
+  },
+  "call-seek": (el) => { const a = $("#cl-audio"); if (!a) return; const go = () => { a.currentTime = +el.dataset.t; a.play().catch(() => {}); }; if (a.readyState) go(); else { a.addEventListener("loadedmetadata", go, { once: true }); a.preload = "metadata"; a.load(); } a.scrollIntoView({ block: "nearest", behavior: "smooth" }); },
+  "ai-set": async (el) => {
+    const k = el.dataset.k, v = k === "on" ? el.value === "true" : k === "who" ? el.value : +el.value;
+    await run(() => api("callai", { method: "POST", body: { [k]: v } }), "Saqlandi");
+    load("settings", true);
+  },
+  "ai-check": async (el) => {
+    el.disabled = true;
+    const r = await run(() => api("callai/check", { method: "POST", body: {} }), "");
+    el.disabled = false;
+    if (!r) return;
+    toast(r.ok ? "Ikkala kalit ishlayapti" : [r.stt, r.ai].filter(Boolean).join(". "), r.ok ? "ok" : "bad");
+    load("settings", true);
+  },
   // ---- RingCentral
   "rc-check": async (el) => {
     el.disabled = true;
@@ -5540,7 +5716,7 @@ async function crmLeadSheet(id, scrollChat) {
   const nf = S.filter.crmnf || "all";
   const shown = d.notes.filter((n) => nf === "all" || (nf === "note" ? ["note", "call_in", "call_out"].includes(n.type) : true));
   const notes = shown.map((n) => `<div class="lc-note ${n.type}"><span class="ic">${icon(NOTE_IC[n.type] || "msg", 14)}</span><div class="grow">
-      <div class="tiny">${esc(n.author || "Tizim")} · ${crmWhen(n.at)}</div><div class="nt">${esc(n.text)}</div></div></div>`).join("") || `<div class="tiny">Yozuv yo'q</div>`;
+      <div class="tiny">${esc(n.author || "Tizim")} · ${crmWhen(n.at)}</div><div class="nt">${esc(n.text)}</div>${callLink(n, n.call_id)}</div></div>`).join("") || `<div class="tiny">Yozuv yo'q</div>`;
   const users = (sel) => d.users.map((u) => `<option value="${u.id}" ${u.id === sel ? "selected" : ""}>${esc(u.value)}</option>`).join("");
   openSheet(`<div class="lc-head">
       <div class="lc-top"><span class="sdot lg" style="--stage:${crmColor(d.status.color)}"></span><input class="input lc-name" id="lc-name" value="${esc(d.name)}" aria-label="Lid nomi">
@@ -9046,6 +9222,8 @@ async function boot() {
   if (S.me.user.role === "student" && S.me.full && !S.me.consent && !S.me.acting) setTimeout(consentSheet, 400);
   const lessonParam = new URLSearchParams(location.search).get("lesson");
   if (lessonParam && A["room-join"]) A["room-join"]({ dataset: { id: lessonParam } });
+  const callParam = new URLSearchParams(location.search).get("call");  // botdagi «Batafsil va yozuvi» tugmasi
+  if (/^\d+$/.test(callParam || "") && can("calls.view")) A["call-open"]({ dataset: { id: callParam } });
   // menyudagi qizil raqamlar
   if (tabs.includes("tasks")) api("tasks").then((d) => { S.badges = { tasks: d.tasks.filter((x) => x.severity === "red" || x.overdue).length }; if (!S.sheet) render(); }).catch(() => {});
 }

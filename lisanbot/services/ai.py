@@ -125,22 +125,22 @@ def _client(ctx: Ctx):
 async def _structured_call(ctx: Ctx, system: str, user: str, schema: dict, effort: str, max_tokens: int) -> dict | None:
     import anthropic
 
-    client = _client(ctx)
     kw = dict(model=ctx.config.anthropic_model, max_tokens=max_tokens, system=system,
               messages=[{"role": "user", "content": user}],
               output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}})
-    try:
-        resp = await client.beta.messages.create(betas=[FALLBACK_BETA], fallbacks="default", **kw)
-    except anthropic.BadRequestError:
-        # Fallback parametri qabul qilinmasa (masalan boshqa platforma) — oddiy so'rov
-        resp = await client.messages.create(**kw)
+    async with _client(ctx) as client:  # ulanish ishdan keyin yopiladi
+        try:
+            resp = await client.beta.messages.create(betas=[FALLBACK_BETA], fallbacks="default", **kw)
+        except anthropic.BadRequestError:
+            # Fallback parametri qabul qilinmasa (masalan boshqa platforma) — oddiy so'rov
+            resp = await client.messages.create(**kw)
     if resp.stop_reason == "refusal":
         log.warning("AI refusal: %s", getattr(resp, "stop_details", None))
         return None
-    if resp.stop_reason == "max_tokens":
-        log.warning("AI javobi max_tokens da kesildi")
+    if resp.stop_reason in ("max_tokens", "schema_enforcement_failed"):
+        log.warning("AI javobi yaroqsiz: %s", resp.stop_reason)
         return None
-    text = next((b.text for b in resp.content if b.type == "text"), None)
+    text = next((b.text for b in reversed(resp.content) if b.type == "text"), None)
     return json.loads(text) if text else None
 
 

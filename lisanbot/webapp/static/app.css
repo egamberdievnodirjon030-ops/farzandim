@@ -1830,3 +1830,45 @@ html.shot body::after{content:"Lisan Academy · himoyalangan material";position:
 .pm-gh .lnk{font-size:var(--t-sm);white-space:nowrap}
 .pm-foot{position:sticky;bottom:calc(-20px - var(--safe-bottom));z-index:2;display:flex;align-items:center;gap:12px;margin:12px 0 calc(-20px - var(--safe-bottom));padding:12px 0 calc(14px + var(--safe-bottom));background:var(--bg);border-top:1px solid var(--line)}
 @media (min-width:960px){.pm-foot{bottom:-24px;margin-bottom:-24px;padding-bottom:18px;background:var(--surface)}.pm-items{grid-template-columns:1fr 1fr;gap:2px 10px}.pm-base{grid-column:1/-1}.pm-base[open]{columns:2}.pm-base[open] summary{column-span:all}}
+
+/* ---- Qo'ng'iroqlar va AI suhbat tahlili */
+.cl-ic{width:30px;height:30px;border-radius:var(--r-sm);display:grid;place-items:center;flex:none;background:var(--surface-2);color:var(--ink-2)}
+.cl-ic.bad{background:var(--bad-soft);color:var(--bad)}
+.cl-link{display:inline-flex;align-items:center;gap:8px;margin-top:6px;padding:0;border:0;background:none;color:var(--brand);font-size:var(--t-sm);font-weight:500;min-height:28px}
+.cl-link:hover span:last-of-type{text-decoration:underline}
+.cl-sheet{display:flex;flex-direction:column;gap:16px}
+.cl-sheet h3,.cl-sheet h4,.cl-sheet p{margin:0}
+.cl-sheet h4{font-size:var(--t-md);font-weight:600;margin-bottom:8px}
+.cl-head h3{padding-right:44px}
+.card.cl-score{flex-direction:row;align-items:center;gap:16px}
+.cl-score b{font-size:var(--t-lg)}
+.card.cl-wait{flex-direction:row;align-items:center;gap:14px}
+.spin{width:22px;height:22px;flex:none;border-radius:50%;border:2.5px solid var(--surface-3);border-top-color:var(--brand);animation:cl-spin .9s linear infinite}
+@keyframes cl-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+.cl-sum{line-height:1.6;color:var(--ink-2)}
+.cl-ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:var(--t-md)}
+.cl-bal{display:flex;gap:2px;height:12px}
+.cl-bal i{display:block;min-width:3px;border-radius:2px}
+.cl-bal i:first-child{border-radius:var(--r-full) 2px 2px var(--r-full)}.cl-bal i:last-child{border-radius:2px var(--r-full) var(--r-full) 2px}
+.cl-key{margin-top:6px;font-size:var(--t-sm);color:var(--ink-2)}
+.cl-key i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+.cl-key b{color:var(--ink)}
+.cl-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.cl-stats>div{display:flex;flex-direction:column;min-width:0}
+.cl-stats b{font-size:var(--t-lg);font-weight:600}
+.cl-crit{display:grid;gap:14px 24px}
+@media (min-width:720px){.cl-crit{grid-template-columns:1fr 1fr}}
+.cl-crit .between{font-size:var(--t-md)}
+.cl-crit .bar{margin:5px 0 4px}
+.cl-crit .off{color:var(--ink-3)}
+.cl-adv{padding:10px 0;border-bottom:1px solid var(--line)}
+.cl-adv:last-child{border-bottom:0;padding-bottom:0}
+.cl-adv b{font-weight:600}
+.cl-adv div{color:var(--ink-2);margin-top:3px}
+.cl-sheet audio{width:100%;height:40px;display:block}
+.cl-lines{display:flex;flex-direction:column;gap:10px;margin-top:10px;font-size:var(--t-md)}
+.cl-lines>div>div{overflow-wrap:anywhere}
+.cl-lines>div{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px}
+.cl-lines .lnk{align-self:start;text-align:left;font-size:var(--t-sm);line-height:1.7}
+.cl-lines .m b{color:var(--brand)}

@@ -1043,7 +1043,7 @@ async def lead_card(session: AsyncSession, sc: Schema, lead: CrmLead) -> dict:
             "sections": sections, "utm": utm, "other_leads": others,
             "contact": contact_json(c) if c else None,
             "notes": [{"id": n.id, "text": n.text, "type": n.kind, "author": sc.name_of(n.author_id) or None,
-                       "at": iso(n.created_at)} for n in notes],
+                       "at": iso(n.created_at), "call_id": (n.meta or {}).get("call_id")} for n in notes],
             "tasks": [task_json(sc, t) for t in tasks], "messages": [message_json(sc, m) for m in msgs],
             "task_types": [{"id": k, "name": v} for k, v in TASK_TYPES.items()]}
 

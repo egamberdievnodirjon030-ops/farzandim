@@ -254,13 +254,14 @@ people who contact us or study with us.</p>
 <h2>What we collect</h2><ul><li><b>When you message us on Instagram, Facebook Messenger or Telegram:</b> your name, username,
 the account ID given to us by the platform, and the messages you exchange with us.</li>
 <li><b>When you leave a request or sign up:</b> your name, phone number, email, state, English level and course.</li>
-<li><b>When you call us:</b> the phone number, time and length of the call, and a recording if the call is recorded.</li>
+<li><b>When you call us or we call you:</b> the phone number, time and length of the call. Calls may be recorded, turned into text
+and reviewed with automated (AI) tools so that we can improve how our staff help you.</li>
 <li><b>When you study with us:</b> your schedule, attendance, homework, lesson recordings and payment history.
 Card details are processed by the payment provider; we do not store card numbers.</li></ul>
 <h2>How we use it</h2><p>Only to answer you, book a trial lesson, run your lessons and keep payment records. We do not sell this
 data and do not give it to advertisers. Instagram and Messenger messages are used only to reply to you.</p>
 <h2>Who can see it</h2><p>Lisan Academy staff who need it for their work, and the technical services that run our platform
-(hosting, messaging, telephony, payments).</p>
+(hosting, messaging, telephony, speech-to-text and AI analysis, payments).</p>
 <h2 id="delete">How to delete your data</h2><p>Send us the words <b>“Delete my data”</b> in the chat where you wrote to us, or in
 Telegram: {link}. We delete your messages and contact details and confirm it in the same chat. Payment records may be kept when
 the law requires it.</p><h2>Contact</h2><p>Telegram: {link}</p></article>
@@ -268,13 +269,14 @@ the law requires it.</p><h2>Contact</h2><p>Telegram: {link}</p></article>
 yoki bizda o'qiydigan odamlar haqida nima saqlashimiz yozilgan.</p>
 <h2>Nimani olamiz</h2><ul><li><b>Instagram, Facebook Messenger yoki Telegram'da yozsangiz:</b> ismingiz, username, platforma bergan
 akkaunt raqami va yozishmalar.</li><li><b>So'rov qoldirsangiz yoki ro'yxatdan o'tsangiz:</b> ism, telefon, email, shtat, ingliz tili
-darajasi va kurs.</li><li><b>Qo'ng'iroq qilsangiz:</b> telefon raqami, vaqti, davomiyligi va yozib olingan bo'lsa — yozuvi.</li>
+darajasi va kurs.</li><li><b>Telefonda gaplashsak:</b> telefon raqami, suhbat vaqti va davomiyligi. Suhbat yozib
+olinishi, matnga aylantirilishi va xizmatimizni yaxshilash uchun avtomatik (AI) vositalar bilan tahlil qilinishi mumkin.</li>
 <li><b>Bizda o'qisangiz:</b> dars jadvali, davomat, vazifalar, dars yozuvlari va to'lovlar tarixi. Karta ma'lumotlarini to'lov
 xizmati qabul qiladi, biz karta raqamini saqlamaymiz.</li></ul>
 <h2>Nima uchun</h2><p>Faqat sizga javob berish, sinov darsini belgilash, darslarni olib borish va to'lov hisobini yuritish uchun.
 Ma'lumotlarni sotmaymiz va reklama beruvchilarga bermaymiz.</p>
 <h2>Kim ko'radi</h2><p>Ishi uchun kerak bo'lgan akademiya xodimlari va platformani ishlatadigan texnik xizmatlar (server, xabarlar,
-telefoniya, to'lov).</p>
+telefoniya, nutqni matnga aylantirish va AI tahlil, to'lov).</p>
 <h2>Ma'lumotni o'chirish</h2><p>Bizga yozgan chatingizda yoki Telegram'da ({link}) <b>«Ma'lumotlarimni o'chiring»</b> deb yozing.
 Xabarlaringiz va kontaktingizni o'chirib, o'sha chatda tasdiqlaymiz. Qonun talab qilsa, to'lov yozuvlari saqlanishi mumkin.</p>
 </article></main></body></html>"""

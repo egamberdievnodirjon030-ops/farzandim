@@ -195,7 +195,11 @@ async def student_contact(session, ctx, user, request, body):
         raise _err(403, "Bu lid boshqa menejerda")
     from ..services import twilio_voice as tw
 
-    return {"calls": await quo.student_calls(session, st.id, link=lambda c: tw.link_for(ctx, c)),
+    calls = await quo.student_calls(session, st.id, link=lambda c: tw.link_for(ctx, c))
+    from .calls_api import attach
+
+    await attach(session, user, calls)
+    return {"calls": calls,
             "origin": await leadfeed.lead_origin(session, st.id),
             "quo": ctx.config.quo_enabled, "twilio": ctx.config.twilio_enabled}
 
@@ -284,6 +288,9 @@ async def twilio_check(session, ctx, user, request, body):
 
 
 def register(add) -> None:
+    from .calls_api import register as register_calls
+
+    register_calls(add)
     add("GET", "marketing", marketing, "marketing.view")
     add("GET", "marketing/ads-cabinet", ads_cabinet, "marketing.ads")
     add("POST", "marketing/ads-cabinet/sync", ads_cabinet_sync, "marketing.ads")

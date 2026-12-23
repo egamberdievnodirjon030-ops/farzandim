@@ -16,6 +16,7 @@ def build_router() -> Router:
     from . import (
         adbot,
         booking,
+        calls,
         common,
         management,
         materials,
@@ -29,8 +30,9 @@ def build_router() -> Router:
     # roles birinchi: «Rahbar rejimiga qaytish» har qanday rol menyusida va holatda ishlashi kerak
     # adbot common'dan oldin: reklamadan kelgan odamning kontakti anketa bosqichida ushlanadi
     # booking: sinovga o'zi yozilish anketasi (kontakt, matnli javoblar) — anketa ochiq bo'lsagina ushlaydi
+    # calls oxirida: menyu tugmalari va ochiq so'rovlardan qolgan erkin matn — xodimning «... bilan suhbatim» so'rovi
     for r in (roles.router, booking.router, adbot.router, common.router, materials.router, management.router, staff.router, teacher.router,
-              student.router):
+              student.router, calls.router):
         if r.parent_router is not None:  # testlarda qayta yig'ish uchun
             r._parent_router = None
         root.include_router(r)

@@ -98,6 +98,7 @@ T: dict[str, dict[str, str]] = {
         "en": "Welcome, {name}! Video lessons, schedule, payments, materials and exercises — all in the app 👇",
     },
     "app_btn": {"uz": "📱 Ilovani ochish", "ru": "📱 Открыть приложение", "en": "📱 Open the app"},
+    "call_review_open": {"uz": "📱 Batafsil va yozuvi", "ru": "📱 Подробнее и запись", "en": "📱 Details and recording"},
     "open_in_app": {"uz": "📱 Ilovada ochish", "ru": "📱 Открыть в приложении", "en": "📱 Open in the app"},
     "join_lesson_btn": {"uz": "🎥 Darsga kirish", "ru": "🎥 Войти на урок", "en": "🎥 Join the lesson"},
     "rem_60_app": {

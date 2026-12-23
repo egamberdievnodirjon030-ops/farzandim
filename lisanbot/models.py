@@ -770,7 +770,26 @@ class PhoneCall(Base):
     recording_url: Mapped[str | None] = mapped_column(String(1000))
     summary: Mapped[str | None] = mapped_column(Text)
     transcript: Mapped[str | None] = mapped_column(Text)
+    lead_id: Mapped[int | None] = mapped_column(Integer)  # voronkadagi lid (crm_leads.id) — qo'ng'iroq kartaga yozilganda
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class CallReview(Base):
+    """Qo'ng'iroq suhbatining AI tahlili (services/callai.py): matn, o'lchovlar va baho."""
+    __tablename__ = "call_reviews"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    call_id: Mapped[int] = mapped_column(ForeignKey("phone_calls.id"), unique=True)
+    status: Mapped[str] = mapped_column(String(10), default="queued", index=True)  # queued | done | failed | skipped
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    error: Mapped[str | None] = mapped_column(String(300))
+    lines: Mapped[list | None] = mapped_column(JSON)  # suhbat matni: [{"s": "A", "t": 12.4, "e": 15.0, "x": "..."}]
+    metrics: Mapped[dict | None] = mapped_column(JSON)  # yozuvdan o'lchangani: kim qancha gapirgan, savollar, aniqlik
+    result: Mapped[dict | None] = mapped_column(JSON)  # Claude tahlili (callai.SCHEMA)
+    score: Mapped[float | None] = mapped_column(Float)  # umumiy ball, 0–100
+    audio_s: Mapped[int] = mapped_column(Integer, default=0)  # matnga aylantirilgan soniyalar (oylik limit uchun)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class LeadFeed(Base):

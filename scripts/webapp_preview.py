@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
 import tempfile
 import time
@@ -864,6 +865,88 @@ async def demo_protect(ctx: Ctx) -> None:
         await s.commit()
 
 
+async def demo_calls(ctx: Ctx) -> None:
+    """«Qo'ng'iroqlar»: ikki menejerning suhbatlari va AI tahlili — hammasi to'qima, hech qaysi xizmatga so'rov ketmaydi."""
+    import random
+
+    from lisanbot.models import CallReview, CrmLead, CrmNote, PhoneCall, User
+    from lisanbot.services import callai
+
+    rnd = random.Random(5)
+    now = utcnow()
+    talk = [("A", "Assalomu alaykum! Men Durdona, Lisan Academy'dan. Ariza qoldirgan ekansiz, hozir gaplashishga qulaymi?"),
+            ("B", "Va alaykum assalom. Ha, qulay, mashinada turibman."),
+            ("A", "Zo'r. Ingliz tilini nima maqsadda o'rganmoqchisiz?"),
+            ("B", "CDL olmoqchiman. Inspektor bilan gaplashganda qiynalib qolaman, belgilarni ham yaxshi o'qiyolmayman."),
+            ("A", ("Tushunarli. Bizda haydovchilar uchun alohida kurs bor: yo'l belgilari, inspektor bilan muloqot, imtihon savollari. "
+                   "Darslar yakkama-yakka, vaqtini o'zingiz tanlaysiz, ustoz ham o'zbekcha tushuntiradi. Haftasiga uch marta o'tilsa, "
+                   "uch oyda imtihonga tayyor bo'lasiz.")),
+            ("B", "Narxi qancha bo'ladi? Menga qimmatlik qilsa kerak."),
+            ("A", "Avval bepul sinov darsi bor, darajangizni ko'ramiz. Keyin dasturga qarab narxini aniq aytaman."),
+            ("B", "Mayli, sinab ko'rsak bo'ladi. Payshanba kechqurun bo'shman."),
+            ("A", "Yaxshi, payshanba soat yettiga yozdim. Botga havola yuboraman, o'sha yerdan kirasiz.")]
+    texts = [
+        ("trial_booked", ("Mijoz bilan samimiy aloqa o'rnatdingiz va suhbatni aniq vaqt bilan yakunladingiz. Endi ko'proq savol berib, "
+                          "mijozga gapirishga imkon bering: kursni u aytgan CDL maqsadiga bog'lasangiz, taklif ishonchliroq chiqadi."),
+         [{"text": "Qimmatlik qilsa kerak", "handled": True}], "Payshanba, soat 19:00 — bepul sinov darsi"),
+        ("thinking", "Kursni to'liq tushuntirdingiz, lekin mijozning maqsadini so'ramadingiz. U «o'ylab ko'raman» deganda sababi aniqlanmay qoldi.",
+         [{"text": "O'ylab ko'raman, erim bilan maslahatlashaman", "handled": False}], ""),
+        ("callback", "Mijoz ishda ekan, qayta qo'ng'iroqni kelishib oldingiz. Suhbat qisqa va aniq bo'ldi.", [], "Ertaga 20:00 da qayta qo'ng'iroq"),
+        ("payment_agreed", "Ehtiyojni aniqladingiz, narxni to'g'ri aytdingiz va to'lov tartibini tushuntirdingiz. Suhbat namunali o'tdi.", [],
+         "Bugun Zelle orqali to'lov, dars dushanbadan"),
+    ]
+    async with ctx.sessionmaker() as s:
+        one = await s.scalar(select(User).where(User.role == Role.SALES))
+        two, _ = await people.create_person(s, Role.SALES, "Zarina Umarova", None, phone="+998901110022")
+        await s.flush()
+        calls = list(await s.scalars(select(PhoneCall).where(PhoneCall.started_at >= now - timedelta(days=7)).order_by(PhoneCall.started_at.desc())))
+        leads = [x for x in await s.scalars(select(CrmLead).order_by(CrmLead.id.desc()).limit(40)) if x.name]
+        for i in range(16):  # bugungi ish kuni ham bo'sh turmasin
+            no = i % 5 == 3
+            c = PhoneCall(quo_id=f"demo:{i}", direction="incoming" if i % 6 == 4 else "outgoing", status="no-answer" if no else "completed",
+                          our_number="+12125550199", client_number=f"+1917555{1000 + i}", staff_id=(two if i % 3 == 2 else one).id,
+                          started_at=now - timedelta(minutes=25 + i * 47), duration_s=0 if no else rnd.randint(70, 900),
+                          completed_at=now - timedelta(minutes=20 + i * 47), lead_id=leads[i].id if i < len(leads) else None)
+            s.add(c)
+            calls.append(c)
+        await s.flush()
+        for n, c in enumerate(x for x in calls if x.status == "completed" and (x.duration_s or 0) >= 45 and x.staff_id):
+            c.recording_url = "/demo-rec.wav"
+            hard = c.staff_id == two.id
+            out, summary, obj, step = texts[n % 4]
+            t, words = 0.0, []
+            for who, text in talk:
+                for w in text.split():
+                    words += [{"type": "word", "text": w, "start": t, "end": t + 0.36, "speaker_id": who, "logprob": -0.08}]
+                    t += 0.4
+                t += 0.8
+            lines, metrics = callai.build({"words": words, "audio_duration_secs": t, "language_code": "uzb"})
+            base = {"contact": 88, "needs": 58, "offer": 80, "objections": 72 if obj else None, "next_step": 92 if step else 45, "tone": 94, "clarity": 91}
+            why = {"contact": "O'zini tanitdi va gaplashishga qulaymi deb so'radi.", "needs": "Maqsadini so'radi, lekin darajasi va muddatini aniqlamadi.",
+                   "offer": "Haydovchilar kursini mijozning CDL maqsadiga bog'ladi.", "objections": "Narx e'tiroziga sinov darsi bilan javob berdi.",
+                   "next_step": "Kun va soat aniq kelishildi." if step else "Suhbat aniq qadamsiz tugadi.",
+                   "tone": "Muloyim, bosim qilmadi.", "clarity": "Gaplari qisqa va tushunarli."}
+            crit = {k: {"score": None if v is None else max(20, min(99, v + rnd.randint(-9, 6) - (16 if hard else 0))), "why": why[k] if v is not None else ""}
+                    for k, v in base.items()}
+            score, res = callai.evaluate({
+                "kind": "sales", "manager": "A", "outcome": out, "criteria": crit, "client_need": "CDL imtihoni va inspektor bilan gaplashish uchun ingliz tili",
+                "objections": obj, "next_step": step, "strengths": ["Suhbat boshida qulay vaqtni so'radi", "Bepul sinov darsini o'z vaqtida taklif qildi"],
+                "advice": [{"what": "Kursni tushuntirishdan oldin yana 2–3 ta savol bering", "phrase": "CDL imtihonini qachon topshirmoqchisiz? Hozir belgilarni o'qiy olasizmi?"},
+                           {"what": "Uzun tushuntirishni ikkiga bo'ling va mijozdan so'rang", "phrase": "Shu qismi sizga qanchalik kerak?"}],
+                "wrong_facts": [], "summary_uz": summary}, metrics)
+            s.add(CallReview(call_id=c.id, status="done", attempts=0, lines=lines, metrics=metrics, result=res, score=score,
+                             audio_s=c.duration_s, created_at=c.started_at, done_at=c.started_at + timedelta(minutes=15)))
+        newest = next(c for c in sorted(calls, key=lambda x: x.started_at, reverse=True) if c.recording_url)
+        rv = await s.scalar(select(CallReview).where(CallReview.call_id == newest.id))
+        rv.status, rv.result, rv.score, rv.lines, rv.metrics = "queued", None, None, None, None
+        for c in calls:
+            if c.lead_id:
+                s.add(CrmNote(lead_id=c.lead_id, kind="call_in" if c.direction == "incoming" else "call_out", author_id=c.staff_id,
+                              text=f"{'Kiruvchi' if c.direction == 'incoming' else 'Chiquvchi'} qo'ng'iroq" + (
+                                  f", {c.duration_s // 60}:{c.duration_s % 60:02d}" if c.duration_s else ": javob yo'q"), created_at=c.started_at, meta={"call_id": c.id}))
+        await s.commit()
+
+
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8090)
@@ -882,7 +965,10 @@ async def main() -> None:
                  meta_app_secret=None if args.no_meta else "demo", meta_page_token=None if args.no_meta else "demo",
                  instagram_token=None if args.no_meta else "demo", instagram_app_secret=None if args.no_meta else "demo",
                  instagram_graph_url="http://127.0.0.1:9",  # preview tarmoqqa chiqmaydi
+                 elevenlabs_api_key=None if args.no_meta else "demo", elevenlabs_api_url="http://127.0.0.1:9",
+                 anthropic_api_key=None if args.no_meta else "demo",
                  materials_dir=str(Path(db).parent / "materials"))
+    os.environ["ANTHROPIC_BASE_URL"] = "http://127.0.0.1:9"  # demo kalit bilan ham tashqariga so'rov ketmaydi
     engine = make_engine(cfg.database_url)
     await create_all(engine)
     ctx = Ctx(config=cfg, sessionmaker=make_sessionmaker(engine), bot=PreviewBot(), bot_username="lisan_preview_bot")
@@ -901,6 +987,8 @@ async def main() -> None:
         await demo_lms(ctx)
     await demo_protect(ctx)
     await demo_booking(ctx)
+    if not args.no_crm:
+        await demo_calls(ctx)
     runner = web.AppRunner(build_app(ctx))
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", args.port).start()
