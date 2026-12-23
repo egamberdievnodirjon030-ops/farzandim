@@ -14,7 +14,7 @@ import os
 import sys
 import tempfile
 import time
-from datetime import timedelta
+from datetime import UTC, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -952,6 +952,32 @@ async def demo_calls(ctx: Ctx) -> None:
         await s.commit()
 
 
+async def demo_voice(ctx: Ctx) -> None:
+    """Telefonga o'zi javob beradigan yordamchi: tayyor holat va bitta suhbat (to'qima)."""
+    from lisanbot.services import voiceagent as va
+    from lisanbot.services.core import put_setting
+
+    now = utcnow()
+    said = [("agent", va.greeting(va.DEFAULT)), ("user", "Assalomu alaykum. Truck kursi qancha turadi?"),
+            ("agent", "Bir dars o'n ikki dollar, birinchi sinov darsi bepul. Sizga DOT tekshiruvi uchun kerakmi yoki CDL uchunmi?"),
+            ("user", "DOT uchun. Inspektor gapirsa, tushunmay qolaman."),
+            ("agent", "Tushunarli, kursda aynan shu suhbatlar mashq qilinadi. Ismingiz nima?"), ("user", "Jasur. Ohayodaman, ertaga kechqurun telefon qilinglar."),
+            ("agent", "Yozib qo'ydim, Jasur. Xodimimiz qo'ng'iroq qilib, bepul sinov darsini belgilab beradi. Sog' bo'ling!")]
+    got = {"name": "Jasur", "course": "English for Truck Drivers", "state": "OH", "callback": "ertaga kechqurun", "topic": "kurs", "human": False,
+           "need": "DOT tekshiruvida inspektorni tushunish uchun ingliz tili kerak."}
+    conv = {"agent_id": "demo", "status": "done", "has_audio": False,
+            "metadata": {"start_time_unix_secs": int(now.replace(tzinfo=UTC).timestamp()) - 900, "call_duration_secs": 74,
+                         "phone_call": {"type": "twilio", "external_number": "+16145550142", "agent_number": "+16145550100"}},
+            "transcript": [{"role": r, "message": m, "time_in_call_secs": i * 11} for i, (r, m) in enumerate(said)],
+            "analysis": {"transcript_summary": "Jasur haydovchilar kursi narxini so'radi. DOT tekshiruvi uchun kerak ekan, ertaga kechqurun qo'ng'iroq kutadi.",
+                         "data_collection_results": {k: {"value": v} for k, v in got.items()}}}
+    async with ctx.sessionmaker() as s:
+        await put_setting(s, va.CONF_KEY, {**va.DEFAULT, "voice_id": "demo", "voice_name": "Malika"})
+        await put_setting(s, va.STATE_KEY, {"agent_id": "demo", "phone": "+16145550100", "synced_at": now.isoformat(timespec="seconds")})
+        await va.record(s, ctx, "demo", conv, now)
+        await s.commit()
+
+
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8090)
@@ -1000,6 +1026,8 @@ async def main() -> None:
     await demo_booking(ctx)
     if not args.no_crm:
         await demo_calls(ctx)
+        if not args.no_meta:
+            await demo_voice(ctx)
     runner = web.AppRunner(build_app(ctx))
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", args.port).start()

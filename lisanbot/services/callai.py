@@ -838,7 +838,7 @@ async def reviews_of(session: AsyncSession, calls: list[PhoneCall]) -> dict[int,
 
 
 async def _staff_calls(session: AsyncSession, start: datetime, end: datetime, staff_id: int | None = None) -> list[PhoneCall]:
-    q = select(PhoneCall).where(PhoneCall.started_at >= start, PhoneCall.started_at < end)
+    q = select(PhoneCall).where(PhoneCall.started_at >= start, PhoneCall.started_at < end, ~PhoneCall.quo_id.startswith("el:"))
     if staff_id is not None:
         q = q.where(PhoneCall.staff_id == staff_id)
     return list(await session.scalars(q.order_by(PhoneCall.started_at)))

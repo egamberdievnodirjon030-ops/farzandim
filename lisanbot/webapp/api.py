@@ -1742,6 +1742,7 @@ def setup(app: web.Application, ctx: Ctx) -> None:
         from ..models import PhoneCall
         from ..services import ringcentral as rc
         from ..services import twilio_voice as tw
+        from ..services import voiceagent
         from .room import verify
 
         cid = request.match_info["id"]
@@ -1764,6 +1765,11 @@ def setup(app: web.Application, ctx: Ctx) -> None:
                 rec_cache.pop(next(iter(rec_cache)))
             return _audio(request, data, ctype)
 
+        if voiceagent.is_recording(ctx, url):
+            got_rec = await voiceagent.fetch_recording(ctx, url or "")
+            if got_rec is None:
+                return web.Response(status=502, text="Yozuv ElevenLabs'dan olinmadi")
+            return keep(*got_rec)
         if rc.is_recording(ctx, url):
             got_rec = await rc.fetch_recording(ctx, url or "")
             if got_rec is None:

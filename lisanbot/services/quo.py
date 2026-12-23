@@ -40,7 +40,7 @@ SIG_TOLERANCE_S = 6 * 3600  # qayta yuborilgan xabar ham qabul qilinadi; takror 
 USERS_KEY = "quo_users"  # Quo foydalanuvchisi → xodim: {"US123": {"name": "Durdona", "staff_id": 5}}
 LAST_KEY = "quo_last_event"
 RC_USERS_KEY = "ringcentral_users"  # RingCentral foydalanuvchisi → xodim (services/ringcentral.py)
-VIA = {"tw:": "twilio", "rc:": "ringcentral"}  # PhoneCall.quo_id boshidagi belgi — qaysi telefoniyadan
+VIA = {"tw:": "twilio", "rc:": "ringcentral", "el:": "ai"}  # PhoneCall.quo_id boshidagi belgi — qaysi telefoniyadan
 MISSED = {"missed", "no-answer", "no_answer", "unanswered", "busy", "canceled", "cancelled", "failed", "abandoned"}
 TEXT_MAX = 20000
 
@@ -294,6 +294,10 @@ async def after_call(session: AsyncSession, ctx: Ctx, call: PhoneCall, student: 
             student.contacted_at = call.started_at
     if not is_missed(call):
         return
+    from .voiceagent import answered
+
+    if await answered(session, call):
+        return  # ovozli yordamchi javob bergan — uning vazifasi bor
     who = await session.get(User, student.sales_id) if student is not None and student.sales_id else None
     if student is not None:
         title = f"Javobsiz qo'ng'iroq: {student.full_name}"
@@ -317,7 +321,7 @@ def call_json(c: PhoneCall, names: dict[int, str], quo_names: dict[str, str],
               link: Callable[[PhoneCall], str | None] | None = None) -> dict:
     return {"id": c.id, "direction": c.direction, "status": c.status, "missed": is_missed(c),
             "number": c.client_number, "at": _iso(c.started_at), "duration": c.duration_s,
-            "staff": names.get(c.staff_id) or quo_names.get(c.quo_user_id or "") or None,
+            "staff": "AI yordamchi" if c.quo_id.startswith("el:") else names.get(c.staff_id) or quo_names.get(c.quo_user_id or "") or None,
             "recording": link(c) if link else c.recording_url, "summary": c.summary, "transcript": c.transcript,
             "student_id": c.student_id, "via": VIA.get(c.quo_id[:3], "quo")}
 
@@ -341,7 +345,9 @@ async def student_calls(session: AsyncSession, student_id: int, limit: int = 30,
 
 async def call_stats(session: AsyncSession, start: datetime, end: datetime, tz: str) -> dict:
     """Davr bo'yicha: kunlik chiquvchi/kiruvchi/javobsiz, xodimlar kesimida soni va gaplashilgan vaqt."""
-    rows = list(await session.scalars(select(PhoneCall).where(PhoneCall.started_at >= start, PhoneCall.started_at < end)))
+    from .voiceagent import collapse
+
+    rows = collapse(await session.scalars(select(PhoneCall).where(PhoneCall.started_at >= start, PhoneCall.started_at < end)))
     days: dict[str, dict] = defaultdict(lambda: {"out": 0, "in": 0, "missed": 0})
     per: dict[str, dict] = defaultdict(lambda: {"calls": 0, "out": 0, "answered": 0, "talk_s": 0, "missed": 0})
     names = {u.id: u.full_name for u in await session.scalars(select(User).where(User.role != Role.STUDENT))}
@@ -350,7 +356,7 @@ async def call_stats(session: AsyncSession, start: datetime, end: datetime, tz: 
         d = local(c.started_at, tz).date().isoformat()
         missed = is_missed(c)
         days[d]["missed" if missed else ("in" if c.direction == "incoming" else "out")] += 1
-        who = names.get(c.staff_id) or qn.get(c.quo_user_id or "") or ("Javobsiz" if missed else "Xodimga bog'lanmagan")
+        who = "AI yordamchi" if c.quo_id.startswith("el:") else names.get(c.staff_id) or qn.get(c.quo_user_id or "") or ("Javobsiz" if missed else "Xodimga bog'lanmagan")
         p = per[who]
         p["calls"] += 1
         p["out"] += c.direction == "outgoing"

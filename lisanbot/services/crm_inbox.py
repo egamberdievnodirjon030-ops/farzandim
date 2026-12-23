@@ -555,6 +555,27 @@ def telephony_on(ctx: Ctx) -> list[str]:
     return [n for n, on in (("RingCentral", c.ringcentral_enabled), ("Quo", c.quo_enabled), ("Twilio", c.twilio_enabled)) if on]
 
 
+async def lead_for_call(session: AsyncSession, ctx: Ctx, sc: C.Schema, number: str, *, incoming: bool, talked: bool = True,
+                        name: str = "", course: str | None = None, responsible_id: int | None = None) -> CrmLead | None:
+    """Qo'ng'iroq raqami → lid: ochig'i, bo'lmasa oxirgisi, bo'lmasa yangisi («Saralanmagan»ga). None — lid kerak emas."""
+    c = await C.find_contact(session, phone=number)
+    if c is not None and c.ignored:
+        return None
+    lead = await C.open_lead_of(session, c.id) if c else None
+    if lead is None and c is not None:
+        lead = await session.scalar(select(CrmLead).where(CrmLead.contact_id == c.id, CrmLead.deleted.is_(False))
+                                    .order_by(CrmLead.updated_at.desc()).limit(1))
+        st = sc.stages.get(lead.stage_id) if lead else None
+        if incoming and st and st.kind == C.LOST and not sc.code_of(lead.pipeline_id):
+            lead = None  # rad etilgan mijoz o'zi qo'ng'iroq qildi — yangi lid
+    if lead is None:
+        if not incoming and not talked:
+            return None  # biz tergan notanish raqam javob bermadi — lid ochilmaydi
+        lead, _ = await intake(session, ctx, name=name or (c.name if c else "") or number, phone=number, channel="call",
+                               source="Qo'ng'iroq", course=course, responsible_id=responsible_id, sc=sc)
+    return lead
+
+
 async def log_calls(session: AsyncSession, ctx: Ctx, sc: C.Schema) -> int:
     last = int(await get_setting(session, CALLS_KEY, 0) or 0)
     if not last:  # birinchi marta: eski qo'ng'iroqlar tarixga yozilmaydi, faqat bundan keyingilari
@@ -572,29 +593,18 @@ async def log_calls(session: AsyncSession, ctx: Ctx, sc: C.Schema) -> int:
         if call.quo_id.startswith("tw:") and call.completed_at is None and call.started_at > hold:
             break  # Twilio qo'ng'iroq'i hali davom etyapti — tugagach yoziladi (natija va davomiyligi bilan)
         last = call.id
-        if not call.client_number:
-            continue
+        if not call.client_number or call.quo_id.startswith("el:"):
+            continue  # yordamchi javob bergani lidga o'z xulosasi bilan yozilgan (services/voiceagent.py)
         if call.quo_id.startswith("rc:") and rc_since and call.started_at < rc_since:
             continue  # RingCentral ulanishidan oldingi tarix: eski qo'ng'iroqlardan yangi lid ochilmaydi
         if phones.tail(call.client_number) in staff:
             continue  # xodim yoki o'qituvchining o'z raqami — mijoz emas
-        c = await C.find_contact(session, phone=call.client_number)
-        if c is not None and c.ignored:
-            continue
-        lead = await C.open_lead_of(session, c.id) if c else None
         incoming = call.direction == "incoming"
         talked = call.status == "completed" and bool(call.duration_s)
-        if lead is None and c is not None:
-            lead = await session.scalar(select(CrmLead).where(CrmLead.contact_id == c.id, CrmLead.deleted.is_(False))
-                                        .order_by(CrmLead.updated_at.desc()).limit(1))
-            st = sc.stages.get(lead.stage_id) if lead else None
-            if incoming and st and st.kind == C.LOST and not sc.code_of(lead.pipeline_id):
-                lead = None  # rad etilgan mijoz o'zi qo'ng'iroq qildi — yangi lid
+        lead = await lead_for_call(session, ctx, sc, call.client_number, incoming=incoming, talked=talked,
+                                   responsible_id=call.staff_id if talked else None)
         if lead is None:
-            if not incoming and not talked:
-                continue  # biz tergan notanish raqam javob bermadi — lid ochilmaydi
-            lead, _ = await intake(session, ctx, name=(c.name if c else "") or call.client_number, phone=call.client_number,
-                                   channel="call", source="Qo'ng'iroq", responsible_id=call.staff_id if talked else None, sc=sc)
+            continue
         dur = int(call.duration_s or 0)
         text = (f"{'Kiruvchi' if incoming else 'Chiquvchi'} qo'ng'iroq · {dur // 60}:{dur % 60:02d}"
                 + (f" · {call.status}" if call.status != "completed" else "")

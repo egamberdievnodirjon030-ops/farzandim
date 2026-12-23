@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from ..domain.timeutil import utcnow, work_date
 from ..models import CallReview, PhoneCall, User
-from ..services import callai
+from ..services import callai, voiceagent
 from ..services.core import audit, get_policy
 from ..services.perms import can, own_leads
 
@@ -63,7 +63,7 @@ async def calls_list(session, ctx, user, request, body):
     q = select(PhoneCall).where(PhoneCall.started_at >= start, PhoneCall.started_at < end)
     if mine:
         q = q.where(PhoneCall.staff_id == user.id)
-    calls = list(await session.scalars(q.order_by(PhoneCall.started_at.desc())))
+    calls = voiceagent.collapse(await session.scalars(q.order_by(PhoneCall.started_at.desc())))
     everyone = calls
     staff_q = request.query.get("staff") or ""
     if not mine and staff_q.isdigit():  # 0 — xodimga bog'lanmagan
@@ -75,6 +75,8 @@ async def calls_list(session, ctx, user, request, body):
     clients = await callai.client_names(session, shown)
     per: dict[int, list[PhoneCall]] = defaultdict(list)
     for c in everyone:
+        if voiceagent.is_ai(c):
+            continue  # yordamchi menejer emas
         per[c.staff_id or 0].append(c)
     managers = []
     for k, xs in per.items():
@@ -89,7 +91,8 @@ async def calls_list(session, ctx, user, request, body):
             "kpi": callai.numbers(calls, reviews), "managers": [] if mine else managers,
             "calls": [{"id": c.id, "at": _iso(c.started_at), "out": c.direction == "outgoing", "talked": callai.talked(c),
                        "status": c.status, "duration": c.duration_s, "client": clients.get(c.id), "number": c.client_number,
-                       "staff_id": c.staff_id, "staff": names.get(c.staff_id), "rec": bool(c.recording_url),
+                       "staff_id": c.staff_id, "staff": voiceagent.AGENT if voiceagent.is_ai(c) else names.get(c.staff_id),
+                       "agent": voiceagent.is_ai(c), "rec": bool(c.recording_url),
                        "review": brief(reviews.get(c.id))} for c in shown],
             "ai": {k: st[k] for k in ("enabled", "on", "min_s", "error")} | {"settings": can(user, "calls.settings")},
             "unmapped": mine and not await session.scalar(select(PhoneCall.id).where(PhoneCall.staff_id == user.id).limit(1))}
@@ -118,6 +121,12 @@ async def _detail(session, ctx, user, c: PhoneCall) -> dict:
            "recording": tw.link_for(ctx, c), "lead_id": await callai.lead_id_of(session, c) if can(user, "crm.view") else None,
            "review": brief(rv), "ai": {"enabled": ctx.config.callai_enabled, "on": conf["on"], "min_s": conf["min_s"]},
            "can_redo": can(user, "calls.settings"), "explain": None}
+    if voiceagent.is_ai(c):
+        g = ((rv.result if rv else None) or {}).get("got")
+        out |= {"staff": voiceagent.AGENT, "own": False, "review": None, "agent": {
+            "summary": c.summary, "rows": voiceagent.rows_of(g) if g else [], "keep_days": voiceagent.KEEP_DAYS,
+            "lines": [{"who": x["s"], "t": x["t"], "x": x["x"]} for x in (rv.lines if rv else None) or []]}}
+        return out
     if rv is not None and rv.status == "done":
         r, m = rv.result or {}, rv.metrics or {}
         mgr = r.get("manager")
@@ -150,6 +159,8 @@ async def call_review(session, ctx, user, request, body):
     redo = bool(body.get("redo"))
     if redo and not can(user, "calls.settings"):
         raise _err(403, "Qayta baholashni rahbar qiladi")
+    if voiceagent.is_ai(c):
+        raise _err(400, "Bu suhbatni yordamchi olib borgan, menejer bahosi qo'yilmaydi")
     try:
         await callai.request_review(session, ctx, user, c, redo)
     except ValueError as e:

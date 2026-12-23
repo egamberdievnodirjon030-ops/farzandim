@@ -1839,7 +1839,7 @@ html.shot body::after{content:"Lisan Academy · himoyalangan material";position:
 .cl-sheet{display:flex;flex-direction:column;gap:16px}
 .cl-sheet h3,.cl-sheet h4,.cl-sheet p{margin:0}
 .cl-sheet h4{font-size:var(--t-md);font-weight:600;margin-bottom:8px}
-.cl-head h3{padding-right:44px}
+.cl-head h3,.cl-head .tiny{padding-right:44px}
 .card.cl-score{flex-direction:row;align-items:center;gap:16px}
 .cl-score b{font-size:var(--t-lg)}
 .card.cl-wait{flex-direction:row;align-items:center;gap:14px}
@@ -1880,3 +1880,15 @@ html.shot body::after{content:"Lisan Academy · himoyalangan material";position:
 .cl-lines>div{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px}
 .cl-lines .lnk{align-self:start;text-align:left;font-size:var(--t-sm);line-height:1.7}
 .cl-lines .m b{color:var(--brand)}
+.va-pick{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;cursor:pointer}
+.va-pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.va-first{margin-top:10px;line-height:1.6}
+.vt-top{display:flex;align-items:center;gap:16px}
+.vt-top .grow{flex:1;min-width:0}
+.vt-orb{width:64px;height:64px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);color:var(--ink-3)}
+.vt-orb.listen{background:var(--ok-soft);color:var(--ok)}
+.vt-orb.talk{background:var(--brand);color:var(--brand-ink);animation:vt-pulse 1.4s ease-in-out infinite}
+@keyframes vt-pulse{50%{box-shadow:0 0 0 10px var(--brand-soft)}}
+@media (prefers-reduced-motion:reduce){.vt-orb.talk{animation:none}}
+.cl-lines.vt-lines{max-height:min(46vh,420px);overflow:auto;margin-top:0}
+.vt-lines>div{grid-template-columns:84px minmax(0,1fr)}

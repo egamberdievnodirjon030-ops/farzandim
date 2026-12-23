@@ -1063,6 +1063,72 @@ o'sha yerda). Kalit yoki hisobda muammo bo'lsa, rahbarga bir marta xabar keladi 
   (masalan, Illinoys, Texas) ovoz izi uchun odamning yozma roziligi kerak: menejerlarga ayting va roziligini oling. Istalgan payt Sozlamalardan o'chiriladi.
 - O'z serverimizda ishlaganda yozuv tashqariga chiqmaydi. Claude usuli tanlansa, yozuv ElevenLabs'ga, matn Anthropic'ka yuboriladi. `/privacy` sahifasida yozilgan.
 
+## 5u. Ovozli yordamchi — telefonga o'zi javob beradi (ElevenLabs)
+
+Xodim ko'tara olmagan qo'ng'iroqqa sof o'zbek tilida javob beradi: kurs, narx, chegirma va sinov darsini tushuntiradi, ismi, shtati,
+qaysi kurs va qachon qo'ng'iroq qilishni so'raydi. Suhbat tugagach, ko'pi bilan yarim daqiqada:
+
+- mijoz Voronkada **Saralanmagan**ga lid bo'lib tushadi (raqami tanish bo'lsa, eski lidiga yoziladi);
+- lid kartasida va «Qo'ng'iroqlar» da suhbatning qisqasi, to'liq matni va yozuvi turadi;
+- sotuvga **qayta qo'ng'iroq vazifasi** qo'yiladi, muddati mijozning o'z vaqti bo'yicha kunduzga to'g'rilanadi. O'qiyotgan o'quvchi bo'lsa,
+  vazifa administratorga boradi.
+
+Reklama yoki adashgan qo'ng'iroqdan lid ochilmaydi. Yordamchining suhbatlari menejerlar reytingiga qo'shilmaydi.
+
+### Tezligi va modeli
+
+«v3 Flash» degan model ElevenLabs'da yo'q. O'zbekchani biladigan eng tez model — **Eleven v4 Turbo**, u tanlab qo'yilgan. Flash v2.5
+o'zbekchani bilmaydi. Suhbat to'liq ElevenLabs'ning o'zida ketadi, bizning server orada turmaydi, shuning uchun kechikish qo'shilmaydi.
+Haqiqiy tezlikni «Gaplashib ko'rish» oynasi o'lchab ko'rsatadi.
+
+### Nima kerak va qancha turadi
+
+| Nima | Kimdan | To'lov |
+|---|---|---|
+| Suhbat daqiqasi | ElevenLabs hisobi | tarifdagi daqiqalardan keyin daqiqasi taxminan $0.08, ustiga til modeli haqi. Aniq narx: elevenlabs.io/pricing/agents |
+| Yordamchining raqami | Twilio | raqam oyligi va kiruvchi daqiqa |
+| Qo'ng'iroqni uzatish | RingCentral | uzatilgan daqiqa uchun haq olishi mumkin |
+
+Xarajat chegarasi panelda: bitta suhbat necha daqiqa va kuniga nechta qo'ng'iroq.
+
+### Yoqish
+
+1. elevenlabs.io da hisob oching → **Developers → API Keys → Create Key**. Kalitga cheklov qo'ysangiz, agentlar va ovozlarga yozish ruxsati
+   bo'lsin. Kalitni hech kimga yubormang, chatga ham yozmang.
+2. Serverda:
+
+   ```
+   cd /opt/lisan
+   nano .env                  # ELEVENLABS_API_KEY=kalit
+   bash deploy/update.sh
+   ```
+
+3. Panel → **Sozlamalar → Ovozli yordamchi → «Yordamchini yaratish»**. ElevenLabs saytida hech narsa sozlash shart emas.
+4. **«Gaplashib ko'rish»** — mikrofon orqali mijozdek gaplashasiz. Oxirida lidga nima yozilishi ko'rinadi (sinovdan lid ochilmaydi).
+   Ovozi yoqmasa, **Ovozi** ni bosib boshqasini tanlang.
+5. **Raqam:** Twilio'dan bitta AQSh raqami oling. ElevenLabs → **Channels → Telephony → Import number → From Twilio** (raqam, Account SID, Auth Token).
+   Keyin panelda **«Raqam ulash» → «Ulash»** va shu raqamga qo'ng'iroq qilib tekshiring.
+6. **RingCentral:** Admin Portal → raqam egasi (User yoki Call Queue) → **Call Handling & Forwarding** → yordamchining raqamini qo'shing,
+   bir necha marta jiringlagandan keyin unga o'tadigan qiling. Mijozlar avvalgi raqamingizga qo'ng'iroq qilaveradi.
+
+Shundan keyin tartib shunday: avval xodimlar telefoni jiringlaydi, hech kim ko'tarmasa, yordamchi javob beradi. RingCentral'dagi «javobsiz»
+qator va uning vazifasi yordamchi javob bergan bo'lsa o'zi yopiladi. Vaqtincha o'chirish: RingCentral'da shu uzatishni o'chiring.
+
+### Nimani biladi
+
+Kurslar, narxlar, chegirmalar va darslar tartibini platformadan oladi, narx o'zgarsa, ko'pi bilan 10 daqiqada o'zi yangilanadi. Platformada
+yo'q narsani (ish vaqti, to'lov usullari, ko'p beriladigan savollar) **Qo'shimcha ma'lumot** ga yozing. Bilmaganini to'qimaydi: «xodimimiz
+aniq aytadi» deb, savolni vazifaga yozib qo'yadi. Suhbatni xodimga ulab bermaydi, qayta qo'ng'iroq va'da qiladi.
+
+### Bilib qo'ying
+
+- Birinchi gapida sun'iy intellekt ekani va suhbat yozib olinishi aytiladi. Bu ElevenLabs shartlarida va ba'zi shtatlar qonunida talab qilinadi,
+  shuning uchun panelda o'chirib bo'lmaydi.
+- Faqat **kiruvchi** qo'ng'iroqqa javob beradi. Sun'iy ovoz bilan odamlarga o'zi qo'ng'iroq qilish uchun AQShda (TCPA) oldindan rozilik kerak.
+- O'zbekcha nutqni tanish hali mukammal emas: shovqinda yoki shevada ism va raqamni xato eshitishi mumkin. Raqam baribir telefonning o'zidan olinadi.
+- Yozuv ElevenLabs'da 90 kun saqlanadi, matni bizda doim qoladi. `/privacy` sahifasida yozilgan.
+- Mablag' tugasa yoki kalit ishlamay qolsa, sabab Sozlamalardagi shu bo'limda ko'rinadi, `doctor` ham aytadi.
+
 ## 5k-1. IP telefoniya — Quo (RingCentral o'rniga, ixtiyoriy)
 
 Quo (avvalgi nomi OpenPhone) ulangach har bir qo'ng'iroq lid kartasiga o'zi yoziladi: kim, qachon, qancha
@@ -1838,6 +1904,7 @@ Rahbar — serverdagi `.env` faylidagi `OWNER_TG_IDS` qatori (Telegram ID, bir n
   hodisalar `meeting.participant_joined`, `recording.completed`, `recording.transcript_completed`.
 - **Claude (sinov darsi tahlili):** `ANTHROPIC_API_KEY`.
 - **Suhbat tahlili (qo'ng'iroqlar):** kalit kerak emas, o'z serverimizda ishlaydi — 5t-bo'lim.
+- **Ovozli yordamchi (telefonga o'zi javob beradi):** `ELEVENLABS_API_KEY` — 5u-bo'lim.
 - **RingCentral (IP telefoniya):** `RINGCENTRAL_CLIENT_ID`, `RINGCENTRAL_CLIENT_SECRET`, `RINGCENTRAL_JWT`, `RINGCENTRAL_WIDGET_CLIENT_ID` — 5k-bo'lim.
 - **Quo (IP telefoniya, ixtiyoriy):** `QUO_API_KEY`, `QUO_WEBHOOK_SECRET` — 5k-1-bo'lim.
 - **Meta reklama kabineti (balans va xarajat):** `META_ADS_TOKEN`, `META_AD_ACCOUNT_IDS` — 5o-bo'lim.

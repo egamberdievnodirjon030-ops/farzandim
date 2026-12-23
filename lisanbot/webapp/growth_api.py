@@ -289,8 +289,10 @@ async def twilio_check(session, ctx, user, request, body):
 
 def register(add) -> None:
     from .calls_api import register as register_calls
+    from .voice_api import register as register_voice
 
     register_calls(add)
+    register_voice(add)
     add("GET", "marketing", marketing, "marketing.view")
     add("GET", "marketing/ads-cabinet", ads_cabinet, "marketing.ads")
     add("POST", "marketing/ads-cabinet/sync", ads_cabinet_sync, "marketing.ads")

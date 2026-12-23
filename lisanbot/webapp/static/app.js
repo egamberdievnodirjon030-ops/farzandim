@@ -927,6 +927,7 @@ function sheetUpdate(html) {
   if (nd) nd.scrollLeft = strip;
 }
 function closeSheet(silent) {
+  vtStop();
   vfsExit();
   closeViewer();
   $("#sheet-root").innerHTML = "";
@@ -1886,8 +1887,8 @@ const POLICY_GROUPS = [["Chegirma va narx", /discount|price|rate|fee|bonus|fine|
 SCREENS.settings = {
   load: async () => {
     const tech = can("calls.settings");
-    const [d, quo, rc, ai] = await Promise.all([api("settings"), ...["quo/status", "ringcentral/status", "callai"].map((x) => (tech ? api(x).catch(() => null) : null))]);
-    return { ...d, quo, rc, ai };
+    const [d, quo, rc, ai, va] = await Promise.all([api("settings"), ...["quo/status", "ringcentral/status", "callai", "voice"].map((x) => (tech ? api(x).catch(() => null) : null))]);
+    return { ...d, quo, rc, ai, va };
   },
   view(d) {
     const group = (key) => (POLICY_GROUPS.find(([, re]) => re.test(key)) || ["Boshqa"])[0];
@@ -1913,6 +1914,7 @@ SCREENS.settings = {
         ${h.storage ? storageHtml(h.storage) : ""}
         <div class="tiny" style="margin-top:6px">${h.jobs.map((j) => `• ${esc(j.name)} ${esc(j.key || "")} (${esc(fmtDate(j.at, false))} ${fmtTime(j.at)})`).join("<br>")}</div></div>` : ""}
       ${d.rc ? rcHtml(d.rc) : ""}
+      ${d.va ? vaHtml(d.va) : ""}
       ${d.quo && (d.quo.api_key || d.quo.webhook_secret) ? quoHtml(d.quo) : ""}
       ${d.ai ? aiHtml(d.ai) : ""}`;
   },
@@ -2570,9 +2572,9 @@ SCREENS.calls = {
       ? table([["Mijoz", "", "client"], ["Vaqti", "", "at"], ["Davomiyligi", "r", "dur"], ...(d.mine ? [] : ["Menejer"]), "Natija", ["AI bahosi", "r", "score"]], L.rows.map((c) => `<tr class="click" data-act="call-open" data-id="${c.id}" tabindex="0">
           <td><div class="row" style="gap:10px"><span class="cl-ic ${c.talked ? "" : "bad"}" title="${clKind(c)}">${icon(c.out ? "callOut" : "callIn", 15)}</span><div><b>${esc(clName(c))}</b>${c.client && c.number ? `<div class="tiny num">${esc(c.number)}</div>` : ""}</div></div></td>
           <td class="num">${esc(fmtDate(c.at, false))} ${fmtTime(c.at)}</td><td class="r num">${c.talked ? fmtDur(c.duration) : "—"}</td>
-          ${d.mine ? "" : `<td>${c.staff ? esc(c.staff) : `<span class="tiny">bog'lanmagan</span>`}</td>`}<td>${c.talked ? esc(sub(c)) || "—" : `<span class="c-bad">${esc(sub(c))}</span>`}</td><td class="r">${clBadge(c.review) || "—"}</td></tr>`), L)
+          ${d.mine ? "" : `<td>${c.staff ? esc(c.staff) : `<span class="tiny">bog'lanmagan</span>`}</td>`}<td>${c.talked ? esc(sub(c)) || "—" : `<span class="c-bad">${esc(sub(c))}</span>`}</td><td class="r">${c.agent ? pill("brand", "Yordamchi") : clBadge(c.review) || "—"}</td></tr>`), L)
       : `<div class="card"><div class="list">${L.rows.map((c) => `<div class="item click" data-act="call-open" data-id="${c.id}"><span class="cl-ic ${c.talked ? "" : "bad"}">${icon(c.out ? "callOut" : "callIn", 15)}</span>
-          <div class="grow"><div class="t">${esc(clName(c))}</div><div class="s">${esc([`${fmtDate(c.at, false)} ${fmtTime(c.at)}`, c.talked ? fmtDur(c.duration) : "", d.mine ? "" : c.staff, sub(c)].filter(Boolean).join(" · "))}</div></div>${clBadge(c.review)}</div>`).join("")}</div></div>`;
+          <div class="grow"><div class="t">${esc(clName(c))}</div><div class="s">${esc([`${fmtDate(c.at, false)} ${fmtTime(c.at)}`, c.talked ? fmtDur(c.duration) : "", d.mine ? "" : c.staff, sub(c)].filter(Boolean).join(" · "))}</div></div>${c.agent ? pill("brand", "Yordamchi") : clBadge(c.review)}</div>`).join("")}</div></div>`;
     return `<div class="filters"><div class="seg" style="min-width:300px">${CL_PERIODS.map(([v, n]) => `<button data-act="cl-period" data-v="${v}" aria-pressed="${p === v}">${n}</button>`).join("")}</div>
         ${d.managers.length > 1 || who ? ltSelect(`data-change="cl-staff"`, "Menejer", d.managers.map((m) => [m.id, m.name]), S.filter.cls || "") : ""}</div>
       ${note}
@@ -2596,7 +2598,18 @@ SCREENS.calls = {
 
 // ---- bitta suhbat: ball, nutq, bosqichlar, tavsiya, yozuv va matn
 const clTime = (s) => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`;
+function agentHtml(d) {
+  const a = d.agent;
+  return `<div class="cl-head"><h3>${esc(clName(d))}</h3><div class="tiny">${esc(["AI yordamchi javob berdi", `${fmtDate(d.at, false)} ${fmtTime(d.at)}`, clTime(d.duration || 0), d.client && d.number].filter(Boolean).join(" · "))}</div></div>
+    ${a.summary ? `<p class="cl-sum">${esc(a.summary)}</p>` : ""}
+    ${a.rows.length ? `<dl class="kv">${a.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : ""}
+    ${d.recording ? `<section><h4>Yozuv</h4><audio id="cl-audio" controls preload="none" src="${esc(d.recording)}"></audio><div class="tiny" style="margin-top:6px">Yozuv ${a.keep_days} kun saqlanadi, matni doim turadi.</div></section>` : ""}
+    ${a.lines.length ? `<details class="more" open><summary>Suhbat matni</summary><div class="cl-lines">${a.lines.map((x) => `<div class="${x.who === "m" ? "m" : ""}"><button class="lnk num" data-act="call-seek" data-t="${x.t}" title="Shu joydan eshitish">${clTime(x.t)}</button><div><b>${x.who === "m" ? "Yordamchi" : "Mijoz"}</b> ${esc(x.x)}</div></div>`).join("")}</div></details>` : ""}
+    <div class="btns">${d.lead_id ? `<button class="btn soft sm" data-act="crm-lead" data-id="${d.lead_id}">${icon("kanban", 15)} Lidni ochish</button>` : ""}
+      ${d.number ? `<a class="btn soft sm" href="tel:${esc(d.number)}">${icon("phone", 15)} Qo'ng'iroq qilish</a>` : ""}</div>`;
+}
 function callHtml(d) {
+  if (d.agent) return agentHtml(d);
   const r = d.report, rv = d.review, you = d.own ? "Siz" : "Menejer";
   const li = (xs) => `<ul class="cl-ul">${xs.map((x) => `<li>${x}</li>`).join("")}</ul>`;
   const why = !d.talked ? (d.out ? "Mijoz bilan suhbat bo'lmagan." : "Qo'ng'iroqqa javob berilmagan.")
@@ -2693,6 +2706,203 @@ function aiHtml(q) {
       <div class="btns"><button class="btn soft sm" data-act="ai-check" ${q.enabled ? "" : "disabled"}>${icon("check", 15)} ${own ? "Ishlashini tekshirish" : "Kalitlarni tekshirish"}</button></div>
     </section>`;
 }
+
+// ---- Sozlamalar: telefonga o'zi javob beradigan ovozli yordamchi (ElevenLabs)
+function vaHtml(q) {
+  const line = (cls, x) => `<div class="status-line"><span class="dot ${cls}"></span><div class="grow">${x}</div></div>`;
+  const sel = (k, label, items) => `<div class="field"><label for="va-${k}">${label}</label><select class="input" id="va-${k}">${items.map(([v, n]) => `<option value="${v}" ${q[k] === v ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>`;
+  const numIn = (k, label, lo, hi) => `<div class="field"><label for="va-${k}">${label}</label><input class="input num" id="va-${k}" type="number" min="${lo}" max="${hi}" inputmode="numeric" value="${q[k]}"></div>`;
+  const state = !q.key ? "ulanmagan" : !q.ready ? "yaratilmagan" : q.error ? "xato bor" : q.phone ? "ishlayapti" : "raqam ulanmagan";
+  if (!q.key) return `<h2 class="sec">Ovozli yordamchi<small>${state}</small></h2>
+    <section class="card"><div><b>Telefonga o'zi javob beradi</b><div class="tiny">Xodim ko'tara olmagan qo'ng'iroqqa sof o'zbek tilida javob beradi, kurs va narxlarni aytadi, mijozning ismi va so'rovini lidga yozib, xodimga qayta qo'ng'iroq vazifasini qo'yadi.</div></div>
+      <details class="more" open><summary>Qanday ulanadi</summary><ol class="crm-steps">
+        <li><a href="https://elevenlabs.io/pricing/agents" target="_blank" rel="noopener">elevenlabs.io</a> da hisob oching. Suhbat daqiqasi pullik, tarif shu sahifada.</li>
+        <li><b>Developers → API Keys → Create Key</b>. Kalitni hech kimga yubormang.</li>
+        <li>Serverda <code>nano /opt/lisan/.env</code> ni ochib, <code>ELEVENLABS_API_KEY=</code> dan keyin kalitni yozing. Keyin <code>bash deploy/update.sh</code>.</li>
+        <li>Shu sahifani yangilang va «Yordamchini yaratish» ni bosing.</li></ol></details></section>`;
+  return `<h2 class="sec">Ovozli yordamchi<small>${state}</small></h2>
+    <section class="card">
+      ${line(q.ready ? "ok" : "", q.ready ? `Yordamchi tayyor. Kurs yoki narx o'zgarsa, o'zi yangilanadi` : "ElevenLabs kaliti yozilgan. Endi yordamchini yaratish kerak")}
+      ${q.ready ? line(q.phone ? "ok" : "bad", q.phone ? `Shu raqamga javob beradi: <b class="num">${esc(q.phone)}</b>` : "Telefon raqami hali ulanmagan. Hozircha faqat shu yerda sinash mumkin") : ""}
+      ${q.error ? line("bad", `<span class="c-bad">${esc(q.error)}</span>`) : ""}
+      ${q.ready ? `<div class="tiny">Shu oyda ${num(q.calls)} ta qo'ng'iroqqa javob berdi, ${num(q.minutes)} daqiqa gaplashdi</div>
+      <div class="btns"><button class="btn primary sm" data-act="va-test">${icon("mic", 15)} Gaplashib ko'rish</button><button class="btn soft sm" data-act="va-numbers">${icon("phone", 15)} Raqam ulash</button></div>`
+      : `<div class="btns"><button class="btn primary sm" data-act="va-setup">${icon("plus", 15)} Yordamchini yaratish</button></div>`}
+      <div class="map-grid" style="margin-top:12px">
+        <div class="field"><label for="va-name">Yordamchining ismi</label><input class="input" id="va-name" maxlength="40" value="${esc(q.name)}"></div>
+        <div class="field"><label>Ovozi</label><button class="input va-pick" data-act="va-voices"><span>${esc(q.voice_name || "O'zi tanlanadi")}</span>${icon("chevR", 15)}</button></div>
+        ${sel("speed", "Javob tezligi", q.speeds)}${sel("model", "Ovoz modeli", q.models)}
+        ${numIn("max_min", "Bitta suhbat, ko'pi bilan daqiqa", 1, 30)}${numIn("daily", "Kuniga ko'pi bilan qo'ng'iroq", 1, 5000)}</div>
+      <div class="field" style="margin-top:10px"><label for="va-facts">Qo'shimcha ma'lumot</label><textarea class="input" id="va-facts" rows="4" maxlength="6000" placeholder="Masalan: ish vaqti, to'lov usullari, ko'p beriladigan savollar va javoblari">${esc(q.facts)}</textarea>
+        <div class="tiny">Kurslar, narxlar va chegirmalarni yordamchi platformadan o'zi oladi. Bu yerga faqat ularda yo'g'ini yozing.</div></div>
+      <div class="tiny va-first"><b>Birinchi gapi:</b> ${esc(q.greeting)} <br>Sun'iy intellekt ekani va yozib olinishi qonun va ElevenLabs shartnomasi bo'yicha aytilishi shart, shuning uchun bu qismi o'zgarmaydi.</div>
+      <div class="btns"><button class="btn ${q.ready ? "primary" : "soft"} sm" data-act="va-save">${icon("check", 15)} Saqlash</button></div>
+    </section>`;
+}
+let VAO = null; // oxirgi yuklangan ovozlar ro'yxati
+async function vaVoices() {
+  openSheet(`<h3>Ovozni tanlang</h3><div class="card flat cl-wait"><span class="spin"></span><div class="tiny">ElevenLabs'dan yuklanmoqda…</div></div>`);
+  const o = await run(() => api("voice/options"), "");
+  if (!o) return closeSheet();
+  VAO = o.voices;
+  const row = (v, i) => `<div class="item"><div class="grow"><div class="t">${esc(v.name)}</div><div class="s">${esc([v.gender, v.uz ? "o'zbekcha" : "", v.owner ? "kutubxonadan" : "hisobingizda"].filter(Boolean).join(" · "))}</div></div>
+    <div class="btns tight">${v.preview ? `<button class="btn ghost sm" data-act="va-play" data-i="${i}" aria-label="${esc(v.name)} ovozini eshitish">${icon("play", 14)} Eshitish</button>` : ""}<button class="btn soft sm" data-act="va-voice" data-i="${i}">Tanlash</button></div></div>`;
+  const uz = o.voices.map((v, i) => [v, i]).filter(([v]) => v.uz), rest = o.voices.map((v, i) => [v, i]).filter(([v]) => !v.uz);
+  sheetUpdate(`<h3>Ovozni tanlang</h3><audio id="va-audio" hidden></audio>
+    ${uz.length ? `<div class="list">${uz.map(([v, i]) => row(v, i)).join("")}</div>` : `<div class="tiny">O'zbekcha deb belgilangan ovoz topilmadi. Pastdagi ovozlar ham o'zbekcha gapiradi, lekin talaffuzi boshqacha bo'lishi mumkin.</div>`}
+    ${rest.length ? `<details class="more" ${uz.length ? "" : "open"}><summary>Boshqa ovozlar (${rest.length})</summary><div class="list">${rest.map(([v, i]) => row(v, i)).join("")}</div></details>` : ""}
+    <div class="tiny">Tanlagach, «Gaplashib ko'rish» bilan o'zbekcha qanday chiqishini tekshiring. Kutubxonadagi ba'zi ovozlar faqat pullik tarifda ishlaydi.</div>`);
+}
+async function vaNumbers() {
+  openSheet(`<h3>Raqam ulash</h3><div class="card flat cl-wait"><span class="spin"></span><div class="tiny">ElevenLabs'dan yuklanmoqda…</div></div>`);
+  const o = await run(() => api("voice/options"), "");
+  if (!o) return closeSheet();
+  sheetUpdate(`<h3>Raqam ulash</h3>
+    ${o.numbers.length ? `<div class="list">${o.numbers.map((n) => `<div class="item"><div class="grow"><div class="t num">${esc(n.number)}</div><div class="s">${esc([n.label, n.other ? "hozir boshqa yordamchida: " + n.other : ""].filter(Boolean).join(" · "))}</div></div>
+      ${n.mine ? pill("ok", "Ulangan") : `<button class="btn primary sm" data-act="va-phone" data-id="${esc(n.id)}">Ulash</button>`}</div>`).join("")}</div>` : `<div class="banner warn"><span>${icon("phone", 20)}</span><div class="grow"><b>ElevenLabs hisobida raqam yo'q</b><div class="tiny">Pastdagi 1- va 2-qadamni bajarib, shu oynani qayta oching.</div></div></div>`}
+    <details class="more" ${o.numbers.some((n) => n.mine) ? "" : "open"}><summary>Qadamlar</summary><ol class="crm-steps">
+      <li><a href="https://console.twilio.com" target="_blank" rel="noopener">Twilio</a> dan bitta AQSh raqami oling (Phone Numbers → Buy a number, «Voice» bo'lsin). Bu raqam faqat yordamchi uchun, mijozlarga aytilmaydi.</li>
+      <li>ElevenLabs'da <a href="https://elevenlabs.io/app/agents/channels/telephony" target="_blank" rel="noopener">Channels → Telephony</a> → <b>Import number → From Twilio</b>: raqam, Account SID va Auth Token.</li>
+      <li>Shu oynada raqam yonidagi «Ulash» ni bosing va unga qo'ng'iroq qilib tekshiring.</li>
+      <li>RingCentral Admin Portal: raqam egasi (User yoki Call Queue) → <b>Call Handling &amp; Forwarding</b>. Shu raqamni qo'shib, bir necha marta jiringlagandan keyin unga o'tadigan qiling. Mijozlar avvalgi raqamingizga qo'ng'iroq qilaveradi.</li></ol></details>`);
+}
+
+// ---- Yordamchi bilan brauzerda gaplashib ko'rish: mikrofon → ElevenLabs → karnay, hammasi oqim bilan
+let VT = null;
+const VT_WORKLET = `registerProcessor("va-mic", class extends AudioWorkletProcessor {
+  constructor(o) { super(); this.k = sampleRate / o.processorOptions.rate; this.n = Math.round(o.processorOptions.rate * 0.05); this.out = new Int16Array(this.n); this.i = 0; this.pos = 0; this.sum = 0; this.cnt = 0; this.e = 0; }
+  process(inputs) {
+    const x = inputs[0][0];
+    if (x) for (let j = 0; j < x.length; j++) {
+      this.sum += x[j]; this.cnt++; this.pos++;
+      if (this.pos >= this.k) {
+        const v = Math.max(-1, Math.min(1, this.sum / this.cnt));
+        this.pos -= this.k; this.sum = 0; this.cnt = 0; this.e += v * v;
+        this.out[this.i++] = v * 32767;
+        if (this.i === this.n) { this.port.postMessage({ pcm: this.out.buffer, rms: Math.sqrt(this.e / this.n) }, [this.out.buffer]); this.out = new Int16Array(this.n); this.i = 0; this.e = 0; }
+      }
+    }
+    return true;
+  }
+});`;
+const b64 = (buf) => { const u = new Uint8Array(buf); let r = ""; for (let i = 0; i < u.length; i += 8192) r += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(r); };
+const pcmRate = (f) => +(/^pcm_(\d+)$/.exec(f || "")?.[1] || 0);
+function vtHtml(t) {
+  const [cls, text] = t.over ? ["", t.error || "Suhbat tugadi"] : { wait: ["", "Ulanmoqda…"], listen: ["listen", "Tinglayapti, gapiring"], talk: ["talk", "Gapirmoqda"] }[t.state];
+  const avg = t.lat.length ? t.lat.reduce((a, b) => a + b, 0) / t.lat.length : null;
+  return `<h3>Gaplashib ko'rish</h3>
+    <div class="vt-top"><span class="vt-orb ${cls}">${icon("mic", 26)}</span><div class="grow"><b role="status">${esc(text)}</b><div class="tiny">${avg === null ? "Mijoz bo'lib savol bering: narx, sinov darsi, kurslar" : `Javob boshlanishi: o'rtacha <b class="num">${avg.toFixed(1)}</b> soniya`}</div></div>
+      ${t.over ? "" : `<button class="btn bad sm" data-act="va-stop">Tugatish</button>`}</div>
+    ${t.lines.length ? `<div class="cl-lines vt-lines">${t.lines.map((x) => `<div class="${x.who === "m" ? "m" : ""}"><b>${x.who === "m" ? "Yordamchi" : "Siz"}</b><div>${esc(x.x)}</div></div>`).join("")}</div>` : ""}
+    ${t.over ? (t.result ? `<section><h4>Lidga shunday yozilardi</h4><dl class="kv">${t.result.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>${t.result.summary ? `<p class="cl-sum">${esc(t.result.summary)}</p>` : ""}<div class="tiny">Sinov suhbatidan lid ochilmaydi.</div></section>`
+      : t.checking ? `<div class="card flat cl-wait"><span class="spin"></span><div class="tiny">Lidga nima yozilishi tayyorlanmoqda…</div></div>` : "") + `<div class="btns"><button class="btn primary sm" data-act="va-test">${icon("refresh", 15)} Qayta sinash</button></div>` : ""}`;
+}
+function vtDraw(t) {
+  if (!S.sheet || !document.querySelector("#sheet-root .vt")) return;
+  sheetUpdate(`<div class="vt cl-sheet">${vtHtml(t)}</div>`);
+  const l = document.querySelector("#sheet-root .vt-lines");
+  if (l) l.scrollTop = l.scrollHeight;
+}
+async function vtStart() {
+  if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return toast("Bu yerda mikrofon ochilmaydi. Kompyuterdagi panelda sinab ko'ring", "bad");
+  const t = { state: "wait", lines: [], lat: [], until: 0, nodes: new Set(), lastVoice: 0, cut: -1 };
+  openSheet(`<div class="vt cl-sheet">${vtHtml(t)}</div>`);
+  VT = t;
+  try {
+    t.ac = new AudioContext();
+    t.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    const src = URL.createObjectURL(new Blob([VT_WORKLET], { type: "text/javascript" }));
+    const [{ url }] = await Promise.all([api("voice/test"), t.ac.audioWorklet.addModule(src), t.ac.resume()]);
+    URL.revokeObjectURL(src);
+    if (VT !== t) return vtFree(t);  // ulanguncha oyna yopilgan
+    t.ws = new WebSocket(url);
+  } catch (e) {
+    vtFree(t);
+    t.over = true;
+    t.error = e.name === "NotAllowedError" ? "Mikrofonga ruxsat berilmagan. Manzil qatoridagi belgidan ruxsat bering" : e.name === "NotFoundError" ? "Mikrofon topilmadi" : e.message || "Ulanib bo'lmadi";
+    if (VT === t) { VT = null; vtDraw(t); }
+    return;
+  }
+  t.ws.onopen = () => t.ws.send(JSON.stringify({ type: "conversation_initiation_client_data" }));
+  t.ws.onmessage = (m) => { let e; try { e = JSON.parse(m.data); } catch (_) { return; } vtEvent(t, e); };
+  t.ws.onclose = (e) => vtOver(t, t.conv ? "" : e.reason || "ElevenLabs ulanishni yopdi");
+}
+function vtMic(t, rate) {
+  const node = new AudioWorkletNode(t.ac, "va-mic", { numberOfOutputs: 0, processorOptions: { rate } });
+  node.port.onmessage = ({ data }) => {
+    if (t.ws?.readyState !== 1) return;
+    if (data.rms > 0.012 && t.state === "listen") t.lastVoice = performance.now();
+    t.ws.send(JSON.stringify({ user_audio_chunk: b64(data.pcm) }));
+  };
+  t.ac.createMediaStreamSource(t.mic).connect(node);
+}
+function vtPlay(t, data) {
+  const raw = Uint8Array.from(atob(data), (c) => c.charCodeAt(0)), pcm = new Int16Array(raw.buffer, 0, raw.length >> 1);
+  if (!pcm.length) return;
+  const buf = t.ac.createBuffer(1, pcm.length, t.rate), ch = buf.getChannelData(0);
+  for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
+  const node = t.ac.createBufferSource(), at = Math.max(t.ac.currentTime + 0.02, t.until);
+  node.buffer = buf; node.connect(t.ac.destination); node.start(at);
+  t.until = at + buf.duration;
+  t.nodes.add(node);
+  node.onended = () => { t.nodes.delete(node); if (!t.nodes.size && !t.over) { t.state = "listen"; vtDraw(t); } };
+  if (t.state !== "talk") {
+    const lat = (performance.now() - t.lastVoice) / 1000;
+    if (t.heard && t.lastVoice && lat > 0.15 && lat < 15) t.lat.push(lat);  // 0.15 dan kam — xonadagi shovqin, javob emas
+    t.heard = false; t.state = "talk"; vtDraw(t);
+  }
+}
+function vtEvent(t, e) {
+  if (t.over) return;
+  if (e.type === "conversation_initiation_metadata") {
+    const x = e.conversation_initiation_metadata_event || {}, inRate = pcmRate(x.user_input_audio_format);
+    t.conv = x.conversation_id; t.rate = pcmRate(x.agent_output_audio_format);
+    if (!inRate || !t.rate) return vtOver(t, "Ovoz formati mos kelmadi");
+    vtMic(t, inRate);
+    if (t.state === "wait") { t.state = "listen"; vtDraw(t); }
+  } else if (e.type === "ping") {
+    t.ws.send(JSON.stringify({ type: "pong", event_id: e.ping_event?.event_id }));
+  } else if (e.type === "audio") {
+    if ((e.audio_event?.event_id ?? 0) > t.cut && e.audio_event?.audio_base_64) vtPlay(t, e.audio_event.audio_base_64);
+  } else if (e.type === "interruption") {
+    t.cut = e.interruption_event?.event_id ?? t.cut;  // gapi bo'lindi: navbatdagi ovoz o'chiriladi
+    t.nodes.forEach((n) => { n.onended = null; n.stop(); });
+    t.nodes.clear(); t.until = 0; t.state = "listen"; vtDraw(t);
+  } else if (e.type === "user_transcript") {
+    const x = e.user_transcription_event?.user_transcript?.trim();
+    if (x) { t.heard = true; t.lines.push({ who: "c", x }); vtDraw(t); }
+  } else if (e.type === "agent_response") {
+    const x = (e.agent_response_event?.agent_response || "").replace(/\[[a-z ]{2,30}\]\s*/g, "").trim();
+    if (x) { t.lines.push({ who: "m", x }); vtDraw(t); }
+  } else if (e.type === "agent_response_correction") {
+    const x = e.agent_response_correction_event?.corrected_agent_response, last = t.lines.findLast((l) => l.who === "m");
+    if (x && last) { last.x = x.replace(/\[[a-z ]{2,30}\]\s*/g, "").trim(); vtDraw(t); }
+  }
+}
+function vtFree(t) {
+  t.nodes.forEach((n) => { n.onended = null; try { n.stop(); } catch (_) { /* */ } });
+  t.mic?.getTracks().forEach((x) => x.stop());
+  if (t.ws && t.ws.readyState < 2) { t.ws.onclose = null; t.ws.close(); }
+  if (t.ac && t.ac.state !== "closed") t.ac.close();
+}
+// Suhbat tugadi (tugma, yordamchi xayrlashdi yoki aloqa uzildi): oyna ochiq qoladi, natija ko'rsatiladi
+async function vtOver(t, error) {
+  if (t.over) return;
+  t.over = true; t.error = error || ""; t.checking = !!t.conv && t.lines.some((x) => x.who === "c");
+  const left = Math.max(0, t.until - (t.ac?.currentTime || 0));  // oxirgi gapi oxirigacha eshitilsin
+  setTimeout(() => vtFree(t), t.ws?.readyState === 3 ? left * 1000 : 0);
+  if (VT === t) VT = null;
+  vtDraw(t);
+  for (let i = 0; t.checking && i < 20; i++) {
+    await new Promise((r) => setTimeout(r, 3000));
+    if (!document.querySelector("#sheet-root .vt") || VT) return;
+    const r = await api("voice/test/" + encodeURIComponent(t.conv)).catch(() => null);
+    if (r && !r.wait) { t.result = r; break; }
+  }
+  t.checking = false;
+  if (!VT) vtDraw(t);
+}
+function vtStop() { if (VT) { const t = VT; VT = null; t.over = true; vtFree(t); } }
 
 // ---- RingCentral bloki (Sozlamalar)
 const RC_REDIRECT = "https://apps.ringcentral.com/integration/ringcentral-embeddable/latest/redirect.html";
@@ -3451,7 +3661,7 @@ const ACT_PERM = {
   "policy-edit": "settings.policy", "ltv-target": "settings.policy", "price-edit": "settings.price", "course-new": "settings.courses", "cat-ed-save": "settings.courses", "cat-edit": "settings.courses admin finance",
   "fx-save": "settings.fx", export: "export", "tx-edit": "texts.edit", "tx-decide": "texts.approve", "ads-add": "marketing.spend", "ads-del": "marketing.spend",
   "feed-new": "marketing.feeds", "feed-edit": "marketing.feeds", "feed-sync": "marketing.feeds", "feed-delete": "marketing.feeds", "adl-new": "marketing.feeds", "adl-edit": "marketing.feeds", "bf-edit": "marketing.feeds",
-  "adc-sync": "marketing.ads", "adc-check": "marketing.ads", "rc-check": "calls.settings", "rc-sync": "calls.settings", "quo-check": "calls.settings", "ai-check": "calls.settings", "call-open": "calls.view", "call-review": "calls.view", "call-mgr": "calls.view", "call-rate": "calls.settings", "ai-forget": "calls.settings",
+  "adc-sync": "marketing.ads", "adc-check": "marketing.ads", "rc-check": "calls.settings", "rc-sync": "calls.settings", "quo-check": "calls.settings", "ai-check": "calls.settings", "va-setup": "calls.settings", "va-save": "calls.settings", "va-voices": "calls.settings", "va-numbers": "calls.settings", "va-test": "calls.settings", "call-open": "calls.view", "call-review": "calls.view", "call-mgr": "calls.view", "call-rate": "calls.settings", "ai-forget": "calls.settings",
   "lead-claim": "sales.attempt", "lead-call": "sales.attempt", "lead-trial": "sales.trial", "lead-invite": "sales.trial sales.enroll", "lead-enroll": "sales.enroll", "lead-transfer": "leads.transfer", "lead-back": "leads.transfer",
   "crm-lead": "crm.view", "crm-by-user": "crm.view", "crm-new": "crm.create", "crm-accept": "crm.move", "crm-decline": "crm.move", "crm-save": "crm.edit", "crm-note": "crm.edit", "crm-task-add": "crm.edit", "crm-task-done": "crm.edit",
   "crm-platform": "crm.edit", "crm-send": "crm.chats", "crm-del": "crm.delete", "crm-contact": "crm.contacts",
@@ -3585,7 +3795,7 @@ const crmTm = () => S.filter.crmtm || (S.me.user.role === "sales" ? "mine" : "al
 const TASK_CAT = { lead: ["Lidlar", "kanban"], pay: ["To'lovlar", "card"], lesson: ["Darslar", "calendar"], student: ["O'quvchilar", "users"],
   ticket: ["Murojaatlar", "msg"], other: ["Boshqa", "check"] };
 const TASK_KIND_CAT = {
-  new_lead: "lead", lead_call: "lead", lead_followup: "lead", lead_back: "lead", missed_call: "lead", trial_noshow: "lead", trial_declined: "lead", trial_review: "lead", trial: "lead", trial_booking: "lead",
+  new_lead: "lead", lead_call: "lead", lead_followup: "lead", lead_back: "lead", missed_call: "lead", ai_call: "lead", trial_noshow: "lead", trial_declined: "lead", trial_review: "lead", trial: "lead", trial_booking: "lead",
   payment_confirm: "pay", payment_issue: "pay", payment_failed: "pay", payment_notice: "pay", payment_followup: "pay", dispute: "pay", installment: "pay", installment_request: "pay", suspended: "pay", debtors: "pay",
   short_lesson: "lesson", noshow: "lesson", teacher_absent: "lesson", not_started: "lesson", no_consent: "lesson", reschedule: "lesson", makeup: "lesson", substitute: "lesson", schedule: "lesson", rec_share: "lesson", availability: "lesson", verify: "lesson", trial_teacher: "lesson",
   risk: "student", risk_review: "student", churn: "student", feedback: "student", contact: "student", freeze: "student", before_after: "student", import_check: "student",
@@ -3612,6 +3822,7 @@ function taskTarget(x) {
       return tabGo("payments", "To'lovlar", "card") || student;
     case "trial_teacher": return tabGo("today", "Darslar", "calendar");
     default:
+      if (ref[0] === "crm" && can("crm.view")) return ["crm-lead", `data-id="${ref[1]}"`, "Lid kartasi", "kanban"];
       if (taskCat(x) === "lead" && sid && can("crm.view")) return ["crm-by-user", `data-id="${sid}"`, "Lid kartasi", "kanban"];
       if (ref[0] === "lesson" && !sid) return tabGo("today", "Darslar", "calendar");
       return student;
@@ -5187,6 +5398,41 @@ const A = {
     toast(r.ok ? (r.state.engine === "local" ? "Nutq xizmati ishlayapti" : "Ikkala kalit ishlayapti") : [r.stt, r.ai].filter(Boolean).join(". "), r.ok ? "ok" : "bad");
     load("settings", true);
   },
+  // ---- ovozli yordamchi
+  "va-setup": async (el) => {
+    el.disabled = true; el.innerHTML = `<span class="spin"></span> Yaratilmoqda…`;
+    await run(() => api("voice/setup", { method: "POST", body: {} }), "Yordamchi tayyor. Endi gaplashib ko'ring");
+    load("settings", true);
+  },
+  "va-save": async (el) => {
+    el.disabled = true;
+    const body = Object.fromEntries(["name", "speed", "model", "max_min", "daily", "facts"].map((k) => [k, $("#va-" + k).value]));
+    const r = await run(() => api("voice", { method: "POST", body }), "Saqlandi");
+    el.disabled = false;
+    if (r) load("settings", true);
+  },
+  "va-voices": () => vaVoices(),
+  "va-play": (el) => {
+    const a = $("#va-audio"), v = VAO?.[+el.dataset.i];
+    if (!v?.preview) return;
+    if (a.src === v.preview && !a.paused) return a.pause();
+    a.src = v.preview; a.play().catch(() => toast("Namuna ochilmadi", "bad"));
+  },
+  "va-voice": async (el) => {
+    const v = VAO?.[+el.dataset.i];
+    if (!v) return;
+    el.disabled = true;
+    const r = await run(() => api("voice", { method: "POST", body: { voice_id: v.id, voice_name: v.name, owner: v.owner } }), `Ovoz tanlandi: ${v.name}`);
+    if (r) { closeSheet(); load("settings", true); } else el.disabled = false;
+  },
+  "va-numbers": () => vaNumbers(),
+  "va-phone": async (el) => {
+    el.disabled = true;
+    const r = await run(() => api("voice/phone", { method: "POST", body: { id: el.dataset.id } }), "Raqam ulandi. Unga qo'ng'iroq qilib tekshiring");
+    if (r) { vaNumbers(); load("settings", true); } else el.disabled = false;
+  },
+  "va-test": () => vtStart(),
+  "va-stop": () => { if (VT) { const t = VT; vtOver(t); vtFree(t); } },
   // ---- RingCentral
   "rc-check": async (el) => {
     el.disabled = true;

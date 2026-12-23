@@ -176,6 +176,7 @@ async def run() -> int:
 
     await check_ringcentral(r, cfg)
     await check_callai(r, cfg)
+    await check_voiceagent(r, cfg)
     await check_instagram(r, cfg)
     await check_meta(r, cfg)
     await check_meta_ads(r, cfg)
@@ -217,6 +218,20 @@ async def check_callai(r: Report, cfg: Config) -> None:
     r.line(FAIL if res["stt"] else OK, "ElevenLabs (yozuvni matnga aylantirish): " + (res["stt"] or "ishlayapti"),
            "ElevenLabs → API Keys: kalitda «Speech to Text» ruxsati bo'lsin, hisobda mablag' bo'lsin" if res["stt"] else "")
     r.line(FAIL if res["ai"] else OK, "Claude (suhbat tahlili): " + (res["ai"] or "ishlayapti"))
+
+
+async def check_voiceagent(r: Report, cfg: Config) -> None:
+    """Telefonga javob beradigan ovozli yordamchi: kalit va ruxsatlar (hech narsa yaratilmaydi, pul yechilmaydi)."""
+    title = "Ovozli yordamchi (telefonga o'zi javob beradi)"
+    if not cfg.elevenlabs_api_key:
+        r.line(WARN, f"{title}: {OFF_TXT}", "Yoqish uchun: ELEVENLABS_API_KEY (ISHGA_TUSHIRISH.md, 5u)")
+        return
+    from .services import voiceagent
+    from .services.core import Ctx
+
+    err = await voiceagent.probe(Ctx(config=cfg, sessionmaker=None))  # type: ignore[arg-type]
+    r.line(FAIL if err else OK, f"{title}: " + (err or "kalit ishlayapti"),
+           "ElevenLabs → Developers → API Keys: cheklovsiz kalit oching (cheklovli bo'lsa, agentlar va ovozlarga yozish ruxsati kerak)" if err else "")
 
 
 async def check_instagram(r: Report, cfg: Config, sm=None) -> None:

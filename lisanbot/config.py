@@ -171,6 +171,7 @@ class Config:
     elevenlabs_api_key: str | None = None
     elevenlabs_api_url: str = "https://api.elevenlabs.io"
     elevenlabs_model: str = "scribe_v3"
+    voice_llm: str = "claude-haiku-5-5"  # telefon yordamchisi (services/voiceagent.py) shu til modeli bilan o'ylaydi: eng tezi
     speech_url: str | None = None  # o'zimizdagi nutq xizmati (speech/): kalitsiz, docker compose o'zi beradi
     healthcheck_url: str | None = None  # healthchecks.io "dead man's switch"
     # Kompyuterda https: auto — PUBLIC_BASE_URL https bo'lmasa cloudflared tunnel o'zi ochiladi; off — o'chiq
@@ -286,6 +287,7 @@ class Config:
             elevenlabs_api_key=g("ELEVENLABS_API_KEY"),
             elevenlabs_api_url=(g("ELEVENLABS_API_URL", default="https://api.elevenlabs.io") or "").rstrip("/"),
             elevenlabs_model=g("ELEVENLABS_MODEL", default="scribe_v3") or "scribe_v3",
+            voice_llm=g("VOICE_LLM") or cls.voice_llm,
             speech_url=(g("SPEECH_URL") or "").rstrip("/") or None,
             quo_api_key=g("QUO_API_KEY", "OPENPHONE_API_KEY"),
             quo_webhook_secret=g("QUO_WEBHOOK_SECRET", "OPENPHONE_WEBHOOK_SECRET"),

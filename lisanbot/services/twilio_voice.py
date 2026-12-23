@@ -374,8 +374,11 @@ def recording_link(ctx: Ctx, call_id: int) -> str:
 
 def link_for(ctx: Ctx, call: PhoneCall) -> str | None:
     from . import ringcentral as rc
+    from . import voiceagent
 
     url = call.recording_url or ""
+    if voiceagent.is_recording(ctx, url):  # ovozli yordamchi suhbati (ElevenLabs)
+        return recording_link(ctx, call.id) if ctx.config.elevenlabs_api_key else None
     if rc.is_recording(ctx, url):  # RingCentral yozuvi ham token bilan olinadi — xuddi shu imzoli havola orqali
         return recording_link(ctx, call.id) if ctx.config.ringcentral_enabled else None
     if url.startswith(ctx.config.twilio_api_url + "/"):
