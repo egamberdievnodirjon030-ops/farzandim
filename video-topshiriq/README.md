@@ -2,7 +2,7 @@
 
 `index.html` ni brauzerda oching.
 
-- **`video-gate.js`**: birinchi ko'rishda oldinga o'tkazish va tezlatish yopiq, boshqa oynaga o'tilsa video to'xtaydi. To'liq ko'rilgach video erkin boshqariladi.
+- **`video-gate.js`**: birinchi ko'rishda oldinga o'tkazish va tezlatish yopiq, boshqa oynaga o'tilsa video to'xtaydi. To'liq ko'rilgach video erkin boshqariladi, qayta ko'rilgan soniyalar, o'tkazishlar va ko'rilgan bo'laklar yozib boriladi (tuzilishi fayl boshida).
 - **`typing-guard.js`**: javob faqat teriladi. Paste, drag-and-drop, nusxalash, kesish va bir harakatda 25 belgidan ko'p matn tushishi to'siladi.
 - **`index.html`**: talaba va o'qituvchi ko'rinishi. Ma'lumot faqat shu brauzerning `localStorage` xotirasida saqlanadi.
 

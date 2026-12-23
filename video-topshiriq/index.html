@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Video dars topshirig'i</title>
-<meta name="claude:search" content="Video darsdan keyingi yozma topshiriq simulyatori. Talaba videoni birinchi marta oxirigacha ko'radi, keyin javobni klaviaturada teradi: nusxalash va paste yopiq. Yozish paytida videoni istalgan joyiga o'tkazib foydalanadi. O'qituvchi ko'rinishida savol sozlanadi va talabaning ko'rish hamda yozish ko'rsatkichlari chiqadi. Oq, qora va qizil rangda.">
+<meta name="claude:search" content="Video darsdan keyingi yozma topshiriq simulyatori. Talaba videoni birinchi marta oxirigacha ko'radi, keyin javobni klaviaturada teradi: nusxalash va paste yopiq. Yozish paytida videoni istalgan joyiga o'tkazib foydalanadi. O'qituvchi ko'rinishida savol sozlanadi, talaba videoning qaysi daqiqalariga necha marta qaytgani grafikda va yozish ko'rsatkichlari chiqadi. Oq, qora va qizil rangda.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f3f3f3);--mute:light-dark(#5c5c5c,#adadad);--soft:light-dark(#f0f0f0,#1d1d1d);--line:light-dark(#cfcfcf,#3a3a3a);--red:#e4002b;--redtext:light-dark(#c40025,#ff6d83)}
@@ -54,6 +54,15 @@ dl div{padding:10px 8px 10px 0;border-bottom:1px solid var(--line)}
 dt{font-size:14px;color:var(--mute)}dd{margin:0;font-weight:800;font-size:24px;font-stretch:112%}
 dd.hot{color:var(--redtext)}
 blockquote{margin:12px 0 0;padding:14px;background:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere}
+.heat{display:flex;align-items:flex-end;gap:1px;height:130px;margin-top:14px;border-bottom:2px solid var(--ink)}
+.heat i{flex:1;background:var(--red)}.heat i.z{background:var(--line);height:3px}
+.ax{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;margin-top:4px}
+.top{list-style:none;margin:10px 0 0;padding:0}.top li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.top b{font-variant-numeric:tabular-nums}
+.log{max-height:380px;overflow:auto;margin-top:10px;border-top:2px solid var(--ink)}
+.log:focus-visible{outline-offset:-3px}
+table{width:100%;border-collapse:collapse;font-size:15px}td{padding:8px 8px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}td:first-child{color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+#vO h2+.m{margin-top:4px}
 @media(max-width:820px){.g{grid-template-columns:minmax(0,1fr);gap:12px}
  .yoz .chap{position:sticky;top:0;z-index:3;background:var(--bg)}.yoz .pl:not(:fullscreen) video{height:140px;aspect-ratio:auto;object-fit:contain}.yoz .bar{height:34px}.yoz .bar i{top:13px}.yoz .ct{padding-bottom:6px;gap:4px}.yoz .ct button,.yoz .ct select{padding:0 8px;font-size:14px}.yoz #fs{display:none}.yoz .st{display:none}}
 </style>
@@ -85,6 +94,12 @@ blockquote{margin:12px 0 0;padding:14px;background:var(--soft);white-space:pre-w
 </main>
 
 <main class="w" id="vO" hidden>
+ <div class="g" id="tahlil">
+  <section><h2>Videoga qaytish tahlili</h2><p class="m" id="xul"></p><dl id="vd"></dl></section>
+  <section><h2>Qaysi daqiqalarga qaytdi</h2><p class="m">Ustun qancha baland bo'lsa, shu joy shuncha ko'p qayta ko'rilgan.</p>
+   <div class="heat" id="heat" role="img"></div><div class="ax" id="ax"></div><ul class="top" id="top"></ul></section>
+  <section style="grid-column:1/-1"><h2>Harakatlar ketma-ketligi</h2><div class="log" id="log" tabindex="0" role="region" aria-label="Harakatlar ketma-ketligi"></div></section>
+ </div>
  <div class="g">
   <section><h2>Talaba natijasi</h2><p class="m" id="hol"></p><dl id="dl"></dl>
    <p class="m" style="margin-top:10px">Ko'rsatkichlar ayb isboti emas. Tuzatish deyarli bo'lmasa va matn bir maromda terilgan bo'lsa, tayyor matn ko'chirilgan bo'lishi mumkin: talabadan og'zaki so'rab ko'ring.</p>
@@ -119,7 +134,7 @@ function start(d) {
   let st = 0;
   const note = t => { $("st").textContent = t; st = Date.now() + 4000; };
 
-  const vg = VideoGate(v, { state: S.video, maxRate: 1, onChange: draw,
+  const vg = VideoGate(v, { state: S.video, maxRate: 1, onChange: draw, onLog: () => save(),
     onDone() { save(); say("Video to'liq ko'rildi. Endi javob yozing, videoni istalgan joyiga o'tkazishingiz mumkin."); },
     onBlock: k => note({ seek: "Birinchi marta ko'rishda oldinga o'tkazib bo'lmaydi.", rate: "Birinchi marta video 1× tezlikda ko'riladi.", hidden: "Boshqa oynaga o'tganingiz uchun video to'xtatildi." }[k]) });
   const tg = TypingGuard(ta, { state: S.yozuv, maxInsert: 25, onChange() { draw(); save(); },
@@ -128,7 +143,7 @@ function start(d) {
 
   function save() { S.pos = v.currentTime || S.pos; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   setInterval(() => { if (!v.paused) save(); }, 2000);
-  addEventListener("pagehide", save);
+  addEventListener("pagehide", () => { vg.flush(); save(); });
 
   function draw() {
     const D = v.duration || 0, g = vg.state, y = tg.state, n = tg.words(), min = S.soz.min, sent = !!S.topshirildi;
@@ -154,11 +169,33 @@ function start(d) {
     if (S.rol === "O") {
       $("hol").textContent = sent ? "Topshirilgan: " + new Date(S.topshirildi).toLocaleString("ru-RU") : g.done ? "Talaba javob yozmoqda" : "Talaba videoni ko'rmoqda";
       const daq = y.activeMs / 60000;
-      $("dl").innerHTML = [["Video ko'rilgan", pct + "%"], ["Oldinga o'tkazishga urinish", g.blocked, g.blocked > 0], ["Yozishda videoga qaytish", g.reviews], ["So'z soni", n],
+      $("dl").innerHTML = [["Video ko'rilgan", pct + "%"], ["Oldinga o'tkazishga urinish", g.blocked, g.blocked > 0], ["So'z soni", n],
         ["Faol yozish vaqti", mm(y.activeMs / 1000)], ["Yozish tezligi", daq > .2 ? Math.round(y.typed / daq) + " belgi/daq" : "hali kam ma'lumot"], ["Tuzatilgan belgilar", y.deleted],
         ["To'silgan paste", y.paste + y.burst, y.paste + y.burst > 0]].map(([a, b, h]) => `<div><dt>${a}</dt><dd${h ? ' class="hot"' : ""}>${b}</dd></div>`).join("");
+      tahlil(D, g);
       $("txt").textContent = y.text || "Javob hali yozilmagan.";
     }
+  }
+
+  function tahlil(D, g) {
+    const full = vg.fullAgain(), jumps = g.fwd + g.back, any = g.sec >= 1 || jumps;
+    $("xul").textContent = !g.done ? "Talaba videoni hali birinchi marta ko'rib bo'lmagan. Tahlil shundan keyin boshlanadi."
+      : any ? "Video birinchi marta to'liq ko'rilgandan keyingi harakatlar." : "Talaba videoni ko'rib bo'lgach, unga hali qaytmagan.";
+    $("vd").innerHTML = [["To'liq qayta ko'rgan", full + " marta"], ["Qayta ko'rishga ketgan", mm(g.sec)], ["Oldinga o'tkazgan", g.fwd + " marta"], ["Orqaga qaytargan", g.back + " marta"],
+      ["Ko'rgan bo'laklari", g.parts + " ta"], ["Tugagach boshidan qo'ygan", g.again + " marta"]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("");
+    const sec = Math.max(1, Math.ceil(D)), N = Math.min(60, sec), h = Array.from({ length: N }, (_, i) => {
+      const a = Math.floor(i * sec / N), b = Math.max(a + 1, Math.floor((i + 1) * sec / N));
+      return { a, b, n: Math.max(0, ...g.heat.slice(a, b).map(x => x || 0)) };
+    }), mx = Math.max(1, ...h.map(x => x.n));
+    $("heat").innerHTML = h.map(x => `<i${x.n ? ` style="height:${x.n / mx * 100}%"` : ' class="z"'} title="${mm(x.a)}–${mm(x.b)}: ${x.n} marta"></i>`).join("");
+    $("ax").innerHTML = [0, .25, .5, .75, 1].map(k => `<span>${mm(D * k)}</span>`).join("");
+    const top = vg.top(3);
+    $("heat").setAttribute("aria-label", top.length ? "Eng ko'p qaytilgan joy " + mm(top[0].a) + " dan " + mm(top[0].b) + " gacha, " + top[0].n + " marta" : "Qayta ko'rilgan joy yo'q");
+    $("top").innerHTML = top.length ? top.map(x => `<li><b>${mm(x.a)}–${mm(x.b)}</b><span>${x.n} marta qayta ko'rgan</span></li>`).join("") : "<li>Hozircha qayta ko'rilgan joy yo'q.</li>";
+    $("log").innerHTML = g.log.length ? "<table>" + g.log.slice().reverse().map(x => `<tr><td>${new Date(x.at).toLocaleTimeString("ru-RU")}</td><td>${
+      x.k === "part" ? `<b>${mm(x.a)}–${mm(x.b)}</b> bo'lagini ko'rdi${x.r > 1 ? ` (${x.r}× gacha tezlikda)` : ""}`
+      : x.k === "again" ? "Video tugagach boshidan qo'ydi"
+      : `${x.b > x.a ? "Oldinga o'tkazdi" : "Orqaga qaytardi"}: <b>${mm(x.a)} → ${mm(x.b)}</b>`}</td></tr>`).join("") + "</table>" : '<p class="m" style="padding:10px 0">Hali harakat yo\'q.</p>';
   }
 
   const toggle = () => v.paused ? v.play().catch(() => note("Videoni ishga tushirib bo'lmadi.")) : v.pause();
@@ -179,10 +216,10 @@ function start(d) {
 
   $("send").onclick = () => {
     if (ta.value !== tg.state.text) { ta.value = tg.state.text; return say("Matn klaviaturadan tashqari o'zgartirilgan, oldingi holat tiklandi."); }
-    S.topshirildi = Date.now(); v.pause(); save(); draw(); say("Javobingiz topshirildi.");
+    S.topshirildi = Date.now(); v.pause(); vg.flush(); save(); draw(); say("Javobingiz topshirildi.");
   };
   $("tT").onclick = () => { S.rol = "T"; save(); draw(); };
-  $("tO").onclick = () => { S.rol = "O"; v.pause(); save(); draw(); };
+  $("tO").onclick = () => { S.rol = "O"; v.pause(); vg.flush(); save(); draw(); };
   $("sq").value = S.soz.savol; $("sm").value = S.soz.min;
   $("sq").oninput = e => { S.soz.savol = e.target.value; save(); };
   $("sm").oninput = e => { S.soz.min = Math.max(1, +e.target.value || 1); save(); };
@@ -193,7 +230,7 @@ function start(d) {
 
   // Blob orqali: server bo'laklab bermasa ham videoni o'tkazish ishlaydi. file:// da to'g'ridan-to'g'ri ochiladi.
   const src = "namuna.mp4";
-  v.addEventListener("loadedmetadata", () => { if (!S.ozVideo) v.currentTime = Math.max(0.05, vg.state.done ? S.pos : Math.min(S.pos, vg.state.max)); }, { once: true });
+  v.addEventListener("loadedmetadata", () => { if (!S.ozVideo) vg.restore(Math.max(0.05, vg.state.done ? S.pos : Math.min(S.pos, vg.state.max))); }, { once: true });
   fetch(src).then(r => r.ok ? r.blob() : Promise.reject()).then(b => URL.createObjectURL(b)).catch(() => src).then(u => { if (!S.ozVideo) v.src = u; });
   v.addEventListener("error", () => { st = Infinity; $("st").textContent = "Video ochilmadi. Sahifani yangilab ko'ring."; });
   window.claude?.hot?.snapshot?.(() => S);
