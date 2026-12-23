@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video dars topshirig'i</title>
+<meta name="claude:search" content="Video darsdan keyingi yozma topshiriq simulyatori. Talaba videoni birinchi marta oxirigacha ko'radi, keyin javobni klaviaturada teradi: nusxalash va paste yopiq. Yozish paytida videoni istalgan joyiga o'tkazib foydalanadi. O'qituvchi ko'rinishida savol sozlanadi va talabaning ko'rish hamda yozish ko'rsatkichlari chiqadi. Oq, qora va qizil rangda.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f3f3f3);--mute:light-dark(#5c5c5c,#adadad);--soft:light-dark(#f0f0f0,#1d1d1d);--line:light-dark(#cfcfcf,#3a3a3a);--red:#e4002b;--redtext:light-dark(#c40025,#ff6d83)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,Arial,sans-serif;overflow-x:clip}
+.w{max-width:1240px;margin:0 auto;padding:0 max(16px,2vw)}
+h1,h2,h3{font-stretch:112%;font-weight:800;line-height:1.1;margin:0}
+h1{font-size:clamp(24px,3.4vw,38px)}h2{font-size:22px}h3{font-size:17px}
+p{margin:0}.m{color:var(--mute);font-size:14px}
+header{border-top:10px solid var(--red)}
+header .w{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding-top:18px;padding-bottom:14px}
+button,input,textarea,select{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1px solid var(--ink);background:var(--bg);font-weight:600;cursor:pointer}
+button:hover{background:var(--soft)}button:disabled{opacity:.4;cursor:default}
+button.p{background:var(--red);border-color:var(--red);color:#fff}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+nav{display:flex}nav button+button{border-left:0}
+nav button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-block:2px solid var(--ink);list-style:none;margin:0 0 20px;padding:0}
+.steps li{padding:8px 10px;color:var(--mute);font-size:14px;font-weight:600}
+.steps li+li{border-left:1px solid var(--line)}
+.steps .on{background:var(--ink);color:var(--bg)}.steps .ok{color:var(--ink)}
+.g{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:start;padding-bottom:36px}
+.pl{background:#111;color:#fff}
+.pl video{display:block;width:100%;aspect-ratio:16/9;background:#111;cursor:pointer}
+.pl:fullscreen{display:flex;flex-direction:column;justify-content:center}.pl:fullscreen video{flex:1;min-height:0}
+.bar{position:relative;height:44px;margin:0 12px;touch-action:none;cursor:pointer}
+.bar i{position:absolute;left:0;top:18px;height:8px;width:0}
+.bar i:nth-child(1){width:100%;background:#444}.bar i:nth-child(2){background:#999}.bar i:nth-child(3){background:var(--red)}
+.ct{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 12px 12px}
+.ct button,.ct select{min-height:44px;background:#111;color:#fff;border:1px solid #777;padding:0 12px}
+.ct button:hover{background:#333}.ct span{margin-left:auto;font-variant-numeric:tabular-nums;font-size:15px}
+.st{padding:10px 0;font-size:15px}
+.q{border-top:2px solid var(--ink);padding:12px 0;user-select:none;-webkit-user-select:none}
+.q p{margin-top:6px;white-space:pre-wrap}
+textarea,input[type=number],input[type=file]{width:100%;padding:12px;border:1px solid var(--ink);background:var(--bg);font-size:16px;border-radius:0}
+#javob{min-height:260px;line-height:1.6;resize:vertical;display:block}
+#javob:disabled{background:var(--soft);border-color:var(--line)}
+.msg{min-height:48px;padding:10px 0;color:var(--redtext);font-weight:600;font-size:15px}
+.r{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.sim{background:var(--soft);padding:14px 0;margin-top:auto}
+label{display:block;font-weight:600;margin:14px 0 6px}
+dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0 0;border-top:2px solid var(--ink)}
+dl div{padding:10px 8px 10px 0;border-bottom:1px solid var(--line)}
+dt{font-size:14px;color:var(--mute)}dd{margin:0;font-weight:800;font-size:24px;font-stretch:112%}
+dd.hot{color:var(--redtext)}
+blockquote{margin:12px 0 0;padding:14px;background:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:820px){.g{grid-template-columns:minmax(0,1fr);gap:12px}
+ .yoz .chap{position:sticky;top:0;z-index:3;background:var(--bg)}.yoz .pl:not(:fullscreen) video{height:140px;aspect-ratio:auto;object-fit:contain}.yoz .bar{height:34px}.yoz .bar i{top:13px}.yoz .ct{padding-bottom:6px;gap:4px}.yoz .ct button,.yoz .ct select{padding:0 8px;font-size:14px}.yoz #fs{display:none}.yoz .st{display:none}}
+</style>
+</head>
+<body>
+<header><div class="w"><div><h1>Konflikt va uni boshqarish</h1><p class="m">Video dars va yozma topshiriq. Dars va savol namuna uchun tuzilgan.</p></div>
+<nav aria-label="Ko'rinish"><button id="tT">Talaba</button><button id="tO">O'qituvchi</button></nav></div></header>
+
+<main class="w" id="vT">
+ <ol class="steps" id="steps"><li>Videoni ko'rish</li><li>Javob yozish</li><li>Topshirildi</li></ol>
+ <div class="g" id="grid">
+  <section class="chap">
+   <div class="pl" id="pl">
+    <video id="v" playsinline preload="auto" disablepictureinpicture></video>
+    <div class="bar" id="bar" role="slider" tabindex="0" aria-label="Video vaqti" aria-valuemin="0"><i></i><i id="b1"></i><i id="b2"></i></div>
+    <div class="ct"><button id="play">Boshlash</button><button id="bk" aria-label="10 soniya orqaga">−10 s</button><button id="fw" aria-label="10 soniya oldinga">+10 s</button>
+     <select id="rate" aria-label="Tezlik"><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+     <button id="fs">To'liq ekran</button><span id="tm">0:00 / 0:00</span></div>
+   </div>
+   <p class="st" id="st" role="status"></p>
+  </section>
+  <section>
+   <div class="q" id="q"><h2>Topshiriq</h2><p id="qt"></p></div>
+   <textarea id="javob" aria-label="Javobingiz" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="sentences"></textarea>
+   <p class="msg" id="msg" role="status"></p>
+   <div class="r"><span id="cnt"></span><button class="p" id="send">Topshirish</button></div>
+  </section>
+ </div>
+</main>
+
+<main class="w" id="vO" hidden>
+ <div class="g">
+  <section><h2>Talaba natijasi</h2><p class="m" id="hol"></p><dl id="dl"></dl>
+   <p class="m" style="margin-top:10px">Ko'rsatkichlar ayb isboti emas. Tuzatish deyarli bo'lmasa va matn bir maromda terilgan bo'lsa, tayyor matn ko'chirilgan bo'lishi mumkin: talabadan og'zaki so'rab ko'ring.</p>
+   <blockquote id="txt"></blockquote></section>
+  <section><h2>Topshiriq sozlamasi</h2>
+   <label for="sq">Savol</label><textarea id="sq" rows="6"></textarea>
+   <label for="sm">Eng kam so'z soni</label><input type="number" id="sm" min="1" max="2000">
+   <label for="sf">O'z videongiz bilan sinash</label><input type="file" id="sf" accept="video/*">
+   <p class="m" style="margin-top:6px">Fayl hech qayerga yuklanmaydi, faqat shu brauzerda ochiladi. Yangi video tanlansa, talaba jarayoni boshidan boshlanadi.</p></section>
+ </div>
+</main>
+
+<footer class="sim"><div class="w r"><span class="m">Faqat simulyatsiya uchun, haqiqiy tizimda bo'lmaydi:</span><div class="r"><button id="skip">Videoni ko'rilgan deb belgilash</button><button id="zero">Boshidan boshlash</button></div></div></footer>
+
+<script src="video-gate.js"></script>
+<script src="typing-guard.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), KEY = "video-topshiriq-1";
+const DEF = { savol: "Videodagi 214-xona vaziyatini tahlil qiling. Sardor va Jasur avval qaysi uslubni, keyin qaysi uslubni qo'lladi? Buni ikki o'lchov (qat'iylik va hamkorlik) orqali tushuntiring va sizningcha yana qaysi uslub mos kelishini asoslang.", min: 60 };
+const mm = t => Math.floor((t || 0) / 60) + ":" + String(Math.floor((t || 0) % 60)).padStart(2, "0");
+const v = $("v"), ta = $("javob");
+
+function start(d) {
+  let S = d && d.soz ? d : null;
+  if (!S) try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  S = Object.assign({ soz: { ...DEF }, topshirildi: null, rol: "T", ozVideo: false, pos: 0 }, S);
+  if (S.ozVideo) { S.ozVideo = false; S.video = null; S.yozuv = null; S.topshirildi = null; S.pos = 0; } // tanlangan fayl qayta yuklashdan keyin qolmaydi
+
+  let mt;
+  const say = t => { $("msg").textContent = t; clearTimeout(mt); mt = setTimeout(() => $("msg").textContent = "", 5000); };
+  let st = 0;
+  const note = t => { $("st").textContent = t; st = Date.now() + 4000; };
+
+  const vg = VideoGate(v, { state: S.video, maxRate: 1, onChange: draw,
+    onDone() { save(); say("Video to'liq ko'rildi. Endi javob yozing, videoni istalgan joyiga o'tkazishingiz mumkin."); },
+    onBlock: k => note({ seek: "Birinchi marta ko'rishda oldinga o'tkazib bo'lmaydi.", rate: "Birinchi marta video 1× tezlikda ko'riladi.", hidden: "Boshqa oynaga o'tganingiz uchun video to'xtatildi." }[k]) });
+  const tg = TypingGuard(ta, { state: S.yozuv, maxInsert: 25, onChange() { draw(); save(); },
+    onBlock: k => say({ paste: "Tayyor matn qo'yib bo'lmaydi. Javobni o'zingiz tering.", copy: "Matndan nusxa olish yopiq.", burst: "Bir yo'la ko'p matn tushdi, u qabul qilinmadi. Javobni o'zingiz tering." }[k]) });
+  S.video = vg.state; S.yozuv = tg.state;
+
+  function save() { S.pos = v.currentTime || S.pos; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  setInterval(() => { if (!v.paused) save(); }, 2000);
+  addEventListener("pagehide", save);
+
+  function draw() {
+    const D = v.duration || 0, g = vg.state, y = tg.state, n = tg.words(), min = S.soz.min, sent = !!S.topshirildi;
+    const pct = g.done ? 100 : D ? Math.min(99, Math.floor(g.max / D * 100)) : 0;
+    $("vT").hidden = S.rol !== "T"; $("vO").hidden = S.rol !== "O";
+    $("tT").setAttribute("aria-pressed", S.rol === "T"); $("tO").setAttribute("aria-pressed", S.rol === "O");
+    const step = sent ? 2 : g.done ? 1 : 0;
+    [...$("steps").children].forEach((li, i) => li.className = i === step ? "on" : i < step ? "ok" : "");
+    $("grid").classList.toggle("yoz", step === 1);
+    $("b1").style.width = pct + "%";
+    $("b2").style.width = (D ? v.currentTime / D * 100 : 0) + "%";
+    $("bar").setAttribute("aria-valuemax", Math.round(D)); $("bar").setAttribute("aria-valuenow", Math.round(v.currentTime)); $("bar").setAttribute("aria-valuetext", mm(v.currentTime));
+    $("tm").textContent = mm(v.currentTime) + " / " + mm(D);
+    $("play").textContent = v.paused ? (v.currentTime > 0 && !v.ended ? "Davom etish" : "Boshlash") : "To'xtatish";
+    $("fw").disabled = !g.done && v.currentTime + 1 > g.max;
+    [...$("rate").options].forEach(x => x.disabled = !g.done && +x.value > 1); $("rate").value = String(v.playbackRate);
+    if (Date.now() > st) $("st").textContent = g.done ? "Video to'liq ko'rilgan: istalgan joyiga o'tkazing." : pct + "% ko'rildi. Orqaga qaytarish mumkin, oldinga o'tkazish video tugagach ochiladi.";
+    $("qt").textContent = S.soz.savol;
+    ta.disabled = !g.done || sent;
+    ta.placeholder = g.done ? "Javobingizni shu yerga yozing" : "Yozish maydoni video oxirigacha ko'rilgach ochiladi";
+    $("cnt").textContent = sent ? "Topshirildi: " + n + " so'z" : n + " / kamida " + min + " so'z";
+    $("send").disabled = !g.done || sent || n < min;
+    if (S.rol === "O") {
+      $("hol").textContent = sent ? "Topshirilgan: " + new Date(S.topshirildi).toLocaleString("ru-RU") : g.done ? "Talaba javob yozmoqda" : "Talaba videoni ko'rmoqda";
+      const daq = y.activeMs / 60000;
+      $("dl").innerHTML = [["Video ko'rilgan", pct + "%"], ["Oldinga o'tkazishga urinish", g.blocked, g.blocked > 0], ["Yozishda videoga qaytish", g.reviews], ["So'z soni", n],
+        ["Faol yozish vaqti", mm(y.activeMs / 1000)], ["Yozish tezligi", daq > .2 ? Math.round(y.typed / daq) + " belgi/daq" : "hali kam ma'lumot"], ["Tuzatilgan belgilar", y.deleted],
+        ["To'silgan paste", y.paste + y.burst, y.paste + y.burst > 0]].map(([a, b, h]) => `<div><dt>${a}</dt><dd${h ? ' class="hot"' : ""}>${b}</dd></div>`).join("");
+      $("txt").textContent = y.text || "Javob hali yozilmagan.";
+    }
+  }
+
+  const toggle = () => v.paused ? v.play().catch(() => note("Videoni ishga tushirib bo'lmadi.")) : v.pause();
+  $("play").onclick = v.onclick = toggle;
+  $("bk").onclick = () => vg.seek(v.currentTime - 10);
+  $("fw").onclick = () => vg.seek(vg.state.done ? v.currentTime + 10 : Math.min(vg.state.max, v.currentTime + 10));
+  $("rate").onchange = e => v.playbackRate = +e.target.value;
+  $("fs").hidden = !$("pl").requestFullscreen;
+  $("fs").onclick = () => document.fullscreenElement ? document.exitFullscreen() : $("pl").requestFullscreen().catch(() => {});
+  const at = e => { const r = $("bar").getBoundingClientRect(); vg.seek((e.clientX - r.left) / r.width * v.duration); };
+  $("bar").onpointerdown = e => { $("bar").setPointerCapture(e.pointerId); at(e); };
+  $("bar").onpointermove = e => { if (e.buttons) at(e); };
+  $("bar").onkeydown = e => { const k = { ArrowLeft: -5, ArrowRight: 5 }[e.key]; if (k) { e.preventDefault(); vg.seek(v.currentTime + k); } };
+  $("q").addEventListener("copy", e => e.preventDefault());
+  $("q").addEventListener("contextmenu", e => e.preventDefault());
+  v.addEventListener("contextmenu", e => e.preventDefault());
+  ["play", "pause", "seeked", "loadedmetadata", "ratechange"].forEach(n => v.addEventListener(n, draw));
+
+  $("send").onclick = () => {
+    if (ta.value !== tg.state.text) { ta.value = tg.state.text; return say("Matn klaviaturadan tashqari o'zgartirilgan, oldingi holat tiklandi."); }
+    S.topshirildi = Date.now(); v.pause(); save(); draw(); say("Javobingiz topshirildi.");
+  };
+  $("tT").onclick = () => { S.rol = "T"; save(); draw(); };
+  $("tO").onclick = () => { S.rol = "O"; v.pause(); save(); draw(); };
+  $("sq").value = S.soz.savol; $("sm").value = S.soz.min;
+  $("sq").oninput = e => { S.soz.savol = e.target.value; save(); };
+  $("sm").oninput = e => { S.soz.min = Math.max(1, +e.target.value || 1); save(); };
+  const zero = () => { vg.reset(); tg.reset(); S.topshirildi = null; S.pos = 0; save(); draw(); };
+  $("zero").onclick = () => { S.rol = "T"; zero(); };
+  $("skip").onclick = () => { S.rol = "T"; vg.finish(); draw(); };
+  $("sf").onchange = e => { const f = e.target.files[0]; if (!f) return; zero(); S.ozVideo = true; v.src = URL.createObjectURL(f); S.rol = "T"; save(); draw(); };
+
+  // Blob orqali: server bo'laklab bermasa ham videoni o'tkazish ishlaydi. file:// da to'g'ridan-to'g'ri ochiladi.
+  const src = "namuna.mp4";
+  v.addEventListener("loadedmetadata", () => { if (!S.ozVideo) v.currentTime = Math.max(0.05, vg.state.done ? S.pos : Math.min(S.pos, vg.state.max)); // birinchi kadr ko'rinib tursin }, { once: true });
+  fetch(src).then(r => r.ok ? r.blob() : Promise.reject()).then(b => URL.createObjectURL(b)).catch(() => src).then(u => { if (!S.ozVideo) v.src = u; });
+  v.addEventListener("error", () => { st = Infinity; $("st").textContent = "Video ochilmadi. Sahifani yangilab ko'ring."; });
+  window.claude?.hot?.snapshot?.(() => S);
+  draw();
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>
