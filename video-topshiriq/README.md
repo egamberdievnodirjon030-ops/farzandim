@@ -1,9 +1,23 @@
 # Video dars + yozma topshiriq
 
-`index.html` ni Chrome yoki Edge'da oching (yonidagi fayllar bilan birga tursin). O'rnatiladigan dastur yo'q.
+## Ishga tushirish
+
+- **Windows**: `ishga-tushir.bat` ni oching. **Linux server**: `pip install -r requirements.txt`, llama.cpp ni o'rnating, `python server.py`.
+- Sahifa: http://localhost:8080. Birinchi safar modellar yuklanadi (jami 8 GB atrofida), keyin internet kerak emas.
+- `index.html` ni serversiz ochsa ham simulyator ishlaydi, faqat yangi video va javoblar tahlil qilinmaydi.
+
+## Modellar (hammasi ochiq, kalit va tokensiz, shu serverda ishlaydi)
+
+| Vazifa | Model |
+|---|---|
+| Videodagi nutqni matnga aylantirish | GigaAM-Multilingual-v2 (MIT), 0,8 GB |
+| Ekrandagi yozuvni o'qish, javobni solishtirish | Gemma 4 12B, 7,3 GB. Kuchsiz kompyuterda `TAHLIL_MODEL=kichik`: Gemma 4 E4B, 6 GB |
+
+12B uchun 16 GB xotira kerak. Videokartasiz bitta javob bir necha daqiqa tekshiriladi.
 
 - **`index.html`**: "Yozma topshiriq" simulyatori (muharrir, yozish tarixi, biometriya, manbalar, Word eksport) va unga qo'shilgan video bosqichi, muddat, "Videoga qaytish" tahlili.
 - **`video-gate.js`**: birinchi ko'rishda oldinga o'tkazish va tezlatish yopiq; keyin video erkin, qayta ko'rishlar yozib boriladi.
+- **`moslik.js`**, **`server.py`**: videoning ovozi va ekrani o'qilib, asosiy fikrlar ajratiladi (o'qituvchi tuzatishi mumkin). Javobning har bir gapi shu fikrlar bilan solishtiriladi. Foiz = (mos gaplar + qisman mos gaplarning yarmi) / ma'lumot beradigan gaplar.
 - **`himoya.js`**: himoyali rejim. To'liq ekran, bitta tab, ikkinchi monitor taqiqi, xizmat tugmalari yopiq. Boshqa oynaga o'tilsa yoki klaviaturani dastur boshqarayotgani sezilsa, maydon yopiladi.
 - **`kod-himoya.js`**: sahifa kodini ochish (F12, Inspect, Ctrl+U) yopiq. Dasturchi oynasi ochilsa, o'qituvchiga signal ketadi, 5 soniyada yopilmasa talaba chiqariladi. Oyna ochiq paytda sahifa, muharrir va brauzer xotirasiga kiritilgan o'zgarishlar darhol qaytariladi.
 
@@ -16,3 +30,5 @@ Sahifa boshqa dasturlarni yopa olmaydi, ikkinchi telefonni ko'rmaydi. Tugmani od
 Yozish hisoboti faqat o'qituvchi oynasida. Serverda `api/me` ham hisobot ma'lumotini talabaga qaytarmasligi kerak.
 
 Lokal rejimda ma'lumot shu brauzerda turadi. `server.js` bilan ishlatish uchun serverga `video`, `vpos`, `him`, `kod`, `dueAt` maydonlarini saqlash, muddat va video tugaganini tekshirish qo'shilishi kerak.
+
+`server.py` faqat o'z kompyuteridan ochiladi. Umumiy serverga qo'yilganda `ai/` manzillari faqat o'qituvchiga ochiq bo'lsin, aks holda talaba shu model bilan javob yozdirib oladi. `fakt` va `nutq` maydonlarini ham talabaga yubormang.

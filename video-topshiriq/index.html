@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   VIDEO DARS + YOZMA TOPSHIRIQ, kodi ochiq.
-  Ochish: faylni Chrome yoki Edge'da oching. Yonida video-gate.js, himoya.js, kod-himoya.js va namuna.mp4 turishi kerak.
+  Ochish: faylni Chrome yoki Edge'da oching. Yonida video-gate.js, himoya.js, kod-himoya.js, moslik.js va namuna.mp4 turishi kerak.
   Tahrirlash: VS Code yoki Notepad++.
   Sozlanadigan joylar (Ctrl+F bilan toping):
     const A =            fan, mavzu, muddat, so'z va manba talabi
@@ -18,7 +18,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Video dars topshirig'i</title>
-<meta name="claude:search" content="Video dars va yozma topshiriq simulyatori. Talaba videoni to'liq ko'radi, keyin himoyali to'liq ekran rejimida Word kabi muharrirda javob yozadi: nusxalash va paste yopiq, boshqa oynaga o'tilsa maydon yopiladi. O'qituvchi yozish tarixini, shubhali signallarni va videoning qaysi daqiqalariga qaytilganini ko'radi. Ko'k sarlavha, oq A4 sahifa, kulrang fon.">
+<meta name="claude:search" content="Video dars va yozma topshiriq simulyatori. Talaba videoni to'liq ko'radi, keyin himoyali to'liq ekran rejimida Word kabi muharrirda javob yozadi: nusxalash va paste yopiq, boshqa oynaga o'tilsa maydon yopiladi. O'qituvchi yozish tarixini, shubhali signallarni va videoning qaysi daqiqalariga qaytilganini ko'radi. Javob videodagi fikrlarga necha foiz mosligi gapma-gap ko'rsatiladi. Ko'k sarlavha, oq A4 sahifa, kulrang fon.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -1643,6 +1643,12 @@ td.n {
 .ptabs { scroll-margin-top: 12px; overflow-x: auto }
 .ptabs button { flex: none; white-space: nowrap }
 @media(max-width:800px) { .savol { grid-template-columns: minmax(0, 1fr) } }
+.mosb { display: flex; gap: 20px; align-items: center } .mosb b { flex: none; font-size: 56px; line-height: 1; font-variant-numeric: tabular-nums } .mosb p { margin: 0 }
+.mosl { list-style: none; margin: 0; padding: 0 }
+.mosl li { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line) }
+.mosl p { margin: 0 0 4px } .mosl .chip { justify-self: start; align-self: start }
+.savol section:last-child { grid-column: 1 / -1 }
+@media(max-width:600px) { .mosl li { grid-template-columns: minmax(0, 1fr); gap: 4px } }
 .vheat { display: flex; align-items: flex-end; gap: 2px; height: 130px; border-bottom: 1px solid var(--axis) }
 .vheat i { flex: 1; background: var(--s1); border-radius: 2px 2px 0 0 }
 .vheat i.z { height: 2px; background: var(--grid) }
@@ -1790,6 +1796,9 @@ td.n {
       <p class="small mute" style="margin-top:10px" id="sample-note">Ro'yxatdagi talabalar va ularning hujjatlari namuna uchun yaratilgan. "Demo talaba (siz)" qatorida Talaba oynasida yozganingiz ko'rinadi.</p>
       <form id="aform" class="aform" hidden novalidate>
         <label>Fan<input id="a-fan" maxlength="120"></label><label>Muddat<input id="a-due" type="datetime-local"></label><label class="full">O'z videongiz bilan sinash <input id="a-vid" type="file" accept="video/*"><i>Fayl hech qayerga yuklanmaydi, shu oyna yopilguncha turadi. Talabaning video jarayoni boshidan boshlanadi.</i></label>
+        <label class="full">Videodagi asosiy fikrlar (har qatorda bittadan: vaqt | fikr)<textarea id="a-fakt" rows="9" maxlength="20000"></textarea><i>Talaba javobi shu fikrlar bilan solishtiriladi. Tekshirib, kerak bo'lsa tuzating.</i></label>
+        <label class="full">Videoda aytilgan gaplar (vaqt | gap)<textarea id="a-sub" rows="6" maxlength="200000"></textarea><i>Bo'sh qoldirsangiz, tizim videoning ovozini o'zi eshitib yozadi. Tayyor matn yoki subtitr bo'lsa, shu yerga qo'ying.</i></label>
+        <div class="full row" style="justify-content:flex-start"><button type="button" class="btn" id="a-ai">Fikrlarni videodan olish</button><span id="a-ais" class="small mute" role="status"></span></div>
         <label class="full">Topshiriq sarlavhasi<input id="a-title" maxlength="200"></label>
         <label>Kamida so'z<input id="a-min" inputmode="numeric" maxlength="5"></label><label>Kamida manba<input id="a-minsrc" inputmode="numeric" maxlength="3"></label>
         <label class="full">Ko'rsatma (har qator — alohida xatboshi)<textarea id="a-instr" rows="4" maxlength="3000"></textarea></label>
@@ -1799,7 +1808,7 @@ td.n {
       </form>
       <form id="tkey" class="login" hidden><h3>O'qituvchi kirishi</h3><label>Kalit (TEACHER_KEY)<input id="tk-in" type="password" autocomplete="current-password" required></label><button class="btn pri">Kirish</button></form>
       <table class="stack roster">
-        <thead><tr><th>Talaba</th><th>Xulosa</th><th>Videoni ko'rganmi</th><th>O'zi yozganmi</th><th>Qoidaga rioya</th><th>Talab bajarilganmi</th></tr></thead>
+        <thead><tr><th>Talaba</th><th>Xulosa</th><th>Videoni ko'rganmi</th><th>Videoga mosligi</th><th>O'zi yozganmi</th><th>Qoidaga rioya</th><th>Talab bajarilganmi</th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
       <article id="detail" class="detail"></article>
@@ -24164,6 +24173,7 @@ var __async = (__this, __arguments, generator) => {
 <script src="video-gate.js"></script>
 <script src="himoya.js"></script>
 <script src="kod-himoya.js"></script>
+<script src="moslik.js"></script>
 <script>
 (() => {
   'use strict';
@@ -24267,7 +24277,15 @@ var __async = (__this, __arguments, generator) => {
   Object.assign(A, {
     instr: "Markaziy Osiyo davlatlari o'rtasidagi mintaqaviy hamkorlikning hozirgi holatini tahlil qiling.\nKamida ikkita imkoniyat va ikkita to'siqni misollar bilan ko'rsating.\nVideodagi kamida bitta misoldan foydalaning.\nOxirida o'z xulosangizni bering.",
     rubric: "Mavzuni ochib berish — 3 ball\nMisollar va dalillar — 3 ball\nManbalar va iqtiboslar — 2 ball\nTuzilma va yozuv sifati — 2 ball",
-    template: "Kirish\nAsosiy qism\nXulosa"
+    template: "Kirish\nAsosiy qism\nXulosa",
+    fakt: `0:00 | Mintaqaviy hamkorlik qo'shni davlatlarning suv, energetika, transport, savdo va xavfsizlikdagi umumiy muammolarni birga hal qilishidir
+0:00 | Markaziy Osiyoda hamkorlik beshta davlatni bog'laydi
+0:15 | 2018-yil mart oyida Ostonada davlat rahbarlarining birinchi Maslahat uchrashuvi o'tgan, keyin uchrashuvlar muntazam bo'lgan
+0:30 | Yuqori oqim davlatlariga suv qishda elektr uchun, quyi oqim davlatlariga yozda sug'orish uchun kerak, shu mavsumiy farq ziddiyat keltiradi
+0:45 | Qirg'iziston, Qozog'iston va O'zbekiston Qambarota-1 GESni birga qurishga kelishgan
+0:45 | Suv bo'yicha ziddiyat umumiy loyihaga aylanishi mumkin
+1:00 | Iqtisodiyotlar o'xshash, o'zaro savdo ulushi cheklangan
+1:00 | Suv taqsimoti va transport yo'llari bo'yicha manfaatlar har doim ham mos kelmaydi`
   }, S.assign || {});
   // Muddat: birinchi ochilishdan 3 kun, "Topshiriqni sozlash"da o'zgartiriladi
   const KUN3 = 3 * 864e5;
@@ -25659,6 +25677,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       applyA()
     }
     S.grades = {};
+    S.vmos = {};
     AC.delete('me');
     prevText = '';
     bioLater = false;
@@ -27191,7 +27210,200 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
   const yozgan = r => r.events.some(e => !e[4] && e[3]); // shablonning o'zi "yozgan" degani emas
   const stOf = r => r.sub ? ['ok', 'Topshirdi'] : yozgan(r) ? ['pen', 'Yozmoqda'] : r.video && r.video.done ? ['', "Video ko'rdi, yozmagan"] : r.video && r.video.max > 1 ? ['', "Videoni ko'rmoqda"] : ['', 'Boshlamagan'];
 
-  /* To'rtta savolga javob. l: ok | amb | red | '' (hali ma'lumot yo'q), j: qisqa javob, m: ro'yxatdagi izoh, f: faktlar, F: signallar, t: batafsil bo'lim */
+  /* ---------- javob videoga mosmi ---------- */
+  // Namuna talabalar javobi oldindan solishtirilgan: m mos, q qisman, b videoda yo'q, u umumiy gap; raqam: fikr tartibi
+  const FAKT0 = A.fakt,
+    TB = {
+      m: 'mos',
+      q: 'qisman',
+      b: 'boshqa',
+      u: 'umumiy',
+      z: 'zid'
+    },
+    VMOS = {
+      madina: 'b q3 q1 u m4,8 b q6 q5 m6 u q8',
+      bekzod: 'b u q1 b q1 u u',
+      dilnoza: 'q2 b b b b b b b',
+      shahzoda: 'q1 b b b',
+      jamshid: 'b q1 u',
+      nilufar: 'q1 q4 q6',
+      ulugbek: 'b b b b',
+      sardor: 'u m8 m4'
+    };
+  const MNOM = {
+    mos: ['ok', 'Mos'],
+    qisman: ['amb', 'Qisman mos'],
+    boshqa: ['', "Videoda yo'q"],
+    zid: ['red', 'Videoga zid'],
+    umumiy: ['', 'Umumiy gap']
+  };
+  let mosIsh = '';
+
+  const savolHtml = (J, has) => `${J.Q.map(q=>`<section><div class="sh"><h3>${q.h}</h3><span class="chip ${q.l}">${q.j}</span></div>${q.F.length?`<ul>${q.F.map(f=>`<li class="${f.l}"><b>${esc(f.t)}.</b> ${esc(f.x)}</li>`).join('')}</ul>`:''}${q.f.length?`<p>${q.f.map(esc).join(' ')}</p>`:''}${has&&(q.l||q.t==='mos')?`<button class="linkbtn" data-q="${q.t}">${{vd:"Qaysi daqiqalarga qaytganini ko'rish",rp:"Yozilish jarayonini ko'rish",doc:"Javobni o'qish",mos:q.l?"Qaysi gap mosligini ko'rish":"Video bilan solishtirish"}[q.t]}</button>`:''}</section>`).join('')}`;
+
+  function mosOl(r) {
+    const g = Moslik.gaplar(r.text),
+      F = Moslik.fikrlar(A.fakt),
+      s = (S.vmos || {})[r.id];
+    if (!yozgan(r) || !g.length) return {
+      n: 'yoq'
+    };
+    let G = null,
+      eski = false;
+    if (s) {
+      if (s.k === Moslik.kalit(r.text, A.fakt) && s.G.length === g.length) G = s.G;
+      else eski = true
+    }
+    if (!G && VMOS[r.id] && A.fakt === FAKT0) {
+      const L = VMOS[r.id].split(' ').map(x => ({
+        h: TB[x[0]],
+        f: x.slice(1).split(',').filter(Boolean).map(Number),
+        i: ''
+      }));
+      if (L.length === g.length) G = L
+    }
+    return G ? {
+      G,
+      g,
+      F,
+      H: Moslik.hisob(G, F.length)
+    } : {
+      n: eski ? 'eski' : 'yangi',
+      F
+    }
+  }
+
+  function mosHtml(r) {
+    const M = mosOl(r),
+      btn = t => `<div class="row" style="justify-content:flex-start;margin-top:14px"><button class="btn${M.G?'':' pri'}" id="mos-b"${mosIsh||!M.F.length?' disabled':''}>${mosIsh===r.id?'Solishtirilmoqda…':t}</button><span id="mos-s" class="small mute" role="status"></span></div>`;
+    if (M.n === 'yoq') return "<p class=\"empty\">Solishtirish uchun javobda kamida bitta to'liq gap bo'lishi kerak.</p>";
+    if (!M.F.length) return `<p class="empty">Videodagi asosiy fikrlar kiritilmagan. “Topshiriqni sozlash” oynasida “Fikrlarni videodan olish”ni bosing yoki o'zingiz yozing.</p>`;
+    if (!M.G) return `<p>${M.n==='eski'?"Javob yoki video fikrlari o'zgargan, natija eskirdi.":'Javob hali video bilan solishtirilmagan.'} Har bir gap videodagi ${M.F.length} ta fikr bilan ma'nosi bo'yicha solishtiriladi.</p>${btn('Video bilan solishtirish')}`;
+    const H = M.H,
+      vq = k => M.F[k - 1].t ? `${M.F[k-1].t} · ` : '';
+    return `<div class="mosb"><b>${H.foiz===null?'—':H.foiz+'%'}</b><p>${H.foiz===null?"Javobda tekshirsa bo'ladigan ma'lumot yo'q.":`Ma'lumot beradigan ${H.asos} ta gapdan ${H.mos} tasi videoga mos, ${H.qisman} tasi qisman mos, ${H.boshqa} tasi videoda yo'q${H.zid?`, ${H.zid} tasi videoga zid`:''}.`} Videodagi ${H.jami} ta fikrdan ${H.F.size} tasi ishlatilgan.</p></div>
+      <p class="small mute">Qisman mos gap yarim hisoblanadi, umumiy gaplar kirmaydi. “Videoda yo'q” degani xato degani emas: talaba uni boshqa manbadan olgan bo'lishi mumkin.</p>
+      <h3>Javob gapma-gap</h3><ol class="mosl">${M.G.map((x,i)=>`<li><span class="chip ${MNOM[x.h][0]}">${MNOM[x.h][1]}</span><div><p>${esc(M.g[i])}</p>${x.f.map(k=>`<p class="small mute">Videoda: ${esc(vq(k)+M.F[k-1].m)}</p>`).join('')}${x.i?`<p class="small mute">Izoh: ${esc(x.i)}</p>`:''}</div></li>`).join('')}</ol>
+      <h3>Videodagi fikrlar</h3><ol class="mosl">${M.F.map((x,i)=>`<li><span class="chip ${H.F.has(i+1)?'ok':''}">${H.F.has(i+1)?'Ishlatilgan':'Aytilmagan'}</span><div><p>${esc((x.t?x.t+' · ':'')+x.m)}</p></div></li>`).join('')}</ol>${btn('Qayta solishtirish')}`
+  }
+  let aiP = null;
+  // Avval tizim ichidagi model, u bo'lmasa claude.ai dagi Claude
+  const aiOl = () => aiP || (aiP = Moslik.ulan().then(m => m || (window.claude && typeof window.claude.use === 'function' ? Promise.resolve(window.claude.use('sample')).catch(() => null) : null)).then(m => (m || (aiP = null), m), e => {
+    aiP = null;
+    throw e
+  }));
+  // Ichki model bo'lsa, topshirilgan javoblar navbat bilan o'zi tekshiriladi
+  const mosXato = {};
+  async function mosNavbat() {
+    if (mosIsh || view !== 'te') return;
+    const ai = await aiOl().catch(e => {
+      if (e.code === 'tayyorlanmoqda') setTimeout(mosNavbat, 15e3)
+    });
+    if (!ai || !ai.ichki || mosIsh || view !== 'te') return;
+    const r = (DATA || []).find(r => r.sub && ['yangi', 'eski'].includes(mosOl(r).n) && Moslik.fikrlar(A.fakt).length && mosXato[r.id] !== Moslik.kalit(r.text, A.fakt));
+    if (r) mosTekshir(r)
+  }
+  const aiXato = e => ({
+    ulanmagan: "Tahlil modeli ishga tushmagan. Tizimni server orqali oching (README).",
+    tayyorlanmoqda: "Modellar tayyorlanmoqda. Bir necha daqiqadan keyin qayta bosing.",
+    ovoz: "Videoning ovozini o'qib bo'lmadi. Videoni tekshirib, qayta bosing.",
+    server: "Tahlil modeli javob bermadi. Birozdan keyin qayta bosing.",
+    not_granted: "Claude'dan foydalanishga ruxsat berilmadi. Sahifani yangilab, ruxsat bering.",
+    sampling_disabled: "Hisobingizda Claude bu sahifa uchun yopiq.",
+    rate_limited: 'Hozircha limit tugadi. Birozdan keyin qayta bosing.',
+    session_expired: 'claude.ai ga qayta kiring.',
+    invalid_json: "To'liq natija kelmadi, shuning uchun foiz chiqarilmadi. Qayta bosing.",
+    prompt_too_large: "Matn juda uzun.",
+    images_unavailable: "Bu yerda video kadrlarini yuborib bo'lmaydi. Subtitr matnini qo'yib, qayta bosing.",
+    video: "Videoni o'qib bo'lmadi."
+  })[e && e.code] || "Bajarilmadi. Internetni tekshirib, qayta bosing.";
+  // Faqat moslikka tegishli joylar yangilanadi: o'qituvchi yozayotgan izoh va ijro buzilmaydi
+  function mosYangi(r) {
+    renderTeacher(1);
+    const R = recs().find(x => x.id === sel) || recs()[0];
+    if (!R || !$('#p-mos')) return;
+    $('#p-mos').innerHTML = mosHtml(R);
+    mosUla(R);
+    if (R.id !== r.id) return;
+    const J = javob(R, anc(R)),
+      z = document.querySelector('#detail .xul');
+    z.className = 'xul ' + J.l;
+    z.innerHTML = `<b>${J.j}</b><p>${esc(J.x)}</p>`;
+    document.querySelector('#detail .savol').innerHTML = savolHtml(J, true);
+    savolUla()
+  }
+  const mosUla = r => {
+    if ($('#mos-b')) $('#mos-b').onclick = e => e.isTrusted && mosTekshir(r)
+  };
+  const savolUla = () => document.querySelectorAll('.savol [data-q]').forEach(b => b.onclick = () => {
+    showTab(b.dataset.q);
+    $('.ptabs').scrollIntoView({
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start'
+    })
+  });
+  async function mosTekshir(r) {
+    if (mosIsh) return;
+    mosIsh = r.id;
+    const k = Moslik.kalit(r.text, A.fakt),
+      b = $('#mos-b');
+    if (b) b.disabled = true;
+    if (b && sel === r.id) {
+      b.textContent = 'Solishtirilmoqda…';
+      $('#mos-s').textContent = 'Bu bir necha daqiqa olishi mumkin.'
+    }
+    mosYangi(r);
+    let x = '';
+    try {
+      const ai = await aiOl();
+      if (!ai) throw {
+        code: 'ulanmagan'
+      };
+      const G = await Moslik.solishtir(ai, r.text, A.fakt);
+      (S.vmos = S.vmos || {})[r.id] = {
+        k,
+        G
+      };
+      persist()
+    } catch (e) {
+      x = aiXato(e);
+      mosXato[r.id] = k
+    }
+    mosIsh = '';
+    if (view !== 'te') return;
+    mosYangi(r);
+    setTimeout(mosNavbat, 0);
+    if (x && sel === r.id && $('#mos-s')) $('#mos-s').textContent = x
+  }
+  $('#a-vid').onchange = () => {
+    $('#a-fakt').value = $('#a-sub').value = '';
+    $('#a-ais').textContent = "Yangi video tanlandi: endi fikrlarni undan oling."
+  };
+  $('#a-ai').onclick = async () => {
+    const b = $('#a-ai'),
+      f = $('#a-vid').files[0],
+      u = f ? URL.createObjectURL(f) : dv.currentSrc || dv.src;
+    b.disabled = true;
+    $('#a-ais').textContent = 'Boshlanmoqda…';
+    try {
+      const ai = await aiOl();
+      if (!ai) throw {
+        code: 'ulanmagan'
+      };
+      const V = await Moslik.videoFikr(ai, u, $('#a-sub').value.trim(), t => {
+        $('#a-ais').textContent = t
+      });
+      $('#a-fakt').value = V.fikr;
+      $('#a-sub').value = V.nutq;
+      $('#a-ais').textContent = (V.nutq ? "Tayyor: nutq va ekrandagi yozuv tahlil qilindi." : V.ovozsiz ? "Tayyor. Videoda nutq topilmadi, faqat ekrandagi yozuv olindi." : "Tayyor, lekin bu yerda ovoz eshitilmaydi, faqat ekrandagi yozuv olindi.") + " Fikrlarni o'qib chiqing, keyin saqlang."
+    } catch (e) {
+      $('#a-ais').textContent = aiXato(e)
+    }
+    if (f) URL.revokeObjectURL(u);
+    b.disabled = false
+  };
+
+  /* Beshta savolga javob. l: ok | amb | red | '' (hali ma'lumot yo'q), j: qisqa javob, m: ro'yxatdagi izoh, f: faktlar, F: signallar, t: batafsil bo'lim */
   function javob(r, a) {
     const g = r.video,
       yz = yozgan(r),
@@ -27203,7 +27415,19 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       F2 = b(2),
       F3 = b(3),
       F4 = b(4),
-      him = r.him || {};
+      him = r.him || {},
+      MS = mosOl(r),
+      F5 = [];
+    if (MS.G && MS.H.zid) F5.push({
+      l: 'amb',
+      t: `Videoga zid ${MS.H.zid} ta gap`,
+      x: "Videodagi ma'lumotga qarama-qarshi yozilgan. Gapni o'qib tekshiring."
+    });
+    if (MS.G && MS.H.foiz !== null && MS.H.foiz < 30) F5.push({
+      l: 'amb',
+      t: `Javob videoga kam mos: ${MS.H.foiz}%`,
+      x: "Javobning ko'p qismi videodan olinmagan."
+    });
     const Q = [{
       h: "Videoni to'liq ko'rganmi?",
       t: 'vd',
@@ -27221,6 +27445,29 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
         j: "Ha, to'liq",
         m: g.sec >= 1 ? `yana ${mmss(g.sec)} qayta ko'rgan` : 'keyin qaytmagan',
         f: [g.sec >= 1 ? `Yozish paytida videoga qaytib, yana ${mmss(g.sec)} ko'rgan.` : "Yozish paytida videoga qaytmagan.", top ? `Eng ko'p qaytgan joyi: ${mmss(top.a)}–${mmss(top.b)} (${top.n} marta).` : '']
+      })
+    }, {
+      h: 'Javob videoga mosmi?',
+      t: 'mos',
+      F: [],
+      ...(MS.n === 'yoq' ? {
+        l: '',
+        j: 'Hali yozmagan',
+        f: []
+      } : !MS.G ? {
+        l: '',
+        j: mosIsh === r.id ? 'Tekshirilmoqda…' : 'Tekshirilmagan',
+        f: [MS.n === 'eski' ? "Javob yoki video fikrlari o'zgargan, qayta solishtiring." : '']
+      } : MS.H.foiz === null ? {
+        l: '',
+        j: "Ma'lumot yo'q",
+        f: ["Javobda tekshirsa bo'ladigan ma'lumot topilmadi."]
+      } : {
+        l: MS.H.foiz >= 50 && !MS.H.zid ? 'ok' : 'amb',
+        j: `${MS.H.foiz}% mos`,
+        m: `${MS.H.jami} fikrdan ${MS.H.F.size} tasi`,
+        F: F5,
+        f: [`Videodagi ${MS.H.jami} ta fikrdan ${MS.H.F.size} tasi ishlatilgan.`, MS.H.boshqa ? `${MS.H.asos} ta gapdan ${MS.H.boshqa} tasidagi ma'lumot videoda yo'q.` : '']
       })
     }, {
       h: "Matnni o'zi yozganmi?",
@@ -27276,7 +27523,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     }];
     Q.forEach(q => q.f = q.f.filter(Boolean));
     const red = a.flags.filter(f => f.l === 'red'),
-      amb = a.flags.filter(f => f.l === 'amb'),
+      amb = [...F5, ...a.flags.filter(f => f.l === 'amb')],
       nom = L => L.slice(0, 2).map(f => f.t).join('; ') + (L.length > 2 ? ` va yana ${L.length-2} ta holat` : '');
     const X = red.length ? ['red', 'Tekshirish kerak', `Avval shuni tekshiring: ${nom(red)}.`, 3] :
       !r.sub ? ['', 'Topshirmagan', yz ? "Talaba hali yozmoqda. Yakuniy xulosa topshirgandan keyin chiqadi." : `${stOf(r)[1]}. Tahlil uchun hali ma'lumot yo'q.`, 0] :
@@ -27332,7 +27579,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     }
   };
 
-  function renderTeacher() {
+  function renderTeacher(faqat) {
     if (MODE === 'server') {
       const need = !TKEY || !DATA;
       $('#tkey').hidden = !need;
@@ -27367,7 +27614,10 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     });
     $('#te-sum').innerHTML = `${esc(A.fan)}. Muddat: ${A.due}.<br>${AN.length} talaba: ${c.s} topshirdi, ${c.w} yozmoqda, ${c.n} boshlamagan. <b>Tekshirish kerak: ${c.red}. Kamchilik bor: ${c.amb}.</b>`;
     $('#rows').innerHTML = AN.map(([r, a, J]) => `<tr data-id="${r.id}" class="${r.id===sel?'on':''}"><td><button class="who" aria-pressed="${r.id===sel}">${esc(r.name)}</button><span class="grp">${r.group?esc(r.group)+' · ':''}${stOf(r)[1].toLowerCase()}</span></td><td><span class="chip ${J.l}">${J.j}</span></td>${J.Q.map(q=>`<td><span class="jv ${q.l}">${q.j}</span>${q.m?`<span class="grp">${esc(q.m)}</span>`:''}</td>`).join('')}</tr>`).join('');
-    renderDetail()
+    if (faqat !== 1) {
+      renderDetail();
+      setTimeout(mosNavbat, 0)
+    }
   }
   $('#rows').addEventListener('click', e => {
     const tr = e.target.closest('tr[data-id]');
@@ -27535,7 +27785,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       spOk = /^https?:\/\//i.test(g.url || '');
     box.innerHTML = `<div class="dhead"><div><h2>${esc(r.name)}</h2><p class="mute">${te&&r.group?esc(r.group)+' · ':''}${esc(st)}</p>${te?`<p class="spl" id="sp-line"${g.sim||g.ai?'':' hidden'}>${spText(g)}</p>`:''}</div>${te?`<button class="btn pri" id="exp-one"${r.text?'':' disabled'}>Word'ga yuklab olish</button>`:''}</div>
   <div class="xul ${J.l}"><b>${J.j}</b><p>${esc(J.x)}</p></div>
-  <div class="savol">${J.Q.map(q=>`<section><div class="sh"><h3>${q.h}</h3><span class="chip ${q.l}">${q.j}</span></div>${q.F.length?`<ul>${q.F.map(f=>`<li class="${f.l}"><b>${esc(f.t)}.</b> ${esc(f.x)}</li>`).join('')}</ul>`:''}${q.f.length?`<p>${q.f.map(esc).join(' ')}</p>`:''}${has&&q.l?`<button class="linkbtn" data-q="${q.t}">${{vd:"Qaysi daqiqalarga qaytganini ko'rish",rp:"Yozilish jarayonini ko'rish",doc:"Javobni o'qish"}[q.t]}</button>`:''}</section>`).join('')}</div>
+  <div class="savol">${savolHtml(J,has)}</div>
   <p class="small mute">Bu xulosa dalil emas, qayerga qarash kerakligini ko'rsatadi. Yakuniy qarorni siz qabul qilasiz.</p>
   <div class="dgrid"><div class="side">
     ${te?`<h3>Baholash</h3>
@@ -27564,7 +27814,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       ['Manbalar', `${a.nref}, matnda ishlatilgani ${a.nref-a.uncited}`]
     ].map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></details>`:''}
   </div><div class="main">${has?`
-    <div class="ptabs" role="tablist" aria-label="Ko'rinish"><button role="tab" data-t="rp">Yozilish jarayoni</button><button role="tab" data-t="vd">Videoga qaytish</button><button role="tab" data-t="doc">Javob matni</button><button role="tab" data-t="ch">Batafsil grafiklar</button></div>
+    <div class="ptabs" role="tablist" aria-label="Ko'rinish"><button role="tab" data-t="rp">Yozilish jarayoni</button><button role="tab" data-t="mos">Video bilan moslik</button><button role="tab" data-t="vd">Videoga qaytish</button><button role="tab" data-t="doc">Javob matni</button><button role="tab" data-t="ch">Batafsil grafiklar</button></div>
     <div class="panel" id="p-rp"><div class="player"><button id="rp-pl" class="btn pri">Ijro</button><label class="sr" for="rp-sp">Tezlik</label><select id="rp-sp"><option value="4">×4</option><option value="16" selected>×16</option><option value="64">×64</option><option value="256">×256</option></select><span id="rp-t" class="tm"></span></div>
       <div class="fig tl" id="tl" role="img" aria-label="Hujjat hajmi faol yozish vaqti bo'yicha"><div class="tip" id="tl-tip"></div></div>
       <input type="range" class="scrub" id="rp-rng" min="0" max="${r.events.length}" value="${r.events.length}" aria-label="Hujjat tarixi bo'yicha siljitish">
@@ -27577,6 +27827,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       <h3>Kunlar bo'yicha faol yozish vaqti</h3>${nd>1?`<div class="fig days" id="days" role="img" aria-label="Kunlar bo'yicha faol yozish vaqti"><div class="tip" id="days-tip"></div></div>`:`<p class="stat1">Barcha ish ${fday(a.days[0].t)} kuni bajarilgan: faol yozish ${fdur(a.days[0].act)}, ${a.days[0].ses} ta kirish.</p>`}
       <h3>Yozish biometriyasi</h3><div id="biobox"></div>
       <h3>Kirishlar</h3><table class="stack"><thead><tr><th>Kirish</th><th>Sana</th><th>Vaqt</th><th class="n">Davomiyligi</th><th class="n">Faol yozish</th><th class="n">Qo'shilgan belgi</th><th class="n">Birdan kiritish</th></tr></thead><tbody>${a.sess.map(x=>`<tr><td>${x.n}</td><td>${fday(x.t0)}</td><td>${fhm(x.t0)}–${fhm(x.t1)}</td><td class="n">${fdur(x.t1-x.t0)}</td><td class="n">${fdur(x.act)}</td><td class="n">${nf(x.add)}</td><td class="n">${x.big||'—'}</td></tr>`).join('')}</tbody></table></div>
+    <div class="panel" id="p-mos" hidden>${mosHtml(r)}</div>
     <div class="panel" id="p-vd" hidden>${vHtml(r)}</div>
     <div class="panel" id="p-doc" hidden><div class="pagewrap"><div class="page" id="docv"></div></div></div>`:`<p class="empty">${te?'Talaba hali yozishni boshlamagan.':"Hali yozuv yo'q."}</p>${r.video?`<h3>Videoga qaytish</h3>${vHtml(r)}`:''}`}
   </div></div>`;
@@ -27641,6 +27892,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       })
     });
     document.querySelectorAll('.ptabs button').forEach(b => b.onclick = () => showTab(b.dataset.t));
+    mosUla(r);
     document.querySelectorAll('.savol [data-q]').forEach(b => b.onclick = () => {
       showTab(b.dataset.q);
       $('.ptabs').scrollIntoView({
@@ -27671,7 +27923,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
   function showTab(t) {
     tab = t;
     document.querySelectorAll('.ptabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === t));
-    ['rp', 'ch', 'vd', 'doc'].forEach(k => {
+    ['rp', 'ch', 'mos', 'vd', 'doc'].forEach(k => {
       const p = $('#p-' + k);
       if (p) p.hidden = k !== t
     });
@@ -28701,7 +28953,9 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     ['minSrc', 'a-minsrc'],
     ['instr', 'a-instr'],
     ['rubric', 'a-rubric'],
-    ['template', 'a-tpl']
+    ['template', 'a-tpl'],
+    ['fakt', 'a-fakt'],
+    ['nutq', 'a-sub']
   ];
   $('#a-edit').onclick = () => {
     const f = $('#aform');
