@@ -36,6 +36,11 @@ class Ctx:
         return self.config.company_tz
 
 
+def wake(ctx: Ctx, name: str) -> asyncio.Event:
+    """Fon ishini navbatini kutmasdan uyg'otish: ``wake(ctx, "callai").set()`` (scheduler shu nom bilan kutadi)."""
+    return ctx.extra.setdefault("wake", {}).setdefault(name, asyncio.Event())
+
+
 # ------------------------------------------------------------------ siyosat
 POLICY_KEY = "policy"
 

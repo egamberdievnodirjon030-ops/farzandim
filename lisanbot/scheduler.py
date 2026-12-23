@@ -21,7 +21,7 @@ from .domain.timeutil import local, month_key, utcnow, work_date
 from .bot import keyboards
 from .models import JobRun, Outbox, Role, User
 from .services import integrations, leadfeed, lessons, payments, reports, storage, student_ops
-from .services.core import Ctx, enqueue, get_policy, notify_developers, notify_roles
+from .services.core import Ctx, enqueue, get_policy, notify_developers, notify_roles, wake
 from .services.tasks import check_breaches
 
 log = logging.getLogger(__name__)
@@ -50,9 +50,8 @@ class Scheduler:
         self.outbox_seconds = outbox_seconds
         self.storage_seconds = 600
         self.feeds_seconds = 300  # lidlar jadvali (Google Sheets) har 5 daqiqada o'qiladi
-        self.ringcentral_seconds = 180  # RingCentral qo'ng'iroqlar jurnali har 3 daqiqada o'qiladi
         self.voice_seconds = 30  # ovozli yordamchi (ElevenLabs): tugagan suhbatlar lidga
-        self.callai_seconds = 30  # qo'ng'iroq suhbatlarining AI tahlili: navbat har 30 soniyada
+        self.callai_seconds = 30  # qo'ng'iroq suhbatlarining AI tahlili: navbat har 30 soniyada, yangi yozuv kelsa — darhol
         self.instagram_seconds = 40  # Instagram Direct: yangi xabarlar (webhook ishlab tursa — har 3 daqiqada)
         self.meta_ads_seconds = 600  # Meta reklama kabineti: tekshiruv har 10 daqiqada, so'rov — soatiga bir marta
         self._last_slow: datetime | None = None
@@ -272,10 +271,7 @@ class Scheduler:
             while not self._stop.is_set():
                 if self.ctx.config.ringcentral_enabled:
                     await self._run("ringcentral", ringcentral.job, utcnow())
-                try:
-                    await asyncio.wait_for(self._stop.wait(), timeout=self.ringcentral_seconds)
-                except TimeoutError:
-                    pass
+                await self._nap("ringcentral", ringcentral.every(self.ctx))
 
         async def callai_loop():
             # Tugagan suhbatlar: yozuv → matn → AI tahlil. Bitta suhbat bir necha daqiqa olishi mumkin — alohida
@@ -284,10 +280,7 @@ class Scheduler:
             while not self._stop.is_set():
                 if self.ctx.config.callai_enabled:
                     await self._run("callai", lambda s, c, n: callai.run(c, n), utcnow())
-                try:
-                    await asyncio.wait_for(self._stop.wait(), timeout=self.callai_seconds)
-                except TimeoutError:
-                    pass
+                await self._nap("callai", self.callai_seconds)
 
         async def voice_loop():
             # Telefonga javob beradigan ovozli yordamchi: tugagan suhbat → lid va vazifa (kalit yozilmagan bo'lsa — jim)
@@ -316,6 +309,15 @@ class Scheduler:
         finally:
             for task in tasks:
                 task.cancel()
+
+    async def _nap(self, name: str, seconds: float) -> None:
+        """Keyingi aylanishgacha kutadi; ``wake(ctx, name).set()`` bo'lsa — darhol davom etadi."""
+        ev = wake(self.ctx, name)
+        try:
+            await asyncio.wait_for(ev.wait(), timeout=seconds)
+        except TimeoutError:
+            pass
+        ev.clear()
 
     def stop(self) -> None:
         self._stop.set()

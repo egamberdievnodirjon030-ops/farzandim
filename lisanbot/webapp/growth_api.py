@@ -223,6 +223,12 @@ async def rc_sync(session, ctx, user, request, body):
     return res
 
 
+async def rc_ended(session, ctx, user, request, body):
+    """Telefon oynasida suhbat tugadi — yozuvi va tahlili kutilmasin."""
+    ringcentral.call_ended(ctx)
+    return {"ok": True}
+
+
 async def rc_map(session, ctx, user, request, body):
     raw = body.get("staff_id")
     staff_id = int(raw) if str(raw or "").isdigit() else None
@@ -316,6 +322,7 @@ def register(add) -> None:
     add("POST", "ringcentral/sync", rc_sync, "calls.settings")
     add("POST", "ringcentral/users", rc_map, "calls.map")
     add("GET", "ringcentral/lookup", rc_lookup, "calls.use")
+    add("POST", "ringcentral/ended", rc_ended, "calls.use")
     add("POST", "ringcentral/login", rc_login, "calls.use")
     add("POST", "ringcentral/login/result", rc_login_result, "calls.use")
     add("GET", "twilio/token", twilio_token, "calls.use")

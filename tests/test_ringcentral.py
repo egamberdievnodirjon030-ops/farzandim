@@ -1,6 +1,7 @@
 """RingCentral: JWT token, qo'ng'iroqlar jurnali → PhoneCall, xodimlar, yozuv, panel. Soxta RingCentral serveri bilan."""
 from __future__ import annotations
 
+import asyncio
 import base64
 from dataclasses import replace
 from datetime import timedelta
@@ -13,9 +14,10 @@ from sqlalchemy import func, select
 
 from lisanbot.domain.timeutil import utcnow
 from lisanbot.models import CrmLead, Outbox, PhoneCall, Role, Task, User
+from lisanbot.scheduler import Scheduler
 from lisanbot.services import crm_inbox, people, quo
 from lisanbot.services import ringcentral as rc
-from lisanbot.services.core import get_setting, put_setting
+from lisanbot.services.core import get_setting, put_setting, wake
 from lisanbot.web import build_app
 
 from .test_webapp import call
@@ -180,6 +182,37 @@ async def test_late_recording_and_answered_not_downgraded(ctx, team, fake):
     await rc.sync(ctx, now + timedelta(minutes=9))
     c = (await calls_of(ctx))["rc:a"]
     assert c.status == "completed" and c.duration_s == 60 and c.quo_user_id == "rc:101" and "recording/7" in c.recording_url
+
+
+async def test_ended_call_is_analysed_at_once(ctx, team, fake):
+    """Suhbat tugadi → jurnal darhol va tez-tez o'qiladi; yozuv kelishi bilan tahlil navbati uyg'onadi."""
+    ai, log = wake(ctx, "callai"), wake(ctx, "ringcentral")
+    await rc.sync(ctx)
+    assert rc.every(ctx) == rc.EVERY == 60 and not ai.is_set()
+    client = TestClient(TestServer(build_app(ctx)))
+    await client.start_server()
+    try:
+        assert (await call(client, 2002, "ringcentral/ended", {}))[0] == 200  # sotuv menejeri
+        assert (await call(client, 2004, "ringcentral/ended", {}))[0] == 403  # o'qituvchi
+    finally:
+        await client.close()
+    assert log.is_set() and rc.every(ctx) == rc.SOON_EVERY
+    sch = Scheduler(ctx)
+    await asyncio.wait_for(sch._nap("ringcentral", 30), 1)  # kutmasdan davom etadi
+    assert not log.is_set()
+    rc.call_ended(ctx)  # yana bir suhbat: allaqachon tez o'qilyapti, ortiqcha so'rov ketmaydi
+    assert not log.is_set()
+    fake.records = [rec("now")]
+    await rc.sync(ctx)
+    assert not ai.is_set()  # yozuvi hali tayyor emas
+    fake.records = [rec("now", recording={"id": 7, "contentUri": fake.url + "/restapi/v1.0/account/1/recording/7/content"})]
+    await rc.sync(ctx)
+    assert ai.is_set()
+    await asyncio.wait_for(sch._nap("callai", 30), 1)
+    await rc.sync(ctx)
+    assert not ai.is_set()  # eski yozuv qayta uyg'otmaydi
+    rc._mem(ctx)["soon"] = 0
+    assert rc.every(ctx) == rc.EVERY
 
 
 async def test_pagination(ctx, team, fake, monkeypatch):

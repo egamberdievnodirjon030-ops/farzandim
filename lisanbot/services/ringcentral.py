@@ -2,7 +2,7 @@
 
 Ikki qism, ikkalasi ham o'z kaliti bilan (faqat serverdagi ``.env`` da):
 
-1. **Server** (``RINGCENTRAL_CLIENT_ID``, ``RINGCENTRAL_CLIENT_SECRET``, ``RINGCENTRAL_JWT``). Har 3 daqiqada kompaniya
+1. **Server** (``RINGCENTRAL_CLIENT_ID``, ``RINGCENTRAL_CLIENT_SECRET``, ``RINGCENTRAL_JWT``). Har daqiqada kompaniya
    qo'ng'iroqlar jurnali o'qiladi (``/restapi/v1.0/account/~/call-log``) va ``PhoneCall`` jadvaliga tushadi: lid kartasi,
    CRM tarixi, «birinchi aloqa» va sotuv statistikasi shundan ishlaydi. Javobsiz kiruvchi qo'ng'iroq — 15 daqiqalik vazifa.
    Yozuv (recording) RingCentral'da turadi: tinglanganda server o'z tokeni bilan olib beradi.
@@ -30,7 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..domain.timeutil import UTC, utcnow
 from ..models import PhoneCall, Role, User
 from . import phones, quo
-from .core import Ctx, audit, get_setting, notify_roles, put_setting
+from .core import Ctx, audit, get_setting, notify_roles, put_setting, wake
 from .perms import can, own_leads
 
 log = logging.getLogger(__name__)
@@ -43,6 +43,8 @@ WIDGET = "https://apps.ringcentral.com/integration/ringcentral-embeddable/latest
 FIRST_DAYS = 30  # birinchi ulanishda shuncha kunlik tarix olinadi
 OVERLAP = timedelta(hours=6)  # har safar shuncha orqadan: davom etgan qo'ng'iroq va kechikib tayyor bo'ladigan yozuv uchun
 PER_PAGE, MAX_PAGES = 250, 20
+EVERY = 60  # jurnal shuncha soniyada bir o'qiladi
+SOON_EVERY, SOON_FOR = 20, 300  # suhbat hozirgina tugagan: yozuvi chiqquncha tez-tez (RingCentral chegarasidan ancha kam)
 TASK_FRESH = timedelta(hours=12)  # server o'chiq turgan bo'lsa — eski javobsiz qo'ng'iroqlarga vazifa ochilmaydi
 WARN_AFTER = timedelta(minutes=30)
 TECH = (Role.OWNER, Role.FINANCE, Role.DEVELOPER)
@@ -306,6 +308,8 @@ async def _store(session: AsyncSession, ctx: Ctx, items: list[dict], users: dict
         call.direction, call.client_number, call.our_number = x["direction"], x["client"][:40], (x["ours"] or "")[:40] or None
         call.status, call.duration_s = x["status"], x["duration"]
         call.answered_at, call.completed_at = x["at"] if x["answered"] else None, x["end"]
+        if x["recording"] and not call.recording_url:
+            _mem(ctx)["fresh"] = True  # yangi yozuv: tahlil navbatini kutmaydi
         call.recording_url = x["recording"] or call.recording_url
         ext = next((u for u in x["users"] if u in users), None)
         if ext:
@@ -373,11 +377,26 @@ async def sync(ctx: Ctx, now: datetime | None = None, force: bool = False) -> di
                 state.pop(k, None)
             await put_setting(session, STATE_KEY, state)
             await session.commit()
+        if mem.pop("fresh", False):
+            wake(ctx, "callai").set()
     return {"ok": True, "new": n, "seen": len(items), "history": first is None}
 
 
 async def job(session: AsyncSession, ctx: Ctx, now: datetime) -> None:
     await sync(ctx, now)
+
+
+def call_ended(ctx: Ctx) -> None:
+    """Panel yoki ilovadagi telefon oynasida suhbat tugadi: keyingi 5 daqiqa jurnal tez-tez o'qiladi."""
+    mem, now = _mem(ctx), time.monotonic()
+    soon = mem.get("soon", 0) > now
+    mem["soon"] = now + SOON_FOR
+    if not soon:
+        wake(ctx, "ringcentral").set()
+
+
+def every(ctx: Ctx) -> int:
+    return SOON_EVERY if _mem(ctx).get("soon", 0) > time.monotonic() else EVERY
 
 
 async def history_before(session: AsyncSession) -> datetime | None:

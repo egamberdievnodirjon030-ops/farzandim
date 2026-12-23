@@ -2914,7 +2914,7 @@ function rcHtml(q) {
     <section class="card">
       ${line(q.enabled ? "ok" : "bad", q.enabled ? "Qo'ng'iroqlar tarixi: kalitlar yozilgan" : `Qo'ng'iroqlar tarixi: ${q.missing.map((k) => `<code>${k}</code>`).join(", ")} yo'q`)}
       ${line(q.widget ? "ok" : "bad", q.widget ? "Paneldagi telefon oynasi yoqilgan" : `Paneldagi telefon oynasi: <code>RINGCENTRAL_WIDGET_CLIENT_ID</code> yo'q`)}
-      ${q.enabled ? line(q.error ? "bad" : q.ok_at ? "ok" : "", q.error ? `<span class="c-bad">${esc(q.error)}</span>` : q.ok_at ? `Oxirgi o'qish: ${esc(fmtDate(q.ok_at, false))} ${fmtTime(q.ok_at)} <span class="tiny">har 3 daqiqada</span>` : "Hali o'qilmagan — bir necha daqiqa kuting yoki «Ulanishni tekshirish» ni bosing") : ""}
+      ${q.enabled ? line(q.error ? "bad" : q.ok_at ? "ok" : "", q.error ? `<span class="c-bad">${esc(q.error)}</span>` : q.ok_at ? `Oxirgi o'qish: ${esc(fmtDate(q.ok_at, false))} ${fmtTime(q.ok_at)} <span class="tiny">har daqiqada</span>` : "Hali o'qilmagan — bir necha daqiqa kuting yoki «Ulanishni tekshirish» ni bosing") : ""}
       ${q.sandbox ? line("bad", "Sinov muhiti (sandbox) yoqilgan — haqiqiy qo'ng'iroqlar ko'rinmaydi") : ""}
       <div class="tiny">Oxirgi 30 kunda ${q.calls_30d} ta qo'ng'iroq yozildi</div>
       <details class="more" ${none ? "open" : ""}><summary>Qanday ulanadi</summary>
@@ -9245,7 +9245,7 @@ window.addEventListener("message", (e) => {
     case "rc-call-ring-notify": phoneShow(true); phoneWho(c.from); break;
     case "rc-call-init-notify": phoneWho(c.to); break;
     case "rc-call-start-notify": PH.active = true; phoneState(); try { tg?.enableClosingConfirmation?.(); } catch (_) { /* */ } break;
-    case "rc-call-end-notify": PH.active = false; phoneState(); try { tg?.disableClosingConfirmation?.(); } catch (_) { /* */ } break;
+    case "rc-call-end-notify": PH.active = false; api("ringcentral/ended", { method: "POST" }).catch(() => {}); phoneState(); try { tg?.disableClosingConfirmation?.(); } catch (_) { /* */ } break;
     default:
   }
 });

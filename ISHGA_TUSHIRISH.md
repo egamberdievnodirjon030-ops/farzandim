@@ -883,7 +883,7 @@ RingCentral ulangach:
 - panelda ham, botdagi ilovada ham pastki o'ng burchakda **«Telefon»** tugmasi chiqadi. Lid, o'quvchi yoki kontaktning raqami bosilsa, qo'ng'iroq
   shu oynadan ketadi; kiruvchi qo'ng'iroq ham shu yerda jiringlaydi va kim ekani (lid kartasiga tugma bilan) ko'rinadi;
 - har bir qo'ng'iroq lid kartasi va CRM tarixiga o'zi yoziladi: kim, qachon, qancha gaplashdi, yozuvi (bo'lsa). Jurnal har
-  3 daqiqada o'qiladi. Menejerning birinchi qo'ng'irog'i «birinchi aloqa» hisoblanadi, javobsiz kiruvchi qo'ng'iroqqa
+  daqiqada o'qiladi. Menejerning birinchi qo'ng'irog'i «birinchi aloqa» hisoblanadi, javobsiz kiruvchi qo'ng'iroqqa
   15 daqiqalik vazifa chiqadi, notanish raqamdan qo'ng'iroq — yangi murojaat;
 - ulanishdan oldingi 30 kunlik qo'ng'iroqlar faqat tarix sifatida olinadi: ulardan vazifa ham, yangi lid ham ochilmaydi.
 
@@ -992,6 +992,19 @@ Yozuv hech qayerga yuborilmaydi. Serverda `speech` degan alohida xizmat ishlaydi
 | Ikki ayol yoki ikki erkak suhbati | o'rtacha 13% gap adashadi, ovozi juda o'xshash bo'lsa — 30% gacha |
 | Ovozi yodlangan menejerni topish | 15 suhbatdan 15 tasida |
 | Tezlik | 10 daqiqalik suhbat — 3–4 daqiqa (2 yadro), xotira 1,3 GB |
+
+### Qachon keladi
+
+Hech narsa bosilmaydi, suhbat tugashi bilan o'zi boshlanadi:
+
+1. **«Telefon» oynasidan gaplashilsa**, suhbat tugagan zahoti server yozuvni har 20 soniyada qidiradi. RingCentral'ning o'z ilovasi yoki stol
+   telefonidan gaplashilsa — har daqiqada.
+2. Yozuv RingCentral'da tayyor bo'lishi bilan tahlil darhol boshlanadi, ro'yxatda «Tahlil qilinmoqda» ko'rinadi.
+3. Matnga aylantirish suhbat uzunligining uchdan biricha vaqt oladi: 3 daqiqalik suhbat — 1 daqiqa atrofida, 10 daqiqalik — 3–4 daqiqa.
+   Bir vaqtda bir nechta suhbat tugasa, navbat bilan ishlanadi.
+4. Tayyor bo'lgach, menejerga botda xabar keladi.
+
+45 soniyadan qisqa, yozib olinmagan yoki javobsiz qo'ng'iroq tahlil qilinmaydi.
 
 ### Yoqish
 

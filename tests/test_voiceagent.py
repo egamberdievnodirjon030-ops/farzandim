@@ -308,7 +308,7 @@ async def test_panel(ctx, team, fake):
     client = TestClient(TestServer(build_app(ctx)))
     await client.start_server()
     try:
-        assert (await call(client, 3001, "voice"))[0] == 403  # sotuvchi sozlay olmaydi
+        assert (await call(client, 2002, "voice"))[0] == 403  # sotuvchi sozlay olmaydi
         st, d = await call(client, 1001, "voice")
         assert st == 200 and d["key"] and not d["ready"] and "k1" not in str(d)
         st, d = await call(client, 1001, "voice/phone", {"id": "ph_1"})

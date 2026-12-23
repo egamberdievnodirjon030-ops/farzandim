@@ -114,7 +114,7 @@ URL: `https://<PUBLIC_BASE_URL>/webhooks/zoom`. Hodisalar: `meeting.participant_
 
 **Ovozli yordamchi (telefon).** `ELEVENLABS_API_KEY`. Panel → Sozlamalar → «Yordamchini yaratish»; suhbatlar har 30 soniyada o'zi olinadi, webhook kerak emas — ISHGA_TUSHIRISH.md 5u.
 
-**RingCentral (IP telefoniya).** `RINGCENTRAL_CLIENT_ID`, `RINGCENTRAL_CLIENT_SECRET`, `RINGCENTRAL_JWT` (qo'ng'iroqlar jurnali va yozuvlar, har 3 daqiqada), `RINGCENTRAL_WIDGET_CLIENT_ID` (panel va botdagi ilovadagi telefon oynasi) — ISHGA_TUSHIRISH.md 5k.
+**RingCentral (IP telefoniya).** `RINGCENTRAL_CLIENT_ID`, `RINGCENTRAL_CLIENT_SECRET`, `RINGCENTRAL_JWT` (qo'ng'iroqlar jurnali va yozuvlar, har daqiqada), `RINGCENTRAL_WIDGET_CLIENT_ID` (panel va botdagi ilovadagi telefon oynasi) — ISHGA_TUSHIRISH.md 5k.
 
 **Quo (IP telefoniya).** `QUO_API_KEY`, `QUO_WEBHOOK_SECRET`. Webhook: `https://<PUBLIC_BASE_URL>/webhooks/quo`,
 hodisalar: `call.completed`, `call.recording.completed`, `call.summary.completed`, `call.transcript.completed`.
