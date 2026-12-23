@@ -22,6 +22,7 @@ from .core import (
     Ctx, audit, cancel_outbox, get_policy, get_setting, notify, notify_roles, set_student_status,
 )
 from .lessons import cancel_future_lessons, generate_lessons
+from .perms import can
 from .tasks import close_by_ref, create_task
 
 log = logging.getLogger(__name__)
@@ -330,7 +331,7 @@ async def create_installments(session: AsyncSession, ctx: Ctx, student: User, en
                               first_cents: int, method: str, owner: User, close_days: int | None = None,
                               now: datetime | None = None) -> list[Payment]:
     """Faqat Axmadali ruxsati bilan, 2 qismgacha; qoldiq 7 kun ichida (istisno 14)."""
-    if owner.role != Role.OWNER:
+    if not can(owner, "payments.audit"):
         raise PermissionError("Bo'lib to'lashga faqat Axmadali ruxsat beradi")
     now = now or utcnow()
     policy = await get_policy(session)

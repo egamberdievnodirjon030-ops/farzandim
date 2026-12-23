@@ -37,12 +37,12 @@ from ..services import lms_stats as LS
 from ..services import materials as MS
 from ..services import protect
 from ..services.core import REAL_ACTOR, audit
+from ..services.perms import can, own_reviews
 
-ED = L.EDITORS
-RV = L.REVIEWERS
-CT = L.CONTENT  # darslar va amaliyot: rahbariyat + kurs eksperti (faqat o'z kursi — ``scoped``)
-ALL = RV + (Role.STUDENT,)
-ALLX = ALL + (Role.EXPERT,)  # ko'rish: ekspert faqat o'ziga biriktirilgan kurslarni ko'radi
+# Yo'nalishlar sharti (rol yoki ruxsat kaliti — services/perms.py)
+CT = ("courses.edit", Role.EXPERT)  # darslar va amaliyot: ekspert — faqat o'z kursi (``scoped``)
+SEE = ("courses.view", Role.EXPERT)  # ekspert faqat o'ziga biriktirilgan kurslarni ko'radi
+LEARN = ("courses.view", Role.STUDENT)
 ANSWER_MAX = 50 * 1024 * 1024  # ovozli/yozma javob fayli
 
 
@@ -90,7 +90,7 @@ def scoped(kind: str):
     """Kurs eksperti faqat o'ziga biriktirilgan kursning ichini o'zgartiradi (kind — URL'dagi id nimaning id'si)."""
     def deco(fn):
         async def inner(session, ctx, user, request, body):
-            if user.role == Role.EXPERT:
+            if not can(user, "courses.edit" if request.method == "POST" else "courses.view"):
                 try:
                     cid = await _course_of(session, kind, _id(request))
                 except L.LmsError as e:
@@ -162,20 +162,21 @@ async def home(session, ctx, user, request, body):
                 "courses": [dict(course_json(x["course"]), percent=x["percent"], total=x["total"], completed=x["completed"],
                                  stars=x["stars"], current_id=x["current"].id if x["current"] else None,
                                  current=x["current"].title if x["current"] else None) for x in d["courses"]]}
-    if user.role == Role.EXPERT:  # kurs eksperti: faqat o'ziga biriktirilgan kurslar, statistika va tekshiruvsiz
+    if user.role == Role.EXPERT and not can(user, "courses.view"):  # kurs eksperti: faqat o'ziga biriktirilgan kurslar, statistika va tekshiruvsiz
         mine = await L.expert_course_ids(session, user.id)
         rows = [r for r in await L.list_courses(session, include_archived=True) if r["course"].id in mine]
         return {"student": False, "can_edit": False, "expert": True, "kpi": None, "waiting": 0,
                 "courses": [dict(course_json(r["course"]), modules=r["modules"], lessons=r["lessons"],
                                  published_lessons=r["published_lessons"], learners=r["learners"], waiting=0) for r in rows]}
-    scope = await L.teacher_student_ids(session, user.id) if user.role == Role.TEACHER else None
-    rows = await L.list_courses(session, include_archived=L.is_editor(user))
-    waiting = await L.review_queue(session, user, "waiting")
-    return {"student": False, "can_edit": L.is_editor(user),
+    manage, grade = can(user, "courses.manage"), can(user, "courses.review")
+    scope = await _scope(session, user)
+    rows = await L.list_courses(session, include_archived=manage)
+    waiting = await L.review_queue(session, user, "waiting") if grade else []
+    return {"student": False, "can_edit": manage, "can_import": can(user, "courses.import"),
             "courses": [dict(course_json(r["course"]), modules=r["modules"], lessons=r["lessons"],
                              published_lessons=r["published_lessons"], learners=r["learners"], waiting=r["waiting"])
-                        for r in rows if L.is_editor(user) or r["course"].status != "archived"],
-            "waiting": len(waiting), "kpi": (await LS.overview(session, ctx.tz, 30, scope))["kpi"]}
+                        for r in rows if manage or r["course"].status != "archived"],
+            "waiting": len(waiting), "kpi": (await LS.overview(session, ctx.tz, 30, scope))["kpi"] if can(user, "courses.stats") else None}
 
 
 # =================================================================================== kurslar
@@ -210,8 +211,9 @@ async def course_get(session, ctx, user, request, body):
     users = {u.id: u.full_name for u in await session.scalars(select(User).where(
         User.id.in_({g.curator_id for g in groups if g.curator_id} or {-1})))}
     return {"course": course_json(c), "tree": tree_json(await L.tree(session, c.id)),
-            "can_edit": await L.can_edit_course(session, user, c.id), "can_manage": L.is_editor(user),
-            "can_review": L.is_reviewer(user), "experts": await _experts_of(session, c.id),
+            "can_edit": await L.can_edit_course(session, user, c.id), "can_manage": can(user, "courses.manage"),
+            "can_enroll": can(user, "courses.enroll"), "can_stats": can(user, "courses.stats"),
+            "can_review": can(user, "courses.review"), "experts": await _experts_of(session, c.id),
             "groups": [{"id": g.id, "title": g.title, "curator_id": g.curator_id, "curator": users.get(g.curator_id),
                         "chat_url": g.chat_url or "", "access_days": g.access_days, "members": members.get(g.id, 0)}
                        for g in groups], "meta": await _meta(session)}
@@ -233,7 +235,6 @@ async def course_delete(session, ctx, user, request, body):
 @wrap
 async def course_export(session, ctx, user, request, body):
     c = await L.get_course(session, _id(request))
-    L.need_editor(user)
     data = json.dumps(await L.export_course(session, c), ensure_ascii=False, indent=1, default=str)
     name = re.sub(r"[^\w-]+", "-", c.title)[:40] or "kurs"
     return web.Response(text=data, content_type="application/json", headers={
@@ -478,7 +479,7 @@ async def group_delete(session, ctx, user, request, body):
 
 
 async def _scope(session, user) -> set[int] | None:
-    return await L.teacher_student_ids(session, user.id) if user.role == Role.TEACHER else None
+    return await L.teacher_student_ids(session, user.id) if own_reviews(user) else None
 
 
 @wrap
@@ -486,7 +487,7 @@ async def course_students(session, ctx, user, request, body):
     c = await L.get_course(session, _id(request))
     gid = G.clamp_int(request.query.get("group"), 1, None, None) if request.query.get("group") else None
     rows = await LS.students(session, c, gid, request.query.get("q", ""), await _scope(session, user))
-    return {"students": rows, "can_edit": L.is_editor(user)}
+    return {"students": rows, "can_edit": can(user, "courses.enroll")}
 
 
 @wrap
@@ -560,7 +561,7 @@ async def review_list(session, ctx, user, request, body):
     rows = await L.review_queue(session, user, q.get("status", "waiting"), cid, q.get("mine") == "1", q.get("q", ""))
     courses = [{"id": c.id, "title": c.title} for c in await session.scalars(
         select(LmsCourse).where(LmsCourse.status != "archived").order_by(LmsCourse.position))]
-    return {"items": rows, "courses": courses, "teacher": user.role == Role.TEACHER}
+    return {"items": rows, "courses": courses, "teacher": own_reviews(user)}
 
 
 @wrap
@@ -619,7 +620,7 @@ async def lesson_view(session, ctx, user, request, body):
         elif b.type == "quiz" and st:
             v["state"] = dict(st, solution=G.solution(L.quiz_task(b)))
         elif b.type == "poll":
-            v["results"] = await L.poll_results(session, b, user.id) if "vote" in st or user.role in RV else None
+            v["results"] = await L.poll_results(session, b, user.id) if "vote" in st or can(user, "courses.review") else None
         out_blocks.append(v)
     prev_l, next_l = await L.neighbours(session, user, x)
     o = await L.outline(session, user, c)
@@ -832,14 +833,13 @@ async def library_list(session, ctx, user, request, body):
                 "max_mb": MS.course_max_mb(ctx), "chunk_mb": MS.CHUNK_MAX // 1048576}
     rows = await L.library(session, request.query.get("folder") or None, request.query.get("q", ""), public_only=student)
     return {"items": [lib_json(ctx, m) for m in rows], "folders": await L.library_folders(session, public_only=student),
-            "can_upload": L.is_editor(user), "can_add": user.role in CT, "max_mb": MS.course_max_mb(ctx), "chunk_mb": MS.CHUNK_MAX // 1048576}
+            "can_upload": can(user, "library.manage"), "can_add": can(user, "library.add"), "max_mb": MS.course_max_mb(ctx), "chunk_mb": MS.CHUNK_MAX // 1048576}
 
 
 async def library_chunk(session, ctx, user, request, body):
     """Kurs fayli (video dars) bo'laklab: chegarasi kattaroq, diskdagi zaxira tekshiriladi."""
     from .api import material_chunk
 
-    L.need_content(user)
     return await material_chunk(session, ctx, user, request, body, limit_mb=MS.course_max_mb(ctx), guard_disk=True)
 
 
@@ -848,13 +848,12 @@ async def library_add(session, ctx, user, request, body):
     """JSON: upload={uid,name,mime,size} (bo'laklab yuklangan fayl) yoki url, yoki text; + title, folder, public."""
     from .api import _part_path
 
-    L.need_content(user)  # ekspert ham dars uchun fayl yuklaydi
     root = Path(ctx.config.materials_dir)
     title = G.clean_str(body.get("title"), 200)
     folder = G.clean_str(body.get("folder"), 120) or None
     up = body.get("upload") if isinstance(body.get("upload"), dict) else None
     # «ochiq» (hamma o'quvchiga ko'rinadi) — faqat rahbariyat; ekspert fayli kurs darsi orqali ko'rinadi
-    m = Material(author_id=user.id, library=True, folder=folder, public=bool(body.get("public")) and L.is_editor(user))
+    m = Material(author_id=user.id, library=True, folder=folder, public=bool(body.get("public")) and can(user, "library.manage"))
     if up:
         part = _part_path(ctx, user, str(up.get("uid", "")))
         if not part.exists() or part.stat().st_size == 0:
@@ -896,7 +895,6 @@ async def _lib_item(session, request) -> Material:
 
 @wrap
 async def library_save(session, ctx, user, request, body):
-    L.need_editor(user)
     m = await _lib_item(session, request)
     if "title" in body:
         m.title = G.clean_str(body["title"], 200) or m.title
@@ -909,7 +907,6 @@ async def library_save(session, ctx, user, request, body):
 
 @wrap
 async def library_delete(session, ctx, user, request, body):
-    L.need_editor(user)
     m = await _lib_item(session, request)
     await MS.remove(session, ctx, m, user)
     return {"ok": True}
@@ -973,7 +970,6 @@ def _exode_payload(ctx, user, body):
 
 @wrap
 async def exode_preview(session, ctx, user, request, body):
-    L.need_editor(user)
     payload, _ = _exode_payload(ctx, user, body)
     items = X.summary(X.courses_from_payload(payload))
     sources = [i["source"] for i in items if i["source"]]
@@ -985,7 +981,6 @@ async def exode_preview(session, ctx, user, request, body):
 
 @wrap
 async def exode_import(session, ctx, user, request, body):
-    L.need_editor(user)
     payload, part = _exode_payload(ctx, user, body)
     if not X.courses_from_payload(payload):
         raise _err(400, "Faylda kurs topilmadi")
@@ -1003,7 +998,6 @@ async def exode_import(session, ctx, user, request, body):
 
 @wrap
 async def exode_status(session, ctx, user, request, body):
-    L.need_editor(user)
     state = await X.load_state(session)
     running = X.is_running(ctx)
     if state.get("status") == "running" and not running:
@@ -1013,25 +1007,25 @@ async def exode_status(session, ctx, user, request, body):
 
 # =================================================================================== yo'nalishlar
 def register(add) -> None:
-    add("GET", "lms/home", home, ALLX)
-    add("POST", "lms/courses", course_create, ED)
-    add("GET", "lms/courses/{id}", course_get, ALLX)
-    add("POST", "lms/courses/{id}", course_save, ED)
-    add("POST", "lms/courses/{id}/delete", course_delete, ED)
-    add("GET", "lms/courses/{id}/export", course_export, ED)
+    add("GET", "lms/home", home, (*SEE, Role.STUDENT))
+    add("POST", "lms/courses", course_create, "courses.manage")
+    add("GET", "lms/courses/{id}", course_get, (*SEE, Role.STUDENT))
+    add("POST", "lms/courses/{id}", course_save, "courses.manage")
+    add("POST", "lms/courses/{id}/delete", course_delete, "courses.manage")
+    add("GET", "lms/courses/{id}/export", course_export, "courses.manage")
     add("POST", "lms/courses/{id}/reorder", scoped("course")(course_reorder), CT)
     add("POST", "lms/courses/{id}/modules", scoped("course")(module_create), CT)
-    add("POST", "lms/courses/{id}/groups", group_save, ED)
-    add("GET", "lms/courses/{id}/students", course_students, RV)
-    add("POST", "lms/courses/{id}/enroll", course_enroll, ED)
-    add("POST", "lms/courses/{id}/unenroll", course_unenroll, ED)
-    add("GET", "lms/courses/{id}/stats", stats_course, RV)
-    add("POST", "lms/groups/{id}/delete", group_delete, ED)
+    add("POST", "lms/courses/{id}/groups", group_save, "courses.enroll")
+    add("GET", "lms/courses/{id}/students", course_students, ("courses.stats", "courses.enroll"))
+    add("POST", "lms/courses/{id}/enroll", course_enroll, "courses.enroll")
+    add("POST", "lms/courses/{id}/unenroll", course_unenroll, "courses.enroll")
+    add("GET", "lms/courses/{id}/stats", stats_course, "courses.stats")
+    add("POST", "lms/groups/{id}/delete", group_delete, "courses.enroll")
     add("POST", "lms/modules/{id}", scoped("module")(module_save), CT)
     add("POST", "lms/modules/{id}/delete", scoped("module")(module_delete), CT)
     add("POST", "lms/modules/{id}/lessons", scoped("module")(lesson_create), CT)
-    add("GET", "lms/lessons/{id}/edit", scoped("lesson")(lesson_edit), RV + (Role.EXPERT,))
-    add("GET", "lms/lessons/{id}", lesson_view, ALLX)
+    add("GET", "lms/lessons/{id}/edit", scoped("lesson")(lesson_edit), SEE)
+    add("GET", "lms/lessons/{id}", lesson_view, (*SEE, Role.STUDENT))
     add("POST", "lms/lessons/{id}", scoped("lesson")(lesson_save), CT)
     add("POST", "lms/lessons/{id}/delete", scoped("lesson")(lesson_delete), CT)
     add("POST", "lms/lessons/{id}/copy", scoped("lesson")(lesson_copy), CT)
@@ -1041,45 +1035,45 @@ def register(add) -> None:
     add("POST", "lms/lessons/{id}/tasks/order", scoped("lesson")(tasks_order), CT)
     add("POST", "lms/lessons/{id}/tasks/import", scoped("lesson")(tasks_import), CT)
     add("POST", "lms/lessons/{id}/tasks/from-bank", scoped("lesson")(tasks_from_bank), CT)
-    add("GET", "lms/lessons/{id}/stats", stats_lesson, RV)
-    add("POST", "lms/lessons/{id}/read", lesson_read, ALL)
-    add("POST", "lms/lessons/{id}/feedback", lesson_feedback, ALL)
-    add("POST", "lms/lessons/{id}/start", practice_start, ALL)
+    add("GET", "lms/lessons/{id}/stats", stats_lesson, "courses.stats")
+    add("POST", "lms/lessons/{id}/read", lesson_read, LEARN)
+    add("POST", "lms/lessons/{id}/feedback", lesson_feedback, LEARN)
+    add("POST", "lms/lessons/{id}/start", practice_start, LEARN)
     add("POST", "lms/blocks/{id}", scoped("block")(block_save), CT)
     add("POST", "lms/blocks/{id}/delete", scoped("block")(block_delete), CT)
     add("POST", "lms/blocks/{id}/copy", scoped("block")(block_copy), CT)
-    add("POST", "lms/blocks/{id}/checklist", block_checklist, ALLX)
-    add("POST", "lms/blocks/{id}/quiz", block_quiz, ALLX)
-    add("POST", "lms/blocks/{id}/poll", block_poll, ALLX)
+    add("POST", "lms/blocks/{id}/checklist", block_checklist, (*SEE, Role.STUDENT))
+    add("POST", "lms/blocks/{id}/quiz", block_quiz, (*SEE, Role.STUDENT))
+    add("POST", "lms/blocks/{id}/poll", block_poll, (*SEE, Role.STUDENT))
     add("POST", "lms/tasks/{id}", scoped("task")(task_save), CT)
     add("POST", "lms/tasks/{id}/delete", scoped("task")(task_delete), CT)
     add("POST", "lms/tasks/{id}/copy", scoped("task")(task_copy), CT)
     add("POST", "lms/tasks/{id}/bank", scoped("task")(task_to_bank), CT)
     add("GET", "lms/bank", bank_list, CT)
-    add("POST", "lms/bank/{id}/delete", bank_delete, ED)
-    add("GET", "lms/students-pick", students_pick, ED)
-    add("GET", "lms/stats", stats_overview, RV)
-    add("GET", "lms/review", review_list, RV)
-    add("GET", "lms/attempts/{id}/review", review_get, RV)
-    add("POST", "lms/answers/{id}/grade", answer_grade, RV)
-    add("GET", "lms/answers/{id}/file", answer_file, ALL)
-    add("GET", "lms/attempts/{id}", attempt_get, ALL)
+    add("POST", "lms/bank/{id}/delete", bank_delete, "courses.manage")
+    add("GET", "lms/students-pick", students_pick, "courses.enroll")
+    add("GET", "lms/stats", stats_overview, "courses.stats")
+    add("GET", "lms/review", review_list, "courses.review")
+    add("GET", "lms/attempts/{id}/review", review_get, "courses.review")
+    add("POST", "lms/answers/{id}/grade", answer_grade, "courses.review")
+    add("GET", "lms/answers/{id}/file", answer_file, ("courses.review", Role.STUDENT))
+    add("GET", "lms/attempts/{id}", attempt_get, ("courses.review", Role.STUDENT))
     add("POST", "lms/attempts/{id}/answer/{tid}", attempt_answer, (Role.STUDENT,))
     add("POST", "lms/attempts/{id}/check/{tid}", attempt_check, (Role.STUDENT,))
     add("POST", "lms/attempts/{id}/file/{tid}", attempt_file, (Role.STUDENT,))
     add("POST", "lms/attempts/{id}/submit", attempt_submit, (Role.STUDENT,))
-    add("GET", "lms/rating", rating, ALL)
+    add("GET", "lms/rating", rating, ("courses.stats", Role.STUDENT))
     add("GET", "lms/certificates", my_certificates, (Role.STUDENT,))
-    add("GET", "lms/library", library_list, ALLX)
-    add("POST", "lms/library", library_add, CT)
-    add("POST", "lms/library/chunk", library_chunk, CT)
-    add("POST", "lms/library/{id}", library_save, ED)
-    add("POST", "lms/library/{id}/delete", library_delete, ED)
-    add("POST", "lms/exode/preview", exode_preview, ED)
-    add("POST", "lms/exode/import", exode_import, ED)
-    add("GET", "lms/exode/status", exode_status, ED)
-    add("GET", "lms/experts", experts_get, ED)
-    add("POST", "lms/experts", experts_set, ED)
+    add("GET", "lms/library", library_list, ("library.view", Role.STUDENT))
+    add("POST", "lms/library", library_add, "library.add")
+    add("POST", "lms/library/chunk", library_chunk, "library.add")
+    add("POST", "lms/library/{id}", library_save, "library.manage")
+    add("POST", "lms/library/{id}/delete", library_delete, "library.manage")
+    add("POST", "lms/exode/preview", exode_preview, "courses.import")
+    add("POST", "lms/exode/import", exode_import, "courses.import")
+    add("GET", "lms/exode/status", exode_status, "courses.import")
+    add("GET", "lms/experts", experts_get, "courses.experts")
+    add("POST", "lms/experts", experts_set, "courses.experts")
 
 
 def setup_public(app: web.Application, ctx) -> None:

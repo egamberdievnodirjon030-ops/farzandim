@@ -19,7 +19,9 @@ from ..domain.timeutil import STATE_TZ, local, month_key, tz_for_state, utcnow
 from ..models import (
     Course, Enrollment, Feedback, Lesson, Outbox, Payment, Payout, Role, StudentStatus, Task, Ticket, User,
 )
-from ..services import billing, booking, lessons, payments, people, protect, reports, ringcentral, selfsched, student_ops
+from ..services import (
+    billing, booking, lessons, payments, people, perms, protect, reports, ringcentral, selfsched, student_ops,
+)
 from ..services.core import REAL_ACTOR, Ctx, audit, get_policy, notify
 from ..services.tasks import ack_task, complete_task, create_task, open_tasks_for
 from . import panel_auth
@@ -28,7 +30,6 @@ from .auth import InitDataError, validate
 log = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).parent / "static"
 OFFICE = (Role.OWNER, Role.FINANCE, Role.SALES, Role.ADMIN, Role.DEVELOPER)
-FIN = (Role.OWNER, Role.FINANCE)
 
 
 class ApiError(Exception):
@@ -44,12 +45,13 @@ def iso(dt: datetime | None) -> str | None:
 Handler = Callable[[AsyncSession, Ctx, User, web.Request, dict], Awaitable[Any]]
 
 
-def endpoint(ctx: Ctx, fn: Handler, roles: tuple[str, ...] | None = None,
+def endpoint(ctx: Ctx, fn: Handler, roles: str | tuple[str, ...] | None = None,
              real_roles: tuple[str, ...] | None = None):
     """Ikki xil kirish: Telegram ichida — initData imzosi; kompyuter panelida — sessiya cookie.
 
     Rahbar boshqa odam sifatida ishlayotgan bo'lsa, handler o'sha odamni oladi (``roles`` ham shunga qarab);
     ``real_roles`` — haqiqiy akkauntga qarab tekshiriladi (masalan, rol almashtirishning o'zi).
+    ``roles`` — rol nomlari va/yoki ruxsat kalitlari (services/perms.py): istalgan biri yetarli.
     """
     async def handler(request: web.Request) -> web.Response:
         auth = request.headers.get("Authorization", "")
@@ -88,11 +90,10 @@ def endpoint(ctx: Ctx, fn: Handler, roles: tuple[str, ...] | None = None,
             real = user
             target = await people.acting_target(session, real)
             user = target or real
-            if real_roles and real.role not in real_roles:
-                return web.json_response({"error": "Ruxsat yo'q", "code": "forbidden"}, status=403)
-            if not real_roles and roles and user.role not in roles:
-                return web.json_response({"error": "Ruxsat yo'q", "code": "forbidden"}, status=403)
             token = REAL_ACTOR.set(real if target else None)
+            if real.role not in real_roles if real_roles else bool(roles) and not perms.allowed(user, roles):
+                REAL_ACTOR.reset(token)
+                return web.json_response({"error": "Ruxsat yo'q", "code": "forbidden"}, status=403)
             # materiallar himoyasi: o'qituvchi/o'quvchi — fayl havolalari «faqat ko'rish» bo'ladi
             gtoken = protect.GUARD.set(user.id if await protect.enabled_for(session, real) else None)
             ntoken = protect.NO_DOWNLOAD.set(await protect.downloads_closed(session, real))
@@ -153,7 +154,7 @@ def lesson_json(les: Lesson, viewer: User, now: datetime, join_before: int = 15)
     return {
         "id": les.id, "starts_at": iso(les.starts_at), "duration": les.duration_min, "kind": les.kind,
         "status": les.status, "late_min": les.late_min, "charged": les.charged,
-        "teacher": les.teacher.full_name, "student": les.student.full_name, "student_id": les.student_id,
+        "teacher": les.teacher.full_name, "teacher_id": None if viewer.role == Role.STUDENT else les.teacher_id, "student": les.student.full_name, "student_id": les.student_id,
         "level": les.student.level, "goal": les.student.goal,
         "join_url": les.teacher.zoom_link if show_link else None,
         "room_open": room_open or (les.status == "in_progress"),
@@ -188,7 +189,9 @@ async def me(session, ctx, user, request, body):
 
         sm = prof.summary(user)
         extra = {"profile": {"filled": sm["filled"], "total": sm["total"], "complete": sm["complete"],
-                             "required": policy.teacher_profile_required and user.role == Role.TEACHER}}
+                             "required": policy.teacher_profile_required and user.role == Role.TEACHER},
+                 # ruxsatlar: menyu va tugmalar shunga qarab chiqadi; extra — rahbar qo'shib bergani
+                 "perms": perms.effective(user), "extra": [k for k in perms.extras(user) if perms.can(user, k)]}
     return {
         **extra,
         # rahbar boshqa odam sifatida ishlayotgan bo'lsa — kim ekani va qaytish uchun
@@ -253,7 +256,7 @@ async def _own_task(session, user, task_id: int) -> Task:
     if task is None or task.status != "open":
         raise ApiError(404, "Vazifa topilmadi yoki yopilgan")
     if not (task.assignee_id == user.id or task.assignee_role == user.role
-            or user.role in (Role.OWNER, Role.FINANCE, Role.DEVELOPER)):
+            or task.kind in perms.task_kinds(user) or perms.can(user, "tasks.all")):
         raise ApiError(403, "Bu vazifa sizga biriktirilmagan")
     return task
 
@@ -272,7 +275,7 @@ async def task_ack(session, ctx, user, request, body):
 
 
 async def task_create(session, ctx, user, request, body):
-    if user.role not in Role.TASK_CREATORS:
+    if not perms.can(user, "tasks.create"):
         raise ApiError(403, "Vazifa qo'shish huquqi yo'q")
     role = body.get("role")
     if role not in (Role.ADMIN, Role.SALES, Role.FINANCE, Role.TEACHER):
@@ -631,7 +634,7 @@ async def teacher_lessons(session, ctx, user, request, body):
         out["range"] = {"from": d0.isoformat(), "days": days}
     else:
         q = select(Lesson).where(Lesson.starts_at >= now - timedelta(hours=6), Lesson.starts_at <= now + timedelta(days=7))
-    if user.role == Role.TEACHER:
+    if not perms.can(user, "lessons.all"):
         q = q.where(Lesson.teacher_id == user.id)
     else:
         tid = request.query.get("teacher_id")
@@ -647,7 +650,7 @@ async def teacher_lessons(session, ctx, user, request, body):
 
 async def _teacher_lesson(session, user, lesson_id: int) -> Lesson:
     les = await session.get(Lesson, lesson_id)
-    if les is None or (les.teacher_id != user.id and user.role not in (Role.ADMIN, Role.OWNER)):
+    if les is None or (les.teacher_id != user.id and not perms.can(user, "lessons.manage")):
         raise ApiError(404, "Dars topilmadi")
     return les
 
@@ -757,18 +760,19 @@ async def students_list(session, ctx, user, request, body):
     q = request.query.get("q", "").strip()
     deleted = request.query.get("deleted") == "1"  # o'chirilganlar — qayta yoqish uchun
     gone = request.query.get("gone") == "1"  # o'qishni tugatgan va yo'qotilganlar
+    own = perms.own_leads(user)  # sotuv menejeri — faqat o'ziniki
     if q:
-        rows = await people.search_students(session, q, 40, sales_id=user.id if user.role == Role.SALES else None)
+        rows = await people.search_students(session, q, 40, sales_id=user.id if own else None)
     elif deleted:
         stmt = select(User).where(User.role == Role.STUDENT, User.is_active.is_(False))
-        if user.role == Role.SALES:
+        if own:
             stmt = stmt.where(User.sales_id == user.id)
         rows = list(await session.scalars(stmt.order_by(User.id.desc()).limit(200)))
     else:
         left = (StudentStatus.LOST, StudentStatus.ENDED)
         stmt = select(User).where(User.role == Role.STUDENT, User.is_active.is_(True),
                                   User.status.in_(left) if gone else User.status.notin_(left))
-        if user.role == Role.SALES:
+        if own:
             stmt = stmt.where(User.sales_id == user.id)
         rows = list(await session.scalars(stmt.order_by(User.full_name).limit(1000)))
     order = {"high": 0, "medium": 1, "low": 2}
@@ -789,15 +793,15 @@ async def students_list(session, ctx, user, request, body):
                 "created_at": iso(u.created_at),
                 "next_due": iso(enr.next_due_at) if enr else None,
                 "overdue": bool(enr and billing.overdue_days(enr, now) >= 0)}
-        if user.role in Role.CONTACT_VIEWERS:
+        if perms.can(user, "students.contacts"):
             item["phone"], item["tg"] = u.phone, u.tg_username
         out.append(item)
-    mine = [User.sales_id == user.id] if user.role == Role.SALES else []
+    mine = [User.sales_id == user.id] if own else []
     deleted_n = await session.scalar(select(func.count(User.id)).where(User.role == Role.STUDENT, User.is_active.is_(False), *mine))
     gone_n = await session.scalar(select(func.count(User.id)).where(
         User.role == Role.STUDENT, User.is_active.is_(True), User.status.in_((StudentStatus.LOST, StudentStatus.ENDED)), *mine))
     return {"students": out, "deleted": deleted_n or 0, "gone": gone_n or 0,
-            "can_add": user.role in (Role.ADMIN, Role.OWNER, Role.FINANCE)}
+            "can_add": perms.can(user, "students.add")}
 
 
 # ================================================================ sotuv
@@ -859,7 +863,7 @@ async def _lead_rows(session, users: list[User]) -> list[dict]:
 
 async def sales_leads(session, ctx, user, request, body):
     q = select(User).where(User.role == Role.STUDENT, User.is_active.is_(True), User.status.in_(StudentStatus.PIPELINE))
-    if user.role == Role.SALES:  # o'z lidlari + hali hech kim olmagan yangi lidlar (boshqa menejerniki ko'rinmaydi)
+    if perms.own_leads(user):  # o'z lidlari + hali hech kim olmagan yangi lidlar (boshqa menejerniki ko'rinmaydi)
         q = q.where((User.sales_id == user.id) | (User.sales_id.is_(None)))
     users = list(await session.scalars(q.order_by(User.id.desc()).limit(100)))
     return {"leads": await _lead_rows(session, users)}
@@ -871,8 +875,6 @@ async def sales_lead_one(session, ctx, user, request, body):
 
 
 async def sales_create_lead(session, ctx, user, request, body):
-    if user.role not in (Role.SALES, Role.OWNER, Role.FINANCE, Role.ADMIN):
-        raise ApiError(403, "Ruxsat yo'q")
     state = _text(body.get("state"), "Shtat", 2).upper()
     if state not in STATE_TZ:
         raise ApiError(400, "Shtat noto'g'ri")
@@ -940,7 +942,7 @@ async def _lead(session, user, lead_id: int) -> User:
     st = await session.get(User, lead_id)
     if st is None or st.role != Role.STUDENT:
         raise ApiError(404, "O'quvchi topilmadi")
-    if user.role == Role.SALES and st.sales_id not in (None, user.id):
+    if perms.own_leads(user) and st.sales_id not in (None, user.id):
         raise ApiError(403, "Bu lid boshqa menejerga tegishli")
     return st
 
@@ -968,18 +970,18 @@ async def trial_outcome(session, ctx, user, request, body):
     st = await session.get(User, _int(request.match_info["id"], "id"))
     if st is None or st.role != Role.STUDENT:
         raise ApiError(404, "O'quvchi topilmadi")
-    if user.role == Role.TEACHER:
+    if not perms.can(user, "students.status"):  # o'qituvchi — faqat o'z sinovi
         own = await session.scalar(select(Lesson.id).where(Lesson.student_id == st.id, Lesson.kind == "trial",
                                                            Lesson.teacher_id == user.id).limit(1))
         if not own:
             raise ApiError(403, "Bu o'quvchining sinov darsi sizda emas")
-    elif user.role == Role.SALES and st.sales_id not in (None, user.id):
+    elif perms.own_leads(user) and st.sales_id not in (None, user.id):
         raise ApiError(403, "Bu lid boshqa menejerga tegishli")
     if st.status not in StudentStatus.PIPELINE + (StudentStatus.LOST,):
         raise ApiError(400, "O'quvchi allaqachon o'qiyapti")
     agreed = bool(body.get("agreed"))
     link = await people.trial_outcome(session, ctx, st, agreed, user, note=body.get("note"))
-    return {"ok": True, "status": st.status, "invite": link if user.role != Role.TEACHER else None}
+    return {"ok": True, "status": st.status, "invite": link if perms.can(user, "students.status") else None}
 
 
 async def sales_enroll(session, ctx, user, request, body):
@@ -1043,7 +1045,7 @@ async def lesson_recordings(session, ctx, user, request, body):
     from .room import rec_link
 
     les = await session.get(Lesson, _int(request.match_info["id"], "id"))
-    if les is None or (user.role == Role.TEACHER and les.teacher_id != user.id):
+    if les is None or (user.role == Role.TEACHER and les.teacher_id != user.id and not perms.can(user, "lessons.recordings")):
         raise ApiError(404, "Dars topilmadi")
     if user.role == Role.STUDENT and (les.student_id != user.id or not les.rec_shared_at):
         raise ApiError(403, "Yozuv hali ochilmagan — «Yozuvni so'rash» tugmasini bosing")
@@ -1069,14 +1071,14 @@ async def materials_list(session, ctx, user, request, body):
     out = [dict(mat_json(ctx, user, m), **counts.get(m.id, {"exercises": 0, "ex_todo": 0}))
            for m in await materials.visible_for(session, user)]
     students = []
-    if user.role == Role.TEACHER:
+    if user.role == Role.TEACHER and not perms.can(user, "students.view"):
         students = [{"id": u.id, "name": u.full_name} for u in await materials.teacher_students(session, user.id)]
-    elif user.role in (Role.ADMIN, Role.OWNER):
+    elif perms.can(user, "materials.add"):
         students = [{"id": u.id, "name": u.full_name} for u in await session.scalars(
             select(User).where(User.role == Role.STUDENT, User.is_active.is_(True),
                                User.status.in_(StudentStatus.RETAINED + (StudentStatus.SUSPENDED, StudentStatus.AGREED)))
             .order_by(User.full_name).limit(300))]
-    return {"materials": out, "students": students, "can_upload": user.role in (Role.TEACHER, Role.ADMIN, Role.OWNER),
+    return {"materials": out, "students": students, "can_upload": perms.can(user, "materials.add"),
             "max_mb": ctx.config.upload_max_mb, "chunk_mb": materials.CHUNK_MAX // 1048576}
 
 
@@ -1317,7 +1319,7 @@ async def act_set(session, ctx, user, request, body):
 # ================================================================ o'quvchi kartasi: o'qituvchi biriktirish
 async def _student(session, user, sid: int) -> User:
     st = await session.get(User, sid)
-    if st is None or st.role != Role.STUDENT or (user.role == Role.SALES and st.sales_id != user.id):
+    if st is None or st.role != Role.STUDENT or (perms.own_leads(user) and st.sales_id != user.id):
         raise ApiError(404, "O'quvchi topilmadi")
     return st
 
@@ -1339,11 +1341,11 @@ async def student_detail(session, ctx, user, request, body):
            "enrollment": None, "crm_lead_id": await _crm_lead_id(session, st.id),
            **await teacher_choices(session),
            "can_assign": people.can_assign(user, bool(enr and enr.teacher_id)),
-           "can_schedule": user.role in (Role.ADMIN, Role.OWNER),
+           "can_schedule": perms.can(user, "lessons.schedule"),
            "can_act": Role.STUDENT in people.act_roles_for(real) and real.id == user.id}
     for x in out["teachers"]:
         x["load"] = loads.get(x["id"], 0)
-    if user.role in Role.CONTACT_VIEWERS:
+    if perms.can(user, "students.contacts"):
         out["phone"], out["tg"] = st.phone, st.tg_username
     if enr:
         out["enrollment"] = {"id": enr.id, "status": enr.status, "days": enr.days_per_week, "schedule": enr.schedule,
@@ -1480,13 +1482,13 @@ async def finance_view(session, ctx, user, request, body):
 async def payroll_view(session, ctx, user, request, body):
     period = request.query.get("period") or reports.prev_period(month_key(utcnow(), ctx.tz))
     rows = list(await session.scalars(select(Payout).where(Payout.period == period).order_by(Payout.id)))
-    return {"period": period, "can_manage": user.role == Role.FINANCE,
+    return {"period": period, "can_manage": perms.can(user, "payroll.manage"),
             "rows": [{"id": p.id, "name": p.user.full_name, "role": p.user.role, "amount": p.amount_cents,
                       "pending": (p.details or {}).get("pending", 0), "status": p.status} for p in rows]}
 
 
 async def payroll_action(session, ctx, user, request, body):
-    if user.role != Role.FINANCE:
+    if not perms.can(user, "payroll.manage"):
         raise ApiError(403, "Oylikni faqat Umida tasdiqlaydi")
     period, action = request.match_info["period"], request.match_info["action"]
     n = 0
@@ -1506,11 +1508,11 @@ async def payroll_action(session, ctx, user, request, body):
 
 async def payments_queue(session, ctx, user, request, body):
     q = select(Payment).where(Payment.status == "awaiting")
-    if user.role == Role.SALES:
+    if perms.first_payments(user):
         q = q.where(Payment.is_first.is_(True))
     awaiting = list(await session.scalars(q.order_by(Payment.id).limit(300)))
     unaudited = []
-    if user.role == Role.OWNER:
+    if perms.can(user, "payments.audit"):
         unaudited = list(await session.scalars(select(Payment).where(Payment.status == "confirmed",
                                                                      Payment.audited_at.is_(None))
                                                .order_by(Payment.id.desc()).limit(300)))
@@ -1520,7 +1522,7 @@ async def payments_queue(session, ctx, user, request, body):
                 "amount_uzs": p.amount_uzs, "lessons": p.lessons, "pct": p.discount_pct, "kind": p.discount_kind,
                 "first": p.is_first, "at": iso(p.confirmed_at or p.created_at), "has_proof": bool(p.proof_file_id)}
     return {"awaiting": [pj(p) for p in awaiting], "unaudited": [pj(p) for p in unaudited],
-            "can_audit": user.role == Role.OWNER}
+            "can_confirm": perms.can(user, "payments.confirm"), "can_audit": perms.can(user, "payments.audit")}
 
 
 async def payment_action(session, ctx, user, request, body):
@@ -1529,7 +1531,7 @@ async def payment_action(session, ctx, user, request, body):
         raise ApiError(404, "To'lov topilmadi")
     action = request.match_info["action"]
     if action in ("confirm", "reject"):
-        allowed = user.role in (Role.OWNER, Role.FINANCE, Role.ADMIN) or (user.role == Role.SALES and p.is_first)
+        allowed = perms.can(user, "payments.confirm") and (p.is_first or not perms.first_payments(user))
         if not allowed:
             raise ApiError(403, "Ruxsat yo'q")
         if p.status not in ("awaiting", "created"):
@@ -1539,7 +1541,7 @@ async def payment_action(session, ctx, user, request, body):
         else:
             await payments.reject_payment(session, ctx, p, user, _text(body.get("reason"), "Sabab", 300))
     elif action in ("audit_ok", "audit_bad"):
-        if user.role != Role.OWNER:
+        if not perms.can(user, "payments.audit"):
             raise ApiError(403, "Faqat Axmadali")
         await payments.audit_payment(session, ctx, p, user, action == "audit_ok",
                                      _text(body.get("note"), "Izoh", 300, required=action == "audit_bad") or None)
@@ -1759,7 +1761,7 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     r.add_get("/app/auth/link", auth_link)
     r.add_post("/app/auth/logout", auth_logout)
 
-    def add(method: str, path: str, fn: Handler, roles: tuple[str, ...] | None = None,
+    def add(method: str, path: str, fn: Handler, roles: str | tuple[str, ...] | None = None,
             real_roles: tuple[str, ...] | None = None) -> None:
         r.add_route(method, "/app/api/" + path, endpoint(ctx, fn, roles, real_roles))
 
@@ -1802,23 +1804,23 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     add("GET", "as/people", act_people, real_roles=own)
     add("POST", "as", act_set, real_roles=own)
     add("POST", "lessons/{id}/room", lesson_room)
-    add("GET", "lessons/{id}/recordings", lesson_recordings, (Role.OWNER, Role.ADMIN, Role.FINANCE, Role.TEACHER, Role.STUDENT))
-    add("GET", "materials", materials_list, (Role.TEACHER, Role.STUDENT, Role.ADMIN, Role.OWNER, Role.FINANCE))
-    add("POST", "materials/chunk", material_chunk, (Role.TEACHER, Role.ADMIN, Role.OWNER))
-    add("POST", "materials", material_upload, (Role.TEACHER, Role.ADMIN, Role.OWNER))
+    add("GET", "lessons/{id}/recordings", lesson_recordings, ("lessons.recordings", Role.TEACHER, Role.STUDENT))
+    add("GET", "materials", materials_list, ("materials.view", Role.TEACHER, Role.STUDENT))
+    add("POST", "materials/chunk", material_chunk, "materials.add")
+    add("POST", "materials", material_upload, "materials.add")
     add("GET", "materials/{id}/file", material_file)
     add("POST", "materials/{id}/send", material_send)
-    add("POST", "materials/{id}/delete", material_delete, (Role.TEACHER, Role.ADMIN, Role.OWNER))
+    add("POST", "materials/{id}/delete", material_delete, ("materials.add", "materials.manage"))
     add("POST", "protect/event", protect_event)
-    add("GET", "protect/journal", protect_journal, (Role.OWNER, Role.ADMIN, Role.FINANCE, Role.DEVELOPER))
-    add("GET", "students/{id}", student_detail, OFFICE)
-    add("POST", "students/{id}/teacher", student_assign, (Role.OWNER, Role.FINANCE, Role.ADMIN))
+    add("GET", "protect/journal", protect_journal, "protect.journal")
+    add("GET", "students/{id}", student_detail, "students.view")
+    add("POST", "students/{id}/teacher", student_assign, ("students.teacher", "students.teacher_change"))
     add("POST", "me/lang", set_lang)
     add("GET", "coins", coins_view, OFFICE + (Role.TEACHER,))
-    add("GET", "tasks", tasks_list, OFFICE + (Role.TEACHER,))
-    add("POST", "tasks", task_create, OFFICE)
-    add("POST", "tasks/{id}/done", task_done, OFFICE + (Role.TEACHER,))
-    add("POST", "tasks/{id}/ack", task_ack, OFFICE + (Role.TEACHER,))
+    add("GET", "tasks", tasks_list, "tasks.view")
+    add("POST", "tasks", task_create, "tasks.create")
+    add("POST", "tasks/{id}/done", task_done, "tasks.view")
+    add("POST", "tasks/{id}/ack", task_ack, "tasks.view")
 
     st = (Role.STUDENT,)
     add("GET", "student/home", student_home, st)
@@ -1841,42 +1843,41 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     add("POST", "student/message", student_message_teacher, st)
     add("POST", "student/feedback", student_feedback, st)
 
-    te = (Role.TEACHER, Role.ADMIN, Role.OWNER)
-    add("GET", "teacher/lessons", teacher_lessons, te)
+    add("GET", "teacher/lessons", teacher_lessons, (Role.TEACHER, "lessons.all"))
     add("POST", "teacher/lessons/{id}/reschedule", teacher_reschedule, (Role.TEACHER,))
-    add("POST", "teacher/lessons/{id}/{action}", teacher_action, te)
+    add("POST", "teacher/lessons/{id}/{action}", teacher_action, (Role.TEACHER, "lessons.manage"))
     add("GET", "teacher/students", teacher_students, (Role.TEACHER,))
     add("POST", "teacher/message", teacher_message, (Role.TEACHER,))
 
-    adm = (Role.ADMIN, Role.OWNER, Role.FINANCE, Role.DEVELOPER)
-    add("GET", "admin/overview", admin_overview, adm)
-    add("GET", "dashboard", dashboard_view, OFFICE)  # «Bosh sahifa»: KPI, trendlar, diqqat talab qiladi, bugun
-    add("GET", "admin/verify", admin_verify_list, (Role.ADMIN, Role.OWNER))
-    add("POST", "admin/verify", admin_verify, (Role.ADMIN, Role.OWNER))
-    add("GET", "students", students_list, OFFICE)
-    add("POST", "tickets/{id}/answer", ticket_answer, OFFICE)
+    add("GET", "admin/overview", admin_overview, "dashboard.school")
+    add("GET", "dashboard", dashboard_view, "dashboard.view")  # «Bosh sahifa»: KPI, trendlar, diqqat talab qiladi, bugun
+    add("GET", "admin/verify", admin_verify_list, "lessons.verify")
+    add("POST", "admin/verify", admin_verify, "lessons.verify")
+    add("GET", "students", students_list, "students.view")
+    add("POST", "tickets/{id}/answer", ticket_answer, "tickets.answer")
 
-    add("GET", "meta", meta, OFFICE)
-    sl = (Role.SALES, Role.OWNER, Role.FINANCE, Role.ADMIN)
+    # kurs, shtat va o'qituvchilar ro'yxati — formalar uchun (shu amallardan birortasi bor xodimga)
+    add("GET", "meta", meta, ("students.view", "crm.view", "sales.trial", "sales.enroll", "students.add", "lessons.schedule"))
+    sl = ("sales.trial", "sales.enroll", "sales.attempt")
     add("GET", "sales/leads", sales_leads, sl)
     add("GET", "sales/leads/{id}", sales_lead_one, sl)
-    add("POST", "sales/leads", sales_create_lead, sl)
-    add("POST", "sales/leads/{id}/trial", sales_book_trial, sl)
-    add("POST", "sales/leads/{id}/enroll", sales_enroll, sl)
-    add("POST", "sales/leads/{id}/invite", sales_invite, sl)
-    add("POST", "students/{id}/trial-outcome", trial_outcome, sl + (Role.TEACHER,))
+    add("POST", "sales/leads", sales_create_lead, "sales.trial")
+    add("POST", "sales/leads/{id}/trial", sales_book_trial, "sales.trial")
+    add("POST", "sales/leads/{id}/enroll", sales_enroll, "sales.enroll")
+    add("POST", "sales/leads/{id}/invite", sales_invite, ("sales.trial", "sales.enroll"))
+    add("POST", "students/{id}/trial-outcome", trial_outcome, ("students.status", Role.TEACHER))
 
-    ad = (Role.ADMIN, Role.OWNER)
+    ad = "lessons.schedule"
     add("GET", "admin/enrollments/{id}", admin_enrollment, ad)
     add("POST", "admin/enrollments/{id}/schedule", admin_set_schedule, ad)
     add("GET", "admin/reschedules/{id}", admin_reschedule_info, ad)
     add("POST", "admin/reschedules/{id}/move", admin_reschedule_move, ad)
     add("POST", "admin/reschedules/{id}/reject", admin_reschedule_reject, ad)
 
-    add("GET", "finance", finance_view, FIN)
-    add("GET", "payroll", payroll_view, FIN)
-    add("POST", "payroll/{period}/{action}", payroll_action, FIN)
-    add("GET", "payments", payments_queue, OFFICE)
-    add("POST", "payments/{id}/proof", proof_photo, OFFICE)
-    add("POST", "payments/{id}/{action}", payment_action, OFFICE)
+    add("GET", "finance", finance_view, "finance.view")
+    add("GET", "payroll", payroll_view, "payroll.view")
+    add("POST", "payroll/{period}/{action}", payroll_action, "payroll.view")
+    add("GET", "payments", payments_queue, "payments.view")
+    add("POST", "payments/{id}/proof", proof_photo, "payments.view")
+    add("POST", "payments/{id}/{action}", payment_action, "payments.view")
 

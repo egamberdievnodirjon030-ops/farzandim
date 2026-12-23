@@ -33,6 +33,7 @@ from ..models import (
 )
 from . import phones
 from .core import get_setting, put_setting
+from .perms import can, own_leads
 
 UNSORTED, OPEN, WON, LOST = "unsorted", "open", "won", "lost"
 CLOSED = (WON, LOST)
@@ -121,7 +122,6 @@ DEFAULT_FIELDS: list[tuple[str, str, str, str, list | None, dict]] = [
 
 # ---------------------------------------------------------------- maxsus voronkalar
 STUDENTS, TEACHERS = "students", "teachers"
-HR_ROLES = (Role.OWNER, Role.FINANCE, Role.ADMIN, Role.DEVELOPER)  # o'qituvchilar voronkasini ko'radiganlar
 TEACHER_SECTION = "O'qituvchi nomzodi"
 COURSE_NAMES = ("General English", "English for truck drivers", "English for U.S. Citizenship", "English for Nursing")
 EXTRA_PIPELINES: dict[str, tuple[str, list[tuple[str, str, str, str]]]] = {
@@ -283,7 +283,7 @@ class Schema:
         return p.code if p else None
 
     def can_see(self, p: CrmPipeline | None, viewer: User | None) -> bool:
-        return p is not None and (p.code != TEACHERS or viewer is None or viewer.role in HR_ROLES)
+        return p is not None and (p.code != TEACHERS or viewer is None or can(viewer, "crm.hr"))
 
     def visible(self, viewer: User | None) -> list[CrmPipeline]:
         return [p for p in self.pipelines if self.can_see(p, viewer)]
@@ -847,7 +847,7 @@ def _visible(lead: CrmLead, sc: Schema, viewer: User | None, own_only: bool) -> 
         return False
     if p is not None and p.code == STUDENTS:
         return True  # o'qiyotgan o'quvchilar — hammaga (sotuvchiga ham)
-    if not own_only or viewer is None or viewer.role != Role.SALES:
+    if not own_only or not own_leads(viewer):
         return True
     st = sc.stages.get(lead.stage_id)
     return lead.responsible_id in (None, viewer.id) or (st is not None and st.kind == UNSORTED)

@@ -12,9 +12,9 @@ from ..models import Exercise, Material, Role, StudentStatus, Submission, User
 from ..services import exercises as exs
 from ..services import materials, protect
 from ..services.core import REAL_ACTOR
+from ..services.perms import can
 
-AUTHORS = (Role.TEACHER, Role.ADMIN, Role.OWNER)
-VIEW = AUTHORS + (Role.STUDENT, Role.FINANCE, Role.DEVELOPER)
+VIEW = ("exercises.view", "exercises.edit", Role.TEACHER, Role.STUDENT)
 
 
 def _err(status: int, msg: str, code: str = "error"):
@@ -107,7 +107,7 @@ async def material_detail(session, ctx, user, request, body):
     others.sort(key=lambda x: (x.author_id != m.author_id, x.student_id != m.student_id))  # avval shu o'qituvchiniki
     counts = await exercise_counts(session, user)
     out.update(exercises=items, related=[dict(mat_json(ctx, user, x), **counts.get(x.id, {})) for x in others[:8]],
-               can_add_exercise=user.role in AUTHORS and (m.author_id == user.id or user.role != Role.TEACHER))
+               can_add_exercise=can(user, "exercises.edit") and (m.author_id == user.id or user.role != Role.TEACHER))
     return out
 
 
@@ -134,8 +134,8 @@ async def list_view(session, ctx, user, request, body):
             item["can_edit"] = exs.can_edit(user, ex)
         out.append(item)
     extra: dict = {}
-    if user.role in AUTHORS:
-        if user.role == Role.TEACHER:
+    if can(user, "exercises.edit"):
+        if user.role == Role.TEACHER and not can(user, "students.view"):
             studs = await materials.teacher_students(session, user.id)
         else:
             studs = list(await session.scalars(select(User).where(
@@ -265,7 +265,7 @@ async def _submission(session, user, request) -> Submission:
         raise _err(404, "Topilmadi")
     ex = sub.exercise
     own = user.role == Role.STUDENT and sub.student_id == user.id
-    if not (own or ex.author_id == user.id or user.role in exs.STAFF_VIEW):
+    if not (own or ex.author_id == user.id or can(user, "exercises.view")):
         raise _err(404, "Topilmadi")
     return sub
 
@@ -302,13 +302,13 @@ async def grade(session, ctx, user, request, body):
 
 def register(add) -> None:
     add("GET", "exercises", list_view, VIEW)
-    add("POST", "exercises", save, AUTHORS)
+    add("POST", "exercises", save, "exercises.edit")
     add("GET", "exercises/{id}", detail, VIEW)
-    add("GET", "materials/{id}", material_detail, VIEW)
+    add("GET", "materials/{id}", material_detail, ("materials.view", "materials.add", *VIEW))
     add("POST", "exercises/{id}/submit", submit, (Role.STUDENT,))
-    add("GET", "exercises/{id}/submissions", submissions, AUTHORS + (Role.FINANCE, Role.DEVELOPER))
-    add("POST", "exercises/{id}/{action}", action, AUTHORS)
+    add("GET", "exercises/{id}/submissions", submissions, ("exercises.edit", "exercises.view"))
+    add("POST", "exercises/{id}/{action}", action, ("exercises.edit", "materials.manage"))
     add("GET", "submissions/{id}", submission_detail, VIEW)
     add("GET", "submissions/{id}/file/{qid}", submission_file, VIEW)
-    add("POST", "submissions/{id}/grade", grade, AUTHORS)
+    add("POST", "submissions/{id}/grade", grade, "exercises.edit")
 

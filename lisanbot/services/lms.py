@@ -41,10 +41,8 @@ from ..models import (
 from ..textutil import esc
 from . import lms_grading as G
 from .core import audit, notify
+from .perms import can, own_reviews
 
-EDITORS = (Role.OWNER, Role.FINANCE, Role.ADMIN, Role.DEVELOPER)
-REVIEWERS = EDITORS + (Role.TEACHER,)
-CONTENT = EDITORS + (Role.EXPERT,)  # darslarni yaratish/tahrirlash (ekspert — faqat o'z kurslarida)
 STUDENT_OK = (StudentStatus.ACTIVE, StudentStatus.FROZEN, StudentStatus.AGREED)
 ACTIVE_ENR = ("active", "frozen", "pending_schedule", "suspended")
 GRACE_SECONDS = 20
@@ -91,28 +89,21 @@ def _opt_int(v, lo: int, hi: int):
     return G.clamp_int(v, lo, hi, None)
 
 
-def is_editor(user: User) -> bool:
-    return user.role in EDITORS
-
-
-def is_reviewer(user: User) -> bool:
-    return user.role in REVIEWERS
-
-
-def need_editor(user: User) -> None:
-    if not is_editor(user):
+def need(user: User, key: str) -> None:
+    """Kurslar bo'yicha ruxsat (services/perms.py): courses.manage, courses.enroll, courses.experts, library.manage…"""
+    if not can(user, key):
         raise LmsError("Kursni faqat rahbariyat yoki administrator o'zgartiradi", 403)
 
 
 def need_content(user: User) -> None:
     """Modul, dars, blok va amaliyot: rahbariyat yoki kurs eksperti (qaysi kurs — API qatlamida tekshiriladi)."""
-    if user.role not in CONTENT:
+    if user.role != Role.EXPERT and not can(user, "courses.edit"):
         raise LmsError("Darslarni faqat rahbariyat, administrator yoki kurs eksperti o'zgartiradi", 403)
 
 
 def staff_view(user: User) -> bool:
     """Kursni xodim ko'zi bilan ko'radi (qoralama darslar ham, ketma-ketlik qulfisiz)."""
-    return user.role in REVIEWERS or user.role == Role.EXPERT
+    return user.role == Role.EXPERT or can(user, "courses.view")
 
 
 async def expert_course_ids(session: AsyncSession, user_id: int) -> set[int]:
@@ -120,14 +111,14 @@ async def expert_course_ids(session: AsyncSession, user_id: int) -> set[int]:
 
 
 async def can_edit_course(session: AsyncSession, user: User, course_id: int) -> bool:
-    if user.role in EDITORS:
+    if can(user, "courses.edit"):
         return True
     return user.role == Role.EXPERT and course_id in await expert_course_ids(session, user.id)
 
 
 async def set_expert_courses(session: AsyncSession, actor: User, expert: User, course_ids: list) -> list[int]:
     """Ekspertga kurslarni biriktirish (ro'yxat to'liq almashtiriladi)."""
-    need_editor(actor)
+    need(actor, "courses.experts")
     if expert.role != Role.EXPERT:
         raise LmsError("Bu xodim kurs eksperti emas")
     want = {int(x) for x in course_ids if str(x).isdigit()}
@@ -224,7 +215,7 @@ async def list_courses(session: AsyncSession, include_archived: bool = False) ->
 
 
 async def create_course(session: AsyncSession, actor: User, title: str, fields: dict | None = None) -> LmsCourse:
-    need_editor(actor)
+    need(actor, "courses.manage")
     title = _s(title, 200)
     if not title:
         raise LmsError("Kurs nomini kiriting")
@@ -241,7 +232,7 @@ async def create_course(session: AsyncSession, actor: User, title: str, fields: 
 
 
 async def update_course(session: AsyncSession, actor: User, c: LmsCourse, fields: dict) -> LmsCourse:
-    need_editor(actor)
+    need(actor, "courses.manage")
     for key, val in (fields or {}).items():
         spec = COURSE_FIELDS.get(key)
         if spec is None:
@@ -274,7 +265,7 @@ async def update_course(session: AsyncSession, actor: User, c: LmsCourse, fields
 
 
 async def delete_course(session: AsyncSession, actor: User, c: LmsCourse) -> None:
-    need_editor(actor)
+    need(actor, "courses.manage")
     if c.status != "archived":
         raise LmsError("Avval kursni arxivga o'tkazing — keyin o'chirish mumkin")
     await audit(session, actor, "lms.course.delete", "lms_course", c.id, {"title": c.title})
@@ -669,14 +660,14 @@ async def bank(session: AsyncSession, q: str = "", ttype: str = "") -> list[LmsT
 # =================================================================================== guruhlar va a'zolar
 async def save_group(session: AsyncSession, actor: User, c: LmsCourse, fields: dict,
                      g: LmsGroup | None = None) -> LmsGroup:
-    need_editor(actor)
+    need(actor, "courses.enroll")
     title = _s(fields.get("title"), 120)
     if not title:
         raise LmsError("Guruh nomini kiriting")
     cur_id = G.clamp_int(fields.get("curator_id"), 1, None, None) if fields.get("curator_id") else None
     if cur_id:
         cur = await session.get(User, cur_id)
-        if cur is None or cur.role not in REVIEWERS:
+        if cur is None or not can(cur, "courses.review"):
             raise LmsError("Kurator — o'qituvchi yoki administrator bo'lsin")
     url = G.safe_url(fields.get("chat_url"))
     if fields.get("chat_url") and not url:
@@ -691,7 +682,7 @@ async def save_group(session: AsyncSession, actor: User, c: LmsCourse, fields: d
 
 
 async def delete_group(session: AsyncSession, actor: User, g: LmsGroup) -> None:
-    need_editor(actor)
+    need(actor, "courses.enroll")
     for m in await session.scalars(select(LmsMember).where(LmsMember.group_id == g.id)):
         m.group_id = None
     await session.flush()
@@ -701,7 +692,7 @@ async def delete_group(session: AsyncSession, actor: User, g: LmsGroup) -> None:
 async def enroll(session: AsyncSession, actor: User, c: LmsCourse, students: list[User],
                  group: LmsGroup | None = None, access_days: int | None = None) -> int:
     """Qo'lda kursga qo'shish (bir nechta o'quvchi birdaniga). Bor bo'lsa — guruh va muddat yangilanadi."""
-    need_editor(actor)
+    need(actor, "courses.enroll")
     days = access_days or (group.access_days if group else None)
     until = utcnow() + timedelta(days=days) if days else None
     have = {m.user_id: m for m in await session.scalars(select(LmsMember).where(LmsMember.course_id == c.id))}
@@ -724,7 +715,7 @@ async def enroll(session: AsyncSession, actor: User, c: LmsCourse, students: lis
 
 
 async def unenroll(session: AsyncSession, actor: User, c: LmsCourse, user_id: int) -> None:
-    need_editor(actor)
+    need(actor, "courses.enroll")
     await session.execute(delete(LmsMember).where(LmsMember.course_id == c.id, LmsMember.user_id == user_id))
 
 
@@ -772,7 +763,7 @@ def _auto_ok(user: User, c: LmsCourse) -> bool:
 
 
 async def can_view(session: AsyncSession, user: User, c: LmsCourse) -> bool:
-    if user.role in REVIEWERS:
+    if can(user, "courses.view"):
         return True
     if user.role == Role.EXPERT:
         return c.id in await expert_course_ids(session, user.id)
@@ -1021,7 +1012,7 @@ async def own_attempt(session: AsyncSession, user: User, aid) -> LmsAttempt:
     a = await get_attempt(session, aid)
     if a.user_id == user.id:
         return a
-    if user.role in EDITORS or (user.role == Role.TEACHER and a.user_id in await teacher_student_ids(session, user.id)):
+    if can(user, "courses.review") and (not own_reviews(user) or a.user_id in await teacher_student_ids(session, user.id)):
         return a
     raise LmsError("Urinish topilmadi", 404)
 
@@ -1279,7 +1270,7 @@ async def review_queue(session: AsyncSession, viewer: User, status: str = "waiti
         stmt = stmt.where(LmsAttempt.status == "done")
     if cid:
         stmt = stmt.where(LmsAttempt.course_id == cid)
-    if viewer.role == Role.TEACHER or mine:
+    if own_reviews(viewer) or mine:
         stmt = stmt.where(LmsAttempt.user_id.in_(await teacher_student_ids(session, viewer.id) or {-1}))
     if q:
         stmt = stmt.where(LmsAttempt.user_id.in_(select(User.id).where(User.full_name.ilike(f"%{q[:80]}%"))))
@@ -1330,14 +1321,14 @@ async def review_payload(session: AsyncSession, viewer: User, a: LmsAttempt, med
         })
     return {"attempt": attempt_json(a), "student": {"id": a.user_id, "name": student.full_name if student else "—"},
             "lesson": {"id": lesson.id, "title": lesson.title}, "course": {"id": c.id, "title": c.title},
-            "items": items, "can_grade": viewer.role in REVIEWERS}
+            "items": items, "can_grade": can(viewer, "courses.review")}
 
 
 async def review_answer(session: AsyncSession, reviewer: User, ans: LmsAnswer, score, comment: str = "") -> LmsAttempt:
     from ..bot.keyboards import app_kb
 
     a = await own_attempt(session, reviewer, ans.attempt_id)
-    if reviewer.role not in REVIEWERS:
+    if not can(reviewer, "courses.review"):
         raise LmsError("Ruxsat yo'q", 403)
     if a.status == "in_progress":
         raise LmsError("O'quvchi hali topshirmagan")
@@ -1546,7 +1537,7 @@ async def export_course(session: AsyncSession, c: LmsCourse) -> dict:
 
 
 async def import_course(session: AsyncSession, actor: User, payload: dict) -> LmsCourse:
-    need_editor(actor)
+    need(actor, "courses.manage")
     if not isinstance(payload, dict) or payload.get("format") != "lisan-lms-course":
         raise LmsError("Fayl formati noto'g'ri (lisan-lms-course JSON kutilgan)")
     info = payload.get("course") if isinstance(payload.get("course"), dict) else {}

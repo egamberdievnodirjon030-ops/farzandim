@@ -520,6 +520,35 @@ Kompyuter panelida (`/panel`) chap menyuda, telefonda — pastdagi **«Yana»** 
 | **Darslar** → dars | administrator: boshlandi/tugadi, kelmadi, bekor, yozuv tasdiqlandi (`/lesson`) |
 | **Vazifalar** | freeze tasdiqlash/rad, murojaatga javob va yopish (`/close`), jadval, ko'chirish |
 
+## 5h-1. Qo'shimcha ruxsatlar — rahbar xodimga bittalab ruxsat beradi
+
+Har rolning odatdagi huquqlari o'zgarmagan. Rahbar istalgan xodimga (moliya, sotuv, administrator, o'qituvchi, targetolog,
+kurs eksperti, dasturchi) rolida **yo'q** ishlarga ham bittalab ruxsat qo'sha oladi. Hammasi — 111 ta ruxsat.
+
+1. **Jamoa → Xodimlar** → xodim qatoridagi **«Boshqarish»** (telefonda — xodimning o'zi) → **«Qo'shimcha ruxsatlar»**.
+2. Kerakli guruhni oching va belgilang (yoki qidiring: «to'lov», «chegirma», «oylik»). «Rolida bor» — odatdagi huquqlari, ular o'zgarmaydi.
+3. **«Saqlash»**. ⚠️ **«muhim»** belgili ruxsat (pul, o'chirish, telefonlar, sozlama) berilayotganda yana bir marta so'raydi.
+4. Olib qo'yish: o'sha oynada **«Berilgani»** → belgini olib tashlang → «Saqlash».
+
+- Bir ruxsat ishlashi uchun boshqasi kerak bo'lsa, u o'zi birga yoqiladi («To'lovni tasdiqlash» → «To'lovlar ro'yxati»).
+- Xodimda yangi bo'lim menyuda o'zi chiqadi: ilovani qayta ochganda yoki boshqa oynadan qaytganda. Olib qo'yilgan ruxsat serverda **darhol** yopiladi.
+- Ruxsatga tegishli ishlar (murojaat, freeze, to'lovni tasdiqlash, dars jadvali…) shu xodimning **Vazifalar**ida ham chiqadi. Botga keladigan
+  avtomatik xabarlar esa avvalgidek rol bo'yicha ketadi.
+- Xodimlar ro'yxatida **«+N ruxsat»** belgisi va «Qo'shimcha ruxsati bor» filtri — faqat rahbarga ko'rinadi. Kim, qachon, nima bergani jurnalda saqlanadi.
+- Ruxsat berishning o'zi va «boshqa rol sifatida kirish» hech kimga berilmaydi. Xodimlarni boshqarish ruxsati berilgan odam rahbar, moliya va dasturchi
+  akkauntiga, shuningdek o'zida yo'q ruxsati bor xodimga tega olmaydi.
+
+| Bo'lim | Ruxsatlar |
+|---|---|
+| **O'quvchilar** (20) | O'quvchilar ro'yxati va kartasi, Boshqa menejerlarning lid va o'quvchilari, Telefon va Telegram raqamini ko'rish, O'quvchi qo'shish, O'quvchilarni jadvaldan ko'chirish ⚠️, O'quvchi ma'lumotini tahrirlash, Kursi va vaqt zonasini o'zgartirish, Darajasini belgilash, O'qituvchi biriktirish, O'qituvchisini almashtirish, «Rozi bo'ldi», «Yo'qotildi», qaytarish, Botga kirish havolasini berish, O'quvchini botdan uzish, Freeze so'rovini hal qilish, Murojaatlarga javob berish, O'qituvchiga natija bonusi yozish ⚠️, Bo'lib to'lashni so'rash, Bo'lib to'lashga ruxsat berish ⚠️, Shaxsiy chegirma berish ⚠️, O'quvchini o'chirish va qaytarish ⚠️ |
+| **Darslar** (9) | Hamma o'qituvchining dars jadvali, Darsni boshlash, yakunlash, bekor qilish, O'tgan darslarni tekshirish, Jadval tuzish va ko'chirish so'rovlari, O'rinbosar o'qituvchi qo'yish, O'qituvchining bo'sh vaqtini tasdiqlash, Video darsga kuzatuvchi bo'lib kirish, Dars yozuvlarini ko'rish, Yozuvni o'quvchiga ochish |
+| **Kurslar va materiallar** (20) | Kurslarni ko'rish, Hamma kursning darslarini tahrirlash, Kurs ochish, sozlash va o'chirish ⚠️, Kursga o'quvchi qo'shish, guruhlar, Kurs ekspertini biriktirish, Kurslarni fayldan ko'chirish (Exode), Amaliyotni tekshirish va baho qo'yish, Hamma o'quvchining amaliyoti va statistikasi, Kurs statistikasi va reyting, Kutubxonani ko'rish, Kutubxonaga fayl qo'shish, Kutubxona faylini o'zgartirish va o'chirish, O'quvchilarga berilgan materiallar, Mashqlar va topshirilgan ishlar, Material yuklash, Mashq tuzish va tekshirish, Boshqalarning materiali va mashqini o'zgartirish, Materiallarni darsdan tashqari ham ochish, Materiallar himoyasi jurnali, Materiallarni yuklab olish ⚠️ |
+| **Jamoa** (21) | Vazifalar, Vazifa berish, Hamma xodimning vazifalari, Xodimlar ro'yxati, O'qituvchi ma'lumotini tahrirlash, O'qituvchiga kirish havolasini berish, O'qituvchini botdan uzish, O'qituvchining kunlik dars chegarasi, Zoom havolasi va vaqt zonasi, Ish smenasi, Sotuv maqsadini qo'yish, Xodim profilini to'ldirish, Xodim hujjatlarini ko'rish ⚠️, Boshqa xodimlar ma'lumotini tahrirlash ⚠️, Yangi xodim qo'shish ⚠️, Xodimga yangi havola berish, botdan uzish ⚠️, Xodimni o'chirish va qaytarish ⚠️, Qaytarish xabarlarini yozish, Qaytarish xabarlarini tasdiqlash, Shikoyatlar, Yozishmalarni o'qish ⚠️ |
+| **CRM va qo'ng'iroqlar** (17) | Voronka va lid kartasi, Lid qo'shish, Lidni tahrirlash, Bosqichini o'zgartirish, qabul qilish, Chatlar: o'qish va javob yozish, Kontaktlar, Aloqa natijasini yozish, Sinov darsiga yozish, To'lovga o'tkazish, Lidni boshqa menejerga topshirish, O'qituvchi nomzodlari voronkasi, Lidni o'chirish ⚠️, Sotuv hisoboti, CRM sozlamalari ⚠️, Paneldan qo'ng'iroq qilish, Telefon raqamini xodimga biriktirish, IP telefoniya sozlamalari |
+| **Marketing** (4) | Marketing statistikasi, Reklama kabineti (Meta), Lid manbalarini ulash, Reklama xarajati va ROAS |
+| **Moliya** (9) | To'lovlar ro'yxati, To'lovni tasdiqlash va rad etish ⚠️, Hamma to'lovlar (faqat birinchisi emas), To'lovlarni qayta tekshirish (audit) ⚠️, Moliya: tushum va xarajat ⚠️, Oyliklarni ko'rish ⚠️, Oylikni yopish, tasdiqlash, to'landi deyish ⚠️, LTV hisoboti, Dollar kursini kiritish |
+| **Tizim** (11) | Bosh sahifa, Bosh sahifada o'quv bo'limi sonlari, Kunlik hisobot, Bot xabarlari matnini o'zgartirish, Matnlarni tasdiqlash ⚠️, Sozlamalarni ko'rish, Yangi kurs qo'shish, katalog matni, Kurs narxini o'zgartirish ⚠️, Umumiy qoidalarni o'zgartirish ⚠️, Server holati, Bazani Excel'ga yuklab olish ⚠️ |
+
 ## 5i. Xodimlar vazifalari — platformada qayerda
 
 Beshta vazifa hujjati (Axmadali, Umida, Nozima, Durdona/Zulfiniso, o'qituvchi) bo'yicha qo'shilganlar.
@@ -1554,6 +1583,7 @@ Boshqa qulayliklar (kompyuter paneli):
   kirish (rahbarda), **qorong'i / yorug' ko'rinish**, chiqish. Telegram ichida Telegram mavzusi ishlaydi.
 - **Asosiy tugma doim bir joyda**: «O'quvchi qo'shish», «Yangi lid», «Yangi vazifa», «Yangi kurs», «Fayl yuklash» — kompyuterda
   sahifaning yuqori o'ng burchagida (ko'k), telefonda pastdagi ko'k tugma.
+- **«Telefon»** (IP telefoniya) va **«Xodim qo'shish»** (ko'k «+») — kompyuterda ham, telefonda ham **pastki o'ng burchakda**.
 - **Brauzerning «orqaga» tugmasi** oldingi bo'limga qaytaradi, sahifa yangilansa — o'sha bo'lim ochiladi. Telefonda «Yana» ichidan
   ochilgan bo'limdan Telegram'ning «Orqaga» tugmasi bilan qaytiladi.
 - **Vazifalar** muddati bo'yicha guruhlangan ro'yxat: Muddati o'tgan → Bugun → Ertaga → Keyinroq → Muddatsiz. Chapdagi doira —

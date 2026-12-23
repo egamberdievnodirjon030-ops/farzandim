@@ -31,6 +31,7 @@ from ..domain.timeutil import UTC, utcnow
 from ..models import PhoneCall, Role, User
 from . import phones, quo
 from .core import Ctx, audit, get_setting, notify_roles, put_setting
+from .perms import can, own_leads
 
 log = logging.getLogger(__name__)
 
@@ -425,7 +426,7 @@ def _iso(d: datetime | None) -> str | None:
 def widget_for(ctx: Ctx, user: User) -> dict | None:
     """Paneldagi telefon oynasi: raqamni ko'ra oladigan xodimlar uchun. Client ID — maxfiy emas (sirsiz, PKCE ilova)."""
     cid = ctx.config.ringcentral_widget_client_id
-    if not cid or user.role not in Role.CONTACT_VIEWERS:
+    if not cid or not can(user, "calls.use"):
         return None
     q = {"clientId": cid, "appServer": ctx.config.ringcentral_server_url, "defaultCallWith": "browser", "disableGlip": "true",
          "disableMeeting": "true"}
@@ -539,7 +540,7 @@ async def lookup(session: AsyncSession, ctx: Ctx, user: User, phone: str) -> dic
         return out
     st = await phones.find_student(session, num)
     if st is not None:
-        mine = user.role != Role.SALES or st.sales_id in (None, user.id)
+        mine = not own_leads(user) or st.sales_id in (None, user.id)
         boss = await session.get(User, st.sales_id) if st.sales_id else None
         out |= {"name": st.full_name, "student_id": st.id if mine else None, "manager": boss.full_name if boss else None}
     contact = await C.find_contact(session, phone=num)

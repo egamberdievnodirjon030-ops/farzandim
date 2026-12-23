@@ -26,10 +26,10 @@ from ..models import (
 )
 from ..textutil import esc
 from .core import Ctx, audit, get_policy, notify, notify_roles, set_student_status
+from .perms import can
 from .tasks import close_by_ref, create_task
 
 WEEKDAYS = ["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"]
-MANAGE = (Role.ADMIN, Role.FINANCE, Role.OWNER)
 
 
 def _mins(t: time) -> int:
@@ -97,7 +97,7 @@ async def submit_availability(session: AsyncSession, ctx: Ctx, teacher: User, sl
 async def decide_availability(session: AsyncSession, ctx: Ctx, actor: User, teacher: User, approve: bool,
                               note: str | None = None, now: datetime | None = None) -> int:
     now = now or utcnow()
-    if actor.role not in MANAGE:
+    if not can(actor, "lessons.availability"):
         raise PermissionError("Bo'sh vaqtni administrator tasdiqlaydi")
     pending = list(await session.scalars(select(Availability).where(Availability.teacher_id == teacher.id,
                                                                     Availability.status == "pending")))
@@ -196,7 +196,7 @@ async def assign_substitute(session: AsyncSession, ctx: Ctx, actor: User, les: L
     from .lessons import conflicts
 
     now = now or utcnow()
-    if actor.role not in MANAGE:
+    if not can(actor, "lessons.substitute"):
         raise PermissionError("O'rinbosarni administrator biriktiradi")
     if les.status != "scheduled":
         raise ValueError("Faqat rejalashtirilgan darsga")
@@ -276,7 +276,7 @@ async def request_recording(session: AsyncSession, ctx: Ctx, student: User, les:
 async def share_recording(session: AsyncSession, ctx: Ctx, actor: User, les: Lesson, open_: bool = True,
                           now: datetime | None = None) -> None:
     now = now or utcnow()
-    if actor.role not in MANAGE:
+    if not can(actor, "lessons.rec_share"):
         raise PermissionError("Yozuvni administrator ochadi")
     les.rec_shared_at = now if open_ else None
     await close_by_ref(session, f"recshare:{les.id}", actor, "ochildi" if open_ else "yopildi")
@@ -294,7 +294,7 @@ async def winback_list(session: AsyncSession) -> list[dict]:
 
 
 async def winback_save(session: AsyncSession, actor: User, month: int, text: str) -> WinbackMessage:
-    if actor.role not in MANAGE:
+    if not can(actor, "winback.edit"):
         raise PermissionError("Ruxsat yo'q")
     if not 1 <= month <= 6:
         raise ValueError("Oy 1–6")
@@ -307,7 +307,7 @@ async def winback_save(session: AsyncSession, actor: User, month: int, text: str
         session.add(w)
     w.text, w.prepared_by_id, w.updated_at = text[:3000], actor.id, utcnow()
     # Umida yoki Axmadali yozsa — darhol tasdiqlangan; administrator yozsa — Umida tasdiqlashi kerak
-    w.status = "approved" if actor.role in (Role.FINANCE, Role.OWNER) else "pending"
+    w.status = "approved" if can(actor, "winback.approve") else "pending"
     w.approved_by_id = actor.id if w.status == "approved" else None
     await session.flush()
     if w.status == "pending":
@@ -318,7 +318,7 @@ async def winback_save(session: AsyncSession, actor: User, month: int, text: str
 
 
 async def winback_approve(session: AsyncSession, actor: User, month: int) -> None:
-    if actor.role not in (Role.FINANCE, Role.OWNER):
+    if not can(actor, "winback.approve"):
         raise PermissionError("Umida tasdiqlaydi")
     w = await session.scalar(select(WinbackMessage).where(WinbackMessage.month_no == month))
     if w is None:
@@ -688,7 +688,7 @@ async def add_student(session: AsyncSession, ctx: Ctx, actor: User, row: dict, *
     Raqami bazada bor odam ikkinchi marta ochilmaydi; ismi bir xil bo'lsa — so'raladi (``force``)."""
     from . import crm, crm_inbox, phones
 
-    if actor.role not in MANAGE:
+    if not can(actor, "students.add"):
         raise PermissionError("Ruxsat yo'q")
     twin = await phones.find_student(session, row.get("phone"))
     same = "phone" if twin else ""
@@ -726,7 +726,7 @@ async def run_import(session: AsyncSession, ctx: Ctx, actor: User, rows: list[di
     from .lessons import generate_lessons
 
     now = now or utcnow()
-    if actor.role not in MANAGE:
+    if not (can(actor, "students.import") or manual and can(actor, "students.add")):
         raise PermissionError("Ruxsat yo'q")
     policy = await get_policy(session)
     checked = await check_import(session, rows, new_teachers)
@@ -794,7 +794,7 @@ async def run_import(session: AsyncSession, ctx: Ctx, actor: User, rows: list[di
                 {"created": len(ok), "teachers": len(teachers_out), "skipped": len(created) - len(ok) - len(teachers_out)})
     if ok and manual:
         r = next(x for x in checked if not x["errors"])
-        if actor.role == Role.ADMIN and (r["amount"] or ok[0]["lessons_left"]):  # pul va darslar — moliya bir ko'zdan kechirsin
+        if actor.role not in (Role.OWNER, Role.FINANCE) and (r["amount"] or ok[0]["lessons_left"]):  # pul va darslar — moliya bir ko'zdan kechirsin
             await create_task(session, ctx, title=f"Qo'lda qo'shilgan o'quvchini tekshirish: {ok[0]['name']}"[:300],
                               body=(f"{actor.full_name} qo'shdi. To'lov: {f"${r['amount']:g}" if r['amount'] else 'kiritilmagan'}, "
                                     f"qolgan darslar: {ok[0]['lessons_left']}." + ("\n" + "\n".join(notes) if notes else ""))[:8000],

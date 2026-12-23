@@ -20,6 +20,7 @@ from ..models import Enrollment, Exercise, Material, Role, User
 from ..textutil import esc
 from . import protect
 from .core import Ctx, audit, get_policy
+from .perms import can
 
 log = logging.getLogger(__name__)
 MAX_BYTES = 500 * 1024 * 1024  # standart chegara; haqiqiysi — max_bytes(ctx) (UPLOAD_MAX_MB)
@@ -106,6 +107,11 @@ def _exercise_materials(student_id: int, teachers: list[int]):
         or_(Exercise.student_id == student_id, (Exercise.student_id.is_(None)) & (Exercise.author_id.in_(teachers or [-1]))))
 
 
+def sees_all(user: User) -> bool:
+    """Hamma o'qituvchining materialini ko'radi (mashqlarni ko'radigan odam unga biriktirilgan materialni ham)."""
+    return can(user, "materials.view") or can(user, "exercises.view")
+
+
 async def visible_for(session: AsyncSession, user: User, limit: int = 200) -> list[Material]:
     # Ta'lim kutubxonasi fayllari (kurslar uchun) bu ro'yxatga kirmaydi — ular «Kutubxona» va darslarda
     q = select(Material).where(Material.deleted_at.is_(None), Material.library.is_not(True))
@@ -114,10 +120,10 @@ async def visible_for(session: AsyncSession, user: User, limit: int = 200) -> li
         q = q.where(or_(Material.student_id == user.id,
                         (Material.student_id.is_(None)) & (Material.author_id.in_(teachers or [-1])),
                         Material.id.in_(_exercise_materials(user.id, teachers))))
-    elif user.role == Role.TEACHER:
+    elif not sees_all(user):
+        if user.role != Role.TEACHER and not can(user, "materials.add"):
+            return []
         q = q.where(Material.author_id == user.id)
-    elif user.role not in (Role.OWNER, Role.ADMIN, Role.FINANCE, Role.DEVELOPER):
-        return []
     return list(await session.scalars(q.order_by(Material.id.desc()).limit(limit)))
 
 
@@ -126,7 +132,7 @@ async def can_see(session: AsyncSession, user: User, m: Material) -> bool:
         return False
     if m.library:  # kutubxona: xodimlar hammasini, o'quvchi — ochiq qilinganini (darsdagi fayllar — imzolangan havola)
         return user.role != Role.STUDENT or bool(m.public)
-    if user.role in (Role.OWNER, Role.ADMIN, Role.FINANCE, Role.DEVELOPER) or m.author_id == user.id:
+    if sees_all(user) or m.author_id == user.id:
         return True
     if user.role == Role.STUDENT:
         if m.student_id == user.id:
@@ -139,7 +145,7 @@ async def can_see(session: AsyncSession, user: User, m: Material) -> bool:
 
 
 def can_delete(user: User, m: Material) -> bool:
-    return m.author_id == user.id or user.role in (Role.OWNER, Role.ADMIN)
+    return m.author_id == user.id or can(user, "materials.manage")
 
 
 def title_from(name: str | None, fallback: str) -> str:
@@ -151,7 +157,7 @@ async def create(session: AsyncSession, ctx: Ctx, author: User, student: User | 
                  tg_file_id: str | None = None, file_path: str | None = None, file_name: str | None = None,
                  mime: str | None = None, size: int | None = None, url: str | None = None,
                  text: str | None = None) -> Material:
-    if author.role not in (Role.TEACHER, Role.ADMIN, Role.OWNER):
+    if not can(author, "materials.add"):
         raise ValueError("Materialni o'qituvchi yuklaydi")
     if kind not in KINDS:
         raise ValueError("Material turi noto'g'ri")

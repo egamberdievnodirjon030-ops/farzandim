@@ -5,12 +5,7 @@ import aiohttp
 
 from ..models import LeadFeed, Role, User
 from ..services import leadfeed, quo, ringcentral
-
-TOP = (Role.OWNER, Role.FINANCE)
-TECH = TOP + (Role.DEVELOPER,)
-MKT = TOP + (Role.MARKETING,)  # targetolog: jadvallarni ulaydi va sozlaydi
-MKT_VIEW = TECH + (Role.MARKETING,)
-SALESY = (Role.SALES, Role.OWNER, Role.FINANCE, Role.ADMIN, Role.DEVELOPER)
+from ..services.perms import own_leads
 
 
 def _err(status: int, msg: str):
@@ -196,7 +191,7 @@ async def student_contact(session, ctx, user, request, body):
     st = await session.get(User, _int(request.match_info["id"], "id"))
     if st is None or st.role != Role.STUDENT:
         raise _err(404, "O'quvchi topilmadi")
-    if user.role == Role.SALES and st.sales_id not in (None, user.id):
+    if own_leads(user) and st.sales_id not in (None, user.id):
         raise _err(403, "Bu lid boshqa menejerda")
     from ..services import twilio_voice as tw
 
@@ -289,32 +284,32 @@ async def twilio_check(session, ctx, user, request, body):
 
 
 def register(add) -> None:
-    add("GET", "marketing", marketing, MKT_VIEW)
-    add("GET", "marketing/ads-cabinet", ads_cabinet, MKT_VIEW)
-    add("POST", "marketing/ads-cabinet/sync", ads_cabinet_sync, MKT_VIEW)
-    add("GET", "marketing/ads-cabinet/check", ads_cabinet_check, MKT_VIEW)
-    add("GET", "leadfeeds", feeds_list, MKT_VIEW)
-    add("POST", "leadfeeds/preview", feed_preview, MKT)
-    add("POST", "leadfeeds", feed_create, MKT)
-    add("POST", "leadfeeds/{id}", feed_update, MKT)
-    add("POST", "leadfeeds/{id}/sync", feed_sync, MKT)
-    add("POST", "leadfeeds/{id}/delete", feed_delete, MKT)
-    add("GET", "adlinks", adlinks_list, MKT_VIEW)
-    add("POST", "adlinks", adlink_create, MKT)
-    add("POST", "adlinks/{id}", adlink_update, MKT)
-    add("POST", "botform", botform_save, MKT)
-    add("GET", "quo/status", quo_status, TECH)
-    add("POST", "quo/check", quo_check, TECH)
-    add("POST", "quo/users", quo_map, TOP)
-    add("GET", "students/{id}/contact", student_contact, SALESY)
-    add("GET", "ringcentral/status", rc_status, TECH)
-    add("POST", "ringcentral/check", rc_check, TECH)
-    add("POST", "ringcentral/sync", rc_sync, TECH)
-    add("POST", "ringcentral/users", rc_map, TOP)
-    add("GET", "ringcentral/lookup", rc_lookup, Role.CONTACT_VIEWERS)
-    add("POST", "ringcentral/login", rc_login, Role.CONTACT_VIEWERS)
-    add("POST", "ringcentral/login/result", rc_login_result, Role.CONTACT_VIEWERS)
-    add("GET", "twilio/token", twilio_token, Role.CONTACT_VIEWERS)
-    add("GET", "twilio/status", twilio_status, TECH)
-    add("POST", "twilio/setup", twilio_setup, TECH)
-    add("POST", "twilio/check", twilio_check, TECH)
+    add("GET", "marketing", marketing, "marketing.view")
+    add("GET", "marketing/ads-cabinet", ads_cabinet, "marketing.ads")
+    add("POST", "marketing/ads-cabinet/sync", ads_cabinet_sync, "marketing.ads")
+    add("GET", "marketing/ads-cabinet/check", ads_cabinet_check, "marketing.ads")
+    add("GET", "leadfeeds", feeds_list, "marketing.view")
+    add("POST", "leadfeeds/preview", feed_preview, "marketing.feeds")
+    add("POST", "leadfeeds", feed_create, "marketing.feeds")
+    add("POST", "leadfeeds/{id}", feed_update, "marketing.feeds")
+    add("POST", "leadfeeds/{id}/sync", feed_sync, "marketing.feeds")
+    add("POST", "leadfeeds/{id}/delete", feed_delete, "marketing.feeds")
+    add("GET", "adlinks", adlinks_list, "marketing.view")
+    add("POST", "adlinks", adlink_create, "marketing.feeds")
+    add("POST", "adlinks/{id}", adlink_update, "marketing.feeds")
+    add("POST", "botform", botform_save, "marketing.feeds")
+    add("GET", "quo/status", quo_status, "calls.settings")
+    add("POST", "quo/check", quo_check, "calls.settings")
+    add("POST", "quo/users", quo_map, "calls.map")
+    add("GET", "students/{id}/contact", student_contact, ("students.view", "crm.view"))
+    add("GET", "ringcentral/status", rc_status, "calls.settings")
+    add("POST", "ringcentral/check", rc_check, "calls.settings")
+    add("POST", "ringcentral/sync", rc_sync, "calls.settings")
+    add("POST", "ringcentral/users", rc_map, "calls.map")
+    add("GET", "ringcentral/lookup", rc_lookup, "calls.use")
+    add("POST", "ringcentral/login", rc_login, "calls.use")
+    add("POST", "ringcentral/login/result", rc_login_result, "calls.use")
+    add("GET", "twilio/token", twilio_token, "calls.use")
+    add("GET", "twilio/status", twilio_status, "calls.settings")
+    add("POST", "twilio/setup", twilio_setup, "calls.settings")
+    add("POST", "twilio/check", twilio_check, "calls.settings")

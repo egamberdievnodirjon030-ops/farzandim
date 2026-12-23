@@ -1,0 +1,2557 @@
+{
+"actions": {
+"admin>admin": [
+"tz",
+"zoom"
+],
+"admin>developer": [
+"tz",
+"zoom"
+],
+"admin>expert": [
+"tz",
+"zoom"
+],
+"admin>finance": [
+"tz",
+"zoom"
+],
+"admin>marketing": [
+"tz",
+"zoom"
+],
+"admin>owner": [
+"tz",
+"zoom"
+],
+"admin>sales": [
+"tz",
+"zoom"
+],
+"admin>self": [
+"tz",
+"zoom"
+],
+"admin>student": [
+"agree",
+"edit",
+"installment_request",
+"level",
+"lost",
+"reinvite",
+"restore",
+"tz",
+"unlink"
+],
+"admin>teacher": [
+"edit",
+"reinvite",
+"tz",
+"unlink",
+"zoom"
+],
+"developer>admin": [
+"reinvite",
+"shift",
+"unlink"
+],
+"developer>developer": [
+"reinvite",
+"shift",
+"unlink"
+],
+"developer>expert": [
+"reinvite",
+"shift",
+"unlink"
+],
+"developer>finance": [
+"reinvite",
+"shift",
+"unlink"
+],
+"developer>marketing": [
+"reinvite",
+"shift",
+"unlink"
+],
+"developer>owner": [
+"reinvite",
+"shift"
+],
+"developer>sales": [
+"reinvite",
+"shift",
+"unlink"
+],
+"developer>self": [
+"reinvite",
+"shift",
+"unlink"
+],
+"developer>student": [
+"reinvite",
+"unlink"
+],
+"developer>teacher": [
+"reinvite",
+"shift",
+"unlink"
+],
+"expert>admin": [],
+"expert>developer": [],
+"expert>expert": [],
+"expert>finance": [],
+"expert>marketing": [],
+"expert>owner": [],
+"expert>sales": [],
+"expert>self": [],
+"expert>student": [],
+"expert>teacher": [],
+"finance>admin": [
+"shift"
+],
+"finance>developer": [
+"shift"
+],
+"finance>expert": [
+"shift"
+],
+"finance>finance": [
+"shift"
+],
+"finance>marketing": [
+"shift"
+],
+"finance>owner": [
+"shift"
+],
+"finance>sales": [
+"shift"
+],
+"finance>self": [
+"shift"
+],
+"finance>student": [
+"activate",
+"agree",
+"deactivate",
+"installment_request",
+"lost",
+"reinvite",
+"restore",
+"result"
+],
+"finance>teacher": [
+"maxday",
+"reinvite",
+"shift"
+],
+"marketing>admin": [],
+"marketing>developer": [],
+"marketing>expert": [],
+"marketing>finance": [],
+"marketing>marketing": [],
+"marketing>owner": [],
+"marketing>sales": [],
+"marketing>self": [],
+"marketing>student": [],
+"marketing>teacher": [],
+"owner>admin": [
+"activate",
+"deactivate",
+"edit",
+"reinvite",
+"shift",
+"target",
+"tz",
+"unlink",
+"zoom"
+],
+"owner>developer": [
+"activate",
+"deactivate",
+"edit",
+"reinvite",
+"shift",
+"target",
+"tz",
+"unlink",
+"zoom"
+],
+"owner>expert": [
+"activate",
+"deactivate",
+"edit",
+"reinvite",
+"shift",
+"target",
+"tz",
+"unlink",
+"zoom"
+],
+"owner>finance": [
+"activate",
+"deactivate",
+"edit",
+"reinvite",
+"shift",
+"target",
+"tz",
+"unlink",
+"zoom"
+],
+"owner>marketing": [
+"activate",
+"deactivate",
+"edit",
+"reinvite",
+"shift",
+"target",
+"tz",
+"unlink",
+"zoom"
+],
+"owner>owner": [
+"activate",
+"deactivate",
+"edit",
+"reinvite",
+"shift",
+"target",
+"tz",
+"zoom"
+],
+"owner>sales": [
+"activate",
+"deactivate",
+"edit",
+"reinvite",
+"shift",
+"target",
+"tz",
+"unlink",
+"zoom"
+],
+"owner>self": [],
+"owner>student": [
+"activate",
+"agree",
+"deactivate",
+"discount",
+"edit",
+"installment",
+"level",
+"lost",
+"reinvite",
+"restore",
+"result",
+"tz",
+"unlink"
+],
+"owner>teacher": [
+"activate",
+"deactivate",
+"edit",
+"maxday",
+"reinvite",
+"shift",
+"target",
+"tz",
+"unlink",
+"zoom"
+],
+"sales>admin": [],
+"sales>developer": [],
+"sales>expert": [],
+"sales>finance": [],
+"sales>marketing": [],
+"sales>owner": [],
+"sales>sales": [],
+"sales>self": [],
+"sales>student": [
+"agree",
+"edit",
+"installment_request",
+"lost",
+"reinvite",
+"restore"
+],
+"sales>teacher": [
+"edit",
+"reinvite"
+],
+"teacher>admin": [],
+"teacher>developer": [],
+"teacher>expert": [],
+"teacher>finance": [],
+"teacher>marketing": [],
+"teacher>owner": [],
+"teacher>sales": [],
+"teacher>self": [],
+"teacher>student": [
+"level"
+],
+"teacher>teacher": []
+},
+"routes": {
+"GET adlinks": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"marketing",
+"owner"
+]
+},
+"GET admin/enrollments/{id}": {
+"real": null,
+"roles": [
+"admin",
+"owner"
+]
+},
+"GET admin/overview": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner"
+]
+},
+"GET admin/reschedules/{id}": {
+"real": null,
+"roles": [
+"admin",
+"owner"
+]
+},
+"GET admin/verify": {
+"real": null,
+"roles": [
+"admin",
+"owner"
+]
+},
+"GET analytics/ads": {
+"real": null,
+"roles": [
+"finance",
+"marketing",
+"owner"
+]
+},
+"GET analytics/ltv": {
+"real": null,
+"roles": [
+"finance",
+"owner"
+]
+},
+"GET as/people": {
+"real": [
+"finance",
+"owner"
+],
+"roles": null
+},
+"GET as/roles": {
+"real": [
+"finance",
+"owner"
+],
+"roles": null
+},
+"GET availability": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner",
+"teacher"
+]
+},
+"GET catalog": {
+"real": null,
+"roles": null
+},
+"GET catalog/{id}": {
+"real": null,
+"roles": null
+},
+"GET coins": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales",
+"teacher"
+]
+},
+"GET complaints": {
+"real": null,
+"roles": [
+"finance",
+"owner"
+]
+},
+"GET conversations": {
+"real": null,
+"roles": [
+"finance",
+"owner"
+]
+},
+"GET conversations/{id}": {
+"real": null,
+"roles": [
+"finance",
+"owner"
+]
+},
+"GET crm/board": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET crm/chats": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET crm/contacts": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET crm/contacts/{id}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET crm/leads/by-user/{id}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET crm/leads/{id}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET crm/report": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"marketing",
+"owner",
+"sales"
+]
+},
+"GET crm/settings": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET crm/tasks": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET dashboard": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET exercises": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"student",
+"teacher"
+]
+},
+"GET exercises/{id}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"student",
+"teacher"
+]
+},
+"GET exercises/{id}/submissions": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"teacher"
+]
+},
+"GET export": {
+"real": null,
+"roles": [
+"owner"
+]
+},
+"GET finance": {
+"real": null,
+"roles": [
+"finance",
+"owner"
+]
+},
+"GET leadfeeds": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"marketing",
+"owner"
+]
+},
+"GET leads/meta": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET lessons/{id}/recordings": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner",
+"student",
+"teacher"
+]
+},
+"GET lessons/{id}/steps": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner",
+"sales",
+"teacher"
+]
+},
+"GET lessons/{id}/substitutes": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner"
+]
+},
+"GET lms/answers/{id}/file": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"student",
+"teacher"
+]
+},
+"GET lms/attempts/{id}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"student",
+"teacher"
+]
+},
+"GET lms/attempts/{id}/review": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"teacher"
+]
+},
+"GET lms/bank": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"GET lms/certificates": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"GET lms/courses/{id}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner",
+"student",
+"teacher"
+]
+},
+"GET lms/courses/{id}/export": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner"
+]
+},
+"GET lms/courses/{id}/stats": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"teacher"
+]
+},
+"GET lms/courses/{id}/students": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"teacher"
+]
+},
+"GET lms/exode/status": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner"
+]
+},
+"GET lms/experts": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner"
+]
+},
+"GET lms/home": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner",
+"student",
+"teacher"
+]
+},
+"GET lms/lessons/{id}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner",
+"student",
+"teacher"
+]
+},
+"GET lms/lessons/{id}/edit": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner",
+"teacher"
+]
+},
+"GET lms/lessons/{id}/stats": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"teacher"
+]
+},
+"GET lms/library": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner",
+"student",
+"teacher"
+]
+},
+"GET lms/rating": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"student",
+"teacher"
+]
+},
+"GET lms/review": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"teacher"
+]
+},
+"GET lms/stats": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"teacher"
+]
+},
+"GET lms/students-pick": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner"
+]
+},
+"GET marketing": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"marketing",
+"owner"
+]
+},
+"GET marketing/ads-cabinet": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"marketing",
+"owner"
+]
+},
+"GET marketing/ads-cabinet/check": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"marketing",
+"owner"
+]
+},
+"GET materials": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner",
+"student",
+"teacher"
+]
+},
+"GET materials/{id}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"student",
+"teacher"
+]
+},
+"GET materials/{id}/file": {
+"real": null,
+"roles": null
+},
+"GET me": {
+"real": null,
+"roles": null
+},
+"GET meta": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET payments": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET payroll": {
+"real": null,
+"roles": [
+"finance",
+"owner"
+]
+},
+"GET people": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET people/{id}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales",
+"teacher"
+]
+},
+"GET protect/journal": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner"
+]
+},
+"GET quo/status": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"owner"
+]
+},
+"GET report": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"owner"
+]
+},
+"GET ringcentral/lookup": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET ringcentral/status": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"owner"
+]
+},
+"GET sales/leads": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET sales/leads/{id}": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET settings": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET settings/course/{id}/info": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner"
+]
+},
+"GET staff/{id}/profile": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"marketing",
+"owner",
+"sales",
+"teacher"
+]
+},
+"GET staff/{id}/profile/file/{key}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"marketing",
+"owner",
+"sales",
+"teacher"
+]
+},
+"GET student-form": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner"
+]
+},
+"GET student/home": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"GET student/lesson/{id}/slots": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"GET student/payments": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"GET student/plans": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"GET student/trial/slots": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"GET student/week": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"GET students": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET students/{id}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET students/{id}/attempts": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET students/{id}/contact": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET submissions/{id}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"student",
+"teacher"
+]
+},
+"GET submissions/{id}/file/{qid}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"student",
+"teacher"
+]
+},
+"GET tasks": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales",
+"teacher"
+]
+},
+"GET teacher/lessons": {
+"real": null,
+"roles": [
+"admin",
+"owner",
+"teacher"
+]
+},
+"GET teacher/students": {
+"real": null,
+"roles": [
+"teacher"
+]
+},
+"GET texts": {
+"real": null,
+"roles": [
+"finance",
+"owner"
+]
+},
+"GET twilio/status": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"owner"
+]
+},
+"GET twilio/token": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner",
+"sales"
+]
+},
+"GET winback": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner"
+]
+},
+"POST adlinks": {
+"real": null,
+"roles": [
+"finance",
+"marketing",
+"owner"
+]
+},
+"POST adlinks/{id}": {
+"real": null,
+"roles": [
+"finance",
+"marketing",
+"owner"
+]
+},
+"POST admin/enrollments/{id}/schedule": {
+"real": null,
+"roles": [
+"admin",
+"owner"
+]
+},
+"POST admin/freezes/{id}/{decision}": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner"
+]
+},
+"POST admin/lessons/{id}/{action}": {
+"real": null,
+"roles": [
+"admin",
+"owner"
+]
+},
+"POST admin/reschedules/{id}/move": {
+"real": null,
+"roles": [
+"admin",
+"owner"
+]
+},
+"POST admin/reschedules/{id}/reject": {
+"real": null,
+"roles": [
+"admin",
+"owner"
+]
+},
+"POST admin/verify": {
+"real": null,
+"roles": [
+"admin",
+"owner"
+]
+},
+"POST analytics/ads": {
+"real": null,
+"roles": [
+"finance",
+"marketing",
+"owner"
+]
+},
+"POST analytics/ads/{id}/delete": {
+"real": null,
+"roles": [
+"finance",
+"marketing",
+"owner"
+]
+},
+"POST as": {
+"real": [
+"finance",
+"owner"
+],
+"roles": null
+},
+"POST availability": {
+"real": null,
+"roles": [
+"teacher"
+]
+},
+"POST availability/{id}/decide": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner"
+]
+},
+"POST botform": {
+"real": null,
+"roles": [
+"finance",
+"marketing",
+"owner"
+]
+},
+"POST catalog/{id}/ask": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST complaints": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST complaints/{id}/resolve": {
+"real": null,
+"roles": [
+"finance",
+"owner"
+]
+},
+"POST crm/contacts/{id}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST crm/leads": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST crm/leads/{id}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST crm/leads/{id}/accept": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST crm/leads/{id}/decline": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST crm/leads/{id}/delete": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"owner"
+]
+},
+"POST crm/leads/{id}/move": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST crm/leads/{id}/note": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST crm/leads/{id}/platform": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST crm/leads/{id}/send": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST crm/leads/{id}/task": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST crm/settings/field": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"owner"
+]
+},
+"POST crm/settings/meta_connect": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"owner"
+]
+},
+"POST crm/settings/option": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"owner"
+]
+},
+"POST crm/settings/pipeline": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"owner"
+]
+},
+"POST crm/settings/stage": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"owner"
+]
+},
+"POST crm/settings/stages/order": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"owner"
+]
+},
+"POST crm/tasks/{id}/done": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST exercises": {
+"real": null,
+"roles": [
+"admin",
+"owner",
+"teacher"
+]
+},
+"POST exercises/{id}/submit": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST exercises/{id}/{action}": {
+"real": null,
+"roles": [
+"admin",
+"owner",
+"teacher"
+]
+},
+"POST export/send": {
+"real": null,
+"roles": [
+"owner"
+]
+},
+"POST import/check": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner"
+]
+},
+"POST import/run": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner"
+]
+},
+"POST leadfeeds": {
+"real": null,
+"roles": [
+"finance",
+"marketing",
+"owner"
+]
+},
+"POST leadfeeds/preview": {
+"real": null,
+"roles": [
+"finance",
+"marketing",
+"owner"
+]
+},
+"POST leadfeeds/{id}": {
+"real": null,
+"roles": [
+"finance",
+"marketing",
+"owner"
+]
+},
+"POST leadfeeds/{id}/delete": {
+"real": null,
+"roles": [
+"finance",
+"marketing",
+"owner"
+]
+},
+"POST leadfeeds/{id}/sync": {
+"real": null,
+"roles": [
+"finance",
+"marketing",
+"owner"
+]
+},
+"POST lessons/{id}/cant-come": {
+"real": null,
+"roles": [
+"teacher"
+]
+},
+"POST lessons/{id}/rec-request": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST lessons/{id}/rec-share": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner"
+]
+},
+"POST lessons/{id}/room": {
+"real": null,
+"roles": null
+},
+"POST lessons/{id}/steps": {
+"real": null,
+"roles": [
+"teacher"
+]
+},
+"POST lessons/{id}/substitute": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner"
+]
+},
+"POST lms/answers/{id}/grade": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"teacher"
+]
+},
+"POST lms/attempts/{id}/answer/{tid}": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST lms/attempts/{id}/check/{tid}": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST lms/attempts/{id}/file/{tid}": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST lms/attempts/{id}/submit": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST lms/bank/{id}/delete": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner"
+]
+},
+"POST lms/blocks/{id}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/blocks/{id}/checklist": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner",
+"student",
+"teacher"
+]
+},
+"POST lms/blocks/{id}/copy": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/blocks/{id}/delete": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/blocks/{id}/poll": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner",
+"student",
+"teacher"
+]
+},
+"POST lms/blocks/{id}/quiz": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner",
+"student",
+"teacher"
+]
+},
+"POST lms/courses": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner"
+]
+},
+"POST lms/courses/{id}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner"
+]
+},
+"POST lms/courses/{id}/delete": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner"
+]
+},
+"POST lms/courses/{id}/enroll": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner"
+]
+},
+"POST lms/courses/{id}/groups": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner"
+]
+},
+"POST lms/courses/{id}/modules": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/courses/{id}/reorder": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/courses/{id}/unenroll": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner"
+]
+},
+"POST lms/exode/import": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner"
+]
+},
+"POST lms/exode/preview": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner"
+]
+},
+"POST lms/experts": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner"
+]
+},
+"POST lms/groups/{id}/delete": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner"
+]
+},
+"POST lms/lessons/{id}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/lessons/{id}/blocks": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/lessons/{id}/blocks/order": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/lessons/{id}/copy": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/lessons/{id}/delete": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/lessons/{id}/feedback": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"student",
+"teacher"
+]
+},
+"POST lms/lessons/{id}/read": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"student",
+"teacher"
+]
+},
+"POST lms/lessons/{id}/start": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"student",
+"teacher"
+]
+},
+"POST lms/lessons/{id}/tasks": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/lessons/{id}/tasks/from-bank": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/lessons/{id}/tasks/import": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/lessons/{id}/tasks/order": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/library": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/library/chunk": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/library/{id}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner"
+]
+},
+"POST lms/library/{id}/delete": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner"
+]
+},
+"POST lms/modules/{id}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/modules/{id}/delete": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/modules/{id}/lessons": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/tasks/{id}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/tasks/{id}/bank": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/tasks/{id}/copy": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST lms/tasks/{id}/delete": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"owner"
+]
+},
+"POST marketing/ads-cabinet/sync": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"marketing",
+"owner"
+]
+},
+"POST materials": {
+"real": null,
+"roles": [
+"admin",
+"owner",
+"teacher"
+]
+},
+"POST materials/chunk": {
+"real": null,
+"roles": [
+"admin",
+"owner",
+"teacher"
+]
+},
+"POST materials/{id}/delete": {
+"real": null,
+"roles": [
+"admin",
+"owner",
+"teacher"
+]
+},
+"POST materials/{id}/send": {
+"real": null,
+"roles": null
+},
+"POST me/lang": {
+"real": null,
+"roles": null
+},
+"POST panel/local": {
+"real": [
+"admin",
+"developer",
+"expert",
+"finance",
+"marketing",
+"owner",
+"sales",
+"teacher"
+],
+"roles": null
+},
+"POST payments/{id}/proof": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST payments/{id}/{action}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST payroll/{period}/{action}": {
+"real": null,
+"roles": [
+"finance",
+"owner"
+]
+},
+"POST people": {
+"real": null,
+"roles": [
+"developer",
+"owner"
+]
+},
+"POST people/{id}/{action}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales",
+"teacher"
+]
+},
+"POST protect/event": {
+"real": null,
+"roles": null
+},
+"POST quo/check": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"owner"
+]
+},
+"POST quo/users": {
+"real": null,
+"roles": [
+"finance",
+"owner"
+]
+},
+"POST ringcentral/check": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"owner"
+]
+},
+"POST ringcentral/login": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST ringcentral/login/result": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST ringcentral/sync": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"owner"
+]
+},
+"POST ringcentral/users": {
+"real": null,
+"roles": [
+"finance",
+"owner"
+]
+},
+"POST sales/leads": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST sales/leads/{id}/enroll": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST sales/leads/{id}/invite": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST sales/leads/{id}/trial": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST settings/course": {
+"real": null,
+"roles": [
+"owner"
+]
+},
+"POST settings/course/{id}/info": {
+"real": null,
+"roles": [
+"owner"
+]
+},
+"POST settings/fx": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner"
+]
+},
+"POST settings/policy": {
+"real": null,
+"roles": [
+"owner"
+]
+},
+"POST settings/price": {
+"real": null,
+"roles": [
+"owner"
+]
+},
+"POST staff/{id}/profile": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"marketing",
+"owner",
+"sales",
+"teacher"
+]
+},
+"POST staff/{id}/profile/file/{key}": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"expert",
+"finance",
+"marketing",
+"owner",
+"sales",
+"teacher"
+]
+},
+"POST student/absent": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST student/consent": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST student/feedback": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST student/freeze": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST student/help": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST student/lesson/{id}/move": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST student/message": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST student/pay": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST student/reschedule": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST student/skip": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST student/trial/book": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST student/trial/other": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST student/week": {
+"real": null,
+"roles": [
+"student"
+]
+},
+"POST students/new": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner"
+]
+},
+"POST students/{id}/attempt": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST students/{id}/claim": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST students/{id}/rollback": {
+"real": null,
+"roles": [
+"finance",
+"owner"
+]
+},
+"POST students/{id}/teacher": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner"
+]
+},
+"POST students/{id}/transfer": {
+"real": null,
+"roles": [
+"finance",
+"owner"
+]
+},
+"POST students/{id}/trial-outcome": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner",
+"sales",
+"teacher"
+]
+},
+"POST submissions/{id}/grade": {
+"real": null,
+"roles": [
+"admin",
+"owner",
+"teacher"
+]
+},
+"POST tasks": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST tasks/{id}/ack": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales",
+"teacher"
+]
+},
+"POST tasks/{id}/done": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales",
+"teacher"
+]
+},
+"POST teacher/lessons/{id}/reschedule": {
+"real": null,
+"roles": [
+"teacher"
+]
+},
+"POST teacher/lessons/{id}/{action}": {
+"real": null,
+"roles": [
+"admin",
+"owner",
+"teacher"
+]
+},
+"POST teacher/message": {
+"real": null,
+"roles": [
+"teacher"
+]
+},
+"POST texts": {
+"real": null,
+"roles": [
+"finance",
+"owner"
+]
+},
+"POST texts/{id}/decide": {
+"real": null,
+"roles": [
+"owner"
+]
+},
+"POST tickets/{id}/answer": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST tickets/{id}/close": {
+"real": null,
+"roles": [
+"admin",
+"developer",
+"finance",
+"owner",
+"sales"
+]
+},
+"POST twilio/check": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"owner"
+]
+},
+"POST twilio/setup": {
+"real": null,
+"roles": [
+"developer",
+"finance",
+"owner"
+]
+},
+"POST winback": {
+"real": null,
+"roles": [
+"admin",
+"finance",
+"owner"
+]
+},
+"POST winback/{month}/approve": {
+"real": null,
+"roles": [
+"finance",
+"owner"
+]
+}
+}
+}

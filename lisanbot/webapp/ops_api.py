@@ -10,8 +10,7 @@ from sqlalchemy import select
 from ..domain.timeutil import utcnow
 from ..models import Availability, Lesson, Role, User
 from ..services import ops
-
-MANAGE = (Role.ADMIN, Role.FINANCE, Role.OWNER)
+from ..services.perms import can
 
 
 def _err(status: int, msg: str, code: str = "error"):
@@ -42,7 +41,8 @@ def _iso(dt):
 
 # ================================================================ bo'sh vaqt
 async def availability_get(session, ctx, user, request, body):
-    if user.role == Role.TEACHER:
+    # o'qituvchi — o'ziniki; tasdiqlash ruxsati berilgan bo'lsa «Ish jarayonlari»da kutayotganlar ro'yxati
+    if user.role == Role.TEACHER and not (request.query.get("pending") and can(user, "lessons.availability")):
         return {"shift": user.shift, "weekdays": ops.WEEKDAYS, **await ops.availability_of(session, user.id)}
     # administrator: tasdiqlashni kutayotgan o'qituvchilar
     ids = sorted({a.teacher_id for a in await session.scalars(select(Availability).where(Availability.status == "pending"))})
@@ -132,7 +132,7 @@ async def rec_share(session, ctx, user, request, body):
 
 # ================================================================ qaytarish xabarlari
 async def winback_get(session, ctx, user, request, body):
-    return {"items": await ops.winback_list(session), "can_approve": user.role in (Role.FINANCE, Role.OWNER)}
+    return {"items": await ops.winback_list(session), "can_approve": can(user, "winback.approve")}
 
 
 async def winback_post(session, ctx, user, request, body):
@@ -219,20 +219,20 @@ async def student_form(session, ctx, user, request, body):
 
 
 def register(add) -> None:
-    add("GET", "student-form", student_form, MANAGE)
-    add("POST", "students/new", student_add, MANAGE)
-    add("GET", "availability", availability_get, (Role.TEACHER,) + MANAGE)
+    add("GET", "student-form", student_form, ("students.add", "students.import"))
+    add("POST", "students/new", student_add, "students.add")
+    add("GET", "availability", availability_get, (Role.TEACHER, "lessons.availability"))
     add("POST", "availability", availability_post, (Role.TEACHER,))
-    add("POST", "availability/{id}/decide", availability_decide, MANAGE)
+    add("POST", "availability/{id}/decide", availability_decide, "lessons.availability")
     add("POST", "lessons/{id}/cant-come", cant_come, (Role.TEACHER,))
-    add("GET", "lessons/{id}/substitutes", substitutes, MANAGE)
-    add("POST", "lessons/{id}/substitute", substitute, MANAGE)
-    add("GET", "lessons/{id}/steps", steps, (Role.TEACHER, Role.SALES) + MANAGE)
+    add("GET", "lessons/{id}/substitutes", substitutes, "lessons.substitute")
+    add("POST", "lessons/{id}/substitute", substitute, "lessons.substitute")
+    add("GET", "lessons/{id}/steps", steps, (Role.TEACHER, Role.SALES, "lessons.all", "lessons.substitute"))
     add("POST", "lessons/{id}/steps", step_mark, (Role.TEACHER,))
     add("POST", "lessons/{id}/rec-request", rec_request, (Role.STUDENT,))
-    add("POST", "lessons/{id}/rec-share", rec_share, MANAGE)
-    add("GET", "winback", winback_get, MANAGE)
-    add("POST", "winback", winback_post, MANAGE)
-    add("POST", "winback/{month}/approve", winback_approve, (Role.FINANCE, Role.OWNER))
-    add("POST", "import/check", import_check, MANAGE)
-    add("POST", "import/run", import_run, MANAGE)
+    add("POST", "lessons/{id}/rec-share", rec_share, "lessons.rec_share")
+    add("GET", "winback", winback_get, "winback.edit")
+    add("POST", "winback", winback_post, "winback.edit")
+    add("POST", "winback/{month}/approve", winback_approve, "winback.approve")
+    add("POST", "import/check", import_check, "students.import")
+    add("POST", "import/run", import_run, "students.import")

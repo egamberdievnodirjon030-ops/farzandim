@@ -24,6 +24,7 @@ from ..models import (
 )
 from ..textutil import esc
 from .core import Ctx, audit, get_policy, notify_roles
+from .perms import can
 from .reports import counted, period_bounds
 
 PRICE_PREFIXES = ("pay_", "disc_")  # narx va chegirma matnlari — faqat Axmadali
@@ -58,8 +59,8 @@ async def texts_list(session: AsyncSession, user: User) -> list[dict]:
             out.append({"key": key, "lang": lang, "default": langs[lang], "active": act.text if act else None,
                         "pending": pend.text if pend else None, "pending_id": pend.id if pend else None,
                         "price": is_price_key(key), "locked": i18n.is_locked(key),
-                        "can_edit": not i18n.is_locked(key) and (user.role == Role.OWNER or
-                                                                 (user.role == Role.FINANCE and not is_price_key(key)))})
+                        "can_edit": not i18n.is_locked(key) and (can(user, "texts.approve") or
+                                                                 (can(user, "texts.edit") and not is_price_key(key)))})
     return out
 
 
@@ -70,9 +71,10 @@ async def text_save(session: AsyncSession, ctx: Ctx, actor: User, key: str, lang
         raise ValueError("Matn topilmadi")
     if i18n.is_locked(key):
         raise ValueError("Tugma matnini o'zgartirib bo'lmaydi (bot tugmani shu matn bo'yicha taniydi)")
-    if actor.role not in (Role.OWNER, Role.FINANCE):
+    if not can(actor, "texts.edit"):
         raise PermissionError("Ruxsat yo'q")
-    if actor.role != Role.OWNER and is_price_key(key):
+    direct = can(actor, "texts.approve")  # tasdiqlovchining o'zi yozsa — darhol kuchga kiradi
+    if not direct and is_price_key(key):
         raise PermissionError("Narx va chegirma matnlarini faqat Axmadali o'zgartiradi")
     text = (text or "").strip()
     default = i18n.T[key][lang]
@@ -89,7 +91,7 @@ async def text_save(session: AsyncSession, ctx: Ctx, actor: User, key: str, lang
     for old in await session.scalars(select(TextOverride).where(TextOverride.key == key, TextOverride.lang == lang,
                                                                 TextOverride.status == "pending")):
         old.status = "old"
-    if actor.role == Role.OWNER:
+    if direct:
         for old in await session.scalars(select(TextOverride).where(TextOverride.key == key, TextOverride.lang == lang,
                                                                     TextOverride.status == "active")):
             old.status = "old"
@@ -102,7 +104,7 @@ async def text_save(session: AsyncSession, ctx: Ctx, actor: User, key: str, lang
             text = default  # standart matnga qaytarishni ham Axmadali tasdiqlaydi
         session.add(TextOverride(key=key, lang=lang, text=text, status="pending", edited_by_id=actor.id,
                                  updated_at=utcnow()))
-        await notify_roles(session, [Role.OWNER], f"📝 Umida «{esc(key)}» ({lang}) matnini o'zgartirdi — ilovada "
+        await notify_roles(session, [Role.OWNER], f"📝 {esc(actor.full_name)} «{esc(key)}» ({lang}) matnini o'zgartirdi — ilovada "
                                                   f"«Matnlar» bo'limida tasdiqlang.", dedup=f"textpend:{key}:{lang}:{utcnow():%Y%m%d%H%M}")
         status = "pending"
     await session.flush()
@@ -113,7 +115,7 @@ async def text_save(session: AsyncSession, ctx: Ctx, actor: User, key: str, lang
 
 
 async def text_decide(session: AsyncSession, actor: User, override_id: int, approve: bool) -> None:
-    if actor.role != Role.OWNER:
+    if not can(actor, "texts.approve"):
         raise PermissionError("Matnlarni Axmadali tasdiqlaydi")
     row = await session.get(TextOverride, override_id)
     if row is None or row.status != "pending":
@@ -265,7 +267,7 @@ async def ad_report(session: AsyncSession, ctx: Ctx, period: str) -> dict:
 
 async def ad_spend_add(session: AsyncSession, actor: User, period: str, source: str, amount_cents: int,
                        note: str | None) -> AdSpend:
-    if actor.role not in (Role.OWNER, Role.FINANCE, Role.MARKETING):
+    if not can(actor, "marketing.spend"):
         raise PermissionError("Ruxsat yo'q")
     period_bounds(period, "UTC")  # format tekshiruvi
     if not source.strip() or amount_cents <= 0:
@@ -345,7 +347,7 @@ async def conversation(session: AsyncSession, ctx: Ctx, viewer: User, student: U
 
 # ================================================================ kurslar (yopiq ro'yxat)
 async def course_add(session: AsyncSession, actor: User, code: str, name: str, price_cents: int) -> Course:
-    if actor.role != Role.OWNER:
+    if not can(actor, "settings.courses"):
         raise PermissionError("Yangi kursni faqat Axmadali qo'shadi")
     code = (code or "").strip().lower()
     if not code.isidentifier() or len(code) > 32:

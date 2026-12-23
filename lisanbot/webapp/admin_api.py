@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import fields
+from dataclasses import dataclass, fields
 from datetime import timedelta
 from typing import Any, Callable
 from urllib.parse import quote
@@ -21,12 +21,10 @@ from ..domain.policy import POLICY_DESCRIPTIONS, Policy
 from ..domain.pricing import money
 from ..domain.timeutil import STATE_TZ, month_key, parse_shifts, utcnow, work_date
 from ..models import Course, Enrollment, Freeze, JobRun, Lesson, Outbox, Role, StudentStatus, Ticket, User
-from ..services import coins, crm_inbox, lessons, payments, people, phones, reports, student_ops
+from ..services import coins, crm_inbox, lessons, payments, people, perms, phones, reports, student_ops
 from ..services.core import REAL_ACTOR, audit, get_policy, get_setting, notify, put_setting, set_policy_value
 from ..services.tasks import close_by_ref, create_task
 
-TOP = (Role.OWNER, Role.DEVELOPER)
-OFFICE = (Role.OWNER, Role.FINANCE, Role.SALES, Role.ADMIN, Role.DEVELOPER)
 INVITE_ROLES = {Role.TEACHER: "O'qituvchi", Role.ADMIN: "Administrator", Role.SALES: "Sotuv menejeri",
                 Role.MARKETING: "Targetolog", Role.EXPERT: "Kurs eksperti", Role.FINANCE: "Asosiy menejer (moliya)", Role.DEVELOPER: "Dasturchi", Role.OWNER: "Rahbar"}
 
@@ -77,12 +75,21 @@ async def people_list(session, ctx, user, request, body):
         item = _person_json(u, period, targets)
         if u.role == Role.TEACHER:
             item["students"] = loads.get(u.id, 0)
+        if user.role == Role.OWNER:  # ro'yxatda belgisi: nechta qo'shimcha ruxsat berilgan
+            item["extra_perms"] = len(perms.extras(u))
         out.append(item)
     return {"people": out, "roles": [{"role": k, "name": v} for k, v in INVITE_ROLES.items()
-                                     if user.role == Role.OWNER or k not in (Role.OWNER, Role.DEVELOPER)],
-            "can_invite": user.role in TOP, "can_deactivate": user.role == Role.OWNER,
-            "can_shift": user.role in (Role.OWNER, Role.FINANCE, Role.DEVELOPER),
-            "can_zoom": user.role in (Role.OWNER, Role.ADMIN), "can_target": user.role == Role.OWNER}
+                                     if _may_invite(user, k)],
+            "can_invite": perms.can(user, "staff.invite"), "can_deactivate": perms.can(user, "staff.deactivate"),
+            "can_shift": perms.can(user, "staff.shift"), "can_zoom": perms.can(user, "staff.zoom"),
+            "can_target": perms.can(user, "staff.target"), "can_perms": user.role == Role.OWNER}
+
+
+def _may_invite(user: User, role: str) -> bool:
+    """Rahbar va dasturchini — faqat rahbar; ruxsat qo'shib berilgan xodim moliya menejerini ham qo'sha olmaydi."""
+    if user.role == Role.OWNER:
+        return True
+    return role not in (Role.OWNER, Role.DEVELOPER) and not (role == Role.FINANCE and perms.granted(user, "staff.invite"))
 
 
 async def people_invite(session, ctx, user, request, body):
@@ -90,7 +97,7 @@ async def people_invite(session, ctx, user, request, body):
     role = str(body.get("role", ""))
     if role not in INVITE_ROLES or role == Role.STUDENT:
         raise ApiError(400, "Rol noto'g'ri")
-    if role in (Role.OWNER, Role.DEVELOPER) and user.role != Role.OWNER:
+    if not _may_invite(user, role):
         raise ApiError(403, "Faqat rahbar")
     name = str(body.get("name", "")).strip()
     if len(name) < 2:
@@ -238,7 +245,7 @@ async def _a_target(session, ctx, user, p: User, body):
 
 async def _a_level(session, ctx, user, p: User, body):
     _student(p)
-    if user.role == Role.TEACHER and not await session.scalar(select(Lesson.id).where(
+    if user.role == Role.TEACHER and not perms.can(user, "students.view") and not await session.scalar(select(Lesson.id).where(
             Lesson.teacher_id == user.id, Lesson.student_id == p.id).limit(1)):
         raise PermissionError("Bu sizning o'quvchingiz emas")
     p.level = str(body.get("value") or "").strip()[:32] or None
@@ -356,7 +363,7 @@ async def _a_edit(session, ctx, user, p: User, body):
         course = await session.get(Course, int(body["course_id"]))
         if course is None:
             raise ValueError("Kurs topilmadi")
-        if user.role in ADM and course.id != p.course_id:  # o'qiyotgan bo'lsa — joriy yozilishi ham (keyingi to'lov shu narxda)
+        if perms.can(user, "students.course") and course.id != p.course_id:  # o'qiyotgan bo'lsa — joriy yozilishi ham (keyingi to'lov shu narxda)
             enr = await payments.current_enrollment(session, p.id)
             if enr is not None:
                 enr.course_id = course.id
@@ -367,7 +374,7 @@ async def _a_edit(session, ctx, user, p: User, body):
     if "username" in body and body["username"] is not None and not p.tg_id:  # botga ulangan bo'lsa — Telegram'dan o'zi olinadi
         p.tg_username = changed["username"] = str(body["username"]).strip().removeprefix("https://t.me/").lstrip("@")[:64] or None
     msg = "Saqlandi"
-    if user.role in ADM and body.get("tz") and str(body["tz"]).strip() != p.tz:
+    if perms.can(user, "students.course" if p.role == Role.STUDENT else "staff.zoom") and body.get("tz") and str(body["tz"]).strip() != p.tz:
         msg = "Saqlandi. " + (await _a_tz(session, ctx, user, p, {"value": body["tz"]}))["message"]
     if was != (p.full_name, p.phone, p.tg_username):
         await crm_inbox.sync_person(session, p, *was)
@@ -398,53 +405,52 @@ def _student(p: User) -> None:
 
 
 def _own_lead(user: User, p: User) -> None:
-    if user.role == Role.SALES and p.sales_id not in (None, user.id):
+    if perms.own_leads(user) and p.sales_id not in (None, user.id):
         raise PermissionError("Bu o'quvchi boshqa menejerga tegishli")
 
 
-ADM = (Role.OWNER, Role.ADMIN)
-ACTIONS: dict[str, tuple[tuple[str, ...], Action]] = {
-    "reinvite": (TOP + (Role.ADMIN, Role.FINANCE, Role.SALES), _a_reinvite),
-    "unlink": (TOP + (Role.ADMIN,), _a_unlink),
-    "deactivate": ((Role.OWNER, Role.FINANCE), _a_deactivate),  # xodimni — faqat rahbar (allowed_actions)
-    "activate": ((Role.OWNER, Role.FINANCE), _a_activate),
-    "shift": ((Role.OWNER, Role.FINANCE, Role.DEVELOPER), _a_shift),
-    "maxday": ((Role.OWNER, Role.FINANCE), _a_maxday),
-    "zoom": (ADM, _a_zoom),
-    "tz": (ADM, _a_tz),
-    "target": ((Role.OWNER,), _a_target),
-    "level": (ADM + (Role.TEACHER,), _a_level),
-    "discount": ((Role.OWNER,), _a_discount),
-    "lost": ((Role.OWNER, Role.FINANCE, Role.ADMIN, Role.SALES), _a_lost),
-    "restore": ((Role.OWNER, Role.FINANCE, Role.ADMIN, Role.SALES), _a_restore),
-    "result": ((Role.OWNER, Role.FINANCE), _a_result),
-    "installment": ((Role.OWNER,), _a_installment),
-    "installment_request": ((Role.SALES, Role.ADMIN, Role.FINANCE), _a_installment_request),
-    "edit": ((Role.OWNER, Role.ADMIN, Role.SALES), _a_edit),
-    "agree": ((Role.OWNER, Role.FINANCE, Role.ADMIN, Role.SALES), _a_agree),
+@dataclass(frozen=True)
+class Act:
+    """Odam ustidagi amal: qaysi ruxsat kerak — o'quvchi, o'qituvchi va boshqa xodim uchun alohida (None — bu amal yo'q)."""
+    fn: Action
+    student: str | None = None
+    teacher: str | None = None
+    staff: str | None = None
+    control: bool = False  # hisobni boshqaradi (kirish, o'chirish) — perms.can_control cheklovi bilan
+
+
+ACTIONS: dict[str, Act] = {
+    "reinvite": Act(_a_reinvite, "students.invite", "teachers.invite", "staff.access", True),
+    "unlink": Act(_a_unlink, "students.unlink", "teachers.unlink", "staff.access", True),
+    "deactivate": Act(_a_deactivate, "students.deactivate", "staff.deactivate", "staff.deactivate", True),
+    "activate": Act(_a_activate, "students.deactivate", "staff.deactivate", "staff.deactivate", True),
+    "shift": Act(_a_shift, None, "staff.shift", "staff.shift"),
+    "maxday": Act(_a_maxday, None, "staff.maxday"),
+    "zoom": Act(_a_zoom, None, "staff.zoom", "staff.zoom"),
+    "tz": Act(_a_tz, "students.course", "staff.zoom", "staff.zoom"),
+    "target": Act(_a_target, None, "staff.target", "staff.target"),
+    "level": Act(_a_level, "students.level"),
+    "discount": Act(_a_discount, "students.discount"),
+    "lost": Act(_a_lost, "students.status"),
+    "restore": Act(_a_restore, "students.status"),
+    "result": Act(_a_result, "students.result"),
+    "installment": Act(_a_installment, "students.installment"),
+    "installment_request": Act(_a_installment_request, "students.installment_request"),
+    "edit": Act(_a_edit, "students.edit", "teachers.edit", "staff.edit", True),
+    "agree": Act(_a_agree, "students.status"),
 }
-# xodimlarga (o'quvchi bo'lmaganlarga) faqat shu amallar
-STAFF_ACTIONS = {"reinvite", "unlink", "deactivate", "activate", "shift", "zoom", "tz", "target", "edit", "maxday"}
 
 
 def allowed_actions(user: User, p: User) -> list[str]:
     out = []
-    for name, (roles, _) in ACTIONS.items():
-        if user.role not in roles:
-            continue
-        if p.role != Role.STUDENT and name not in STAFF_ACTIONS:
-            continue
-        if p.role == Role.STUDENT and name in ("shift", "zoom", "target"):
-            continue
-        if name == "maxday" and p.role != Role.TEACHER:
+    for name, act in ACTIONS.items():
+        key = act.student if p.role == Role.STUDENT else act.teacher if p.role == Role.TEACHER else act.staff
+        if key is None or not (perms.can_control(user, p, key) if act.control and p.role != Role.STUDENT else perms.can(user, key)):
             continue
         if p.role == Role.OWNER and (name == "unlink" or p.id == user.id):
-            continue  # rahbar .env orqali qo'shiladi; boshqa rahbarni o'chirish/qaytarish — faqat rahbar (pastda)
-        if name in ("deactivate", "activate") and p.role != Role.STUDENT and user.role != Role.OWNER:
-            continue  # xodimni faqat Axmadali o'chiradi; o'quvchini — Umida ham
-        if p.role != Role.STUDENT and user.role not in TOP and name in ("reinvite", "unlink", "edit") \
-                and p.role != Role.TEACHER:
-            continue  # boshqa xodimlarni faqat rahbar/dasturchi boshqaradi
+            continue  # rahbar .env orqali qo'shiladi; boshqa rahbarni o'chirish/qaytarish — faqat rahbar
+        if name == "installment_request" and perms.can(user, "students.installment"):
+            continue  # o'zi ruxsat bera oladi — so'rov kerak emas
         out.append(name)
     return out
 
@@ -462,12 +468,17 @@ async def person_action(session, ctx, user, request, body):
     if name not in allowed_actions(user, p):
         raise ApiError(403, "Bu amalga ruxsat yo'q")
     try:
-        result = await ACTIONS[name][1](session, ctx, user, p, body)
+        result = await ACTIONS[name].fn(session, ctx, user, p, body)
     except PermissionError as e:
         raise ApiError(403, str(e)) from None
     except (ValueError, IndexError, TypeError) as e:
         raise ApiError(400, str(e) or "Qiymat noto'g'ri") from None
     return {"ok": True, **(result or {})}
+
+
+def _sees(user: User, p: User) -> bool:
+    """O'qituvchi avvalgidek; boshqalar — o'quvchi va xodimlar bo'limiga ruxsatiga qarab."""
+    return user.role == Role.TEACHER or p.id == user.id or perms.can(user, "students.view" if p.role == Role.STUDENT else "staff.view")
 
 
 async def person_detail(session, ctx, user, request, body):
@@ -477,8 +488,10 @@ async def person_detail(session, ctx, user, request, body):
     p = await session.get(User, _int(request.match_info["id"], "id"))
     if p is None:
         raise ApiError(404, "Topilmadi")
-    if p.role == Role.STUDENT and user.role == Role.SALES and p.sales_id not in (None, user.id):
+    if p.role == Role.STUDENT and perms.own_leads(user) and p.sales_id not in (None, user.id):
         raise ApiError(404, "Topilmadi")
+    if not _sees(user, p):
+        raise ApiError(403, "Ruxsat yo'q", "forbidden")
     period = month_key(utcnow(), ctx.tz)
     target = await get_setting(session, f"sales_target:{p.id}:{period}") if p.role == Role.SALES else None
     out = _person_json(p, period, {p.id: int(target)} if target is not None else {})
@@ -490,14 +503,44 @@ async def person_detail(session, ctx, user, request, body):
     if "edit" in out["actions"]:  # tahrirlash formasi uchun ro'yxatlar
         courses = await session.scalars(select(Course).where((Course.active.is_(True)) | (Course.id == p.course_id)).order_by(Course.id))
         out["form"] = {"courses": [{"id": c.id, "name": c.name} for c in courses], "states": STATE_TZ, "levels": list(LEVELS),
-                       "sources": list((await get_policy(session)).lead_sources or []), "full": user.role in ADM}
+                       "sources": list((await get_policy(session)).lead_sources or []), "full": perms.can(user, "students.course")}
     if p.role == Role.TEACHER:
         from ..services.ops import availability_of
 
         out["availability"] = await availability_of(session, p.id)
-    if p.role == Role.STUDENT and user.role not in Role.CONTACT_VIEWERS:
+    if user.role == Role.OWNER and p.role in perms.GRANTABLE:
+        out["extra_perms"] = len(perms.extras(p))
+    if p.role == Role.STUDENT and not perms.can(user, "students.contacts"):
         out["phone"] = out["username"] = None
     return out
+
+
+# ---------------------------------------------------------------- qo'shimcha ruxsatlar (faqat Rahbar)
+async def perms_get(session, ctx, user, request, body):
+    """Xodimga berish mumkin bo'lgan hamma ruxsatlar: rolida bori (base) va qo'shib berilgani (on)."""
+    p = await _staff_person(session, request)
+    return {"person": {"id": p.id, "name": p.full_name, "role": p.role, "role_name": people.ROLE_UZ.get(p.role, p.role),
+                       "active": p.is_active}, **perms.view(p)}
+
+
+async def perms_set(session, ctx, user, request, body):
+    ApiError = _err()
+    p = await _staff_person(session, request)
+    keys = body.get("keys")
+    if not isinstance(keys, list):
+        raise ApiError(400, "keys — ro'yxat")
+    res = await perms.set_extras(session, user, p, keys)
+    return {"ok": True, **res}
+
+
+async def _staff_person(session, request) -> User:
+    ApiError = _err()
+    from .api import _int
+
+    p = await session.get(User, _int(request.match_info["id"], "id"))
+    if p is None or p.role not in perms.GRANTABLE:
+        raise ApiError(404, "Xodim topilmadi")
+    return p
 
 
 # ================================================================ sozlamalar
@@ -514,9 +557,10 @@ async def settings_view(session, ctx, user, request, body):
     courses = [{"id": c.id, "code": c.code, "name": c.name, "price": c.price_cents, "active": c.active}
                for c in await session.scalars(select(Course).order_by(Course.id))]
     fx = await get_setting(session, "fx_usd_uzs") or {}
-    out = {"policy": items, "courses": courses, "fx": fx, "can_edit": user.role == Role.OWNER,
-           "can_fx": user.role in (Role.OWNER, Role.FINANCE, Role.ADMIN)}
-    if user.role in TOP:
+    out = {"policy": items, "courses": courses, "fx": fx, "can_edit": perms.can(user, "settings.policy"),
+           "can_price": perms.can(user, "settings.price"), "can_courses": perms.can(user, "settings.courses"),
+           "can_fx": perms.can(user, "settings.fx")}
+    if perms.can(user, "settings.health"):
         out["health"] = await _health(session, ctx)
     return out
 
@@ -598,7 +642,7 @@ async def settings_fx(session, ctx, user, request, body):
 # ================================================================ eksport va hisobot
 async def export_file(session, ctx, user, request, body):
     period = _period(request.query.get("period"), ctx.tz)
-    data = await reports.export_xlsx(session, ctx, period, finance=user.role in Role.FINANCE_VIEWERS)
+    data = await reports.export_xlsx(session, ctx, period, finance=perms.can(user, "finance.view"))
     return web.Response(body=data, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(f'lisan_{period}.xlsx')}",
                                  "Cache-Control": "private, no-store"})
@@ -613,7 +657,7 @@ async def export_send(session, ctx, user, request, body):
     if not me.tg_id or ctx.bot is None:
         raise ApiError(400, "Bot chatiga yuborib bo'lmadi")
     period = _period(body.get("period"), ctx.tz)
-    data = await reports.export_xlsx(session, ctx, period, finance=user.role in Role.FINANCE_VIEWERS)
+    data = await reports.export_xlsx(session, ctx, period, finance=perms.can(user, "finance.view"))
     await ctx.bot.send_document(me.tg_id, BufferedInputFile(data, filename=f"lisan_{period}.xlsx"),
                                 caption=f"📤 {period} (Google Sheets ga import qilish mumkin)")
     return {"ok": True}
@@ -634,6 +678,8 @@ async def lesson_admin(session, ctx, user, request, body):
     if les is None:
         raise ApiError(404, "Dars topilmadi")
     a = request.match_info["action"]
+    if not perms.can(user, "lessons.verify" if a == "verify" else "lessons.manage"):
+        raise ApiError(403, "Ruxsat yo'q", "forbidden")
     now = utcnow()
     if a == "start":
         res = await lessons.start_lesson(session, ctx, les, now)
@@ -683,19 +729,22 @@ async def freeze_decide(session, ctx, user, request, body):
 
 
 def register(add) -> None:
-    add("GET", "people", people_list, OFFICE)
-    add("POST", "people", people_invite, TOP)
-    add("GET", "people/{id}", person_detail, OFFICE + (Role.TEACHER,))
-    add("POST", "people/{id}/{action}", person_action, OFFICE + (Role.TEACHER,))
-    add("GET", "settings", settings_view, OFFICE)
-    add("POST", "settings/policy", settings_policy, (Role.OWNER,))
-    add("POST", "settings/price", settings_price, (Role.OWNER,))
-    add("POST", "settings/fx", settings_fx, (Role.OWNER, Role.FINANCE, Role.ADMIN))
-    # Bazani yuklab olish — faqat Axmadali (boshqada bu huquq yo'q)
-    add("GET", "export", export_file, (Role.OWNER,))
-    add("POST", "export/send", export_send, (Role.OWNER,))
-    add("GET", "report", report_view, (Role.OWNER, Role.FINANCE, Role.DEVELOPER))
-    add("POST", "admin/lessons/{id}/{action}", lesson_admin, ADM)
-    add("POST", "tickets/{id}/close", ticket_close, OFFICE)
-    add("POST", "admin/freezes/{id}/{decision}", freeze_decide, (Role.OWNER, Role.FINANCE, Role.ADMIN))
+    acts = tuple({k for a in ACTIONS.values() for k in (a.student, a.teacher, a.staff) if k})  # qaysi biri kerak — allowed_actions
+    add("GET", "people", people_list, "staff.view")
+    add("POST", "people", people_invite, "staff.invite")
+    add("GET", "people/{id}", person_detail, (Role.TEACHER, "staff.view", "students.view"))
+    add("GET", "people/{id}/perms", perms_get, (Role.OWNER,))
+    add("POST", "people/{id}/perms", perms_set, (Role.OWNER,))
+    add("POST", "people/{id}/{action}", person_action, (Role.TEACHER, "staff.view", *acts))
+    add("GET", "settings", settings_view, "settings.view")
+    add("POST", "settings/policy", settings_policy, "settings.policy")
+    add("POST", "settings/price", settings_price, "settings.price")
+    add("POST", "settings/fx", settings_fx, "settings.fx")
+    # Bazani yuklab olish — faqat Axmadali (va u alohida ruxsat bergan xodim)
+    add("GET", "export", export_file, "export")
+    add("POST", "export/send", export_send, "export")
+    add("GET", "report", report_view, "report.view")
+    add("POST", "admin/lessons/{id}/{action}", lesson_admin, ("lessons.manage", "lessons.verify"))
+    add("POST", "tickets/{id}/close", ticket_close, "tickets.answer")
+    add("POST", "admin/freezes/{id}/{decision}", freeze_decide, "students.freeze")
 

@@ -22,10 +22,7 @@ from ..models import (
 from ..services import crm as C
 from ..services import crm_inbox as I
 from ..services.core import audit, put_setting
-
-WORK = (Role.OWNER, Role.FINANCE, Role.SALES, Role.ADMIN, Role.DEVELOPER)  # voronkada ishlaydiganlar
-VIEW = WORK + (Role.MARKETING,)  # hisobotni targetolog ham ko'radi
-ADMIN = (Role.OWNER, Role.FINANCE, Role.DEVELOPER)  # voronka, maydon va ulanish sozlamalari
+from ..services.perms import can
 
 
 def _err(status: int, msg: str, code: str = "error"):
@@ -124,7 +121,7 @@ async def lead_get(session, ctx, user, request, body):
         card["teacher"] = {"id": u.id, "name": u.full_name, "tg": bool(u.tg_id)} if u else None
     card["tz"] = ctx.tz
     card["me"] = user.id
-    card["can_delete"] = user.role in ADMIN
+    card["can_delete"] = can(user, "crm.delete")
     return card
 
 
@@ -334,15 +331,15 @@ async def settings(session, ctx, user, request, body):
     from ..services.core import get_setting
 
     integ = await I.integrations(session, ctx)
-    if user.role not in ADMIN:  # webhook kalitlari — faqat rahbariyatga
+    if not can(user, "crm.settings"):  # webhook kalitlari — faqat rahbariyatga
         integ.update(form_url=None, form_key=None, meta_verify=None)
     return {"pipelines": pipes, "fields": fields, "integrations": integ,
             "own_only": bool(await get_setting(session, C.OWN_ONLY_KEY, True)), "types": list(C.FIELD_TYPES),
-            "palette": list(C.PALETTE), "can_edit": user.role in ADMIN}
+            "palette": list(C.PALETTE), "can_edit": can(user, "crm.settings")}
 
 
 def _need_admin(user) -> None:
-    if user.role not in ADMIN:
+    if not can(user, "crm.settings"):
         raise _err(403, "Faqat rahbar, Umida yoki dasturchi o'zgartiradi")
 
 
@@ -504,30 +501,30 @@ async def meta_connect(session, ctx, user, request, body):
 
 
 def register(add) -> None:
-    add("GET", "crm/board", board, WORK)
-    add("POST", "crm/leads", lead_create, WORK)
-    add("GET", "crm/leads/by-user/{id}", lead_by_user, WORK)
-    add("GET", "crm/leads/{id}", lead_get, WORK)
-    add("POST", "crm/leads/{id}", lead_save, WORK)
-    add("POST", "crm/leads/{id}/move", lead_move, WORK)
-    add("POST", "crm/leads/{id}/accept", lead_accept, WORK)
-    add("POST", "crm/leads/{id}/decline", lead_decline, WORK)
-    add("POST", "crm/leads/{id}/delete", lead_delete, ADMIN)
-    add("POST", "crm/leads/{id}/note", lead_note, WORK)
-    add("POST", "crm/leads/{id}/task", lead_task, WORK)
-    add("POST", "crm/leads/{id}/send", lead_send, WORK)
-    add("POST", "crm/leads/{id}/platform", lead_platform, WORK)
-    add("POST", "crm/tasks/{id}/done", task_done, WORK)
-    add("GET", "crm/tasks", tasks, WORK)
-    add("GET", "crm/contacts", contacts, WORK)
-    add("GET", "crm/contacts/{id}", contact_get, WORK)
-    add("POST", "crm/contacts/{id}", contact_save, WORK)
-    add("GET", "crm/chats", chats, WORK)
-    add("GET", "crm/report", report, VIEW)
-    add("GET", "crm/settings", settings, WORK)
-    add("POST", "crm/settings/pipeline", set_pipeline, ADMIN)
-    add("POST", "crm/settings/stage", set_stage, ADMIN)
-    add("POST", "crm/settings/stages/order", order_stages, ADMIN)
-    add("POST", "crm/settings/field", set_field, ADMIN)
-    add("POST", "crm/settings/option", set_option, ADMIN)
-    add("POST", "crm/settings/meta_connect", meta_connect, ADMIN)
+    add("GET", "crm/board", board, "crm.view")
+    add("POST", "crm/leads", lead_create, "crm.create")
+    add("GET", "crm/leads/by-user/{id}", lead_by_user, "crm.view")
+    add("GET", "crm/leads/{id}", lead_get, "crm.view")
+    add("POST", "crm/leads/{id}", lead_save, "crm.edit")
+    add("POST", "crm/leads/{id}/move", lead_move, "crm.move")
+    add("POST", "crm/leads/{id}/accept", lead_accept, "crm.move")
+    add("POST", "crm/leads/{id}/decline", lead_decline, "crm.move")
+    add("POST", "crm/leads/{id}/delete", lead_delete, "crm.delete")
+    add("POST", "crm/leads/{id}/note", lead_note, "crm.edit")
+    add("POST", "crm/leads/{id}/task", lead_task, "crm.edit")
+    add("POST", "crm/leads/{id}/send", lead_send, "crm.chats")
+    add("POST", "crm/leads/{id}/platform", lead_platform, "crm.edit")
+    add("POST", "crm/tasks/{id}/done", task_done, "crm.edit")
+    add("GET", "crm/tasks", tasks, "crm.view")
+    add("GET", "crm/contacts", contacts, "crm.contacts")
+    add("GET", "crm/contacts/{id}", contact_get, "crm.contacts")
+    add("POST", "crm/contacts/{id}", contact_save, "crm.contacts")
+    add("GET", "crm/chats", chats, "crm.chats")
+    add("GET", "crm/report", report, "crm.report")
+    add("GET", "crm/settings", settings, ("crm.view", "crm.settings"))
+    add("POST", "crm/settings/pipeline", set_pipeline, "crm.settings")
+    add("POST", "crm/settings/stage", set_stage, "crm.settings")
+    add("POST", "crm/settings/stages/order", order_stages, "crm.settings")
+    add("POST", "crm/settings/field", set_field, "crm.settings")
+    add("POST", "crm/settings/option", set_option, "crm.settings")
+    add("POST", "crm/settings/meta_connect", meta_connect, "crm.settings")

@@ -39,8 +39,6 @@ DIRECTIONS: list[tuple[str, str]] = [
 LESSON_LANGS = [("uz", "O'zbekcha"), ("ru", "Ruscha")]
 GROUPS = {"A": "Shaxsiy ma'lumot va aloqa", "B": "Malaka", "C": "Dars sozlamalari",
           "D": "Hujjatlar va to'lov (faqat rahbariyat ko'radi)"}
-DOC_VIEWERS = (Role.OWNER, Role.ADMIN, Role.FINANCE)
-EDITORS = (Role.OWNER, Role.ADMIN)
 FILE_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf"}
 MAX_FILE = 10 * 1024 * 1024
 

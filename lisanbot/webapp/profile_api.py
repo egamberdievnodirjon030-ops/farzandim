@@ -12,8 +12,8 @@ from aiohttp import web
 from ..models import Role, User
 from ..services import profile as P
 from ..services.core import audit
+from ..services.perms import can
 
-VIEWERS = (Role.OWNER, Role.FINANCE, Role.SALES, Role.ADMIN, Role.DEVELOPER)
 FILE_MAX = P.MAX_FILE
 
 
@@ -34,7 +34,7 @@ async def _target(session, user: User, request) -> User:
         p = await session.get(User, _int(raw, "id"))
     if p is None or p.role == Role.STUDENT:
         raise ApiError(404, "Topilmadi")
-    if p.id != user.id and user.role not in VIEWERS:
+    if p.id != user.id and not can(user, "staff.view"):
         raise ApiError(403, "Ruxsat yo'q", "forbidden")
     return p
 
@@ -42,7 +42,7 @@ async def _target(session, user: User, request) -> User:
 def _rights(user: User, p: User) -> tuple[bool, bool]:
     """(tahrirlay oladimi, hujjatlarni ko'radimi)."""
     own = p.id == user.id
-    return own or user.role in P.EDITORS, own or user.role in P.DOC_VIEWERS
+    return own or can(user, "staff.profile_edit"), own or can(user, "staff.docs")
 
 
 async def profile_get(session, ctx, user, request, body):

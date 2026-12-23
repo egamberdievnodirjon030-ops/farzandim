@@ -1104,7 +1104,7 @@ async def _resolve(session: AsyncSession, spec: dict, fetch: Fetcher | None, rep
 async def write_course(session: AsyncSession, actor: User, conv: dict, report: Report, *,
                        fetch: Fetcher | None = None, replace: bool = False, publish: bool = False,
                        course_fields: dict | None = None) -> LmsCourse | None:
-    L.need_editor(actor)
+    L.need(actor, "courses.import")
     if conv.get("source"):
         old = await session.scalar(select(LmsCourse).where(LmsCourse.source == conv["source"]))
         if old is not None:

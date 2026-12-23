@@ -52,6 +52,7 @@ from ..textutil import esc
 from . import crm as C
 from . import phones
 from .core import Ctx, get_setting, notify, notify_roles, put_setting
+from .perms import own_leads
 
 log = logging.getLogger(__name__)
 
@@ -282,7 +283,7 @@ async def claim_platform(session: AsyncSession, ctx: Ctx, actor: User, lead: Crm
     from . import sales
 
     u = await session.get(User, lead.user_id) if lead.user_id else None
-    if u is None or u.status not in StudentStatus.PIPELINE or (actor.role == Role.SALES and u.sales_id not in (None, actor.id)):
+    if u is None or u.status not in StudentStatus.PIPELINE or (own_leads(actor) and u.sales_id not in (None, actor.id)):
         return
     await sales.claim(session, ctx, actor, u)
 

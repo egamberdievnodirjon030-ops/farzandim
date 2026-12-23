@@ -13,6 +13,7 @@ from ..domain.timeutil import utcnow
 from ..models import Course, Enrollment, Invite, Lesson, Role, StudentStatus, User
 from ..textutil import esc
 from .core import Ctx, audit, get_policy, get_setting, notify, put_setting
+from .perms import can
 
 INVITE_TTL_DAYS = 14
 
@@ -426,7 +427,7 @@ def student_card(student: User, viewer: User) -> str:
              f"Kurs: {student.course.name if student.course else '-'} · Daraja: {student.level or '-'}",
              f"Maqsad: {esc(student.goal or '-')}",
              f"Shtat/zona: {student.state or '-'} / {student.tz}"]
-    if viewer.role in Role.CONTACT_VIEWERS:
+    if can(viewer, "students.contacts"):
         lines.append(f"Kasbi: {esc(student.profession or '-')}")
         lines.append(f"📞 {esc(student.phone or '-')} · ✈️ @{student.tg_username or '-'}")
         if student.personal_discount_pct:
@@ -524,9 +525,7 @@ async def teacher_loads(session: AsyncSession) -> dict[int, int]:
 
 def can_assign(actor: User, has_teacher: bool) -> bool:
     """Birinchi biriktirish — administrator ham; almashtirish — rahbar yoki moliya (Umida) qarori."""
-    if actor.role in (Role.OWNER, Role.FINANCE):
-        return True
-    return actor.role == Role.ADMIN and not has_teacher
+    return can(actor, "students.teacher_change") or not has_teacher and can(actor, "students.teacher")
 
 
 async def assign_teacher(session: AsyncSession, ctx: Ctx, student: User, teacher: User, actor: User,

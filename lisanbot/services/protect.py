@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..domain.timeutil import utcnow
 from ..models import ContentView, Lesson, Material, Role, User
 from .core import get_policy
+from .perms import can
 
 GUARDED_ROLES = (Role.TEACHER, Role.STUDENT)
 # Brauzer o'zi ko'rsata oladigan turlar — «faqat ko'rish» havolasi shularga beriladi
@@ -41,21 +42,21 @@ LOCKED_TEXT = "Materiallar faqat dars vaqtida ochiladi (darsdan 20 daqiqa oldin 
 
 async def enabled_for(session: AsyncSession, real: User) -> bool:
     """Shu odam (haqiqiy roli bo'yicha) uchun himoya yoqilganmi."""
-    if real.role not in GUARDED_ROLES:
+    if real.role not in GUARDED_ROLES or can(real, "materials.download"):
         return False
     return bool((await get_policy(session)).protect_materials)
 
 
 async def downloads_closed(session: AsyncSession, real: User) -> bool:
-    """Yuklab olish faqat Rahbarda. Boshqa hamma (o'qituvchi, o'quvchi, xodimlar) — faqat ko'radi."""
-    if real.role == Role.OWNER:
+    """Yuklab olish faqat Rahbarda (va u alohida ruxsat bergan xodimda). Boshqa hamma — faqat ko'radi."""
+    if can(real, "materials.download"):
         return False
     return bool((await get_policy(session)).protect_materials)
 
 
 async def teacher_locked(session: AsyncSession, real: User, user: User) -> bool:
     """O'qituvchi platforma materiallarini (kurslar, kutubxona) faqat dars vaqtida ochadi."""
-    if real.role != Role.TEACHER:
+    if real.role != Role.TEACHER or can(real, "materials.anytime"):
         return False
     pol = await get_policy(session)
     if not (pol.protect_materials and pol.teacher_materials_lesson_only):

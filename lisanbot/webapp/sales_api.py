@@ -7,8 +7,8 @@ from sqlalchemy import select
 
 from ..models import ContactAttempt, Role, User
 from ..services import sales
+from ..services.perms import can, own_leads
 
-SALESY = (Role.SALES, Role.OWNER, Role.FINANCE, Role.ADMIN)
 LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"]
 
 
@@ -24,7 +24,7 @@ async def _lead(session, user, request) -> User:
     st = await session.get(User, _int(request.match_info["id"], "id"))
     if st is None or st.role != Role.STUDENT:
         raise _err(404, "Lid topilmadi")
-    if user.role == Role.SALES and st.sales_id not in (None, user.id):
+    if own_leads(user) and st.sales_id not in (None, user.id):
         raise _err(403, "Bu lid boshqa menejerda")
     return st
 
@@ -93,13 +93,13 @@ async def meta(session, ctx, user, request, body):
                                  .order_by(User.full_name))
     return {"sources": policy.lead_sources, "levels": LEVELS, "outcomes": sales.OUTCOMES,
             "sales": [{"id": u.id, "name": u.full_name, "shift": u.shift} for u in team],
-            "can_manage": user.role in sales.MANAGERS}
+            "can_manage": can(user, "leads.transfer")}
 
 
 def register(add) -> None:
-    add("GET", "leads/meta", meta, SALESY)
-    add("POST", "students/{id}/claim", claim, SALESY)
-    add("POST", "students/{id}/attempt", attempt, SALESY)
-    add("GET", "students/{id}/attempts", attempts, SALESY + (Role.DEVELOPER,))
-    add("POST", "students/{id}/transfer", transfer, (Role.OWNER, Role.FINANCE))
-    add("POST", "students/{id}/rollback", rollback, (Role.OWNER, Role.FINANCE))
+    add("GET", "leads/meta", meta, ("sales.attempt", "sales.trial", "sales.enroll", "leads.transfer"))
+    add("POST", "students/{id}/claim", claim, "sales.attempt")
+    add("POST", "students/{id}/attempt", attempt, "sales.attempt")
+    add("GET", "students/{id}/attempts", attempts, ("sales.attempt", Role.DEVELOPER))
+    add("POST", "students/{id}/transfer", transfer, "leads.transfer")
+    add("POST", "students/{id}/rollback", rollback, "leads.transfer")

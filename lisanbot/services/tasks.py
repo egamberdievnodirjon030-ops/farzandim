@@ -14,6 +14,7 @@ from ..domain.rules import task_points
 from ..domain.timeutil import business_deadline, fmt_local, is_on_shift, parse_shifts, utcnow, work_date
 from ..models import Role, Task, User
 from .core import Ctx, enqueue, get_policy, notify, notify_roles, users_with_role
+from .perms import can, task_kinds
 
 SEVERITY_ICON = {"red": "🔴", "yellow": "🟡", "info": "🔵"}
 
@@ -177,8 +178,8 @@ async def check_breaches(session: AsyncSession, ctx: Ctx, now: datetime | None =
 
 async def open_tasks_for(session: AsyncSession, user: User, limit: int = 30) -> list[Task]:
     q = select(Task).where(Task.status == "open")
-    if user.role not in (Role.OWNER, Role.FINANCE, Role.DEVELOPER):
-        q = q.where((Task.assignee_id == user.id) | (Task.assignee_role == user.role))
+    if not can(user, "tasks.all"):
+        q = q.where((Task.assignee_id == user.id) | (Task.assignee_role == user.role) | Task.kind.in_(task_kinds(user)))
     q = q.order_by(Task.due_at.is_(None), Task.due_at).limit(limit)
     return list(await session.scalars(q))
 

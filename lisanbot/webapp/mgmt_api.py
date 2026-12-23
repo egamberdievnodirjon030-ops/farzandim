@@ -5,8 +5,7 @@ from ..domain.timeutil import month_key, utcnow
 from ..models import AdSpend, Role, User
 from ..services import mgmt
 from ..services.core import audit
-
-TOP = (Role.OWNER, Role.FINANCE)
+from ..services.perms import can
 
 
 def _err(status: int, msg: str, code: str = "error"):
@@ -39,7 +38,7 @@ async def texts_get(session, ctx, user, request, body):
     if q:
         rows = [r for r in rows if q in r["key"].lower() or q in r["default"].lower() or q in (r["active"] or "").lower()]
     pending = sum(1 for r in rows if r["pending_id"])
-    return {"items": rows, "pending": pending, "can_approve": user.role == Role.OWNER}
+    return {"items": rows, "pending": pending, "can_approve": can(user, "texts.approve")}
 
 
 async def texts_post(session, ctx, user, request, body):
@@ -129,17 +128,16 @@ async def course_post(session, ctx, user, request, body):
 
 
 def register(add) -> None:
-    add("GET", "texts", texts_get, TOP)
-    add("POST", "texts", texts_post, TOP)
-    add("POST", "texts/{id}/decide", text_decide, (Role.OWNER,))
+    add("GET", "texts", texts_get, "texts.edit")
+    add("POST", "texts", texts_post, "texts.edit")
+    add("POST", "texts/{id}/decide", text_decide, "texts.approve")
     add("POST", "complaints", complaint_post, (Role.STUDENT,))
-    add("GET", "complaints", complaints_get, TOP)
-    add("POST", "complaints/{id}/resolve", complaint_resolve, TOP)
-    add("GET", "analytics/ltv", ltv_get, TOP)
-    ads = TOP + (Role.MARKETING,)  # targetolog reklama xarajatini o'zi kiritadi (LTV va foyda — yo'q)
-    add("GET", "analytics/ads", ads_get, ads)
-    add("POST", "analytics/ads", ads_post, ads)
-    add("POST", "analytics/ads/{id}/delete", ads_delete, ads)
-    add("GET", "conversations", conversations_get, TOP)
-    add("GET", "conversations/{id}", conversation_get, TOP)
-    add("POST", "settings/course", course_post, (Role.OWNER,))
+    add("GET", "complaints", complaints_get, "complaints")
+    add("POST", "complaints/{id}/resolve", complaint_resolve, "complaints")
+    add("GET", "analytics/ltv", ltv_get, "analytics.ltv")
+    add("GET", "analytics/ads", ads_get, "marketing.spend")
+    add("POST", "analytics/ads", ads_post, "marketing.spend")
+    add("POST", "analytics/ads/{id}/delete", ads_delete, "marketing.spend")
+    add("GET", "conversations", conversations_get, "convos")
+    add("GET", "conversations/{id}", conversation_get, "convos")
+    add("POST", "settings/course", course_post, "settings.courses")

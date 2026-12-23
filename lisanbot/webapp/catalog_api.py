@@ -64,5 +64,5 @@ def register(add) -> None:
     add("GET", "catalog", catalog_list)
     add("GET", "catalog/{id}", catalog_page)
     add("POST", "catalog/{id}/ask", course_ask, (Role.STUDENT,))
-    add("GET", "settings/course/{id}/info", catalog_editor, (Role.OWNER, Role.ADMIN, Role.FINANCE))
-    add("POST", "settings/course/{id}/info", catalog_save, (Role.OWNER,))
+    add("GET", "settings/course/{id}/info", catalog_editor, ("settings.courses", Role.ADMIN, Role.FINANCE))
+    add("POST", "settings/course/{id}/info", catalog_save, "settings.courses")

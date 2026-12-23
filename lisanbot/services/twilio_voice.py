@@ -36,13 +36,13 @@ from ..domain.timeutil import utcnow
 from ..models import PhoneCall, Role, StudentStatus, User
 from . import phones, quo
 from .core import Ctx, get_setting, put_setting
+from .perms import can
 
 log = logging.getLogger(__name__)
 
 PREFIX = "tw:"  # PhoneCall.quo_id: "tw:CA…" — Twilio qo'ng'iroqlari Quo'nikidan ajraladi
 APP_KEY = "twilio_app_sid"  # «Avtomatik sozlash» yaratgan TwiML App
 LAST_KEY = "twilio_last_event"
-CALL_ROLES = Role.CONTACT_VIEWERS  # raqamni ko'ra oladiganlar qo'ng'iroq ham qila oladi
 RECEIVER_ROLES = (Role.SALES, Role.ADMIN)  # kiruvchi qo'ng'iroq shularning panelida jiringlaydi
 TOKEN_TTL = 3600
 E164 = re.compile(r"^\+[1-9]\d{7,14}$")
@@ -209,7 +209,7 @@ async def on_voice(session: AsyncSession, ctx: Ctx, p: dict[str, str], now: date
     cfg = ctx.config
     sid = staff_id_of(p.get("From"))
     staff = await session.get(User, sid) if sid else None
-    if staff is None or not staff.is_active or staff.role not in CALL_ROLES:
+    if staff is None or not staff.is_active or not can(staff, "calls.use"):
         return reject("This user is not allowed to make calls.")
     to = e164(p.get("To"))
     if to is None:
@@ -262,7 +262,7 @@ async def _first_receiver(session: AsyncSession, student: User | None) -> User |
     if student is None or student.status not in StudentStatus.PIPELINE or not student.sales_id:
         return None
     u = await session.get(User, student.sales_id)
-    return u if u is not None and u.is_active and u.role in CALL_ROLES else None
+    return u if u is not None and u.is_active and can(u, "calls.use") else None
 
 
 async def on_dial(session: AsyncSession, ctx: Ctx, p: dict[str, str], step: int = 0,
@@ -495,7 +495,7 @@ async def status(session: AsyncSession, ctx: Ctx) -> dict:
 
 async def token_for(session: AsyncSession, ctx: Ctx, user: User) -> dict:
     cfg = ctx.config
-    if not cfg.twilio_enabled or user.role not in CALL_ROLES:
+    if not cfg.twilio_enabled or not can(user, "calls.use"):
         return {"enabled": False}
     app = await app_sid(session, ctx)
     if not app:

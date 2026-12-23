@@ -27,11 +27,10 @@ from ..models import (
 )
 from . import billing, lessons
 from .core import Ctx
+from .perms import can, granted, own_leads
 from .reports import counted
 from .tasks import open_tasks_for
 
-MONEY_ROLES = (Role.OWNER, Role.FINANCE)
-OFFICE_ROLES = (Role.OWNER, Role.FINANCE, Role.ADMIN, Role.DEVELOPER)
 WEEKS = 12
 DAYS = 14
 MISSED = ("no_show_student", "no_show_teacher")
@@ -214,19 +213,22 @@ def _kpi(kid: str, label: str, value, fmt: str = "int", *, delta=None, hint: str
 async def build(session: AsyncSession, ctx: Ctx, user: User) -> dict:
     c = Clock(ctx.tz)
     role = user.role
-    money = role in MONEY_ROLES
-    office = role in OFFICE_ROLES
+    # har bo'lak o'z ruxsatiga qarab chiqadi (rolda yo'q bo'lsa — rahbar qo'shib bergani hisobga olinadi)
+    money = can(user, "finance.view")
+    office = can(user, "dashboard.school")
     sales = role == Role.SALES
+    funnel = money or sales or role == Role.DEVELOPER or granted(user, "crm.report")
+    pays = can(user, "payments.confirm")
     week_labels = [_week_label(d) for d in c.weeks()]
     out: dict = {"role": role, "name": (user.full_name or "").split(" ")[0], "now": _iso(c.now),
                  "today": c.today.isoformat(), "month": f"{c.month0:%Y-%m}", "kpis": [], "charts": {},
                  "alerts": [], "agenda": None, "tasks": [], "students": None, "lms": None,
                  "weeks": week_labels, "week_dates": [d.isoformat() for d in c.weeks()]}
 
-    rev = await _revenue(session, c) if (money or sales or office) else None
+    rev = await _revenue(session, c) if (money or office or pays) else None
     les = await _lessons(session, c) if office else None
     st = await _students(session, c) if office else None
-    crm = await _crm(session, c, user if sales else None) if (money or sales or role == Role.DEVELOPER) else None
+    crm = await _crm(session, c, user if own_leads(user) else None) if funnel else None
     lms = await _lms(session, c) if office else None
 
     k = out["kpis"]
@@ -242,7 +244,7 @@ async def build(session: AsyncSession, ctx: Ctx, user: User) -> dict:
         k.append(_kpi("attendance", "Davomat (oy)", les["attendance"], "pct",
                       hint="o'tgan darslar ÷ (o'tgan + o'quvchi kelmagan)", tab="today"))
     if crm is not None:
-        k.append(_kpi("leads", "Mening lidlarim (oy)" if sales else "Yangi lidlar (oy)", crm["mtd"],
+        k.append(_kpi("leads", "Mening lidlarim (oy)" if own_leads(user) else "Yangi lidlar (oy)", crm["mtd"],
                       delta=_delta(crm["mtd"], crm["prev"]), hint="o'tgan oyning shu kunigacha", spark=crm["weekly"],
                       tab="crm"))
         k.append(_kpi("conv", "Lid → to'lov", crm["conv"], "pct", hint=f"{crm['won_month']} ta yutilgan bu oy",
@@ -285,16 +287,16 @@ async def build(session: AsyncSession, ctx: Ctx, user: User) -> dict:
     alert("overdue", "Muddati o'tgan vazifalar", len(overdue), "bad", "tasks")
     alert("red", "Qizil xabarlar", len(red), "bad", "tasks", "shikoyat, qaytarish, xavf")
     if office:
-        if role in (Role.OWNER, Role.ADMIN):
+        if can(user, "lessons.verify"):
             alert("unverified", "Tekshirilmagan darslar", len(await lessons.unverified_lessons(session, 500)), "warn", "verify")
         alert("debtors", "Qarzdorlar", st["debtors"], "warn", "students")
         alert("risk", "Xavfi yuqori o'quvchilar", st["risk"]["high"], "bad", "students")
         alert("tickets", "Ochiq murojaatlar", await session.scalar(
             select(func.count(Ticket.id)).where(Ticket.status == "open")) or 0, "warn",
-            "complaints" if role in (Role.OWNER, Role.FINANCE) else "tasks")
+            "complaints" if can(user, "complaints") else "tasks")
         alert("lms", "Amaliyot tekshiruvi kutmoqda", lms["waiting"], "bad" if (lms["oldest_h"] or 0) >= 24 else "info",
               "lms_review", f"eng eskisi {lms['oldest_h']} soat" if lms["oldest_h"] is not None else "")
-    if rev is not None and role in (Role.OWNER, Role.FINANCE, Role.ADMIN, Role.SALES):
+    if rev is not None and pays:
         alert("payments", "Tasdiqlanmagan to'lovlar", rev["awaiting"], "warn", "payments")
     if crm is not None:
         alert("unsorted", "Saralanmagan murojaatlar", crm["unsorted"], "info", "crm")

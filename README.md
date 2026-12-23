@@ -16,7 +16,7 @@ v1.1 hujjatdagi qarorlar asosida qurilgan. Hujjatdagi kamchiliklar va ularning y
 
 | Bo'lim | Botda |
 |---|---|
-| Profillar, huquqlar | Rollar: owner, finance, sales, admin, teacher, student, developer, marketing (targetolog). Bir martalik taklif havolalari. O'qituvchi o'quvchi telefoni/Telegramini ko'rmaydi |
+| Profillar, huquqlar | Rollar: owner, finance, sales, admin, teacher, student, developer, marketing (targetolog). Rahbar istalgan xodimga rolidan tashqari ruxsatlarni bittalab beradi (111 ta, `services/perms.py`). Bir martalik taklif havolalari. O'qituvchi o'quvchi telefoni/Telegramini ko'rmaydi |
 | Dars jarayoni | «Dars boshlandi / Tugadi / O'quvchi kelmadi», kechikish jarimasi, o'qituvchi kelmasa — o'quvchida tugma, no-show siyosati, ko'chirish (6 soat / 3 marta, o'qituvchi 12 soat), to'qnashuv nazorati |
 | To'lov | Paket modeli (to'langan darslar balansi), chegirmalar (1-to'lov 10% / sodiqlik / prepay, qo'shilmaydi), Stripe havolasi + webhook, Zelle va so'm (CBU kursi) chek orqali, bo'lib to'lash, eslatmalar 3 va 1 kun, 3 kun grace, 4-kuni to'xtatish |
 | Freeze | 30 kungacha, yiliga 3 marta, to'lov sanasi avtomatik suriladi |

@@ -74,6 +74,8 @@ b,strong{font-weight:600}
   padding:calc(var(--safe-top) + 10px) max(16px,env(safe-area-inset-left,0px)) calc(96px + var(--safe-bottom)) max(16px,env(safe-area-inset-right,0px));
   display:flex;flex-direction:column;gap:14px}
 .has-fab .page{padding-bottom:calc(158px + var(--safe-bottom))}
+.has-ph .page{padding-bottom:calc(150px + var(--safe-bottom))}
+.has-fab .has-ph .page{padding-bottom:calc(214px + var(--safe-bottom))}
 /* sarlavha: bo'lim nomi doim ko'rinadi, amallar o'ngda */
 .top{display:flex;align-items:center;gap:10px;min-height:48px}
 .top .grow{flex:1;min-width:0}
@@ -92,9 +94,6 @@ button.avatar{cursor:pointer}
 .icon-btn:hover{color:var(--ink);border-color:var(--line-2)}
 .icon-btn:active{background:var(--surface-2)}
 .icon-btn .dot{position:absolute;top:8px;right:8px;width:7px;height:7px;box-shadow:0 0 0 2px var(--surface)}
-.ph-ic{position:relative}
-.ph-ic.on .dot{background:var(--ok)}
-.ph-ic.talk{background:var(--ok);border-color:var(--ok);color:#fff}
 h2.sec{font-size:var(--t-lg);font-weight:600;margin:10px 2px -2px;display:flex;align-items:center;justify-content:space-between;gap:8px;letter-spacing:-.015em}
 h2.sec small{font-weight:400;color:var(--ink-3);font-size:var(--t-sm);letter-spacing:0}
 .muted{color:var(--ink-2)}
@@ -465,7 +464,9 @@ input[type="search"].input{padding-left:38px;
   .page{max-width:none;margin:0 0 0 var(--side-w);padding:0 var(--gut) 56px;gap:16px;min-height:100vh}
   .page > *{width:100%;max-width:1520px}
   .page.full > *{max-width:none}
-  .has-fab .page{padding-bottom:56px}
+  .has-fab .page{padding-bottom:96px}
+  .has-ph .page:not(.full){padding-bottom:84px}
+  .has-fab .has-ph .page:not(.full){padding-bottom:150px}
   .top{position:sticky;top:0;z-index:25;min-height:64px;padding:12px var(--gut);margin:0 calc(var(--gut)*-1) -4px;width:auto!important;max-width:none!important;
     background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:saturate(160%) blur(14px);-webkit-backdrop-filter:saturate(160%) blur(14px)}
   .acting .top{top:46px}
@@ -539,7 +540,7 @@ input[type="search"].input{padding-left:38px;
   select.input{padding-right:32px}
   input[type="search"].input{padding-left:36px}
   textarea.input{min-height:96px}
-  .fab{display:none}
+  .fab{right:24px;bottom:24px}
   #toast{bottom:28px}
   .hero{padding:24px}
   .hero .when{font-size:2.1rem}
@@ -1705,12 +1706,18 @@ html.shot body::after{content:"Lisan Academy · himoyalangan material";position:
 .feed-tabs span.off{opacity:.55;text-decoration:line-through}
 
 /* ---------- IP telefoniya oynasi (RingCentral): kompyuterda burchakda, telefonda — butun ekran */
-#ph{position:fixed;z-index:46}
-/* oyna sarlavhadagi telefon tugmasidan ochiladi; suhbat ketayotganda va oyna yig'ilganda — pastda yashil tugma */
-.ph-btn{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + var(--safe-bottom));align-items:center;gap:8px;height:44px;padding:0 18px;border-radius:var(--r-full);border:0;
-  background:var(--ok);color:#fff;font-size:var(--t-md);font-weight:600;white-space:nowrap;box-shadow:var(--shadow-pop)}
-.ph-btn.talk{display:flex}
-#ph.open .ph-btn{display:none}
+#ph{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(82px + var(--safe-bottom));z-index:22}
+#ph.open,#ph:has(.ph-btn.talk){z-index:46}
+/* tugma doim pastki o'ng burchakda: telefonda dumaloq, kompyuterda yozuvi bilan; suhbat paytida yashil */
+.ph-btn{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;width:54px;height:54px;border-radius:var(--r-full);border:1px solid var(--line-2);background:var(--surface);color:var(--ink);
+  font-size:var(--t-md);font-weight:600;white-space:nowrap;cursor:pointer;box-shadow:var(--shadow-pop)}
+.ph-btn span{display:none}
+.ph-btn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.ph-btn .dot{position:absolute;top:11px;right:11px;width:8px;height:8px;background:var(--ink-3)}
+.ph-btn.on .dot{background:var(--ok)}
+.ph-btn.talk{background:var(--ok);border-color:transparent;color:#fff}.ph-btn.talk .dot{background:#fff}
+#ph.open .ph-btn{visibility:hidden}
+.has-ph .fab{bottom:calc(146px + var(--safe-bottom))}
 .ph-win{position:fixed;inset:0;padding-top:var(--safe-top);padding-bottom:var(--safe-bottom);display:flex;flex-direction:column;overflow:hidden;background:var(--surface);
   visibility:hidden;opacity:0;pointer-events:none;transition:opacity .15s ease}
 #ph.open .ph-win{visibility:visible;opacity:1;pointer-events:auto}
@@ -1724,8 +1731,16 @@ html.shot body::after{content:"Lisan Academy · himoyalangan material";position:
 .ph-login>b{font-size:var(--t-lg);text-align:center}
 .ph-login ol{margin:0;padding-left:22px;display:grid;gap:8px;color:var(--ink-2)}
 @media (min-width:960px){
-  .ph-btn{bottom:24px}
-  .ph-win{inset:66px 24px auto auto;padding:0;width:336px;height:min(600px,calc(100vh - 90px));border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-pop)}
+  #ph{right:24px;bottom:24px}
+  .ph-btn{width:auto;height:44px;padding:0 16px}
+  .ph-btn span{display:inline}
+  .ph-btn .dot{position:static}
+  .ph-btn:hover{background:var(--surface-2)}
+  .ph-btn.talk:hover{background:var(--ok)}
+  #ph.open .ph-btn{visibility:visible}
+  .ph-top{display:none}
+  .has-ph .fab{bottom:82px}
+  .ph-win{position:absolute;inset:auto 0 56px auto;padding:0;width:336px;height:min(600px,calc(100vh - 110px));border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-pop)}
 }
 /* raqam bosilganda (botdagi ilova, telefon): RingCentral ilovasi / nusxa / SIM */
 #dial{position:fixed;inset:0;z-index:47;display:flex;align-items:flex-end;justify-content:center}
@@ -1772,3 +1787,37 @@ html.shot body::after{content:"Lisan Academy · himoyalangan material";position:
 .act-grid .btn{justify-content:flex-start}
 .sheet .chip{border:1px solid var(--line-2)}
 .sheet .chip[aria-pressed="true"]{border-color:color-mix(in srgb,var(--brand) 45%,var(--line))}
+
+/* qo'shimcha ruxsatlar (rahbar) */
+.pm-open .grow .tiny{display:block;margin-top:1px}
+.pm-open>svg:first-child{color:var(--brand)}
+.pm-who{display:flex;gap:12px;align-items:flex-start;margin-top:4px}
+.pm-who .tiny{margin-top:3px}
+.pm-f{margin-top:12px}
+.pm-f .q{flex:1 1 220px}
+.pm-list{margin-top:10px;border-top:1px solid var(--line)}
+.pm-g{border-bottom:1px solid var(--line)}
+.pm-gh{display:flex;align-items:center;gap:10px}
+.pm-gt{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:12px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.pm-gt>svg{color:var(--ink-3);transform:rotate(-90deg);transition:transform .15s}
+.pm-g.open .pm-gt>svg{transform:none}
+.pm-gt:focus-visible{outline:2px solid var(--brand);outline-offset:-2px;border-radius:var(--r-sm)}
+.pm-items{display:grid;gap:2px;padding:0 0 12px}
+.pm-i{display:flex;gap:12px;align-items:flex-start;padding:9px 10px;border-radius:var(--r-sm);cursor:pointer}
+.pm-i:hover{background:var(--surface-2)}
+.pm-i.on{background:var(--brand-soft)}
+.pm-i input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--brand)}
+.pm-i .grow{min-width:0}
+.pm-i .grow>.tiny{display:block;margin-top:1px}
+.pm-t .pill{margin-left:4px;vertical-align:1px}
+.pm-base{padding:8px 10px 0;color:var(--ink-3)}
+.pm-base summary{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:var(--t-sm);list-style:none}
+.pm-base summary::-webkit-details-marker{display:none}
+.pm-base summary svg{color:var(--ok)}
+.pm-base div{padding:4px 0 0 20px}
+.pm-foot .grow{flex:1;min-width:0}
+.page>.st-sw{width:auto;align-self:flex-start}
+.pm-gt .tiny{white-space:nowrap}
+.pm-gh .lnk{font-size:var(--t-sm);white-space:nowrap}
+.pm-foot{position:sticky;bottom:calc(-20px - var(--safe-bottom));z-index:2;display:flex;align-items:center;gap:12px;margin:12px 0 calc(-20px - var(--safe-bottom));padding:12px 0 calc(14px + var(--safe-bottom));background:var(--bg);border-top:1px solid var(--line)}
+@media (min-width:960px){.pm-foot{bottom:-24px;margin-bottom:-24px;padding-bottom:18px;background:var(--surface)}.pm-items{grid-template-columns:1fr 1fr;gap:2px 10px}.pm-base{grid-column:1/-1}.pm-base[open]{columns:2}.pm-base[open] summary{column-span:all}}

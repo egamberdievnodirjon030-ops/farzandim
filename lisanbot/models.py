@@ -99,6 +99,7 @@ class User(Base):
     max_lessons_day: Mapped[int | None] = mapped_column(Integer)  # o'qituvchi: kunlik maksimum dars (Umida)
     legacy_lessons: Mapped[int | None] = mapped_column(Integer, default=0)  # jadvaldan ko'chirilganda: avval o'tilgan darslar
     note: Mapped[str | None] = mapped_column(Text)  # administrator izohi (o'quvchi kartasida)
+    extra_perms: Mapped[list | None] = mapped_column(JSON)  # xodim: rahbar rolidan tashqari qo'shib bergan ruxsatlar (services/perms.py)
 
     # --- o'qituvchi
     courses_text: Mapped[str | None] = mapped_column(String(200))

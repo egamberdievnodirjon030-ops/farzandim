@@ -20,19 +20,19 @@ from ..domain.timeutil import call_time, client_zones, fmt_local, parse_shifts, 
 from ..models import ContactAttempt, Lesson, Payment, Role, StudentStatus, User
 from ..textutil import esc
 from .core import Ctx, audit, cancel_outbox, get_policy, notify, notify_roles, set_student_status
+from .perms import can, own_leads
 from .tasks import close_by_ref, create_task
 
 OUTCOMES = {"reached": "Gaplashildi", "no_answer": "Bog'lanib bo'lmadi", "later": "Keyinroq o'qiydi",
             "refused": "Rad etdi"}
 NO_ANSWER_PLAN = [(0, "suhbat kuni"), (1, "ertasi"), (3, "3-kun"), (7, "1 hafta"), (30, "1 oy")]
 STAGES = [StudentStatus.LEAD, StudentStatus.TRIAL, StudentStatus.TRIAL_DONE, StudentStatus.AGREED]
-MANAGERS = (Role.OWNER, Role.FINANCE)  # lidni topshirish va orqaga qaytarish
 
 
 def _check_owner(actor: User, lead: User) -> None:
     if lead.role != Role.STUDENT:
         raise ValueError("Lid topilmadi")
-    if actor.role == Role.SALES and lead.sales_id not in (None, actor.id):
+    if own_leads(actor) and lead.sales_id not in (None, actor.id):
         raise PermissionError("Bu lid boshqa menejerda — faqat Umida topshira oladi")
 
 
@@ -117,7 +117,7 @@ async def close_lead(session: AsyncSession, ctx: Ctx, actor: User, lead: User, r
 
 
 async def transfer(session: AsyncSession, ctx: Ctx, actor: User, lead: User, new_sales: User, reason: str) -> None:
-    if actor.role not in MANAGERS:
+    if not can(actor, "leads.transfer"):
         raise PermissionError("Lidni boshqa menejerga faqat Umida (yoki Axmadali) topshiradi")
     if new_sales.role != Role.SALES or not new_sales.is_active:
         raise ValueError("Sotuv menejeri topilmadi")
@@ -135,7 +135,7 @@ async def transfer(session: AsyncSession, ctx: Ctx, actor: User, lead: User, new
 
 async def rollback(session: AsyncSession, ctx: Ctx, actor: User, lead: User, reason: str) -> str:
     """Bosqichni bitta orqaga qaytarish (yo'qotilgan — lidga). Sabab majburiy; faqat Umida va Axmadali."""
-    if actor.role not in MANAGERS:
+    if not can(actor, "leads.transfer"):
         raise PermissionError("Bosqichni orqaga faqat Umida yoki Axmadali qaytaradi")
     if not (reason or "").strip():
         raise ValueError("Sababini yozing")

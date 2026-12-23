@@ -29,6 +29,7 @@ from ..domain.timeutil import utcnow
 from ..models import Lesson, Recording, Role, RoomEvent, User
 from ..services import lessons, storage
 from ..services.core import Ctx, audit, get_policy
+from ..services.perms import can, own_leads
 
 log = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).parent / "static"
@@ -100,10 +101,10 @@ def access(user: User, les: Lesson, policy: Policy, now: datetime) -> str:
     elif user.id == les.student_id:
         role, early = "student", policy.video_join_before_min
     elif user.role == Role.SALES and les.kind == "trial":
-        if les.student.sales_id not in (None, user.id):
+        if own_leads(user) and les.student.sales_id not in (None, user.id):
             raise PermissionError("Bu lid boshqa menejerda")
         role, early = "sales", 60
-    elif user.role in (Role.ADMIN, Role.OWNER, Role.FINANCE):
+    elif can(user, "lessons.join"):
         role, early = "observer", 60
     else:
         raise PermissionError("Bu dars sizniki emas")
@@ -481,7 +482,7 @@ def setup(app: web.Application, ctx: Ctx) -> None:
         async with ctx.sessionmaker() as s:  # dars tugagach ham oxirgi bo'laklar qabul qilinadi (token 6 soat)
             les, user = await s.get(Lesson, got[0]), await s.get(User, got[1])
         role = "teacher" if les and user and les.teacher_id == user.id else \
-            "observer" if user and user.role in (Role.ADMIN, Role.OWNER) else "student"
+            "observer" if user and can(user, "lessons.manage") else "student"
         if les is None or role not in HOSTS:
             return web.json_response({"error": "Yozuvni o'qituvchi yuklaydi"}, status=403)
         seq = int(request.query.get("seq", "0") or 0)

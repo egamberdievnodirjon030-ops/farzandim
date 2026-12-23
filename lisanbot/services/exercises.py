@@ -18,12 +18,12 @@ from ..models import Exercise, Material, Role, Submission, User
 from ..textutil import esc
 from . import materials
 from .core import Ctx, audit, notify
+from .perms import can
 
 AUTO = ("choice", "short")
 MANUAL = ("text", "audio", "file")
 TYPES = AUTO + MANUAL
 TYPE_UZ = {"choice": "Test", "short": "Qisqa javob", "text": "Yozma", "audio": "Ovozli javob", "file": "Fayl / rasm"}
-STAFF_VIEW = (Role.OWNER, Role.ADMIN, Role.FINANCE, Role.DEVELOPER)
 
 
 # ================================================================ savollar
@@ -123,17 +123,17 @@ async def visible_for(session: AsyncSession, user: User, limit: int = 200, mater
         teachers = await materials.student_teacher_ids(session, user.id)
         q = q.where(Exercise.status != "draft", or_(
             Exercise.student_id == user.id, (Exercise.student_id.is_(None)) & (Exercise.author_id.in_(teachers or [-1]))))
-    elif user.role == Role.TEACHER:
+    elif not can(user, "exercises.view"):
+        if user.role != Role.TEACHER and not can(user, "exercises.edit"):
+            return []
         q = q.where(Exercise.author_id == user.id)
-    elif user.role not in STAFF_VIEW:
-        return []
     return list(await session.scalars(q.order_by(Exercise.id.desc()).limit(limit)))
 
 
 async def can_see(session: AsyncSession, user: User, ex: Exercise) -> bool:
     if ex.deleted_at is not None:
         return False
-    if user.role in STAFF_VIEW or ex.author_id == user.id:
+    if can(user, "exercises.view") or ex.author_id == user.id:
         return True
     if user.role == Role.STUDENT and ex.status != "draft":
         return ex.student_id == user.id or (ex.student_id is None and
@@ -142,12 +142,12 @@ async def can_see(session: AsyncSession, user: User, ex: Exercise) -> bool:
 
 
 def can_edit(user: User, ex: Exercise) -> bool:
-    return ex.author_id == user.id or user.role in (Role.OWNER, Role.ADMIN)
+    return ex.author_id == user.id or can(user, "materials.manage")
 
 
 # ================================================================ yaratish va e'lon qilish
 async def save(session: AsyncSession, ctx: Ctx, author: User, data: dict, ex: Exercise | None = None) -> Exercise:
-    if author.role not in (Role.TEACHER, Role.ADMIN, Role.OWNER):
+    if not can(author, "exercises.edit"):
         raise PermissionError("Mashqni o'qituvchi yaratadi")
     title = str(data.get("title") or "").strip()[:200]
     if not title:
