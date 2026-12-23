@@ -1624,6 +1624,25 @@ td.n {
 .kod > div { position: sticky; top: 0; max-width: 560px; margin: 0 auto; padding: 64px 20px; display: grid; gap: 16px; justify-items: center; text-align: center }
 .kod h2 { font-size: 30px; line-height: 1.15; margin: 0 }
 .kod b { font-size: 88px; line-height: 1; color: var(--red); font-variant-numeric: tabular-nums }
+.roster td { vertical-align: top }
+.jv { display: block; font-weight: 600 }
+.jv.red { color: var(--red) } .jv.amb { color: var(--amb) } .jv.ok { color: var(--ok) } .jv:not(.red, .amb, .ok) { color: var(--mute); font-weight: 400 }
+.xul { margin: 20px 0 0; padding: 18px 20px; border-radius: 10px; background: var(--soft) }
+.xul b { font-size: 22px; line-height: 1.25 } .xul p { margin: 4px 0 0; font-size: 17px; color: var(--ink) }
+.xul.red { background: var(--redbg) } .xul.amb { background: var(--ambbg) } .xul.ok { background: var(--okbg) }
+.xul.red b { color: var(--red) } .xul.amb b { color: var(--amb) } .xul.ok b { color: var(--ok) }
+.savol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 36px; margin: 8px 0 12px }
+.savol section { padding: 18px 0; border-bottom: 1px solid var(--line) }
+.sh { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between }
+.sh h3 { margin: 0; font-size: 18px } .sh .chip { font-size: 15px; margin: 0 }
+.savol p { margin: 8px 0 0; color: var(--mute) }
+.savol ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px }
+.savol li.red b { color: var(--red) } .savol li.amb b { color: var(--amb) }
+.savol .linkbtn { margin-top: 8px; padding: 6px 0 }
+.raqam { margin-top: 24px } .raqam summary { cursor: pointer; font-weight: 600; padding: 10px 0 }
+.ptabs { scroll-margin-top: 12px; overflow-x: auto }
+.ptabs button { flex: none; white-space: nowrap }
+@media(max-width:800px) { .savol { grid-template-columns: minmax(0, 1fr) } }
 .vheat { display: flex; align-items: flex-end; gap: 2px; height: 130px; border-bottom: 1px solid var(--axis) }
 .vheat i { flex: 1; background: var(--s1); border-radius: 2px 2px 0 0 }
 .vheat i.z { height: 2px; background: var(--grid) }
@@ -1780,7 +1799,7 @@ td.n {
       </form>
       <form id="tkey" class="login" hidden><h3>O'qituvchi kirishi</h3><label>Kalit (TEACHER_KEY)<input id="tk-in" type="password" autocomplete="current-password" required></label><button class="btn pri">Kirish</button></form>
       <table class="stack roster">
-        <thead><tr><th>Talaba</th><th>Holat</th><th class="n">So'z</th><th class="n">Manba</th><th class="n">Faol yozish</th><th class="n">Qo'lda yozilgan</th><th>Signallar</th></tr></thead>
+        <thead><tr><th>Talaba</th><th>Xulosa</th><th>Videoni ko'rganmi</th><th>O'zi yozganmi</th><th>Qoidaga rioya</th><th>Talab bajarilganmi</th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
       <article id="detail" class="detail"></article>
@@ -24746,8 +24765,8 @@ var __async = (__this, __arguments, generator) => {
       budgetAt = Date.now()
     };
   const TAMPER = {
-    1: "himoya tinglovchilari o'chirilgan",
-    2: "skript buyrug'i (execCommand) bloklangan",
+    1: "himoya kodi o'chirilgan",
+    2: "skript orqali matn kiritishga urinilgan",
     3: "foydalanuvchi harakatisiz o'zgarish bekor qilingan",
     4: "klaviaturasiz kiritilgan bo'lak bekor qilingan",
     5: "himoya funksiyasi almashtirilgan",
@@ -25263,7 +25282,7 @@ var __async = (__this, __arguments, generator) => {
       } else if (r.status === 401) {
         J.dead = true;
         setStatus('err');
-        toast('Sessiya tugagan — sahifani yangilab, qayta kiring')
+        toast('Kirish tugagan — sahifani yangilab, qayta kiring')
       } else setStatus('off')
     } catch (e) {
       setStatus('off')
@@ -26310,17 +26329,17 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       return
     }
     if (b.state === 'hidden') {
-      box.innerHTML = `<p class="stat1">Yozish profilingiz universitet serverida saqlangan. Uni sessiyalaringiz bilan solishtirish natijasini o'qituvchi ko'radi; profilning o'zi brauzerga qaytarilmaydi.</p>`;
+      box.innerHTML = `<p class="stat1">Yozish profilingiz universitet serverida saqlangan. Uni kirishlaringiz bilan solishtirish natijasini o'qituvchi ko'radi; profilning o'zi brauzerga qaytarilmaydi.</p>`;
       return
     }
     const rows = b.sess.map(x => `<tr><td>${x.i}</td><td>${x.start?esc(fdt(x.start)):'—'}</td><td class="n">${nf(x.n)}</td><td>${x.touch?'sensorli ekran':'klaviatura'}</td><td>${x.cmp?`<span class="chip ${x.cmp.score>=65?'ok':x.cmp.score>=50?'amb':'red'}">${x.cmp.score}% · ${x.cmp.score>=65?'mos':x.cmp.score>=50?'noaniq':'mos emas'}</span>`:(b.ref==='first'&&x.i===1?'<span class="mute">taqqoslash asosi</span>':`<span class="mute">${x.touch?"sensorli ekranda o'lchanmaydi":"ma'lumot yetarli emas"}</span>`)}</td></tr>`).join('');
     const sc = b.sess.filter(x => x.cmp),
       low = sc.reduce((m, x) => !m || x.cmp.score < m.cmp.score ? x : m, null);
-    box.innerHTML = `<p class="small mute">${b.prof?`Taqqoslash asosi — talabaning biometrik profili (${nf(b.prof.n)} tugma bosish${b.prof.start?`, ${esc(fday(b.prof.start))}`:''}).`:"Profil yo'q: har bir sessiya 1-sessiya bilan solishtiriladi."} Usul: Gunetti va Picardi (2005) R+A o'lchovlari — umumiy harf juftliklarining bosish vaqtlari tartibi va nisbati.</p>
-    <table class="stack" style="margin-top:8px"><thead><tr><th>Sessiya</th><th>Boshlangan</th><th class="n">Tugma bosish</th><th>Qurilma</th><th>Moslik</th></tr></thead><tbody>${rows||'<tr><td colspan="5" class="mute">Hali ma\'lumot yo\'q</td></tr>'}</tbody></table>
-    ${sc.length?`<div class="bchips" role="group" aria-label="Grafik uchun sessiya">${sc.map(x=>`<button data-i="${x.i}" aria-pressed="${x===low}">${x.i}-sessiya · ${x.cmp.score}%</button>`).join('')}</div>
-    <div class="fig biof" id="biof" role="img" aria-label="Harf juftliklari bosish vaqtlari: profil va sessiya"><div class="tip" id="bio-tip"></div></div>
-    <p class="figcap"><span class="key"><i class="bin"></i>±25% oralig'ida</span><span class="key"><i class="bout"></i>tashqarida</span><span class="key"><i class="band"></i>bitta odam kutiladigan zona</span>Har bir nuqta — harflar juftligi (masalan, «ar»): gorizontal — ${b.prof?'profildagi':'1-sessiyadagi'} o'rtacha vaqt, vertikal — tanlangan sessiyadagi. Bitta odam yozsa, nuqtalar diagonal atrofida yotadi.</p>`:''}
+    box.innerHTML = `<p class="small mute">${b.prof?`Taqqoslash asosi — talabaning biometrik profili (${nf(b.prof.n)} tugma bosish${b.prof.start?`, ${esc(fday(b.prof.start))}`:''}).`:"Profil yo'q: har bir kirish 1-kirish bilan solishtiriladi."} Usul: Gunetti va Picardi (2005) R+A o'lchovlari — umumiy harf juftliklarining bosish vaqtlari tartibi va nisbati.</p>
+    <table class="stack" style="margin-top:8px"><thead><tr><th>Kirish</th><th>Boshlangan</th><th class="n">Tugma bosish</th><th>Qurilma</th><th>Moslik</th></tr></thead><tbody>${rows||'<tr><td colspan="5" class="mute">Hali ma\'lumot yo\'q</td></tr>'}</tbody></table>
+    ${sc.length?`<div class="bchips" role="group" aria-label="Grafik uchun kirish">${sc.map(x=>`<button data-i="${x.i}" aria-pressed="${x===low}">${x.i}-kirish · ${x.cmp.score}%</button>`).join('')}</div>
+    <div class="fig biof" id="biof" role="img" aria-label="Harf juftliklari bosish vaqtlari: profil va kirish"><div class="tip" id="bio-tip"></div></div>
+    <p class="figcap"><span class="key"><i class="bin"></i>±25% oralig'ida</span><span class="key"><i class="bout"></i>tashqarida</span><span class="key"><i class="band"></i>bitta odam kutiladigan zona</span>Har bir nuqta — harflar juftligi (masalan, «ar»): gorizontal — ${b.prof?'profildagi':'1-kirishdagi'} o'rtacha vaqt, vertikal — tanlangan kirishdagi. Bitta odam yozsa, nuqtalar diagonal atrofida yotadi.</p>`:''}
     <p class="small mute">Biometriya — taxminiy signal. Klaviatura almashishi, charchoq va kasallik ritmni o'zgartiradi; chegaralar (65% / 50%) universitetdagi sinov ma'lumotlari bilan sozlanishi kerak.</p>`;
     if (!sc.length) return;
     let cur = low;
@@ -26353,7 +26372,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       g += `<line x1="${PL}" x2="${W-PR}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--grid)"/><text x="${PL-8}" y="${sy(v)+4}" text-anchor="end" font-size="13" fill="var(--mute)">${Math.round(v)}</text><text x="${sx(v)}" y="${H-18}" text-anchor="${v?'middle':'start'}" font-size="13" fill="var(--mute)">${Math.round(v)}</text>`
     });
     g += `<path d="M${sx(0)},${sy(0)}L${sx(mx/1.25)},${sy(mx)}L${sx(mx)},${sy(mx)}L${sx(mx)},${sy(mx/1.25)}Z" fill="var(--s1w)"/><line x1="${sx(0)}" y1="${sy(0)}" x2="${sx(mx)}" y2="${sy(mx)}" stroke="var(--axis)" stroke-width="1.5"/>`;
-    g += `<text x="${W-PR}" y="${H-2}" text-anchor="end" font-size="13" fill="var(--mute)">asos, ms →</text><text x="${PL+6}" y="${PT+14}" font-size="13" fill="var(--mute)">↑ sessiya, ms</text>`;
+    g += `<text x="${W-PR}" y="${H-2}" text-anchor="end" font-size="13" fill="var(--mute)">asos, ms →</text><text x="${PL+6}" y="${PT+14}" font-size="13" fill="var(--mute)">↑ kirish, ms</text>`;
     c.pts.forEach(([k, x, y], j) => {
       const ok = Math.max(x, y) / Math.min(x, y) <= 1.25;
       g += `<circle data-j="${j}" cx="${sx(x)}" cy="${sy(y)}" r="5" fill="${ok?'var(--s1)':'var(--crit)'}" stroke="var(--bg)" stroke-width="2"/>`
@@ -26379,7 +26398,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
         tp.classList.remove('on');
         return
       }
-      tip(tp, box, sx(best[1]), sy(best[2]), [`«${best[0].replace(/ /g,'␣')}»`, `asos: ${Math.round(best[1])} ms`, `sessiya: ${Math.round(best[2])} ms`])
+      tip(tp, box, sx(best[1]), sy(best[2]), [`«${best[0].replace(/ /g,'␣')}»`, `asos: ${Math.round(best[1])} ms`, `kirish: ${Math.round(best[2])} ms`])
     });
     box.querySelector('svg').addEventListener('pointerleave', () => $('#bio-tip').classList.remove('on'))
   }
@@ -26753,8 +26772,8 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       refs: ['buzan', 'bohr', 'cooley'],
       server: {
         flags: [{
-          t: 'Vaqt siqilgan',
-          x: "Jurnaldagi yozish vaqti serverga kelish vaqtidan ancha uzun: butun jurnal bir necha soniya ichida yuborilgan. Jurnal oldindan tayyorlab yuborilgan bo'lishi mumkin.",
+          t: 'Matn bir zumda yuborilgan',
+          x: "Matn uzoq yozilgandek ko'rinadi, lekin serverga bir necha soniyada to'liq kelgan. Oldindan tayyorlab yuborilgan bo'lishi mumkin.",
           n: 1
         }]
       },
@@ -26986,8 +27005,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       while (q < mn - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
       miss = Math.max(0, b.length - p - q)
     }
-    const vd = r.video,
-      hm = r.him || {};
+    const hm = r.him || {};
     const src = {
       k: 0,
       c: 0,
@@ -26998,104 +27016,123 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     const cpm = act > 0 ? kb / (act / 6e4) : 0,
       rev = kb ? Math.min(1, del / kb) : 0,
       wall = SS.reduce((s, x) => s + (x.t1 - x.t0), 0),
-      tot = src.k + src.c + src.b + src.m,
+      tot = src.k + src.b + src.m, // shablon va iqtiboslar kirmaydi
       handShare = tot ? src.k / tot : 0,
       flags = [];
     if (!match) flags.push({
       l: 'red',
-      t: 'Jurnalga mos emas',
-      x: `Topshirilgan matnda yozish jurnalida yo'q ${nf(miss)} belgi bor. Matn muharrirdan tashqarida o'zgartirilgan bo'lishi mumkin.`
+      q: 2,
+      t: "Yozish tarixida yo'q matn bor",
+      x: `Topshirilgan matnning ${nf(miss)} belgisi qachon va qanday yozilgani ma'lum emas. Matn muharrirdan tashqarida o'zgartirilgan bo'lishi mumkin.`
     });
     if (bigs) flags.push({
       l: 'red',
-      t: bigs > 1 ? `${bigs} marta birdan kiritilgan` : `Bir martada ${maxIns} belgi`,
-      x: `Matnning ${bigs>1?bigs+' ta bo\'lagi':'bir bo\'lagi'} (eng kattasi ${maxIns} belgi) bitta amal bilan paydo bo'lgan. Yozish jarayonida qizil bilan belgilangan.`
+      q: 2,
+      t: `${bigs} ta bo'lak birdan paydo bo'lgan`,
+      x: `Harfma-harf yozilmagan, eng kattasi ${maxIns} belgi. Odatda tayyor matn qo'yilganda shunday bo'ladi. Matnda qizil bilan belgilangan.`
     });
     const tries = (r.paste || 0) + (r.blocked || 0);
     if (tries) flags.push({
       l: 'amb',
-      t: `${tries} ta qo'yish urinishi`,
-      x: `Tashqaridan matn qo'yishga yoki katta bo'lakni birdan kiritishga ${tries} marta urinilgan; hammasi bloklangan.`
+      q: 3,
+      t: `Tayyor matn qo'yishga ${tries} marta uringan`,
+      x: `Paste yoki katta bo'lakni birdan kiritish. Hammasi bloklangan, matnga tushmagan.`
     });
     if ((r.copy || 0) >= 3) flags.push({
       l: 'amb',
-      t: `${r.copy} ta nusxa olish urinishi`,
-      x: `Hujjatdan matn nusxalashga ${r.copy} marta urinilgan (bloklangan). Matnni boshqalarga uzatish niyati bo'lishi mumkin.`
+      q: 3,
+      t: `Matndan nusxa olishga ${r.copy} marta uringan`,
+      x: `Hammasi bloklangan. Matnni boshqaga bermoqchi bo'lgan bo'lishi mumkin.`
     });
     if (cpm > 350) flags.push({
       l: 'red',
-      t: 'Tezlik juda yuqori',
-      x: `O'rtacha ${Math.round(cpm)} belgi/daq — qo'lda yozish uchun odatiy bo'lmagan tezlik.`
+      q: 2,
+      t: 'Juda tez yozilgan',
+      x: `Daqiqasiga ${Math.round(cpm)} belgi. Qo'lda bunday tez yozish kam uchraydi.`
     });
     if (kb > 500 && rev < .02) flags.push({
       l: 'amb',
-      t: 'Deyarli tahrirsiz',
-      x: `Qo'lda yozilgan matnning faqat ${pct(rev)} qismi o'chirilgan yoki tuzatilgan. Bir tekis, tuzatishsiz yozish matn boshqa joydan qayta terilganini bildirishi mumkin.`
+      q: 2,
+      t: 'Deyarli tuzatishsiz yozilgan',
+      x: `Matnning ${pct(rev)} qismi tuzatilgan. O'ylab yozgan odam ko'proq tuzatadi. Matn boshqa joydan ko'chirib terilgan bo'lishi mumkin.`
+    });
+    const soz = countWords(r.text);
+    if (r.sub && soz < A.min) flags.push({
+      l: 'amb',
+      q: 4,
+      t: `So'z yetarli emas: ${soz} / ${A.min}`,
+      x: `Kamida ${A.min} so'z kerak edi, ${A.min-soz} ta kam.`
     });
     const refs = r.refs || [],
       cc = citeCounts(r.html),
       uncited = refs.filter(x => !cc[x.id]).length;
     if (n && r.sub && refs.length < A.minSrc) flags.push({
       l: 'amb',
-      t: `Manbalar ${refs.length}/${A.minSrc}`,
-      x: `Talab — kamida ${A.minSrc} ta manba; ro'yxatda ${refs.length} ta.`
+      q: 4,
+      t: `Manba yetarli emas: ${refs.length} / ${A.minSrc}`,
+      x: `Kamida ${A.minSrc} ta manba kerak edi.`
     });
     if (n && uncited) flags.push({
       l: 'amb',
-      t: `${uncited} ta manbaga havola yo'q`,
-      x: `Ro'yxatdagi ${uncited} ta manbaga matnda iqtibos keltirilmagan.`
+      q: 4,
+      t: `${uncited} ta manba matnda ishlatilmagan`,
+      x: `Ro'yxatga qo'shilgan, lekin matnda unga havola yo'q.`
     });
     if (tams) flags.unshift({
       l: 'red',
-      t: `Himoyani buzish: ${tams} marta`,
+      q: 3,
+      t: `Himoyani chetlab o'tishga ${tams} marta uringan`,
       x: Object.entries(tc).map(([c, k]) => `${TAMPER[c]||'boshqa'} — ${k} marta`).join('; ') + '.'
     });
     if (un >= 30) flags.unshift({
       l: 'red',
-      t: `Klaviaturasiz matn: ${un} belgi`,
-      x: `${un} belgi tugma bosilmasdan paydo bo'lgan (konsol, skript yoki kengaytma orqali). Yozish jarayonida qizil bilan belgilangan.`
+      q: 2,
+      t: `${un} belgi klaviatura bosilmasdan yozilgan`,
+      x: `Bunday matnni odatda dastur yoki brauzer kengaytmasi kiritadi. Matnda qizil bilan belgilangan.`
     });
     if (r.server && Array.isArray(r.server.flags)) r.server.flags.slice().reverse().forEach(f => flags.unshift({
       l: 'red',
-      t: 'Server: ' + f.t,
+      q: 2,
+      t: f.t,
       x: f.x + (f.n > 1 ? ` (${f.n} marta)` : '')
     }));
     const bio = bioAnalyze(r);
     if (bio.worst && bio.worst.score < 50) flags.unshift({
       l: 'red',
-      t: `Yozish uslubi mos emas: ${bio.worst.score}%`,
-      x: `${bio.worst.i}-sessiyadagi tugma bosish ritmi ${bio.ref==='profile'?'talabaning biometrik profili':'1-sessiya'} bilan ${bio.worst.score}% mos. Matnni boshqa odam yozgan bo'lishi mumkin. Taxminiy signal: chegaralar real ma'lumotda sozlanishi kerak.`
+      q: 2,
+      t: `Yozish ritmi talabanikiga o'xshamaydi: ${bio.worst.score}%`,
+      x: `${bio.worst.i}-kirishdagi tugma bosish ritmi ${bio.ref==='profile'?'talabaning yozish profiliga':'birinchi kirishiga'} faqat ${bio.worst.score}% mos. Boshqa odam yozgan bo'lishi mumkin. Bu taxminiy o'lchov: boshqa klaviatura yoki charchoq ham ta'sir qiladi.`
     });
     else if (bio.worst && bio.worst.score < 65) flags.push({
       l: 'amb',
-      t: `Yozish uslubi noaniq: ${bio.worst.score}%`,
-      x: `${bio.worst.i}-sessiyada moslik ${bio.worst.score}% — boshqa klaviatura, charchoq yoki boshqa odam bo'lishi mumkin.`
-    });
-    if (vd && vd.done && r.sub && vd.sec < 1) flags.push({
-      l: 'amb',
-      t: 'Videoga qaytmagan',
-      x: "Yozish davomida videoning birorta joyini qayta ko'rmagan. Birinchi ko'rishda tushungan bo'lishi ham mumkin."
+      q: 2,
+      t: `Yozish ritmi to'liq mos emas: ${bio.worst.score}%`,
+      x: `${bio.worst.i}-kirishda. Sababi boshqa klaviatura, charchoq yoki boshqa odam bo'lishi mumkin.`
     });
     const kd = r.kod || {};
     if (kd.och) flags.push({
       l: 'red',
+      q: 3,
       t: `Sahifa kodini ochgan: ${kd.och} marta`,
       x: `Dasturchi oynasini (F12) ${kd.och} marta ochgan${kd.chiq?`, ${kd.chiq} marta 5 soniyada yopmagani uchun tizimdan chiqarilgan`:', 5 soniya ichida yopgan'}.${kd.edit?` Shu paytda sahifaga kiritilgan ${kd.edit} ta o'zgarish bekor qilingan (ba'zan brauzer kengaytmasi ham sabab bo'ladi).`:''} Oxirgisi: ${fdt(kd.oxirgi)}.`
     });
     if (kd.urin) flags.push({
       l: 'amb',
-      t: `Kodni ochishga urinish: ${kd.urin} marta`,
-      x: `F12, Ctrl+U yoki shunga o'xshash tugmani ${kd.urin} marta bosgan, hammasi bloklangan.`
+      q: 3,
+      t: `Sahifa kodini ochishga ${kd.urin} marta uringan`,
+      x: `F12 yoki Ctrl+U tugmasini bosgan. Hammasi bloklangan.`
     });
     if (hm.majbur >= 3) flags.push({
       l: 'amb',
-      t: `Himoyadan ${hm.majbur} marta chiqqan`,
-      x: `Yozish paytida ${hm.majbur} marta boshqa oynaga o'tgan yoki to'liq ekrandan chiqqan. Har safar maydon yopilgan.`
+      q: 3,
+      t: `Himoyali rejimdan ${hm.majbur} marta chiqib ketgan`,
+      x: `Boshqa oynaga o'tgan yoki to'liq ekrandan chiqqan. Har safar yozish maydoni yopilgan.`
     });
     if (r.blurs >= 8) flags.push({
       l: 'amb',
-      t: `Sahifadan ${r.blurs} marta chiqqan`,
-      x: `Yozish davomida boshqa oyna yoki ilovaga ${r.blurs} marta o'tilgan, jami ${fdur(r.blurMs)}.`
+      q: 3,
+      t: `Boshqa oynaga ${r.blurs} marta o'tgan`,
+      x: `Yozish davomida jami ${fdur(r.blurMs)} boshqa oyna yoki ilovada bo'lgan.`
     });
     const days = [...D.values()].sort((x, y) => x.t - y.t).map(x => ({
       t: x.t,
@@ -27151,7 +27188,107 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     });
     return a
   };
-  const stOf = r => r.sub ? ['ok', 'Topshirdi'] : r.events.length ? ['pen', 'Yozmoqda'] : ['', 'Boshlamagan'];
+  const yozgan = r => r.events.some(e => !e[4] && e[3]); // shablonning o'zi "yozgan" degani emas
+  const stOf = r => r.sub ? ['ok', 'Topshirdi'] : yozgan(r) ? ['pen', 'Yozmoqda'] : r.video && r.video.done ? ['', "Video ko'rdi, yozmagan"] : r.video && r.video.max > 1 ? ['', "Videoni ko'rmoqda"] : ['', 'Boshlamagan'];
+
+  /* To'rtta savolga javob. l: ok | amb | red | '' (hali ma'lumot yo'q), j: qisqa javob, m: ro'yxatdagi izoh, f: faktlar, F: signallar, t: batafsil bo'lim */
+  function javob(r, a) {
+    const g = r.video,
+      yz = yozgan(r),
+      b = q => a.flags.filter(f => f.q === q),
+      dr = L => L.some(f => f.l === 'red') ? 'red' : L.length ? 'amb' : 'ok',
+      T = a.src.k + a.src.b + a.src.m,
+      D = r.vlen || dv.duration || 90,
+      top = g && g.done ? vg.top(1, Array.from(g.heat, x => x || 0))[0] : null,
+      F2 = b(2),
+      F3 = b(3),
+      F4 = b(4),
+      him = r.him || {};
+    const Q = [{
+      h: "Videoni to'liq ko'rganmi?",
+      t: 'vd',
+      F: [],
+      ...(!g || (!g.done && !(g.max > 1)) ? {
+        l: '',
+        j: 'Hali ko\'rmagan',
+        f: []
+      } : !g.done ? {
+        l: '',
+        j: `${Math.min(99,Math.floor(g.max/D*100))}% ko'rgan`,
+        f: ["Oxirigacha ko'rmaguncha yozish maydoni ochilmaydi."]
+      } : {
+        l: 'ok',
+        j: "Ha, to'liq",
+        m: g.sec >= 1 ? `yana ${mmss(g.sec)} qayta ko'rgan` : 'keyin qaytmagan',
+        f: [g.sec >= 1 ? `Yozish paytida videoga qaytib, yana ${mmss(g.sec)} ko'rgan.` : "Yozish paytida videoga qaytmagan.", top ? `Eng ko'p qaytgan joyi: ${mmss(top.a)}–${mmss(top.b)} (${top.n} marta).` : '']
+      })
+    }, {
+      h: "Matnni o'zi yozganmi?",
+      t: 'rp',
+      F: F2,
+      ...(!yz ? {
+        l: '',
+        j: 'Hali yozmagan',
+        f: []
+      } : {
+        l: dr(F2),
+        j: {
+          red: 'Shubhali',
+          amb: 'Aniq emas',
+          ok: "Shubha topilmadi"
+        } [dr(F2)],
+        m: F2.length ? F2[0].t : `${pct(a.handShare)} harfma-harf yozilgan`,
+        f: [`Matnning ${pct(a.handShare)} qismi harfma-harf yozilgan${T&&a.src.b?`, ${pct(a.src.b/T)} birdan paydo bo'lgan`:''}${T&&a.src.m?`, ${pct(a.src.m/T)} qayerdan kelgani noma'lum`:''}.`, `Yozishga ${fdur(a.act)} sarflagan, ${a.ses} marta kirib yozgan.`, /^\d/.test(a.bio.label) && !F2.some(f => /ritmi/.test(f.t)) ? `Yozish ritmi o'zinikiga ${a.bio.label.replace(/ .*/,'')} mos.` : '']
+      })
+    }, {
+      h: 'Qoidaga rioya qilganmi?',
+      t: 'rp',
+      F: F3,
+      ...(!yz && !F3.length ? {
+        l: '',
+        j: 'Hali yozmagan',
+        f: []
+      } : {
+        l: dr(F3),
+        j: {
+          red: "Yo'q, buzgan",
+          amb: "E'tibor kerak",
+          ok: 'Ha'
+        } [dr(F3)],
+        m: F3.length ? F3[0].t : '',
+        f: [F3.length ? '' : "Taqiqlangan harakat bo'lmagan.", r.blurs && !F3.some(f => /oynaga/.test(f.t)) ? `Boshqa oynaga ${r.blurs} marta o'tgan${r.blurMs?` (${fdur(r.blurMs)})`:''}.` : '', him.n ? `Himoyali rejimni ${him.n} marta ochgan.` : '']
+      })
+    }, {
+      h: 'Topshiriq talabini bajarganmi?',
+      t: 'doc',
+      F: F4,
+      ...(!r.sub ? {
+        l: '',
+        j: yz ? 'Hali yozmoqda' : 'Hali yozmagan',
+        m: yz ? `${a.words} / ${A.min} so'z` : '',
+        f: yz ? [`Hozircha ${a.words} / ${A.min} so'z, ${a.nref} / ${A.minSrc} manba.`] : []
+      } : {
+        l: dr(F4),
+        j: F4.length ? "To'liq emas" : 'Ha',
+        m: `${a.words} / ${A.min} so'z, ${a.nref} / ${A.minSrc} manba`,
+        f: F4.length ? [] : [`${a.words} so'z (kerak ${A.min}), ${a.nref} ta manba (kerak ${A.minSrc}), hammasi matnda ishlatilgan.`]
+      })
+    }];
+    Q.forEach(q => q.f = q.f.filter(Boolean));
+    const red = a.flags.filter(f => f.l === 'red'),
+      amb = a.flags.filter(f => f.l === 'amb'),
+      nom = L => L.slice(0, 2).map(f => f.t).join('; ') + (L.length > 2 ? ` va yana ${L.length-2} ta holat` : '');
+    const X = red.length ? ['red', 'Tekshirish kerak', `Avval shuni tekshiring: ${nom(red)}.`, 3] :
+      !r.sub ? ['', 'Topshirmagan', yz ? "Talaba hali yozmoqda. Yakuniy xulosa topshirgandan keyin chiqadi." : `${stOf(r)[1]}. Tahlil uchun hali ma'lumot yo'q.`, 0] :
+      amb.length ? ['amb', 'Kamchilik bor', `Jiddiy qoidabuzarlik topilmadi. E'tibor bering: ${nom(amb)}.`, 2] : ['ok', 'Muammo topilmadi', "Shubhali holat yo'q, topshiriq talabi bajarilgan.", 1];
+    return {
+      Q,
+      l: X[0],
+      j: X[1],
+      x: X[2],
+      o: X[3]
+    }
+  }
 
   /* ---------- teacher view ---------- */
   let sel = 'bekzod',
@@ -27212,23 +27349,24 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
         return
       }
     }
-    const AN = recs().map(r => [r, anc(r)]);
+    const AN = recs().map(r => {
+      const a = anc(r);
+      return [r, a, javob(r, a)]
+    }).sort((x, y) => y[2].o - x[2].o);
     $('#te-title').textContent = A.title;
     const c = {
       s: 0,
       w: 0,
       n: 0,
-      f: 0
+      red: 0,
+      amb: 0
     };
-    AN.forEach(([r, a]) => {
-      r.sub ? c.s++ : r.events.length ? c.w++ : c.n++;
-      if (a.flags.length) c.f++
+    AN.forEach(([r, a, J]) => {
+      r.sub ? c.s++ : yozgan(r) ? c.w++ : c.n++;
+      if (J.o > 1) c[J.l]++
     });
-    $('#te-sum').textContent = `${A.fan} · muddat ${A.due} · topshirdi ${c.s}, yozmoqda ${c.w}, boshlamagan ${c.n} · signal bor: ${c.f}`;
-    $('#rows').innerHTML = AN.map(([r, a]) => {
-      const [k, l] = stOf(r), has = r.events.length;
-      return `<tr data-id="${r.id}" class="${r.id===sel?'on':''}"><td><button class="who" aria-pressed="${r.id===sel}">${esc(r.name)}</button>${r.group?`<span class="grp">${esc(r.group)}</span>`:''}</td><td><span class="chip ${k}">${l}</span></td><td class="n">${a.words}</td><td class="n">${a.nref}</td><td class="n">${has?fdur(a.act):'—'}</td><td class="n">${has?pct(a.handShare):'—'}</td><td>${a.flags.length?a.flags.map(f=>`<span class="chip ${f.l}">${esc(f.t)}</span>`).join(''):'<span class="mute">—</span>'}</td></tr>`
-    }).join('');
+    $('#te-sum').innerHTML = `${esc(A.fan)}. Muddat: ${A.due}.<br>${AN.length} talaba: ${c.s} topshirdi, ${c.w} yozmoqda, ${c.n} boshlamagan. <b>Tekshirish kerak: ${c.red}. Kamchilik bor: ${c.amb}.</b>`;
+    $('#rows').innerHTML = AN.map(([r, a, J]) => `<tr data-id="${r.id}" class="${r.id===sel?'on':''}"><td><button class="who" aria-pressed="${r.id===sel}">${esc(r.name)}</button><span class="grp">${r.group?esc(r.group)+' · ':''}${stOf(r)[1].toLowerCase()}</span></td><td><span class="chip ${J.l}">${J.j}</span></td>${J.Q.map(q=>`<td><span class="jv ${q.l}">${q.j}</span>${q.m?`<span class="grp">${esc(q.m)}</span>`:''}</td>`).join('')}</tr>`).join('');
     renderDetail()
   }
   $('#rows').addEventListener('click', e => {
@@ -27279,9 +27417,9 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
   }
   const spText = g => `StrikePlagiarism: o'xshashlik ${g.sim||'—'}% · sun'iy intellekt ${g.ai||'—'}%`;
   const CK = {
-    big: "Birdan kiritilgan",
-    ghost: "Klaviaturasiz kiritilgan",
-    tam: "Himoyani buzish",
+    big: "Birdan paydo bo'lgan matn",
+    ghost: "Klaviatura bosilmasdan kirgan matn",
+    tam: "Himoyani chetlab o'tishga urinish",
     blk: "Bloklangan urinish"
   };
 
@@ -27298,7 +27436,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     return `<h3 class="evh">Hodisalar <span class="mute">${a.cards.length}</span></h3><ol class="evs" id="evs">${L.map((c,j)=>{const t=a.times[c.k],ins=c.kind==='big'||c.kind==='ghost';
     const head=ins?`${CK[c.kind]} · ${nf(c.len)} belgi`:c.kind==='tam'?`${CK.tam}: ${TAMPER[c.code]||''}`:(BLKT[c.code]||CK.blk);
     const [fl,ft]=ins?fate(c):(c.kind==='tam'?['red',c.code===6?'Maydon yopildi':'Himoya tiklandi']:['amb',c.code===6||c.code===8?'Maydon yopildi':'Bloklandi']);
-    return`<li><button class="evc" data-j="${j}"><span class="evn ${c.kind==='ghost'?'big':c.kind}">${j+1}</span><span class="evb"><b>${esc(head)}</b><span class="tm">${esc(fdt(t))}:${pad(new Date(t).getSeconds())} · ${a.sesAt[c.k]}-sessiya</span>${ins?`<q>${esc(c.text.length>140?c.text.slice(0,140)+'…':c.text)}</q>`:''}<span class="chip ${fl}">${esc(ft)}</span></span></button></li>`}).join('')}</ol>
+    return`<li><button class="evc" data-j="${j}"><span class="evn ${c.kind==='ghost'?'big':c.kind}">${j+1}</span><span class="evb"><b>${esc(head)}</b><span class="tm">${esc(fdt(t))}:${pad(new Date(t).getSeconds())} · ${a.sesAt[c.k]}-kirish</span>${ins?`<q>${esc(c.text.length>140?c.text.slice(0,140)+'…':c.text)}</q>`:''}<span class="chip ${fl}">${esc(ft)}</span></span></button></li>`}).join('')}</ol>
     ${a.cards.length>60?`<p class="small mute">Yana ${a.cards.length-60} ta hodisa vaqt shkalasida ko'rinadi.</p>`:''}<p class="small mute">Kartani bossangiz, yozish jarayoni o'sha lahzaga o'tadi.</p>`
   }
 
@@ -27389,20 +27527,17 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     const te = mode === 'te',
       a = anc(r),
       g = S.grades[r.id] || {},
-      has = r.events.length,
+      has = yozgan(r),
+      J = javob(r, a),
       [, l] = stOf(r);
     const st = r.sub ? `topshirilgan ${fdt(r.sub)}` : has ? `yozmoqda, oxirgi o'zgarish ${fdt(a.times[a.times.length-1])}` : l.toLowerCase();
-    const sig = (a.flags.length ? a.flags.map(f => `<li><span class="chip ${f.l}">${esc(f.t)}</span><p>${esc(f.x)}</p></li>`).join('') : `<li><span class="chip ok">Signal yo'q</span><p>${has?"Matn bosqichma-bosqich, odatiy tezlikda, tuzatishlar bilan yozilgan.":"Hali ma'lumot yo'q."}</p></li>`) +
-      (has && a.match && !(r.server && (r.server.flags || []).some(f => /mos emas/.test(f.t))) ? `<li><span class="chip ok">Jurnalga mos</span><p>Topshirilgan matn yozish jurnalidan qayta tiklangan matn bilan to'liq bir xil.</p></li>` : '');
     const nd = a.days.length,
       spOk = /^https?:\/\//i.test(g.url || '');
     box.innerHTML = `<div class="dhead"><div><h2>${esc(r.name)}</h2><p class="mute">${te&&r.group?esc(r.group)+' · ':''}${esc(st)}</p>${te?`<p class="spl" id="sp-line"${g.sim||g.ai?'':' hidden'}>${spText(g)}</p>`:''}</div>${te?`<button class="btn pri" id="exp-one"${r.text?'':' disabled'}>Word'ga yuklab olish</button>`:''}</div>
-  <div class="tiles"><div><b>${has?fdur(a.wall):'—'}</b><span>jami ish vaqti (sessiyalarda)</span></div><div><b>${has?fdur(a.act):'—'}</b><span>faol yozish vaqti</span></div><div><b>${a.ses}</b><span>sessiya${nd?`, ${nd} kun`:''}</span></div><div><b>${has?pct(a.handShare):'—'}</b><span>qo'lda yozilgan matn</span></div></div>
+  <div class="xul ${J.l}"><b>${J.j}</b><p>${esc(J.x)}</p></div>
+  <div class="savol">${J.Q.map(q=>`<section><div class="sh"><h3>${q.h}</h3><span class="chip ${q.l}">${q.j}</span></div>${q.F.length?`<ul>${q.F.map(f=>`<li class="${f.l}"><b>${esc(f.t)}.</b> ${esc(f.x)}</li>`).join('')}</ul>`:''}${q.f.length?`<p>${q.f.map(esc).join(' ')}</p>`:''}${has&&q.l?`<button class="linkbtn" data-q="${q.t}">${{vd:"Qaysi daqiqalarga qaytganini ko'rish",rp:"Yozilish jarayonini ko'rish",doc:"Javobni o'qish"}[q.t]}</button>`:''}</section>`).join('')}</div>
+  <p class="small mute">Bu xulosa dalil emas, qayerga qarash kerakligini ko'rsatadi. Yakuniy qarorni siz qabul qilasiz.</p>
   <div class="dgrid"><div class="side">
-    <h3>Signallar</h3><ul class="sigs">${sig}</ul>
-    <p class="small mute" style="margin-top:10px">Signal — dalil emas, e'tibor berish kerak bo'lgan joy. Qarorni o'qituvchi qabul qiladi.</p>
-    <h3>Ko'rsatkichlar</h3>
-    <dl class="kv"><dt>So'zlar</dt><dd>${a.words}</dd><dt>Yozish tezligi</dt><dd>${a.kb?Math.round(a.cpm)+' belgi/daq':'—'}</dd><dt>Tahrir ulushi</dt><dd>${a.kb?pct(a.rev):'—'}</dd><dt>Bloklangan qo'yish</dt><dd>${(r.paste||0)+(r.blocked||0)}</dd><dt>Bloklangan nusxa olish</dt><dd>${r.copy||0}</dd><dt>Himoyani buzish</dt><dd>${a.tams}</dd><dt>Klaviaturasiz belgilar</dt><dd>${a.un}</dd><dt>Biometrik moslik</dt><dd>${a.bio.label}</dd><dt>Manbalar</dt><dd>${a.nref}${a.nref?` · ${a.nref-a.uncited} tasiga havola`:''}</dd><dt>Sahifa kodi (F12)</dt><dd>${r.kod?`${r.kod.och} marta ochilgan · ${r.kod.chiq} marta chiqarilgan`:'—'}</dd><dt>Himoyali rejim</dt><dd>${r.him?`${r.him.n} marta ochilgan · ${r.him.majbur} marta chiqib ketgan`:'—'}</dd><dt>Sahifadan chiqish</dt><dd>${r.blurs}${r.blurMs?` · ${fdur(r.blurMs)}`:''}</dd></dl>
     ${te?`<h3>Baholash</h3>
     <label for="g-b">Ball</label><input id="g-b" inputmode="decimal" value="${esc(g.b||'')}" placeholder="masalan, 8">
     <label for="g-z">Izoh</label><textarea id="g-z" rows="3" placeholder="Talabaga izoh">${esc(g.z||'')}</textarea>
@@ -27411,20 +27546,37 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     <label for="g-url">Hisobot havolasi</label><input id="g-url" type="url" maxlength="500" placeholder="https://…" value="${esc(g.url||'')}">
     <p class="small" style="margin-top:6px"><a id="sp-link" href="${spOk?esc(g.url):'#'}" target="_blank" rel="noopener"${spOk?'':' hidden'}>Hisobotni ochish</a></p>
     <p class="small mute" style="margin-top:6px">Ball, izoh va StrikePlagiarism natijasi Word faylga ham yoziladi.</p>`:''}
+    ${has?`<details class="raqam"><summary>Barcha raqamlar</summary><dl class="kv">${[
+      ["Yozilgan so'z", a.words],
+      ['Ishlagan vaqti', fdur(a.wall)],
+      ['Shundan yozgan vaqti', fdur(a.act)],
+      ['Necha marta kirib yozgan', a.ses],
+      ['Yozish tezligi', a.kb ? Math.round(a.cpm) + ' belgi/daqiqa' : '—'],
+      ["O'chirib tuzatgan qismi", a.kb ? pct(a.rev) : '—'],
+      ['Yozish ritmi mosligi', a.bio.label],
+      ["Klaviatura bosilmasdan kirgan belgi", a.un],
+      ["Tayyor matn qo'yishga urinish", (r.paste || 0) + (r.blocked || 0)],
+      ['Nusxa olishga urinish', r.copy || 0],
+      ["Himoyani chetlab o'tishga urinish", a.tams],
+      ["Boshqa oynaga o'tish", r.blurs + (r.blurMs ? ` (${fdur(r.blurMs)})` : '')],
+      ['Sahifa kodini (F12) ochish', r.kod ? r.kod.och : "ma'lumot yo'q"],
+      ['Himoyali rejimdan chiqib ketish', r.him ? r.him.majbur : "ma'lumot yo'q"],
+      ['Manbalar', `${a.nref}, matnda ishlatilgani ${a.nref-a.uncited}`]
+    ].map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></details>`:''}
   </div><div class="main">${has?`
-    <div class="ptabs" role="tablist" aria-label="Ko'rinish"><button role="tab" data-t="rp">Yozish jarayoni</button><button role="tab" data-t="ch">Grafiklar</button><button role="tab" data-t="vd">Videoga qaytish</button><button role="tab" data-t="doc">Hujjat</button></div>
+    <div class="ptabs" role="tablist" aria-label="Ko'rinish"><button role="tab" data-t="rp">Yozilish jarayoni</button><button role="tab" data-t="vd">Videoga qaytish</button><button role="tab" data-t="doc">Javob matni</button><button role="tab" data-t="ch">Batafsil grafiklar</button></div>
     <div class="panel" id="p-rp"><div class="player"><button id="rp-pl" class="btn pri">Ijro</button><label class="sr" for="rp-sp">Tezlik</label><select id="rp-sp"><option value="4">×4</option><option value="16" selected>×16</option><option value="64">×64</option><option value="256">×256</option></select><span id="rp-t" class="tm"></span></div>
       <div class="fig tl" id="tl" role="img" aria-label="Hujjat hajmi faol yozish vaqti bo'yicha"><div class="tip" id="tl-tip"></div></div>
       <input type="range" class="scrub" id="rp-rng" min="0" max="${r.events.length}" value="${r.events.length}" aria-label="Hujjat tarixi bo'yicha siljitish">
-      <p class="figcap"><span class="key"><i></i>Hujjat hajmi (belgi)</span><span class="key"><i class="dotk"></i>Matn birdan yoki klaviaturasiz paydo bo'lgan joy (raqam — hodisa kartasi)</span><span class="key"><i class="tk"></i>Bloklangan urinish</span><span class="key"><i class="vl"></i>Yangi sessiya</span>Gorizontal o'q — faol yozish vaqti; grafikni bosib istalgan joyga o'ting.</p>
+      <p class="figcap"><span class="key"><i></i>Matn uzunligi (belgi)</span><span class="key"><i class="dotk"></i>Matn birdan yoki klaviaturasiz paydo bo'lgan joy (raqam — hodisa kartasi)</span><span class="key"><i class="tk"></i>Bloklangan urinish</span><span class="key"><i class="vl"></i>Yangi kirish</span>Gorizontal o'q — faol yozish vaqti; grafikni bosib istalgan joyga o'ting.</p>
       ${cardsHtml(a)}
       <div class="pagewrap" style="margin-top:16px"><div id="rp" class="page replay"></div></div>
       <p class="figcap"><span class="key"><i class="mk"></i>Birdan kiritilgan matn</span>Ijro paytida bo'sh turgan vaqt qisqartiriladi.</p></div>
     <div class="panel" id="p-ch" hidden>
       <h3 style="margin-top:0">Matn qanday paydo bo'lgan</h3><div id="srcbar"></div>
-      <h3>Kunlar bo'yicha faol yozish vaqti</h3>${nd>1?`<div class="fig days" id="days" role="img" aria-label="Kunlar bo'yicha faol yozish vaqti"><div class="tip" id="days-tip"></div></div>`:`<p class="stat1">Barcha ish ${fday(a.days[0].t)} kuni bajarilgan: faol yozish ${fdur(a.days[0].act)}, ${a.days[0].ses} ta sessiya.</p>`}
+      <h3>Kunlar bo'yicha faol yozish vaqti</h3>${nd>1?`<div class="fig days" id="days" role="img" aria-label="Kunlar bo'yicha faol yozish vaqti"><div class="tip" id="days-tip"></div></div>`:`<p class="stat1">Barcha ish ${fday(a.days[0].t)} kuni bajarilgan: faol yozish ${fdur(a.days[0].act)}, ${a.days[0].ses} ta kirish.</p>`}
       <h3>Yozish biometriyasi</h3><div id="biobox"></div>
-      <h3>Sessiyalar</h3><table class="stack"><thead><tr><th>Sessiya</th><th>Sana</th><th>Vaqt</th><th class="n">Davomiyligi</th><th class="n">Faol yozish</th><th class="n">Qo'shilgan belgi</th><th class="n">Birdan kiritish</th></tr></thead><tbody>${a.sess.map(x=>`<tr><td>${x.n}</td><td>${fday(x.t0)}</td><td>${fhm(x.t0)}–${fhm(x.t1)}</td><td class="n">${fdur(x.t1-x.t0)}</td><td class="n">${fdur(x.act)}</td><td class="n">${nf(x.add)}</td><td class="n">${x.big||'—'}</td></tr>`).join('')}</tbody></table></div>
+      <h3>Kirishlar</h3><table class="stack"><thead><tr><th>Kirish</th><th>Sana</th><th>Vaqt</th><th class="n">Davomiyligi</th><th class="n">Faol yozish</th><th class="n">Qo'shilgan belgi</th><th class="n">Birdan kiritish</th></tr></thead><tbody>${a.sess.map(x=>`<tr><td>${x.n}</td><td>${fday(x.t0)}</td><td>${fhm(x.t0)}–${fhm(x.t1)}</td><td class="n">${fdur(x.t1-x.t0)}</td><td class="n">${fdur(x.act)}</td><td class="n">${nf(x.add)}</td><td class="n">${x.big||'—'}</td></tr>`).join('')}</tbody></table></div>
     <div class="panel" id="p-vd" hidden>${vHtml(r)}</div>
     <div class="panel" id="p-doc" hidden><div class="pagewrap"><div class="page" id="docv"></div></div></div>`:`<p class="empty">${te?'Talaba hali yozishni boshlamagan.':"Hali yozuv yo'q."}</p>${r.video?`<h3>Videoga qaytish</h3>${vHtml(r)}`:''}`}
   </div></div>`;
@@ -27489,6 +27641,13 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       })
     });
     document.querySelectorAll('.ptabs button').forEach(b => b.onclick = () => showTab(b.dataset.t));
+    document.querySelectorAll('.savol [data-q]').forEach(b => b.onclick = () => {
+      showTab(b.dataset.q);
+      $('.ptabs').scrollIntoView({
+        behavior: reduced ? 'auto' : 'smooth',
+        block: 'start'
+      })
+    });
     const rst = r.citeStyle || 'apa',
       rl = refOrder(r.refs || [], rst);
     $('#docv').innerHTML = (sanitize(r.html) || `<p>${esc(r.text)}</p>`) + (rl.length ? `<p class="refh"><strong>Foydalanilgan adabiyotlar</strong></p><${rst==='apa'?'ul class="refv apa"':'ol class="refv"'}>${rl.map(x=>`<li>${segHtml(refSegs(x,rst))}${a.cc[x.id]?'':"<small>matnda havola yo'q</small>"}${x.pasted?"<small>qo'yilgan</small>":''}</li>`).join('')}</${rst==='apa'?'ul':'ol'}>` : '');
@@ -27626,7 +27785,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       const x = sx(a.actAt[s.k0]);
       g += `<line x1="${x}" x2="${x}" y1="${TL.PT-6}" y2="${TL.PT+ih}" stroke="var(--mute)" stroke-width="1"/>`;
       if (!nar && x - lastLbl > 78 && x < W - 70) {
-        g += `<text x="${x+5}" y="${TL.PT+6}" font-size="13" fill="var(--mute)">${i+2}-sessiya</text>`;
+        g += `<text x="${x+5}" y="${TL.PT+6}" font-size="13" fill="var(--mute)">${i+2}-kirish</text>`;
         lastLbl = x
       }
     });
@@ -27707,7 +27866,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
         xl.setAttribute('visibility', 'visible')
       }
       const bi = a.big.find(b => Math.abs(G.sx(a.actAt[b]) - x) < 8);
-      tip($('#tl-tip'), box, x, G.sy(a.lens[k]), [`${nf(a.lens[k])} belgi`, `${fdt(a.times[k])} · ${a.sesAt[k]}-sessiya`, `faol yozish: ${fdur(a.actAt[k])}`, ...(bi != null ? [`birdan kiritilgan: ${nf(P.r.events[bi][3].length)} belgi`] : [])]);
+      tip($('#tl-tip'), box, x, G.sy(a.lens[k]), [`${nf(a.lens[k])} belgi`, `${fdt(a.times[k])} · ${a.sesAt[k]}-kirish`, `faol yozish: ${fdur(a.actAt[k])}`, ...(bi != null ? [`birdan kiritilgan: ${nf(P.r.events[bi][3].length)} belgi`] : [])]);
       if (drag) {
         seek(k + 1);
         drawP()
@@ -27773,7 +27932,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       h.addEventListener('pointermove', () => {
         const d = a.days[+h.dataset.i];
         const cx = +h.getAttribute('x') + band / 2;
-        tip($('#days-tip'), box, cx, sy(d.act), [`${fdur(d.act)} faol yozish`, `${fday(d.t)} · ${d.ses} ta sessiya`, `qo'shilgan: ${nf(d.add)} belgi`])
+        tip($('#days-tip'), box, cx, sy(d.act), [`${fdur(d.act)} faol yozish`, `${fday(d.t)} · ${d.ses} ta kirish`, `qo'shilgan: ${nf(d.add)} belgi`])
       });
       h.addEventListener('pointerleave', () => $('#days-tip').classList.remove('on'))
     })
@@ -27928,7 +28087,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     if (cr && (P.on || P.idx < n)) el.scrollTop = Math.max(0, cr.offsetTop - el.clientHeight / 2);
     const a = P.a,
       k = P.idx - 1;
-    $('#rp-t').innerHTML = P.idx ? `<b>${esc(fdt(a.times[k]))}</b> · ${a.sesAt[k]}-sessiya · faol yozish ${esc(fdur(a.actAt[k]))} · ${nf(P.idx)}/${nf(n)} amal` : 'Boshlanish';
+    $('#rp-t').innerHTML = P.idx ? `<b>${esc(fdt(a.times[k]))}</b> · ${a.sesAt[k]}-kirish · faol yozish ${esc(fdur(a.actAt[k]))} · ${nf(P.idx)}/${nf(n)} amal` : 'Boshlanish';
     $('#rp-pl').textContent = P.on ? 'Pauza' : (P.idx >= n ? 'Boshidan ijro' : 'Davom');
     $('#rp-rng').value = P.idx;
     movePH()
@@ -28372,9 +28531,9 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
         kids = [
           meta('Talaba: ', r.name + (r.group ? `, ${r.group}` : '')), meta('Fan: ', A.fan), meta('Topshiriq: ', A.title),
           meta('Holat: ', r.sub ? `topshirilgan, ${fdt(r.sub)}` : r.events.length ? 'topshirilmagan (qoralama)' : 'boshlanmagan'),
-          meta("Yozish ko'rsatkichlari: ", `${a.words} so'z; jami ish vaqti ${fdur(a.wall)}; faol yozish ${fdur(a.act)}; sessiyalar: ${a.ses}; qo'lda yozilgan: ${pct(a.handShare)}; tezlik ${Math.round(a.cpm)} belgi/daq; tahrir ulushi ${pct(a.rev)}.`),
-          meta('Biometrik moslik: ', a.bio.sess && a.bio.sess.some(x => x.cmp) ? a.bio.sess.filter(x => x.cmp).map(x => `${x.i}-sessiya ${x.cmp.score}%`).join(', ') + (a.bio.ref === 'profile' ? ' (profil bilan)' : ' (1-sessiya bilan)') + '.' : a.bio.label + '.'),
-          meta('Manbalar: ', `${a.nref} ta${a.nref?`, ${a.nref-a.uncited} tasiga matnda havola`:''}.`), meta('Signallar: ', a.flags.length ? a.flags.map(f => f.t).join('; ') + '.' : "yo'q."), ...(g.b || g.z ? [meta('Baho: ', `${g.b||'—'}${g.z?`. Izoh: ${g.z}`:''}`)] : []),
+          meta("Yozish ko'rsatkichlari: ", `${a.words} so'z; jami ish vaqti ${fdur(a.wall)}; faol yozish ${fdur(a.act)}; kirishlar: ${a.ses}; qo'lda yozilgan: ${pct(a.handShare)}; tezlik ${Math.round(a.cpm)} belgi/daq; tahrir ulushi ${pct(a.rev)}.`),
+          meta('Biometrik moslik: ', a.bio.sess && a.bio.sess.some(x => x.cmp) ? a.bio.sess.filter(x => x.cmp).map(x => `${x.i}-kirish ${x.cmp.score}%`).join(', ') + (a.bio.ref === 'profile' ? ' (profil bilan)' : ' (1-kirish bilan)') + '.' : a.bio.label + '.'),
+          meta('Manbalar: ', `${a.nref} ta${a.nref?`, ${a.nref-a.uncited} tasiga matnda havola`:''}.`), meta('Xulosa: ', (J => `${J.j}. ${J.x} ` + J.Q.map(q => `${q.h} ${q.j}.`).join(' '))(javob(r, a))), meta('Topilgan holatlar: ', a.flags.length ? a.flags.map(f => f.t).join('; ') + '.' : "yo'q."), ...(g.b || g.z ? [meta('Baho: ', `${g.b||'—'}${g.z?`. Izoh: ${g.z}`:''}`)] : []),
           ...(g.sim || g.ai || g.url ? [meta('StrikePlagiarism: ', `o'xshashlik ${g.sim||'—'}%, sun'iy intellekt ${g.ai||'—'}%${g.url?`; hisobot: ${g.url}`:''}.`)] : []),
           new D.Paragraph({
             children: [],
