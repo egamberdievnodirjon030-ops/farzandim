@@ -193,7 +193,7 @@ function start(d) {
 
   // Blob orqali: server bo'laklab bermasa ham videoni o'tkazish ishlaydi. file:// da to'g'ridan-to'g'ri ochiladi.
   const src = "namuna.mp4";
-  v.addEventListener("loadedmetadata", () => { if (!S.ozVideo) v.currentTime = Math.max(0.05, vg.state.done ? S.pos : Math.min(S.pos, vg.state.max)); // birinchi kadr ko'rinib tursin }, { once: true });
+  v.addEventListener("loadedmetadata", () => { if (!S.ozVideo) v.currentTime = Math.max(0.05, vg.state.done ? S.pos : Math.min(S.pos, vg.state.max)); }, { once: true });
   fetch(src).then(r => r.ok ? r.blob() : Promise.reject()).then(b => URL.createObjectURL(b)).catch(() => src).then(u => { if (!S.ozVideo) v.src = u; });
   v.addEventListener("error", () => { st = Infinity; $("st").textContent = "Video ochilmadi. Sahifani yangilab ko'ring."; });
   window.claude?.hot?.snapshot?.(() => S);
