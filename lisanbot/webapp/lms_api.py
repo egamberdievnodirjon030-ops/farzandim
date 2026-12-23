@@ -358,7 +358,8 @@ async def block_delete(session, ctx, user, request, body):
 async def block_copy(session, ctx, user, request, body):
     b = await L.get_block(session, _id(request))
     x = await L.get_lesson(session, b.lesson_id)
-    nb = await L.create_block(session, user, x, b.type, after_id=b.id, data=dict(b.data or {}))
+    nb = await L.create_block(session, user, x, b.type, after_id=b.id, data=dict(b.data or {}),
+                              have=L.block_materials(b.data))
     return {"ok": True, "block": await _block_view(session, ctx, nb, True)}
 
 
