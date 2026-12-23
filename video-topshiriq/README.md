@@ -10,4 +10,6 @@
 
 Sahifa boshqa dasturlarni yopa olmaydi, ikkinchi telefonni ko'rmaydi. Tugmani odamdek bosib turadigan dasturni aniqlay olmaydi: bunda biometrik moslik va yozish tarixi faqat signal beradi.
 
+Yozish hisoboti faqat o'qituvchi oynasida. Serverda `api/me` ham hisobot ma'lumotini talabaga qaytarmasligi kerak.
+
 Lokal rejimda ma'lumot shu brauzerda turadi. `server.js` bilan ishlatish uchun serverga `video`, `vpos`, `him`, `dueAt` maydonlarini saqlash, muddat va video tugaganini tekshirish qo'shilishi kerak.

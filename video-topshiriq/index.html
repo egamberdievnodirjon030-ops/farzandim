@@ -1693,7 +1693,6 @@ td.n {
       <div class="wrap">
         <p id="restored" class="note" hidden></p>
         <p id="done" class="note ok" hidden></p>
-        <p><button id="my-rep" class="btn" hidden>Yozish hisobotimni ko'rish</button></p>
         <form id="login" class="login" hidden><h3>Topshiriqqa kirish</h3><p class="small mute">Haqiqiy tizimda bu qadam universitet tizimidagi (LMS) kirish bilan almashtiriladi.</p>
           <label>Familiya va ism<input id="lg-name" required maxlength="80" autocomplete="name"></label><label>Guruh<input id="lg-group" required maxlength="20" placeholder="2-1a-26"></label>
           <button class="btn pri">Kirish</button></form>
@@ -1747,16 +1746,11 @@ td.n {
     </section>
     <div class="wrap stbar">
       <span class="wcm"><span><b id="wc">0</b> / <span id="wmin"></span> so'z</span><span class="meter" id="wmeter"><i id="wbar"></i></span></span>
-      <span>Faol yozish: <b id="m-act">0 daq</b></span>
-      <span>Bloklangan qo'yish: <b id="m-blk">0</b></span>
-      <span>Bloklangan nusxa olish: <b id="m-copy">0</b></span>
-      <span>Sahifadan chiqish: <b id="m-blur">0</b></span>
       <span>Biometrik profil: <b id="m-bio">—</b> <button id="bio-off" class="linkbtn" hidden>rozilikni bekor qilish</button></span>
     </div>
     <div class="wrap rules">
       <p>Hujjat matniga nusxa olish, kesib olish, tashqaridan qo'yish va sudrab tashlash butunlay o'chirilgan, katta matn bo'lagini birdan kiritish ham bloklanadi. Istisno: “Foydalanilgan adabiyotlar” bo'limi va havola oynasining URL maydoni — u yerga faqat havola yoki bibliografik yozuv qo'yiladi. Yozish faqat himoyali rejimda ochiladi: boshqa oynaga o'tilsa, maydon yopiladi. Manbani himoyali rejimdan chiqib ham qo'shish mumkin. Har bir o'zgarish avtomatik saqlanadi: chiqib ketib, keyin shu joydan davom ettirishingiz mumkin. O'qituvchi yozish jarayonini ko'radi.</p>
     </div>
-    <section class="wrap" id="st-report" hidden></section>
     <div class="wrap rules">
       <p id="demo-note">Namunada matn shu brauzerning o'zida saqlanadi; server rejimida (server.js) har bir o'zgarish serverga yoziladi. <button id="reset" class="link">Demoni qaytadan boshlash</button> · <button id="v-skip" class="link">Videoni ko'rilgan deb belgilash (faqat sinash uchun)</button></p>
     </div>
@@ -24535,10 +24529,6 @@ var __async = (__this, __arguments, generator) => {
     $('#wc').textContent = w;
     $('#wbar').style.width = Math.min(100, w / A.min * 100) + '%';
     $('#wmeter').classList.toggle('full', w >= A.min);
-    $('#m-act').textContent = fdur(me.act);
-    $('#m-blk').textContent = me.paste + me.blocked;
-    $('#m-copy').textContent = me.copy;
-    $('#m-blur').textContent = me.blurs;
     const B = me.bio || {};
     $('#bio-off').hidden = !(B.consent === true && !me.sub);
     $('#m-bio').textContent = B.consent === false ? 'rozilik berilmagan' : B.consent ? (B.profile ? 'yaratilgan' : "yo'q") : "so'ralmagan"
@@ -24589,7 +24579,6 @@ var __async = (__this, __arguments, generator) => {
     const on = !!me.sub;
     $('#submit').disabled = on;
     $('#done').hidden = !on;
-    $('#my-rep').hidden = !on;
     $('#submit').textContent = on ? 'Topshirilgan' : 'Topshirish';
     if (on) {
       $('#restored').hidden = true;
@@ -25517,8 +25506,6 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     bioLater = false;
     CAL.rec = null;
     $('#calib').value = '';
-    $('#st-report').hidden = true;
-    $('#st-report').innerHTML = '';
     if (edr) {
       edr.mode.set('design');
       edr.setContent(tplHtml(A.template));
@@ -27249,8 +27236,6 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     ROs.splice(0).forEach(o => o.disconnect());
     P.on = false;
     P.tok++;
-    const other = box.id === 'detail' ? $('#st-report') : $('#detail');
-    if (other) other.innerHTML = '';
     const te = mode === 'te',
       a = anc(r),
       g = S.grades[r.id] || {},
@@ -27261,7 +27246,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       (has && a.match && !(r.server && (r.server.flags || []).some(f => /mos emas/.test(f.t))) ? `<li><span class="chip ok">Jurnalga mos</span><p>Topshirilgan matn yozish jurnalidan qayta tiklangan matn bilan to'liq bir xil.</p></li>` : '');
     const nd = a.days.length,
       spOk = /^https?:\/\//i.test(g.url || '');
-    box.innerHTML = `<div class="dhead"><div><h2>${te?esc(r.name):'Mening yozish hisobotim'}</h2><p class="mute">${te&&r.group?esc(r.group)+' · ':''}${esc(st)}${te?'':" · bu hisobotni o'qituvchingiz ham ko'radi"}</p>${te?`<p class="spl" id="sp-line"${g.sim||g.ai?'':' hidden'}>${spText(g)}</p>`:''}</div>${te?`<button class="btn pri" id="exp-one"${r.text?'':' disabled'}>Word'ga yuklab olish</button>`:''}</div>
+    box.innerHTML = `<div class="dhead"><div><h2>${esc(r.name)}</h2><p class="mute">${te&&r.group?esc(r.group)+' · ':''}${esc(st)}</p>${te?`<p class="spl" id="sp-line"${g.sim||g.ai?'':' hidden'}>${spText(g)}</p>`:''}</div>${te?`<button class="btn pri" id="exp-one"${r.text?'':' disabled'}>Word'ga yuklab olish</button>`:''}</div>
   <div class="tiles"><div><b>${has?fdur(a.wall):'—'}</b><span>jami ish vaqti (sessiyalarda)</span></div><div><b>${has?fdur(a.act):'—'}</b><span>faol yozish vaqti</span></div><div><b>${a.ses}</b><span>sessiya${nd?`, ${nd} kun`:''}</span></div><div><b>${has?pct(a.handShare):'—'}</b><span>qo'lda yozilgan matn</span></div></div>
   <div class="dgrid"><div class="side">
     <h3>Signallar</h3><ul class="sigs">${sig}</ul>
@@ -28465,43 +28450,6 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     renderTeacher();
     toast(MODE === 'server' ? "Saqlandi — talabalar sahifani yangilaganda ko'radi" : 'Topshiriq saqlandi')
   });
-  $('#my-rep').onclick = async () => {
-    const box = $('#st-report');
-    if (!box.hidden && box.innerHTML) {
-      box.hidden = true;
-      box.innerHTML = '';
-      $('#my-rep').textContent = "Yozish hisobotimni ko'rish";
-      return
-    }
-    let r;
-    if (MODE === 'server') {
-      const x = await api('me', {
-        token: TOKEN
-      }).catch(() => null);
-      if (!x || !x.ok) {
-        toast("Hisobotni olib bo'lmadi");
-        return
-      }
-      r = x.j.record
-    } else {
-      flush();
-      r = {
-        id: 'me',
-        name: 'Demo talaba (siz)',
-        group: '',
-        ...me
-      };
-      AC.delete('me')
-    }
-    box.hidden = false;
-    renderRep(box, r, 'st');
-    $('#my-rep').textContent = 'Hisobotni yopish';
-    box.scrollIntoView({
-      behavior: reduced ? 'auto' : 'smooth',
-      block: 'start'
-    })
-  };
-
   /* ---------- views ---------- */
   function show(v) {
     view = v;
@@ -28515,8 +28463,6 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       vg.flush();
       vSave();
       flush();
-      $('#st-report').hidden = true;
-      $('#st-report').innerHTML = '';
       renderTeacher()
     } else {
       P.on = false;
