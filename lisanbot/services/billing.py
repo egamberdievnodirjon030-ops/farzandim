@@ -37,6 +37,16 @@ async def balance(session: AsyncSession, enrollment_id: int) -> int:
     return await paid_lessons(session, enrollment_id) - await charged_lessons(session, enrollment_id)
 
 
+async def balances(session: AsyncSession, enrollment_ids: list[int]) -> dict[int, int]:
+    """``balance`` — bir nechta yozilish uchun bitta so'rovda (ro'yxatlar)."""
+    ids = enrollment_ids or [0]
+    paid = dict((await session.execute(select(Payment.enrollment_id, func.sum(Payment.lessons)).where(
+        Payment.enrollment_id.in_(ids), Payment.status == "confirmed").group_by(Payment.enrollment_id))).all())
+    used = dict((await session.execute(select(Lesson.enrollment_id, func.count(Lesson.id)).where(
+        Lesson.enrollment_id.in_(ids), Lesson.charged.is_(True)).group_by(Lesson.enrollment_id))).all())
+    return {i: int(paid.get(i) or 0) - int(used.get(i) or 0) for i in enrollment_ids}
+
+
 async def paid_months_before(session: AsyncSession, student_id: int) -> int:
     v = await session.scalar(
         select(func.coalesce(func.sum(Payment.months), 0))

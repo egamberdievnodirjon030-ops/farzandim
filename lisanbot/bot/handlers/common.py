@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...domain.timeutil import utcnow
 from ...i18n import LANGS, t
 from ...models import Role, Ticket, User
-from ...services import people, student_ops
+from ...services import crm_inbox, people, student_ops
 from ...services.core import REAL_ACTOR, Ctx, get_policy
 from ..keyboards import LangCb, LoginCb, contact_kb, ikb, lang_kb, staff_menu, student_menu, webapp_kb
 
@@ -270,6 +270,9 @@ async def relay_reply(message: Message, session: AsyncSession, ctx: Ctx, user: U
     rm = await student_ops.find_relay(session, message.chat.id, message.reply_to_message.message_id)
     if rm is None:
         if message.chat.type == "private" and user.role == Role.STUDENT:
+            if await crm_inbox.bot_chat_reply(session, ctx, user, message.text, message.message_id,
+                                              message.reply_to_message.message_id):
+                return await message.answer(t("relay_sent", user.lang))  # menejer bilan suhbat — lid kartasiga
             await student_ops.open_or_append_ticket(session, ctx, user, message.text)
             await message.answer(t("relay_sent", user.lang))
         return

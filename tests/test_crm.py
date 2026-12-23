@@ -123,7 +123,7 @@ async def test_intake_duplicate_and_unsorted_accept_decline(ctx, team):
         sc = await _sc(s, ctx)
         sales = await s.get(User, team["sales"])
         a, made = await I.intake(s, ctx, name="Bekzod", phone="+19175550102", source="Instagram", channel="form", sc=sc)
-        assert made and sc.stages[a.stage_id].code == "instagram"
+        assert made and sc.stages[a.stage_id].kind == C.UNSORTED  # har qanday manbadan — avval saralanmagan
         b, made2 = await I.intake(s, ctx, name="Bekzod T.", phone="917-555-0102", course="Sprint Speaking",
                                   channel="form", answers={"Savol": "narxi?"}, sc=sc)
         assert not made2 and b.id == a.id  # o'sha raqam — yangi lid ochilmaydi
@@ -131,13 +131,16 @@ async def test_intake_duplicate_and_unsorted_accept_decline(ctx, team):
         assert any("Takroriy murojaat" in n and "narxi?" in n for n in await _notes(s, a.id))
         # saralanmagan → qabul qilish / rad etish
         u, _ = await I.intake(s, ctx, name="Yangi", telegram="@new_one", source="Telegram", channel="tg",
-                              unsorted=True, sc=sc)
+                              sc=sc)
         assert sc.stages[u.stage_id].kind == C.UNSORTED and u.responsible_id is None
         await C.accept(s, sc, sales, u)
         assert sc.stages[u.stage_id].code == "telegram" and u.responsible_id == sales.id
         with pytest.raises(C.CrmError):
             await C.accept(s, sc, sales, u)
-        v, _ = await I.intake(s, ctx, name="Spam", phone="+15550000000", channel="call", unsorted=True, sc=sc)
+        v, _ = await I.intake(s, ctx, name="Spam", phone="+15550000000", channel="call", sc=sc)
+        k, _ = await I.intake(s, ctx, name="Tel", phone="+15550000001", channel="call", source="Qo'ng'iroq", sc=sc)
+        await C.accept(s, sc, sales, k)
+        assert sc.stages[k.stage_id].name == "IP telefoniya"
         await C.decline(s, sc, sales, v)  # rad etishda sabab so'ralmaydi
         assert sc.stages[v.stage_id].kind == C.LOST
         # rus tilidagi murojaat — RUSS voronkasiga
@@ -162,7 +165,7 @@ async def test_platform_leads_and_status_mirror(ctx, team):
     async with ctx.sessionmaker() as s:
         sc = await _sc(s, ctx)
         lead = await s.scalar(select(CrmLead).where(CrmLead.user_id == st.id))
-        assert lead.responsible_id == team["sales"] and sc.stages[lead.stage_id].code == "instagram"
+        assert lead.responsible_id == team["sales"] and sc.stages[lead.stage_id].kind == C.UNSORTED
         ru_lead = await s.scalar(select(CrmLead).where(CrmLead.user_id == ru.id))
         assert sc.pipeline(ru_lead.pipeline_id).lang == "ru"
         u = await s.get(User, st.id)
@@ -400,7 +403,7 @@ async def test_meta_webhook_messages_and_leadgen(ctx, team, client, monkeypatch)
         ig = await s.scalar(select(CrmLead).where(CrmLead.channel == "ig", CrmLead.name == "Kamola Insta"))
         assert ig is not None and sc.stages[ig.stage_id].kind == C.UNSORTED and ig.unread == 1
         form = await s.scalar(select(CrmLead).where(CrmLead.name == "Shahnoza R."))
-        assert sc.stages[form.stage_id].code == "instagram" and form.utm["campaign"] == "Dekabr"
+        assert sc.stages[form.stage_id].kind == C.UNSORTED and form.utm["campaign"] == "Dekabr"
         assert any("qaysi_kurs?: Truck" in n for n in await _notes(s, form.id))
         ig_id = ig.id
     # paneldan Instagram'ga javob
@@ -484,7 +487,7 @@ async def test_sales_sees_own_and_unassigned_only(ctx, team, client):
         owner = await s.get(User, team["owner"])
         other = await C.create_lead(s, sc, owner, name="Rahbarniki", responsible_id=owner.id)
         free = await C.create_lead(s, sc, owner, name="Egasiz")
-        await I.intake(s, ctx, name="Yangi murojaat", phone="+19175550155", channel="form", unsorted=True,
+        await I.intake(s, ctx, name="Yangi murojaat", phone="+19175550155", channel="form",
                        responsible_id=owner.id, sc=sc)
         await s.commit()
     status, b = await call(client, SALES_TG, "crm/board")

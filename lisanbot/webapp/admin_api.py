@@ -19,9 +19,9 @@ from sqlalchemy import func, select
 
 from ..domain.policy import POLICY_DESCRIPTIONS, Policy
 from ..domain.pricing import money
-from ..domain.timeutil import month_key, parse_shifts, utcnow, work_date
+from ..domain.timeutil import STATE_TZ, month_key, parse_shifts, utcnow, work_date
 from ..models import Course, Enrollment, Freeze, JobRun, Lesson, Outbox, Role, StudentStatus, Ticket, User
-from ..services import coins, lessons, payments, people, reports, student_ops
+from ..services import coins, crm_inbox, lessons, payments, people, phones, reports, student_ops
 from ..services.core import REAL_ACTOR, audit, get_policy, get_setting, notify, put_setting, set_policy_value
 from ..services.tasks import close_by_ref, create_task
 
@@ -312,10 +312,19 @@ async def _a_installment_request(session, ctx, user, p: User, body):
     return {"message": "Rahbarga so'rov yuborildi"}
 
 
+LEVELS = ("A1", "A2", "B1", "B2", "C1", "C2")
+
+
 async def _a_edit(session, ctx, user, p: User, body):
     if p.role == Role.STUDENT:
         _own_lead(user, p)
     changed = {}
+    was = (p.full_name, p.phone, p.tg_username)
+    phone = str(body.get("phone") or "").strip()
+    if phone and phones.tail(phone) and phones.tail(phone) != phones.tail(p.phone):
+        twin = await _phone_twin(session, p, phone)
+        if twin is not None:
+            raise ValueError(f"Bu telefon bazada bor: {twin.full_name} (#{twin.id})")
     for key, limit in (("full_name", 200), ("phone", 40), ("goal", 200), ("profession", 120), ("note", 1000)):
         if key == "note" and p.role != Role.STUDENT:
             continue
@@ -326,8 +335,16 @@ async def _a_edit(session, ctx, user, p: User, body):
             setattr(p, key, val or None if key != "full_name" else val)
             changed[key] = val
     if p.role == Role.STUDENT:
-        if body.get("level") in ("A1", "A2", "B1", "B2", "C1", "C2"):
+        if body.get("level") in LEVELS:
             p.level = changed["level"] = body["level"]
+        elif body.get("level") == "" and p.level:
+            p.level = changed["level"] = None
+        if "state" in body and body["state"] is not None:
+            state = str(body["state"]).strip().upper()
+            if state and state not in STATE_TZ:
+                raise ValueError(f"Shtat noto'g'ri: {state}")
+            if state != (p.state or ""):
+                p.state = changed["state"] = state or None
         if "source" in body and body["source"] is not None:
             p.source = changed["source"] = str(body["source"]).strip()[:40] or None
         if body.get("referred_by_id"):
@@ -339,10 +356,33 @@ async def _a_edit(session, ctx, user, p: User, body):
         course = await session.get(Course, int(body["course_id"]))
         if course is None:
             raise ValueError("Kurs topilmadi")
+        if user.role in ADM and course.id != p.course_id:  # o'qiyotgan bo'lsa — joriy yozilishi ham (keyingi to'lov shu narxda)
+            enr = await payments.current_enrollment(session, p.id)
+            if enr is not None:
+                enr.course_id = course.id
         p.course_id = course.id
         changed["course_id"] = course.id
+    if body.get("lang") in ("uz", "ru", "en"):
+        p.lang = changed["lang"] = body["lang"]
+    if "username" in body and body["username"] is not None and not p.tg_id:  # botga ulangan bo'lsa — Telegram'dan o'zi olinadi
+        p.tg_username = changed["username"] = str(body["username"]).strip().removeprefix("https://t.me/").lstrip("@")[:64] or None
+    msg = "Saqlandi"
+    if user.role in ADM and body.get("tz") and str(body["tz"]).strip() != p.tz:
+        msg = "Saqlandi. " + (await _a_tz(session, ctx, user, p, {"value": body["tz"]}))["message"]
+    if was != (p.full_name, p.phone, p.tg_username):
+        await crm_inbox.sync_person(session, p, *was)
     await audit(session, user, "user.edit", "user", p.id, changed)
-    return {"message": "Saqlandi"}
+    return {"message": msg}
+
+
+async def _phone_twin(session, p: User, phone: str) -> User | None:
+    """Shu raqam boshqa faol odamda (o'quvchi — o'quvchilar, xodim — xodimlar orasida)."""
+    t = phones.tail(phone)
+    same = User.role == Role.STUDENT if p.role == Role.STUDENT else User.role != Role.STUDENT
+    for u in await session.scalars(select(User).where(User.id != p.id, User.is_active.is_(True), User.phone.is_not(None), same)):
+        if phones.tail(u.phone) == t:
+            return u
+    return None
 
 
 async def _a_agree(session, ctx, user, p: User, body):
@@ -443,10 +483,14 @@ async def person_detail(session, ctx, user, request, body):
     target = await get_setting(session, f"sales_target:{p.id}:{period}") if p.role == Role.SALES else None
     out = _person_json(p, period, {p.id: int(target)} if target is not None else {})
     out.update({"actions": allowed_actions(user, p), "status": p.status, "level": p.level,
-                "discount": p.personal_discount_pct, "lost_reason": p.lost_reason, "goal": p.goal,
+                "state": p.state, "lang": p.lang, "discount": p.personal_discount_pct, "lost_reason": p.lost_reason, "goal": p.goal,
                 "profession": p.profession, "course_id": p.course_id, "can_join": people.student_can_join(p),
                 "source": p.source, "legacy_lessons": p.legacy_lessons or 0, "max_lessons_day": p.max_lessons_day,
                 "note": p.note if p.role == Role.STUDENT else None})
+    if "edit" in out["actions"]:  # tahrirlash formasi uchun ro'yxatlar
+        courses = await session.scalars(select(Course).where((Course.active.is_(True)) | (Course.id == p.course_id)).order_by(Course.id))
+        out["form"] = {"courses": [{"id": c.id, "name": c.name} for c in courses], "states": STATE_TZ, "levels": list(LEVELS),
+                       "sources": list((await get_policy(session)).lead_sources or []), "full": user.role in ADM}
     if p.role == Role.TEACHER:
         from ..services.ops import availability_of
 

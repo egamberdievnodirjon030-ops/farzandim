@@ -1599,3 +1599,29 @@ html.shot body::after{content:"Lisan Academy · himoyalangan material";position:
 .dial-box .tiny{text-align:center}
 @media (min-width:960px){#dial{align-items:center}.dial-box{border-radius:16px;padding-bottom:16px}}
 @media (prefers-reduced-motion:reduce){.dial-bg,.dial-box{animation:none}}
+
+/* ro'yxatlar: qidiruv, filtr, saralash (ltList) */
+.filters.lt{gap:8px;align-items:center}
+.filters.lt .q{flex:1 1 200px;min-width:0;max-width:340px}
+.filters.lt select.input{min-width:0;max-width:230px}
+@media (min-width:960px){.filters select.input,.crm-bar select.input{font-size:.88rem}.toolbar>.grow{flex:1}.toolbar>.chips{min-width:0}.toolbar>.btn{flex:none}}
+.filters select.input.on{border-color:var(--brand);color:var(--brand);font-weight:600}
+.lt-sort{display:inline-flex;gap:4px;align-items:center}
+.lt-more{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:8px;order:9}
+.lt-tog .n{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--brand);color:#fff;font-size:.7rem;font-weight:700}
+.th-s{border:0;background:none;padding:4px 0;margin:-4px 0;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit;display:inline-flex;align-items:center;gap:3px;cursor:pointer}
+.th-s svg{opacity:.35}
+.th-s:hover svg,.th-s.on svg{opacity:1}
+.th-s.on{color:var(--brand)}
+.th-s:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:4px}
+@media (max-width:959px){
+  .filters.lt .q{flex:1 0 100%;max-width:none}
+  .filters.lt select.input{flex:1 1 140px;max-width:none}
+  .lt-sort{flex:1 1 190px}
+}
+/* o'quvchi qo'shish / tahrirlash */
+.fm-h{display:block;margin-top:6px}
+.sn-days{display:flex;flex-wrap:wrap;gap:8px}
+.sn-day{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.sn-day .input{width:112px}
+.sn-day .input[hidden]{display:none}

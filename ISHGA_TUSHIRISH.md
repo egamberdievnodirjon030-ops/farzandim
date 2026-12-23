@@ -282,6 +282,23 @@ Ulash (bir marta):
 Storage Box ulanmasa ham hammasi ishlaydi — yozuvlar faqat serverda turadi va yuqoridagi himoya ishlaydi.
 Sozlash (`.env`): `RECORDINGS_LOCAL_DAYS=3` (serverda necha kun), `DISK_MIN_FREE_GB=10` (serverda qancha joy qolsin).
 
+## 4b-1. Bitta o'quvchini qo'lda qo'shish va ma'lumotlarni tahrirlash (administrator)
+
+**Qo'shish.** O'qiyotgan, lekin bazaga kiritilmagan o'quvchi: **O'quvchilar → «O'quvchi qo'shish»** (telefonda — «+»).
+FIO va kurs majburiy; qolgani bo'lsa yoziladi: telefon, Telegram, daraja, shtat, o'qituvchi, dars kunlari va soati, qolgan
+darslar, oxirgi to'lov, keyingi to'lov sanasi, manba, izoh. Saqlangach o'quvchi darrov «faol» bo'ladi, dars jadvali ochiladi va
+botga kirish havolasi chiqadi (14 kun, bir marta). Huquqi borlar: administrator, moliya, rahbar.
+
+- Telefon raqami bazada bor bo'lsa — yangisi ochilmaydi, bor kartasi ko'rsatiladi. Faqat ismi bir xil bo'lsa — so'raladi.
+- Administrator to'lov yoki qolgan darslarni yozsa — moliyaga «Qo'lda qo'shilgan o'quvchini tekshirish» vazifasi boradi.
+- Shu raqamning CRM'da ochiq lidi bo'lsa — u ham shu o'quvchiga bog'lanib, «To'lov qildi»ga o'tadi.
+- Hali o'qimaydigan, qiziqqan odam — bu yerga emas, **CRM → Voronka → «Yangi lid»**.
+
+**Tahrirlash.** O'quvchi kartasi → **«Ma'lumotlarni tahrirlash»**: FIO, telefon, Telegram (botga kirmagan bo'lsa), kurs, daraja,
+shtat, vaqt zonasi, til, maqsad, kasb, manba, izoh. O'qituvchi: **Xodimlar → Boshqarish → «Ma'lumotlarni tahrirlash»**
+(FIO, telefon, Telegram, til) va **«Profil»** (tug'ilgan sana, malaka, ish vaqti, hujjatlar). O'zgarish jurnalga yoziladi, CRM
+kontakti ham yangilanadi. Administrator boshqa xodimlarni (sotuv, moliya, rahbar) tahrirlay olmaydi.
+
 ## 4c. Eski Excel jadvaldan o'quvchi va o'qituvchilarni ko'chirish
 
 O'qiyotgan o'quvchilar (lid emas) o'qituvchisi, dars jadvali, to'lovi va qolgan darslari bilan bir martada kiritiladi.
@@ -876,6 +893,11 @@ uchun RingCentral boshqaruvida avtomatik yozib olish (Automatic Call Recording) 
 4. Har bir xodim panelda **«Telefon»** ni bosib, o'z RingCentral logini bilan bir marta kiradi va mikrofonga ruxsat beradi.
    Shundan keyin panel ochiq turganda kiruvchi qo'ng'iroqlar ham jiringlaydi.
 
+**Qo'ng'iroq → CRM lidi.** Bazada yo'q raqamdan qo'ng'iroq kelsa (javobsiz bo'lsa ham) yoki siz notanish raqamga qilib,
+haqiqatan gaplashsangiz — yangi lid **«Saralanmagan»**ga tushadi. «Qabul qilish» bosilgach, u ikkala sotuv voronkasidagi alohida
+**«IP telefoniya»** ustuniga o'tadi (Telegram'dan keyin turadi; nomi va o'rni CRM sozlamalarida o'zgaradi). Ko'tarilmagan chiquvchi
+qo'ng'iroq, xodim va o'qituvchi raqamlari lid ochmaydi. RingCentral ulanishidan oldingi qo'ng'iroqlar tarixda ko'rinadi, lekin lid bo'lmaydi.
+
 **Telefon oynasidagi xabarlar:**
 - «Web Phone Unavailable» (qizil) — brauzer mikrofonni ko'rmayapti: mikrofon ulang, yozuvni bosib ruxsat bering, F5.
 - «Your extension is not allowed to make outbound calls with browser» (sariq) — shu foydalanuvchida raqamli liniya yo'q:
@@ -920,7 +942,7 @@ Kalitlarni chatga yoki boshqa joyga yozmang — faqat serverdagi `.env` ga.
 
 CRM — platformaning alohida bo'limi, amoCRM'ga ulanmaydi va unga bog'liq emas. Hamma lid, kontakt, yozishma,
 vazifa va izoh shu serverdagi bazada (kunlik backup'ga kiradi). Tuzilishi amoCRM'dagidek: **Call-Center (UZB)** va
-**Call-Center (RUSS)** voronkalari, o'sha bosqichlar (Saralanmagan → Instagram → Telegram → Yangi lead → … →
+**Call-Center (RUSS)** voronkalari, o'sha bosqichlar (Saralanmagan → Instagram → Telegram → IP telefoniya → Yangi lead → … →
 To'lov qildi / Rad etildi) va o'sha maydonlar (kurs, manba, sinov darsi, o'qituvchi, to'lov, rad etish sababi…).
 Bulardan tashqari ikkita maxsus voronka bor (yangi lidlar ularga tushmaydi):
 
@@ -949,9 +971,9 @@ Panelda **CRM** guruhi:
 
 | Bo'lim | Nima qiladi |
 |---|---|
-| **Voronka** | kanban: lidni sudrab bosqichga o'tkazish, filtr (menejer, kurs, manba, «Meniki»), qidiruv; «Saralanmagan» ustunida yangi murojaatlar — **Qabul qilish** / rad etish |
+| **Voronka** | kanban: lidni sudrab bosqichga o'tkazish, filtr (menejer, kurs, manba, «Meniki»; «Filtr» tugmasida — kanal, vazifa holati, kelgan vaqti, o'qilmagan), saralash, qidiruv; «Saralanmagan» ustunida **hamma yangi lidlar** — **Qabul qilish** / rad etish yoki kerakli ustunga sudrash |
 | **Lid kartasi** | bosqichlar, maydonlar (o'zgarish tarixga yoziladi), kontakt, **chat** (mijozga javob shu yerdan), vazifalar, izohlar va qo'ng'iroqlar tarixi va **«Platforma»** bo'limi (pastda) |
-| **Chatlar** | Telegram biznes akkaunt, Instagram va Messenger yozishmalari; «O'qilmagan» filtri |
+| **Chatlar** | Telegram biznes akkaunt, bot (kurs so'rovlari), Instagram va Messenger yozishmalari; «O'qilmagan» filtri |
 | **Kontaktlar** | telefon, Telegram, email; bir odamning hamma lidlari |
 | **Sotuv hisoboti** | voronka, konversiya, menejerlar, manbalar, kurslar, rad sabablari, qarzdorlar, qotib qolgan lidlar |
 | **CRM sozlamalari** | bosqichlar (nomi, rangi, tartibi), yangi voronka, karta maydonlari (variantlar, majburiylik), **Lid manbalari** |
@@ -963,16 +985,21 @@ yopiladi. Bir telefon / Telegram / Instagram'dan qayta murojaat kelsa — yangi 
 
 ### Lidlar qayerdan keladi
 
-| Manba | Qanday ulanadi | Voronkada |
+**Har bir yangi lid avval «Saralanmagan»ga tushadi** — manbasidan qat'i nazar. Xodim «Qabul qilish»ni bossa, lid unga
+biriktiriladi va quyidagi jadvaldagi ustunga o'tadi. Mas'uli yo'q lid o'zi sinov darsiga yozilsa ham, qabul qilinguncha shu yerda
+turadi; to'lov qilsa yoki rad etilsa — o'zi yopiladi. Ochiq lidi bor odam qayta yozsa — lid o'z ustunida qoladi, xabar unga qo'shiladi.
+
+| Manba | Qanday ulanadi | Qabul qilingach |
 |---|---|---|
 | Telegram bot va reklama havolalari (/go) | o'zi ishlaydi (5l) | anketa javoblari, kampaniya, reklama bilan; manbaga qarab Instagram / Telegram bosqichi |
+| **Ilovadagi kurs sahifasi → «Menejerdan so'rash»** | o'zi | Telegram bosqichi; savol lid chatida, javobingiz odamga bot orqali boradi, uning javobi ham shu chatga qaytadi (yordam murojaati ochilmaydi) |
 | Google jadval (Instagram/Facebook lid formalari) | Lid manbalari → jadval (5j) | Instagram bosqichi |
 | Platformada qo'lda qo'shilgan lid | o'zi | platformada sinov belgilansa / o'tsa / to'lasa — lid ham o'sha bosqichga suriladi (faqat oldinga) |
-| **Telegram biznes akkaunt** (Whatcrm o'rniga) | quyida 1-qadam | Saralanmagan; yozishma lid kartasida, javob paneldan |
-| **Instagram Direct, Messenger, Meta lid formalari** | quyida 2-qadam | xabar — Saralanmagan, forma — Instagram bosqichi |
+| **Telegram biznes akkaunt** (Whatcrm o'rniga) | quyida 1-qadam | Telegram bosqichi; yozishma lid kartasida, javob paneldan |
+| **Instagram Direct, Messenger, Meta lid formalari** | quyida 2-qadam | Instagram bosqichi |
 | **Sayt formasi, Tilda, Make / Zapier** | quyida 3-qadam | manbaga qarab (utm_source=instagram → Instagram) |
-| **Qo'ng'iroqlar (IP telefoniya)** | 5k | har qo'ng'iroq lid tarixida; notanish raqamdan kiruvchi — yangi murojaat |
-| Qo'lda | Voronka → «Yangi lid» | tanlangan bosqich |
+| **Qo'ng'iroqlar (IP telefoniya)** | 5k | **IP telefoniya** bosqichi; har qo'ng'iroq lid tarixida |
+| Qo'lda | Voronka → «Yangi lid» | bosqich tanlanmasa — Saralanmagan |
 
 Rus tilidagi murojaatlar (bot tili, Telegram tili yoki formadagi `lang=ru`) — **RUSS** voronkasiga tushadi.
 
@@ -1492,6 +1519,15 @@ Boshqa qulayliklar (kompyuter paneli):
   menyuni **ixcham ikonlar qatoriga** aylantiradi. Tanlov shu kompyuterda eslab qolinadi.
 - **Qorong'i / yorug' mavzu** — chap pastdagi oy/quyosh tugmasi (Telegram ichida Telegram mavzusi ishlaydi).
 - **Moliya** sahifasida kunlik tushum grafigi (karta / Zelle / so'm) va o'tgan oy bilan solishtirish.
+
+### Filtr va saralash
+
+O'quvchilar, Xodimlar, Voronka, Chatlar, Kontaktlar, Sotuv hisoboti, Marketing, Reklama kabineti, Lid manbalari, LTV va reklama,
+Vazifalar, Shikoyatlar, Yozishmalar, To'lovlar va Oyliklar bo'limlarida bir xil ishlaydi: qidiruv, filtrlar, saralash ro'yxati va
+**↑/↓** (tartibni almashtirish). Kompyuterda jadval sarlavhasini bosish ham saralaydi, telefonda filtrlar **«Filtr»** tugmasi ostida.
+Tanlangan saralash shu qurilmada eslab qolinadi; «tozalash» filtrni olib tashlaydi. Bitta yozuvli ro'yxatda bu qator chiqmaydi.
+
+Marketingda kampaniya, kanal yoki menejer bo'yicha filtrlansa, «Lid narxi (CPL)» chiqmaydi: xarajat faqat manba bo'yicha ma'lum.
 
 ### Darslar — Google Kalendar ko'rinishi
 

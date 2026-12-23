@@ -176,6 +176,9 @@ const ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon: '<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/>',
   chevD: '<path d="m6 9 6 6 6-6"/>',
+  chevU: '<path d="m6 15 6-6 6 6"/>',
+  sort: '<path d="m8 9 4-4 4 4"/><path d="m8 15 4 4 4-4"/>',
+  filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
   dash: '<rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="6" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="15" width="8" height="6" rx="2"/>',
   userx: '<circle cx="10" cy="8" r="4"/><path d="M3 21c1.4-3.8 4-6 7-6 1.6 0 3 .5 4.2 1.4M16 16l5 5M21 16l-5 5"/>',
 };
@@ -195,7 +198,7 @@ const T = {
     tab_courses: "Kurslar", cat_title: "Kurslarimiz", cat_sub: "Hamma darslar yakkama-yakka — o'zingizga mos kursni tanlang", cat_mine: "Sizning kursingiz",
     cat_price: "1 dars — {p}", cat_more: "Batafsil", cat_all: "Hammasi", cat_about: "Kurs haqida", cat_for: "Kimlar uchun", cat_learn: "Nimalarni o'rganasiz",
     cat_program: "Dastur", cat_how: "Qanday o'tadi", cat_lessons: "{n} dars", cat_teachers: "{n} ta o'qituvchi", cat_per: "1 dars uchun",
-    cat_trial: "Bepul sinov darsiga yozilish", cat_ask: "Menejerdan so'rash", cat_ask_text: "«{c}» kursi haqida batafsil bilmoqchiman", cat_study: "Darslikni ochish",
+    cat_trial: "Bepul sinov darsiga yozilish", cat_ask: "Menejerdan so'rash", cat_ask_text: "«{c}» kursi haqida batafsil bilmoqchiman", cat_asked: "✅ Yuborildi — menejer tez orada bog'lanadi", cat_study: "Darslikni ochish",
     cat_empty: "Hozircha kurslar yo'q", cat_modules: "{n} modul", wk_full: "{n} kun tanlandi — boshqa kunni olish uchun avval birini bo'shating",
     wk_title: "Dars vaqtlarim", wk_pick: "Dars vaqtlaringizni tanlang", wk_pick_s: "Haftasiga {n} kun · o'qituvchi: {t}", wk_hint: "Har kun uchun bitta vaqt. Vaqtlar sizning shahringiz vaqtida ({z}).", wk_count: "{a} / {n} tanlandi", wk_save: "Jadvalni saqlash", wk_saved: "Jadval tayyor ✅ O'qituvchiga xabar berildi", wk_change: "Jadvalni o'zgartirish", wk_none: "Hozircha bo'sh vaqt yo'q — «Yordam» orqali yozing", wk_banner_s: "O'qituvchingizning bo'sh vaqtidan o'zingiz tanlaysiz", wk_keep: "Yaqin {h} soatdagi darslar o'z joyida qoladi", wk_day_none: "Bu kunda bo'sh vaqt yo'q", mv_s: "Yangi vaqtni tanlang — dars darhol ko'chadi, o'qituvchiga xabar boradi", mv_done: "Dars ko'chirildi ✅", mv_none: "Yaqin kunlarda bo'sh vaqt yo'q — «Yordam» orqali yozing", wds: ["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"],
     tab_pay: "To'lov", tab_profile: "Profil", upcoming: "Kelgusi darslar", history: "Tarix",
@@ -246,7 +249,7 @@ const T = {
     tab_courses: "Курсы", cat_title: "Наши курсы", cat_sub: "Все уроки индивидуальные — выберите курс под себя", cat_mine: "Ваш курс",
     cat_price: "1 урок — {p}", cat_more: "Подробнее", cat_all: "Все", cat_about: "О курсе", cat_for: "Для кого", cat_learn: "Чему научитесь",
     cat_program: "Программа", cat_how: "Как проходят занятия", cat_lessons: "{n} уроков", cat_teachers: "Преподавателей: {n}", cat_per: "за 1 урок",
-    cat_trial: "Записаться на бесплатный пробный урок", cat_ask: "Спросить менеджера", cat_ask_text: "Хочу узнать подробнее о курсе «{c}»", cat_study: "Открыть учебник",
+    cat_trial: "Записаться на бесплатный пробный урок", cat_ask: "Спросить менеджера", cat_ask_text: "Хочу узнать подробнее о курсе «{c}»", cat_asked: "✅ Отправлено — менеджер скоро свяжется с вами", cat_study: "Открыть учебник",
     cat_empty: "Пока нет курсов", cat_modules: "{n} модулей", wk_full: "Уже выбрано {n} дн. — чтобы взять другой день, сначала освободите один",
     wk_title: "Время занятий", wk_pick: "Выберите время занятий", wk_pick_s: "{n} раза в неделю · преподаватель: {t}", wk_hint: "Одно время на день. Время — по вашему городу ({z}).", wk_count: "Выбрано {a} из {n}", wk_save: "Сохранить расписание", wk_saved: "Расписание готово ✅ Преподаватель получил уведомление", wk_change: "Изменить расписание", wk_none: "Пока нет свободного времени — напишите через «Помощь»", wk_banner_s: "Сами выбираете из свободного времени преподавателя", wk_keep: "Уроки в ближайшие {h} ч остаются на месте", wk_day_none: "В этот день нет свободного времени", mv_s: "Выберите новое время — урок перенесётся сразу, преподаватель получит уведомление", mv_done: "Урок перенесён ✅", mv_none: "В ближайшие дни нет свободного времени — напишите через «Помощь»", wds: ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"],
     tab_pay: "Оплата", tab_profile: "Профиль", upcoming: "Ближайшие уроки", history: "История",
@@ -297,7 +300,7 @@ const T = {
     tab_courses: "Courses", cat_title: "Our courses", cat_sub: "Every lesson is one-to-one — pick the course that fits you", cat_mine: "Your course",
     cat_price: "1 lesson — {p}", cat_more: "Details", cat_all: "All", cat_about: "About the course", cat_for: "Who it's for", cat_learn: "What you'll learn",
     cat_program: "Programme", cat_how: "How lessons work", cat_lessons: "{n} lessons", cat_teachers: "{n} teachers", cat_per: "per lesson",
-    cat_trial: "Book a free trial lesson", cat_ask: "Ask a manager", cat_ask_text: "I'd like to know more about the “{c}” course", cat_study: "Open the course book",
+    cat_trial: "Book a free trial lesson", cat_ask: "Ask a manager", cat_ask_text: "I'd like to know more about the “{c}” course", cat_asked: "✅ Sent — a manager will contact you soon", cat_study: "Open the course book",
     cat_empty: "No courses yet", cat_modules: "{n} modules", wk_full: "{n} days chosen — free one up first to take another day",
     wk_title: "My lesson times", wk_pick: "Pick your lesson times", wk_pick_s: "{n} days a week · teacher: {t}", wk_hint: "One time per day. Times are in your city's time ({z}).", wk_count: "{a} of {n} chosen", wk_save: "Save schedule", wk_saved: "Schedule saved ✅ Your teacher has been notified", wk_change: "Change schedule", wk_none: "No free times right now — write to us via «Help»", wk_banner_s: "Choose from your teacher's free time", wk_keep: "Lessons in the next {h} hours stay as they are", wk_day_none: "No free time on this day", mv_s: "Pick a new time — the lesson moves right away and your teacher is notified", mv_done: "Lesson moved ✅", mv_none: "No free time in the coming days — write to us via «Help»", wds: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
     tab_pay: "Payment", tab_profile: "Profile", upcoming: "Upcoming", history: "History",
@@ -483,9 +486,87 @@ function ring(value, total, color = "var(--brand)") {
     <circle cx="32" cy="32" r="${r}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - pct)}"/></svg>
     <div class="c">${value}</div></div>`;
 }
-function table(cols, rows) {
-  const head = cols.map((c) => (Array.isArray(c) ? `<th class="${c[1]}">${esc(c[0])}</th>` : `<th>${esc(c)}</th>`)).join("");
-  return `<div class="table-wrap card"><table class="tbl"><thead><tr>${head}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+// ustun: "Nomi" | ["Nomi", "r"] | ["Nomi", "r", "saralash kaliti"] — L (ltList natijasi) berilsa, sarlavha bosilganda saralanadi
+function thead(cols, L) {
+  return `<thead><tr>${cols.map((c) => {
+    const [n, cls = "", k] = Array.isArray(c) ? c : [c];
+    if (!L || !k || !L.can(k)) return `<th class="${cls}">${esc(n)}</th>`;
+    const on = L.s === k;
+    return `<th class="${cls}" aria-sort="${on ? (L.d > 0 ? "ascending" : "descending") : "none"}"><button class="th-s${on ? " on" : ""}" data-act="lt-h" data-l="${L.key}" data-k="${k}" title="Saralash">${esc(n)}${icon(on ? (L.d > 0 ? "chevU" : "chevD") : "sort", 12)}</button></th>`;
+  }).join("")}</tr></thead>`;
+}
+function table(cols, rows, L) {
+  return `<div class="table-wrap card"><table class="tbl">${thead(cols, L)}<tbody>${rows.join("")}</tbody></table></div>`;
+}
+
+// ================================================================== RO'YXATLAR: umumiy qidiruv, filtr va saralash
+// Har bir bo'limda bir xil ishlaydi. ltList(kalit, qatorlar, cfg) → { rows — saralangan va filtrlangan, bar — boshqaruv qatori }
+//   cfg.search: (qator) => qidiriladigan matn;  cfg.filters: [{ k, label, get(qator) → qiymat | [qiymatlar], opts?: [[qiymat, nomi]], test?(qator, qiymat), name?(qiymat) }]
+//   cfg.sorts: [[kalit, nomi, get(qator), 1 | -1]] — birinchisi odatiy; bo'sh qiymatlar doim oxirida.
+// Saralash shu qurilmada eslab qolinadi, filtr va qidiruv — bo'limdan chiqib kirguncha.
+S.lt = {};
+S.ltSort = LS.get("ltSort", {});
+const ltState = (key) => (S.lt[key] ||= { f: {}, q: "" });
+const ltText = (x) => String(x ?? "").toLowerCase().replace(/[ʻʼ‘’`]/g, "'");
+function ltCmp(a, b) {
+  const na = a === null || a === undefined || a === "", nb = b === null || b === undefined || b === "";
+  if (na || nb) return na && nb ? 0 : na ? 2 : -2;  // ±2 — yo'nalishdan qat'i nazar oxirida
+  if (typeof a === "string" || typeof b === "string") return Math.sign(String(a).localeCompare(String(b), "uz", { numeric: true, sensitivity: "base" }));
+  return Math.sign(Number(a) - Number(b));
+}
+function ltSelect(attrs, label, items, cur, all = "hammasi") {
+  const on = cur !== undefined && cur !== null && cur !== "";
+  return `<select class="input${on ? " on" : ""}" ${attrs} aria-label="${esc(label)}"><option value="">${esc(label)}: ${all}</option>${items.map(([v, n]) => `<option value="${esc(v)}" ${String(v) === String(cur ?? "") ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
+}
+// Telefonda (va juda ko'p filtr bo'lsa kompyuterda ham) filtrlar «Filtr» tugmasi ostida turadi
+function ltMore(key, n, inner, always = S.wide) {
+  if (!inner) return "";
+  if (always) return inner;
+  const open = !!S.lt[key]?.open;
+  return `<button class="btn soft sm lt-tog" data-act="lt-open" data-l="${key}" aria-expanded="${open}">${icon("filter", 15)} Filtr${n ? ` <span class="n">${n}</span>` : ""}</button>${open ? `<div class="lt-more">${inner}</div>` : ""}`;
+}
+function ltList(key, rows, cfg) {
+  const st = ltState(key), sorts = cfg.sorts || [];
+  const filters = (cfg.filters || []).map((x) => {
+    const opts = x.opts || [...new Set(rows.flatMap((r) => x.get(r) ?? []).filter((v) => v !== "").map(String))].sort(ltCmp).map((v) => [v, x.name ? x.name(v) : v]);
+    if (st.f[x.k] && !opts.some(([v]) => String(v) === st.f[x.k])) delete st.f[x.k];  // ro'yxat yangilandi — bunday qiymat qolmagan
+    return { ...x, opts };
+  }).filter((x) => x.opts.length > 1 || st.f[x.k]);
+  let out = rows;
+  for (const x of filters) {
+    const want = st.f[x.k];
+    if (want) out = out.filter((r) => (x.test ? x.test(r, want) : [].concat(x.get(r) ?? []).map(String).includes(want)));
+  }
+  if (cfg.search && st.q) {
+    const words = ltText(st.q).split(/\s+/).filter(Boolean), dig = st.q.replace(/\D/g, "");
+    out = out.filter((r) => {
+      const hay = ltText(cfg.search(r));
+      return words.every((w) => hay.includes(w)) || (dig.length >= 4 && hay.replace(/\D/g, "").includes(dig));
+    });
+  }
+  const saved = S.ltSort[key], cur = sorts.find((x) => x[0] === saved?.[0]) || sorts[0];
+  const s = cur?.[0], d = cur ? (saved && saved[0] === s ? saved[1] : cur[3] || 1) : 1;
+  const sort = (xs) => (!cur ? xs : xs.map((x, i) => [x, i]).sort((a, b) => {
+    const c = ltCmp(cur[2](a[0]), cur[2](b[0]));
+    return (Math.abs(c) === 2 ? c : c * d) || a[1] - b[1];
+  }).map((x) => x[0]));
+  const nf = Object.values(st.f).filter(Boolean).length, active = nf > 0 || !!st.q;
+  const q = cfg.search ? `<input class="input q" type="search" id="lt-q-${key}" placeholder="${esc(cfg.ph || "Qidirish…")}" value="${esc(st.q)}" data-input="lt-q" data-l="${key}">` : "";
+  const sel = filters.map((x) => ltSelect(`id="lt-f-${key}-${x.k}" data-change="lt-f" data-l="${key}" data-k="${x.k}"`, x.label, x.opts, st.f[x.k])).join("");
+  const srt = sorts.length > 1 ? `<span class="lt-sort"><select class="input" id="lt-s-${key}" data-change="lt-s" data-l="${key}" aria-label="Saralash">${sorts.map(([k, n]) => `<option value="${k}" ${k === s ? "selected" : ""}>${esc(n)}</option>`).join("")}</select><button class="btn soft sm" data-act="lt-d" data-l="${key}" title="${d > 0 ? "O'sish tartibida" : "Kamayish tartibida"} — almashtirish" aria-label="Tartibni almashtirish">${icon(d > 0 ? "chevU" : "chevD", 15)}</button></span>` : "";
+  const cnt = active ? `<span class="tiny">${out.length} / ${rows.length} · <button class="lnk" data-act="lt-clear" data-l="${key}">tozalash</button></span>` : "";
+  const bar = rows.length > 1 || active ? `<div class="filters lt">${q}${ltMore(key, nf, sel)}${cfg.extra || ""}${srt}${cnt}</div>` : cfg.extra ? `<div class="filters lt">${cfg.extra}</div>` : "";
+  S.lt[key].cfg = { sorts: sorts.map((x) => [x[0], x[3] || 1]), s, d };
+  return { key, rows: sort(out), sort, bar, s, d, active, can: (k) => sorts.some((x) => x[0] === k), total: rows.length };
+}
+const ltNone = (L, none) => (L.active ? `<div class="card">${empty("search", "Filtrga mos yozuv yo'q")}<div style="text-align:center"><button class="btn soft sm" data-act="lt-clear" data-l="${L.key}">Filtrni tozalash</button></div></div>` : none);
+const L0 = (L, html) => L.bar + (L.rows.length ? html : ltNone(L, ""));
+const ltSetSort = (key, s, d) => { S.ltSort[key] = [s, d]; LS.set("ltSort", S.ltSort); render(); };
+function ltRefocus(id, pos) {
+  const x = document.getElementById(id);
+  if (!x) return;
+  x.focus({ preventScroll: true });
+  if (pos !== undefined) try { x.setSelectionRange(pos, pos); } catch (_) { /* search */ }
 }
 const LESSON_PILL = { done: "ok", no_show_student: "bad", no_show_teacher: "warn", cancelled: "grey", scheduled: "brand", in_progress: "gold" };
 const lessonPill = (st) => pill(LESSON_PILL[st] || "grey", t("st_" + st));
@@ -1024,7 +1105,7 @@ function catPage(c) {
   let cta;
   if (c.mine && !isLead) cta = c.lms ? `<button class="btn primary block" data-act="lms-course" data-id="${c.lms.id}">${icon("book", 18)} ${esc(t("cat_study"))}</button>` : "";
   else if (isLead && anCanPick(S.data.home)) cta = `<button class="btn primary block" data-act="an-slots">${icon("calendar", 18)} ${esc(t("cat_trial"))}</button>`;
-  else cta = `<button class="btn primary block" data-act="cat-ask" data-name="${esc(c.name)}">${icon("msg", 18)} ${esc(t("cat_ask"))}</button>`;
+  else cta = `<button class="btn primary block" data-act="cat-ask" data-id="${c.id}" data-name="${esc(c.name)}">${icon("msg", 18)} ${esc(t("cat_ask"))}</button>`;
   return `${lmsHead("", c.name)}
     <section class="cat-hero" style="${catVars(c.theme)}"><i class="cat-o1"></i><i class="cat-o2"></i>
       <span class="cat-ic">${icon(c.theme.icon, 36)}</span>
@@ -1351,7 +1432,8 @@ function teacherActions(l, onHero = false) {
 }
 
 SCREENS.students = {
-  load: () => (S.me.user.role === "teacher" ? api("teacher/students") : api("students" + (S.filter.q ? "?q=" + encodeURIComponent(S.filter.q) : S.filter.st === "deleted" ? "?deleted=1" : ""))),
+  load: () => (S.me.user.role === "teacher" ? api("teacher/students") : api("students" + (S.filter.q ? "?q=" + encodeURIComponent(S.filter.q) : S.filter.st === "deleted" ? "?deleted=1" : S.filter.st === "gone" ? "?gone=1" : ""))),
+  fab: (d) => (!S.wide && d.can_add ? `<button class="fab" data-act="st-new" aria-label="O'quvchi qo'shish">${icon("plus", 26)}</button>` : ""),
   view(d) {
     if (S.me.user.role === "teacher") {
       return d.students.length ? `<div class="card"><div class="list">${d.students.map((s) => `
@@ -1363,36 +1445,45 @@ SCREENS.students = {
         : `<div class="card">${empty("users", "O'quvchi biriktirilmagan")}</div>`;
     }
     const f = S.filter.st || "all";
-    const del = f === "deleted";  // serverdan alohida ro'yxat
+    const del = f === "deleted" || f === "gone";  // serverdan alohida ro'yxat
     const list = d.students.filter((s) => del || f === "all" || (f === "risk" && s.risk === "high") || (f === "debt" && s.overdue) || (f === "free" && !s.teacher));
-    const cnt = del ? { all: "", risk: "", debt: "", free: "", deleted: d.students.length }
-      : { all: d.students.length, risk: d.students.filter((s) => s.risk === "high").length, debt: d.students.filter((s) => s.overdue).length, free: d.students.filter((s) => !s.teacher).length, deleted: d.deleted || 0 };
-    const chipList = [["all", "Hammasi"], ["free", "O'qituvchisiz"], ["risk", "Xavf yuqori"], ["debt", "Qarzdor"], ...(d.deleted || del ? [["deleted", "O'chirilganlar"]] : [])];
+    const cnt = del ? { all: "", risk: "", debt: "", free: "", deleted: d.deleted || 0, gone: d.gone || 0 }
+      : { all: d.students.length, risk: d.students.filter((s) => s.risk === "high").length, debt: d.students.filter((s) => s.overdue).length, free: d.students.filter((s) => !s.teacher).length, deleted: d.deleted || 0, gone: d.gone || 0 };
+    const chipList = [["all", "Hammasi"], ["free", "O'qituvchisiz"], ["risk", "Xavf yuqori"], ["debt", "Qarzdor"], ...(d.gone || f === "gone" ? [["gone", "Tugatgan / yo'qotilgan"]] : []), ...(d.deleted || f === "deleted" ? [["deleted", "O'chirilganlar"]] : [])];
+    const RISK = { high: 0, medium: 1, low: 2 };
+    const L = ltList("students", list, {
+      filters: [{ k: "t", label: "O'qituvchi", get: (s) => s.teacher || "Biriktirilmagan" }, { k: "c", label: "Kurs", get: (s) => s.course || "Ko'rsatilmagan" },
+        { k: "l", label: "Daraja", get: (s) => s.level || "Ko'rsatilmagan" }, { k: "s", label: "Holat", get: (s) => s.status, name: (v) => STATUS_UZ[v] || v },
+        { k: "m", label: "Menejer", get: (s) => s.sales || "Biriktirilmagan" }, { k: "src", label: "Manba", get: (s) => (s.source === "import" ? "Jadvaldan ko'chirilgan" : s.source || "Ko'rsatilmagan") }],
+      sorts: [["risk", "Xavfi yuqorilar tepada", (s) => RISK[s.risk] ?? 3, 1], ["name", "Ism: A–Z", (s) => s.name, 1], ["bal", "Qolgan dars: kamdan", (s) => s.balance, 1], ["due", "Keyingi to'lov: yaqin", (s) => s.next_due, 1],
+        ["new", "Yangi qo'shilgani", (s) => s.created_at, -1], ["teacher", "O'qituvchi bo'yicha", (s) => s.teacher, 1], ["course", "Kurs bo'yicha", (s) => s.course, 1], ["status", "Holat bo'yicha", (s) => STATUS_UZ[s.status] || s.status, 1]] });
+    const rows = L.rows;
+    const addBtn = d.can_add ? `<button class="btn primary sm" data-act="st-new">${icon("plus", 16)} O'quvchi qo'shish</button>` : "";
     const teacherLine = (s) => (s.teacher ? esc(s.teacher) : `<span style="color:var(--bad)">O'qituvchi biriktirilmagan</span>`);
     const riskDot = { high: "var(--bad)", medium: "var(--gold)", low: "var(--ok)" };
     const stPill = (s) => s.active === false ? pill("bad", "o'chirilgan") : pill(s.status === "active" ? "ok" : s.status === "suspended" ? "bad" : s.status === "frozen" ? "violet" : "grey", STATUS_UZ[s.status] || s.status);
     if (S.wide) {
       const riskPill = { high: pill("bad", "yuqori"), medium: pill("gold", "o'rta"), low: pill("ok", "past") };
       return `<div class="toolbar"><input class="input" id="q" type="search" placeholder="Ism, telefon yoki ID…" value="${esc(S.filter.q || "")}" data-input="search">
-        <div class="chips">${chipList.map(([k, n]) => `<button class="chip" data-act="filter" data-k="st" data-v="${k}" data-reload="1" aria-pressed="${f === k}">${n}<span class="n">${cnt[k]}</span></button>`).join("")}</div></div>
-        ${list.length ? table(["O'quvchi", "O'qituvchi", "Kurs / daraja", "Holat", "Xavf", ["Qolgan dars", "r"], "Keyingi to'lov", "Aloqa"], list.map((s) => `<tr class="click" data-act="st-open" data-id="${s.id}">
+        <div class="chips">${chipList.map(([k, n]) => `<button class="chip" data-act="filter" data-k="st" data-v="${k}" data-reload="1" aria-pressed="${f === k}">${n}<span class="n">${cnt[k]}</span></button>`).join("")}</div>${addBtn ? `<span class="grow"></span>${addBtn}` : ""}</div>${L.bar}
+        ${rows.length ? table([["O'quvchi", "", "name"], ["O'qituvchi", "", "teacher"], ["Kurs / daraja", "", "course"], ["Holat", "", "status"], ["Xavf", "", "risk"], ["Qolgan dars", "r", "bal"], ["Keyingi to'lov", "", "due"], "Aloqa"], rows.map((s) => `<tr class="click" data-act="st-open" data-id="${s.id}">
           <td><div class="row" style="gap:10px"><div class="avatar xs">${esc(initials(s.name))}</div><div><b>${esc(s.name)}</b> <span class="tiny">#${s.id}</span>${s.reasons.length ? `<div class="tiny" style="color:var(--bad)">${esc(s.reasons.join("; "))}</div>` : ""}</div></div></td>
           <td>${s.teacher ? esc(s.teacher) : pill("bad", "biriktirilmagan")}</td>
           <td>${esc(s.course || "—")}<div class="tiny">${esc(s.level || "")}</div></td><td>${stPill(s)}</td><td>${riskPill[s.risk] || "—"}</td>
           <td class="r num">${s.balance ?? "—"}</td><td>${s.next_due ? esc(fmtDate(s.next_due, false)) : "—"}${s.overdue ? " " + pill("bad", "kechikkan") : ""}</td>
-          <td>${s.phone ? `<a href="tel:${esc(s.phone)}">${esc(s.phone)}</a>` : "—"}${s.tg ? `<div class="tiny">@${esc(s.tg)}</div>` : ""}</td></tr>`))
-          : `<div class="card">${empty("users", "Topilmadi")}</div>`}`;
+          <td>${s.phone ? `<a href="tel:${esc(s.phone)}">${esc(s.phone)}</a>` : "—"}${s.tg ? `<div class="tiny">@${esc(s.tg)}</div>` : ""}</td></tr>`), L)
+          : ltNone(L, `<div class="card">${empty("users", "Topilmadi")}</div>`)}`;
     }
     return `<input class="input" id="q" type="search" placeholder="Ism, telefon yoki ID…" value="${esc(S.filter.q || "")}" data-input="search">
-      <div class="chips">${chipList.map(([k, n]) => `<button class="chip" data-act="filter" data-k="st" data-v="${k}" data-reload="1" aria-pressed="${f === k}">${n}<span class="n">${cnt[k]}</span></button>`).join("")}</div>
-      ${list.length ? `<div class="card"><div class="list">${list.map((s) => `
+      <div class="chips">${chipList.map(([k, n]) => `<button class="chip" data-act="filter" data-k="st" data-v="${k}" data-reload="1" aria-pressed="${f === k}">${n}<span class="n">${cnt[k]}</span></button>`).join("")}</div>${L.bar}
+      ${rows.length ? `<div class="card"><div class="list">${rows.map((s) => `
         <div class="item click" style="align-items:flex-start" data-act="st-open" data-id="${s.id}"><div class="avatar sm" style="position:relative">${esc(initials(s.name))}<i style="position:absolute;right:-3px;top:-3px;width:12px;height:12px;border-radius:50%;border:2px solid var(--surface);background:${riskDot[s.risk] || "var(--ink-3)"}"></i></div>
         <div class="grow"><div class="between"><div class="t">${esc(s.name)} <span class="tiny">#${s.id}</span></div>${stPill(s)}</div>
           <div class="s">${teacherLine(s)}</div>
           <div class="s">${esc(s.course || "")}${s.level ? " · " + esc(s.level) : ""}${s.balance !== null ? ` · ${s.balance} dars qoldi` : ""}${s.next_due ? " · to'lov " + esc(fmtDate(s.next_due, false)) : ""}</div>
           ${s.reasons.length ? `<div class="s" style="color:var(--bad)">${esc(s.reasons.join("; "))}</div>` : ""}
           ${s.phone ? `<div class="s"><a href="tel:${esc(s.phone)}">${esc(s.phone)}</a>${s.tg ? ` · @${esc(s.tg)}` : ""}</div>` : ""}</div></div>`).join("")}</div></div>`
-        : `<div class="card">${empty("users", del ? "O'chirilgan o'quvchi yo'q" : "Topilmadi")}</div>`}`;
+        : ltNone(L, `<div class="card">${empty("users", f === "deleted" ? "O'chirilgan o'quvchi yo'q" : "Topilmadi")}</div>`)}`;
   },
 };
 
@@ -1420,19 +1511,25 @@ SCREENS.people = {
     const profPill = (p) => !p.profile ? "" : p.profile.complete ? pill("ok", "profil to'liq") : pill(p.role === "teacher" ? "bad" : "warn", `profil ${p.profile.filled}/${p.profile.total}`);
     const sub = (p) => [p.hours ? p.hours : p.role === "teacher" ? "ish vaqti kiritilmagan" : "", p.role === "teacher" ? `${p.students || 0} o'quvchi` : "",
       p.target ? `maqsad ${coins(p.target)}` : "", p.in_bot ? "" : "botga kirmagan"].filter(Boolean).join(" · ");
+    const L = ltList("people", list, {
+      search: (p) => `${p.name} ${p.username || ""} ${p.phone || ""} #${p.id}`, ph: "Ism, telefon, @username yoki ID…",
+      filters: [{ k: "prof", label: "Profil", opts: [["full", "To'liq"], ["part", "To'liq emas"]], test: (p, v) => (v === "full") === !!p.profile?.complete },
+        { k: "bot", label: "Bot", opts: [["in", "Botda"], ["out", "Botga kirmagan"]], test: (p, v) => (v === "in") === !!p.in_bot }],
+      sorts: [["role", "Rol bo'yicha", (p) => p.role_name, 1], ["name", "Ism: A–Z", (p) => p.name, 1], ["seen", "Oxirgi faollik", (p) => p.last_seen, -1], ["stud", "O'quvchilari ko'pi", (p) => (p.role === "teacher" ? p.students || 0 : null), -1],
+        ["prof", "Profili to'lmaganlar", (p) => (p.profile ? p.profile.filled / (p.profile.total || 1) : null), 1]] });
     if (S.wide) {
-      return chips + (list.length ? table(["Xodim", "Rol", "Ish vaqti (Toshkent)", "Profil", "Holat", "Oxirgi faollik", ""], list.map((p) => `<tr class="click" data-act="person-open" data-id="${p.id}">
+      return chips + L.bar + (L.rows.length ? table([["Xodim", "", "name"], ["Rol", "", "role"], "Ish vaqti (Toshkent)", ["Profil", "", "prof"], ["Holat", "", "stud"], ["Oxirgi faollik", "", "seen"], ""], L.rows.map((p) => `<tr class="click" data-act="person-open" data-id="${p.id}">
         <td><div class="row" style="gap:10px"><div class="avatar xs">${esc(initials(p.name))}</div><div><b>${esc(p.name)}</b> <span class="tiny">#${p.id}</span>${p.username ? `<div class="tiny">@${esc(p.username)}</div>` : ""}</div></div></td>
         <td>${pill(ROLE_PILL[p.role] || "grey", p.role_name)}</td><td class="tiny" style="max-width:240px">${esc(p.hours || (p.role === "teacher" ? "kiritilmagan" : "—"))}</td>
         <td><button class="plain-link" data-act="prof-open" data-id="${p.id}">${profPill(p)}</button></td>
         <td>${!p.active ? pill("bad", "o'chirilgan") : p.in_bot ? pill("ok", "botda") : pill("gold", "botga kirmagan")}${p.role === "teacher" ? `<div class="tiny">${p.students || 0} o'quvchi</div>` : ""}</td>
         <td>${p.last_seen ? esc(fmtDate(p.last_seen, false)) + " " + fmtTime(p.last_seen) : "—"}</td>
-        <td class="r"><button class="btn soft sm" data-act="person-open" data-id="${p.id}">Boshqarish</button></td></tr>`)) : `<div class="card">${empty("user", "Hech kim yo'q")}</div>`);
+        <td class="r"><button class="btn soft sm" data-act="person-open" data-id="${p.id}">Boshqarish</button></td></tr>`), L) : ltNone(L, `<div class="card">${empty("user", "Hech kim yo'q")}</div>`));
     }
-    return chips + (list.length ? `<div class="card"><div class="list">${list.map((p) => `
+    return chips + L.bar + (L.rows.length ? `<div class="card"><div class="list">${L.rows.map((p) => `
       <div class="item click" data-act="person-open" data-id="${p.id}"><div class="avatar sm">${esc(initials(p.name))}</div>
       <div class="grow"><div class="between"><div class="t">${esc(p.name)}</div>${pill(ROLE_PILL[p.role] || "grey", p.role_name)}</div><div class="s">${esc(sub(p) || "—")}</div><div style="margin-top:4px">${profPill(p)}</div></div></div>`).join("")}</div></div>`
-      : `<div class="card">${empty("user", "Hech kim yo'q")}</div>`);
+      : ltNone(L, `<div class="card">${empty("user", "Hech kim yo'q")}</div>`));
   },
 };
 
@@ -1440,7 +1537,7 @@ SCREENS.people = {
 const PERSON_ACTIONS = {
   reinvite: { label: "Yangi havola (botga qayta ulash)", ic: "share", confirm: "Eski Telegram akkaunt uziladi va yangi havola chiqadi. Davom etamizmi?" },
   agree: { label: "Sinovdan keyin rozi bo'ldi", ic: "check", body: { agreed: true } },
-  edit: { label: "Ma'lumotlarni tahrirlash", ic: "user", form: (p) => [["full_name", "FIO", p.name], ["phone", "Telefon", p.phone || ""], ...(p.role === "student" ? [["goal", "Maqsadi", p.goal || ""], ["profession", "Kasbi", p.profession || ""], ["note", "Izoh", p.note || ""]] : [])] },
+  edit: { label: "Ma'lumotlarni tahrirlash", ic: "pen" },  // personEdit
   level: { label: "Daraja", ic: "grad", form: (p) => [["value", "Daraja (A1, A2, B1…)", p.level || ""]] },
   tz: { label: "Vaqt zonasi", ic: "clock", form: (p) => [["value", "IANA zona (America/Chicago, Asia/Tashkent…)", p.tz || ""]] },
   maxday: { label: "Kunlik maksimum dars", ic: "calendar", form: (p) => [["value", "Dars soni (0 — umumiy qoida)", p.max_lessons_day || 0, "number"]] },
@@ -1498,8 +1595,101 @@ async function expertCourses(id) {
   };
 }
 
+// Ma'lumotlarni tahrirlash: o'quvchi — hammasi bitta oynada; xodim — ism, telefon, til (qolgani «Profil» da)
+const LANGS = [["uz", "O'zbekcha"], ["ru", "Ruscha"], ["en", "Inglizcha"]];
+const fmOpt = (items, cur, none = "—") => `${none === null ? "" : `<option value="">${none}</option>`}${items.map(([v, n]) => `<option value="${esc(v)}" ${String(v) === String(cur ?? "") ? "selected" : ""}>${esc(n)}</option>`).join("")}`;
+const fmIn = (id, label, v = "", attrs = "") => `<div class="field"><label for="${id}">${label}</label><input class="input" id="${id}" value="${esc(v ?? "")}" ${attrs}></div>`;
+const fmSel = (id, label, items, cur, none = "—", attrs = "") => `<div class="field"><label for="${id}">${label}</label><select class="input" id="${id}" ${attrs}>${fmOpt(items, cur, none)}</select></div>`;
+const tzItems = (states, cur) => [...new Set([...(cur ? [cur] : []), ...Object.values(states), "Asia/Tashkent"])].sort().map((z) => [z, z === "Asia/Tashkent" ? "Toshkent (Asia/Tashkent)" : z.replace(/_/g, " ")]);
+async function personEdit(id, back) {
+  const p = await run(() => api(`people/${id}`));
+  if (!p) return;
+  if (!p.actions.includes("edit") || !p.form) return toast("Bu ma'lumotlarni tahrirlashga ruxsat yo'q", "bad");
+  const st = p.role === "student", F = p.form, keys = ["full_name", "phone", ...(p.in_bot ? [] : ["username"]), "lang"];
+  if (st) keys.push("course_id", "level", "state", "goal", "profession", "source", "note", ...(F.full ? ["tz"] : []));
+  const tg = p.in_bot ? `<div class="field"><label>Telegram</label><div class="input ro">${icon("check", 14)} ${p.username ? "@" + esc(p.username) : "ulangan"}</div></div>`
+    : fmIn("ed-username", "Telegram", p.username || "", 'placeholder="@username"');
+  const srcs = [...new Set([...(p.source ? [p.source] : []), ...F.sources])].map((x) => [x, x === "import" ? "Jadvaldan ko'chirilgan" : x]);
+  openSheet(`<h3>Ma'lumotlarni tahrirlash</h3><div class="tiny">${esc(p.name)} · #${p.id}</div>
+    ${fmIn("ed-full_name", "FIO", p.name)}
+    <div class="grid2">${fmIn("ed-phone", "Telefon", p.phone || "", 'type="tel" placeholder="+1 … yoki +998 …"')}${tg}</div>
+    ${st ? `<div class="grid2">${fmSel("ed-course_id", "Kurs", F.courses.map((c) => [c.id, c.name]), p.course_id)}${fmSel("ed-level", "Daraja", [...(p.level && !F.levels.includes(p.level) ? [p.level] : []), ...F.levels].map((x) => [x, x]), p.level)}</div>
+      <div class="grid2">${fmSel("ed-state", "Shtat", Object.keys(F.states).sort().map((x) => [x, x]), p.state, "—", 'data-change="ed-state"')}${F.full ? fmSel("ed-tz", "Vaqt zonasi", tzItems(F.states, p.tz), p.tz, null) : fmSel("ed-lang", "Til", LANGS, p.lang, null)}</div>
+      ${F.full ? `<div class="grid2">${fmSel("ed-lang", "Til", LANGS, p.lang, null)}${fmSel("ed-source", "Qayerdan kelgan", srcs, p.source)}</div>` : fmSel("ed-source", "Qayerdan kelgan", srcs, p.source)}
+      <div class="grid2">${fmIn("ed-goal", "Maqsadi", p.goal || "")}${fmIn("ed-profession", "Kasbi", p.profession || "")}</div>
+      <div class="field"><label for="ed-note">Izoh</label><textarea class="input" id="ed-note" rows="2">${esc(p.note || "")}</textarea></div>
+      <div class="tiny">Kurs o'zgarsa — keyingi to'lov shu kurs narxida hisoblanadi. Vaqt zonasi o'zgarsa — jadvalni qayta saqlang. O'qituvchi va jadval — o'quvchi kartasida.</div>`
+      : `${fmSel("ed-lang", "Til", LANGS, p.lang, null)}<div class="tiny">Tug'ilgan sana, malaka, ish vaqti, hujjatlar va boshqalar — «Profil» da.</div>
+      <button class="btn soft block" data-act="prof-open" data-id="${p.id}">${icon("user", 18)} Profilni ochish</button>`}
+    <button class="btn primary block" data-act="sheet-submit">${icon("check", 18)} Saqlash</button>`);
+  S.sel.edStates = F.states || {};
+  S.sheetSubmit = async () => {
+    const body = {}, was = { full_name: p.name };
+    for (const k of keys) {  // faqat o'zgargani yuboriladi
+      const v = $("#ed-" + k)?.value.trim();
+      if (v !== undefined && v !== String((k in was ? was[k] : p[k]) ?? "")) body[k] = v;
+    }
+    if (body.full_name !== undefined && body.full_name.length < 2) return toast("⚠️ FIO kiriting");
+    if (!Object.keys(body).length) return toast("O'zgarish yo'q");
+    const r = await run(() => api(`people/${p.id}/edit`, { method: "POST", body }));
+    if (!r) return;
+    toast("✅ " + (r.message || "Saqlandi"), "ok");
+    (back || personSheet)(p.id);
+    if (S.data[S.tab] !== undefined) load(S.tab, true);
+  };
+}
+// Allaqachon o'qiyotgan, lekin bazaga kiritilmagan o'quvchini qo'lda qo'shish (administrator, moliya, rahbar)
+const ST_DAYS = ["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"];
+async function studentNewSheet() {
+  const m = await run(() => api("student-form"));
+  if (!m) return;
+  openSheet(`<h3>${icon("plus", 20)} O'quvchi qo'shish</h3>
+    <div class="tiny">O'qiyotgan, lekin bazaga kiritilmagan o'quvchi uchun: darrov «faol» bo'ladi. Hali o'qimaydigan, qiziqqan odamni — CRM → Voronka → «Yangi lid» orqali kiriting.</div>
+    ${fmIn("sn-name", `FIO <span class="req">*</span>`, "", 'placeholder="Ism Familiya"')}
+    <div class="grid2">${fmIn("sn-phone", "Telefon", "", 'type="tel" placeholder="+1 … yoki +998 …"')}${fmIn("sn-telegram", "Telegram", "", 'placeholder="@username"')}</div>
+    <div class="grid2">${fmSel("sn-course_id", `Kurs <span class="req">*</span>`, m.courses.map((c) => [c.id, c.name]), "", "Tanlang")}${fmSel("sn-level", "Daraja", m.levels.map((x) => [x, x]))}</div>
+    <div class="grid2">${fmSel("sn-state", "Shtat (AQSH)", Object.keys(m.states).sort().map((x) => [x, x]))}${fmSel("sn-lang", "Til", LANGS, "uz", null)}</div>
+    <b class="fm-h">O'qituvchi va jadval</b>
+    ${fmSel("sn-teacher_id", "O'qituvchi", m.teachers.map((x) => [x.id, x.name]), "", "Keyin biriktiraman")}
+    <div class="field"><label>Dars kunlari va soati</label><div class="sn-days">${ST_DAYS.map((d, i) => `<div class="sn-day"><button type="button" class="chip" data-act="sn-day" data-i="${i}" aria-pressed="false">${d}</button><input class="input sm" type="time" id="sn-t${i}" value="19:00" aria-label="${d} soati" hidden></div>`).join("")}</div></div>
+    ${fmSel("sn-tz", "Soatlar qaysi vaqt bo'yicha", [["", "O'quvchi vaqti (shtati bo'yicha)"], ["Asia/Tashkent", "Toshkent vaqti"]], "", null)}
+    <b class="fm-h">To'lov</b>
+    <div class="grid2">${fmIn("sn-lessons_left", "Qolgan to'langan darslar", "", 'type="number" min="0" inputmode="numeric"')}${fmIn("sn-next_payment", "Keyingi to'lov sanasi", "", 'type="date"')}</div>
+    <div class="grid2">${fmIn("sn-amount", "Oxirgi to'lov, $", "", 'inputmode="decimal"')}${fmIn("sn-paid_at", "To'langan sana", "", 'type="date"')}</div>
+    <div class="grid2">${fmSel("sn-method", "To'lov usuli", [["zelle", "Zelle"], ["stripe", "Karta (Stripe)"], ["uzs", "So'm"]])}${fmSel("sn-source", "Qayerdan kelgan", m.sources.map((x) => [x, x]), "", "Eski o'quvchi")}</div>
+    <div class="field"><label for="sn-note">Izoh</label><textarea class="input" id="sn-note" rows="2"></textarea></div>
+    <div id="sn-res"></div>
+    <button class="btn primary block" data-act="sheet-submit">${icon("check", 18)} Qo'shish va havola olish</button>`);
+  S.sheetSubmit = async (force) => {
+    const v = (k) => $("#sn-" + k).value.trim();
+    if (v("name").length < 2) return toast("⚠️ FIO kiriting");
+    if (!v("course_id")) return toast("⚠️ Kursni tanlang");
+    const body = { force: force === true };
+    for (const k of ["name", "phone", "telegram", "course_id", "level", "state", "lang", "teacher_id", "tz", "lessons_left", "next_payment", "amount", "paid_at", "method", "source", "note"]) if (v(k)) body[k] = v(k);
+    const sch = ST_DAYS.map((d, i) => [d, $("#sn-t" + i)]).filter(([, t2]) => !t2.hidden && t2.value).map(([d, t2]) => `${d} ${t2.value}`);
+    if (sch.length) body.schedule = sch.join(", ");
+    const r = await run(() => api("students/new", { method: "POST", body }), (x) => (x.ok ? "✅ O'quvchi qo'shildi" : ""));
+    if (!r) return;
+    if (r.ok === false) {
+      $("#sn-res").innerHTML = `<div class="banner warn"><span>${icon("alert", 18)}</span><div class="grow"><b>${esc(r.error)}</b><div class="tiny">${esc(r.duplicate.name)} · #${r.duplicate.id} · ${esc(STATUS_UZ[r.duplicate.status] || r.duplicate.status)}</div>
+        <div class="btns"><button class="btn soft sm" data-act="st-open" data-id="${r.duplicate.id}">Kartasini ochish</button>${r.same === "name" ? `<button class="btn plain sm" data-act="sn-force">Boshqa odam — baribir qo'shish</button>` : ""}</div></div></div>`;
+      $("#sn-res").scrollIntoView({ block: "center" });
+      return;
+    }
+    if (S.tab === "students") load("students", true);
+    openSheet(`<div class="empty" style="padding:8px"><div class="ic" style="background:var(--ok-soft);color:var(--ok)">${icon("check", 28)}</div><b>${esc(r.name)} qo'shildi</b>
+        <span class="tiny">${r.teacher ? `O'qituvchi: ${esc(r.teacher)} · ` : ""}qolgan darslar: ${r.lessons_left}</span></div>
+      ${(r.warnings || []).length ? `<div class="banner"><span>${icon("alert", 18)}</span><div class="grow tiny">${esc(r.warnings.join("; "))}</div></div>` : ""}
+      <div class="tiny">Havolani o'quvchiga yuboring — bosganda botga o'z kartasi bilan kiradi (14 kun, bir marta ishlaydi).</div>
+      <div class="copy"><code>${esc(r.invite)}</code><button class="btn soft sm" data-act="copy" data-v="${esc(r.invite)}" aria-label="Nusxa">${icon("copy", 16)}</button></div>
+      <button class="btn primary block" data-act="share" data-v="${esc(r.invite)}">${icon("share", 18)} Yuborish</button>
+      <button class="btn soft block" data-act="st-open" data-id="${r.id}">${icon("users", 18)} Kartasini ochish</button>`);
+  };
+}
+
 async function personDo(a) {
   const p = S.sel.person, spec = PERSON_ACTIONS[a];
+  if (a === "edit") return personEdit(p.id);
   const send = async (body) => {
     const r = await run(() => api(`people/${p.id}/${a}`, { method: "POST", body }));
     if (!r) return;
@@ -1627,11 +1817,12 @@ SCREENS.analytics = {
   view(d) {
     const L = d.ltv, A = d.ads;
     const dim = S.filter.ltvdim || "source";
-    const rows = L.by[dim] || [];
+    const Lv = ltList("ltv", L.by[dim] || [], { sorts: [["ltv", "LTV: kattadan", (r) => r.ltv, -1], ["students", "O'quvchilar soni", (r) => r.students, -1], ["revenue", "Tushum", (r) => r.revenue, -1], ["profit", "Foyda", (r) => r.profit, -1], ["ltvp", "LTV (foyda)", (r) => r.ltv_profit, -1], ["months", "O'rtacha oy", (r) => r.months, -1], ["key", "Nomi: A–Z", (r) => r.key, 1]] });
+    const rows = Lv.rows;
     const target = L.target ? `${money(L.target)} · ${L.ltv >= L.target ? "bajarilmoqda" : "past"}` : L.suggest_target ? "belgilash vaqti keldi (2 oydan ko'p o'lchandi)" : `hali belgilanmagan — bot ${L.observed_days} kundan beri o'lchayapti`;
-    const ltvRows = rows.length ? (S.wide ? table([LTV_DIMS.find((x) => x[0] === dim)[1], ["O'quvchi", "r"], ["Tushum", "r"], ["Foyda", "r"], ["LTV", "r"], ["LTV (foyda)", "r"], ["O'rt. oy", "r"]],
-      rows.map((r) => `<tr><td><b>${esc(r.key)}</b></td><td class="r">${r.students}</td><td class="r num">${money(r.revenue)}</td><td class="r num">${money(r.profit)}</td><td class="r num"><b>${money(r.ltv)}</b></td><td class="r num">${money(r.ltv_profit)}</td><td class="r">${r.months}</td></tr>`))
-      : `<div class="card"><div class="list">${rows.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.key)}</div><div class="s">${r.students} o'quvchi · ${r.months} oy · tushum ${money(r.revenue)}</div></div>
+    const ltvRows = rows.length ? (S.wide ? table([[LTV_DIMS.find((x) => x[0] === dim)[1], "", "key"], ["O'quvchi", "r", "students"], ["Tushum", "r", "revenue"], ["Foyda", "r", "profit"], ["LTV", "r", "ltv"], ["LTV (foyda)", "r", "ltvp"], ["O'rt. oy", "r", "months"]],
+      rows.map((r) => `<tr><td><b>${esc(r.key)}</b></td><td class="r">${r.students}</td><td class="r num">${money(r.revenue)}</td><td class="r num">${money(r.profit)}</td><td class="r num"><b>${money(r.ltv)}</b></td><td class="r num">${money(r.ltv_profit)}</td><td class="r">${r.months}</td></tr>`), Lv)
+      : `${Lv.bar}<div class="card"><div class="list">${rows.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.key)}</div><div class="s">${r.students} o'quvchi · ${r.months} oy · tushum ${money(r.revenue)}</div></div>
         <div style="text-align:right"><div class="amt">${money(r.ltv)}</div><div class="tiny">foyda ${money(r.ltv_profit)}</div></div></div>`).join("")}</div></div>`)
       : `<div class="card">${empty("chart", "Hali ma'lumot yo'q", "Tasdiqlangan (va Zelle/so'm uchun — tekshirilgan) to'lovlar kerak")}</div>`;
     return `<section class="hero"><div class="label">${icon("chart", 16)} LTV — bitta o'quvchidan jami tushum</div>
@@ -1647,10 +1838,15 @@ SCREENS.analytics = {
 // Reklama hisoboti: oy bo'yicha xarajat, lid, sinov, to'lov, CPL, CAC, ROAS va xarajat kiritish
 function adsHtml(A, title = true) {
     const autoSrc = new Set(A.spend.filter((x) => x.auto).map((x) => x.source));
-    const adRows = A.rows.length ? (S.wide ? table(["Manba", ["Xarajat", "r"], ["Lid", "r"], ["Sinov", "r"], ["To'lagan", "r"], ["Konv.", "r"], ["Tushum", "r"], ["CPL", "r"], ["CAC", "r"], ["ROAS", "r"]],
-      A.rows.map((r) => `<tr><td><b>${esc(srcName(r.source))}</b></td><td class="r num">${r.spend ? money(r.spend) : "—"}</td><td class="r">${r.leads}</td><td class="r">${r.trials}</td><td class="r">${r.paid}</td><td class="r">${pct(r.conv)}</td>
-        <td class="r num">${money(r.revenue)}</td><td class="r num">${r.cpl ? money(r.cpl) : "—"}</td><td class="r num">${r.cac ? money(r.cac) : "—"}</td><td class="r"><b>${roas(r.roas)}</b></td></tr>`))
-      : `<div class="card"><div class="list">${A.rows.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(srcName(r.source))}</div>
+    const Lsp = ltList("spend", A.spend, { filters: [{ k: "src", label: "Manba", get: (x) => x.source }], sorts: [["new", "Oxirgi kiritilgani", (x) => x.id, -1], ["amt", "Summa: kattadan", (x) => x.amount, -1], ["src", "Manba: A–Z", (x) => x.source, 1]] });
+    const La = ltList("ads", A.rows, {
+      filters: [{ k: "sp", label: "Xarajat", opts: [["1", "Xarajati bor"], ["0", "Xarajatsiz"]], test: (r, v) => (v === "1") === !!r.spend }],
+      sorts: [["spend", "Xarajat: kattadan", (r) => r.spend || null, -1], ["leads", "Lidlar soni", (r) => r.leads, -1], ["trials", "Sinov", (r) => r.trials, -1], ["paid", "To'laganlar", (r) => r.paid, -1], ["conv", "Konversiya", (r) => r.conv, -1],
+        ["revenue", "Tushum", (r) => r.revenue, -1], ["cpl", "Lid narxi: arzondan", (r) => r.cpl, 1], ["cac", "CAC: arzondan", (r) => r.cac, 1], ["roas", "ROAS: yuqoridan", (r) => r.roas, -1], ["name", "Manba: A–Z", (r) => srcName(r.source), 1]] });
+    const adRows = A.rows.length ? L0(La, S.wide ? table([["Manba", "", "name"], ["Xarajat", "r", "spend"], ["Lid", "r", "leads"], ["Sinov", "r", "trials"], ["To'lagan", "r", "paid"], ["Konv.", "r", "conv"], ["Tushum", "r", "revenue"], ["CPL", "r", "cpl"], ["CAC", "r", "cac"], ["ROAS", "r", "roas"]],
+      La.rows.map((r) => `<tr><td><b>${esc(srcName(r.source))}</b></td><td class="r num">${r.spend ? money(r.spend) : "—"}</td><td class="r">${r.leads}</td><td class="r">${r.trials}</td><td class="r">${r.paid}</td><td class="r">${pct(r.conv)}</td>
+        <td class="r num">${money(r.revenue)}</td><td class="r num">${r.cpl ? money(r.cpl) : "—"}</td><td class="r num">${r.cac ? money(r.cac) : "—"}</td><td class="r"><b>${roas(r.roas)}</b></td></tr>`), La)
+      : `<div class="card"><div class="list">${La.rows.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(srcName(r.source))}</div>
         <div class="s">xarajat ${r.spend ? money(r.spend) : "—"} · lid ${r.leads} · sinov ${r.trials} · to'lagan ${r.paid} (${pct(r.conv)})</div>
         <div class="s">CPL ${r.cpl ? money(r.cpl) : "—"} · CAC ${r.cac ? money(r.cac) : "—"}</div></div>
         <div style="text-align:right"><div class="amt">${money(r.revenue)}</div><div class="tiny">ROAS ${roas(r.roas)}</div></div></div>`).join("")}</div></div>`)
@@ -1664,7 +1860,7 @@ function adsHtml(A, title = true) {
       <div class="row wrap" style="gap:8px;margin-top:8px"><input class="input" id="ad-src" list="ad-src-l" placeholder="Manba" value="${esc(A.sources.find((x) => !autoSrc.has(x)) || "")}" style="max-width:200px"><datalist id="ad-src-l">${[...new Set([...A.sources, ...A.rows.map((r) => r.source).filter((x) => x !== "—")])].map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
         <input class="input" id="ad-usd" inputmode="decimal" placeholder="$ summa" style="max-width:140px"><input class="input" id="ad-note" placeholder="Izoh (ixtiyoriy)" style="max-width:240px">
         <button class="btn primary" data-act="ads-add">${icon("check", 18)} Qo'shish</button></div>
-      ${A.spend.length ? `<div class="list" style="margin-top:8px">${A.spend.map((x) => `<div class="item"><div class="grow"><div class="t">${esc(x.source)} · ${money(x.amount)} ${x.auto ? pill("brand", "Meta · avtomatik") : autoSrc.has(x.source) ? pill("warn", "takror bo'lishi mumkin") : ""}</div>${x.note ? `<div class="s">${esc(x.note)}</div>` : ""}</div>
+      ${A.spend.length ? `${Lsp.bar ? `<div style="margin-top:10px">${Lsp.bar}</div>` : ""}<div class="list" style="margin-top:8px">${Lsp.rows.map((x) => `<div class="item"><div class="grow"><div class="t">${esc(x.source)} · ${money(x.amount)} ${x.auto ? pill("brand", "Meta · avtomatik") : autoSrc.has(x.source) ? pill("warn", "takror bo'lishi mumkin") : ""}</div>${x.note ? `<div class="s">${esc(x.note)}</div>` : ""}</div>
         ${x.auto ? "" : `<button class="btn plain sm" data-act="ads-del" data-id="${x.id}" aria-label="O'chirish">${icon("trash", 16)}</button>`}</div>`).join("")}</div>` : ""}
       ${autoSrc.size ? `<div class="tiny" style="margin-top:8px">${esc([...autoSrc].join(" va "))} xarajati Meta reklama kabinetidan o'zi olinadi — ularni qo'lda kiritmang (ikki marta sanaladi). Bu yerga faqat boshqa manbalar (Google, YouTube, Telegram...) xarajatini yozing.</div>` : ""}</div>`;
 }
@@ -1793,7 +1989,10 @@ function feedTabs(tabs) {
 }
 function feedsHtml(feeds) {
   const can = canFeeds();
-  const list = feeds.map((f) => {
+  const L = ltList("feeds", feeds, { search: (f) => `${f.title} ${f.source}`, ph: "Jadval nomi…",
+    filters: [{ k: "st", label: "Holat", get: (f) => feedState(f)[1] }, { k: "src", label: "Manba", get: (f) => f.source }],
+    sorts: [["id", "Ulangan tartibda", (f) => f.id, 1], ["new", "Yangi lidlari ko'pi", (f) => f.counts?.new || 0, -1], ["rows", "Qatorlari ko'pi", (f) => f.rows, -1], ["sync", "Oxirgi tekshirilgani", (f) => f.last_sync_at, -1], ["name", "Nomi: A–Z", (f) => f.title, 1]] });
+  const list = L.rows.map((f) => {
     const [cls, st] = feedState(f), c = f.counts || {};
     return `<div class="feed"><div class="ic grey" style="width:34px;height:34px;border-radius:8px;display:grid;place-items:center;flex:none;background:var(--surface-2)">${icon("table", 17)}</div>
       <div class="grow"><div class="row" style="gap:8px"><b>${esc(f.title)}</b>${pill(cls, st)}<span class="tiny">${esc(f.source)}</span></div>
@@ -1806,7 +2005,7 @@ function feedsHtml(feeds) {
         <button class="btn plain sm" data-act="feed-edit" data-id="${f.id}" title="Sozlash">${icon("cog", 15)}</button></div>` : ""}</div>`;
   }).join("");
   return `<section class="card"><div class="card-h"><b>Lidlar jadvallari</b>${can ? `<button class="btn soft sm" data-act="feed-new">${icon("plus", 15)} Jadval ulash</button>` : ""}</div>
-    ${feeds.length ? `<div>${list}</div>` : `<div class="tiny">Targetolog bergan Google Sheets havolasini ulang — yangi anketalar har 5 daqiqada lid bo'lib tushadi, sotuv menejeriga vazifa chiqadi.</div>`}</section>`;
+    ${feeds.length ? `${L.bar}<div>${list || ltNone(L, "")}</div>` : `<div class="tiny">Targetolog bergan Google Sheets havolasini ulang — yangi anketalar har 5 daqiqada lid bo'lib tushadi, sotuv menejeriga vazifa chiqadi.</div>`}</section>`;
 }
 
 // ---- Reklama → Telegram bot: havolalar, anketa savollari, voronka
@@ -1815,14 +2014,17 @@ const copyRow = (v) => `<div class="copy"><code>${esc(v)}</code><button class="b
 const BOT_STEPS = [["clicks", "Bosdi"], ["started", "Botga kirdi"], ["contact", "Raqam berdi"], ["done", "Anketa to'ldirdi"]];
 function adLinksHtml(A) {
   const can = canFeeds();
-  const list = A.links.map((l) => `<div class="feed"><div class="ic" style="width:34px;height:34px;border-radius:8px;display:grid;place-items:center;flex:none;background:var(--brand-soft);color:var(--brand)">${icon("send", 17)}</div>
+  const L = ltList("adl", A.links, { search: (l) => [l.title, l.campaign, l.adset, l.ad].join(" "), ph: "Havola yoki kampaniya nomi…",
+    filters: [{ k: "st", label: "Holat", opts: [["1", "Faol"], ["0", "O'chirilgan"]], test: (l, v) => (v === "1") === !!l.active }, { k: "src", label: "Manba", get: (l) => l.source }],
+    sorts: [["new", "Yangi yaratilgani", (l) => l.id, -1], ["contact", "Raqam berganlar", (l) => l.contact, -1], ["clicks", "Bosishlar", (l) => l.clicks, -1], ["started", "Botga kirganlar", (l) => l.started, -1], ["name", "Nomi: A–Z", (l) => l.title, 1]] });
+  const list = L.rows.map((l) => `<div class="feed"><div class="ic" style="width:34px;height:34px;border-radius:8px;display:grid;place-items:center;flex:none;background:var(--brand-soft);color:var(--brand)">${icon("send", 17)}</div>
       <div class="grow"><div class="row" style="gap:8px"><b>${esc(l.title)}</b>${pill(l.active ? "ok" : "grey", l.active ? "Faol" : "O'chirilgan")}<span class="tiny">${esc(l.source)}</span></div>
         ${l.campaign || l.ad ? `<div class="tiny">${esc([l.campaign, l.adset, l.ad].filter(Boolean).join(" · "))}</div>` : ""}
         <div style="margin-top:6px">${copyRow(adUrl(l))}</div>
         <div class="tiny" style="margin-top:5px">${A.days} kun: ${BOT_STEPS.map(([k, n]) => `${n.toLowerCase()} <b>${num(l[k])}</b>`).join(" → ")}${l.dup ? ` · ${l.dup} takror` : ""}</div></div>
       ${can ? `<div class="btns tight"><button class="btn plain sm" data-act="adl-edit" data-id="${l.id}" title="Sozlash">${icon("cog", 15)}</button></div>` : ""}</div>`).join("");
   return `<section class="card"><div class="card-h"><b>Reklama → Telegram bot</b>${can ? `<button class="btn soft sm" data-act="adl-new">${icon("plus", 15)} Reklama havolasi</button>` : ""}</div>
-    ${A.links.length ? `<div>${list}</div>` : `<div class="tiny">Instagram reklamasidagi tugma shu havolaga ulanadi: odam bosadi → darhol botga o'tadi → «Raqamni yuborish» → anketani botning o'zida to'ldiradi → lid bo'ladi, sotuv menejeriga vazifa chiqadi. Marketing sahifasida qaysi reklamadan kelgani ko'rinadi.</div>`}</section>`;
+    ${A.links.length ? `${L.bar}<div>${list || ltNone(L, "")}</div>` : `<div class="tiny">Instagram reklamasidagi tugma shu havolaga ulanadi: odam bosadi → darhol botga o'tadi → «Raqamni yuborish» → anketani botning o'zida to'ldiradi → lid bo'ladi, sotuv menejeriga vazifa chiqadi. Marketing sahifasida qaysi reklamadan kelgani ko'rinadi.</div>`}</section>`;
 }
 const BF_TYPES = { choice: "Tugmalar (variantlar)", text: "Matn bilan javob", course: "Kurs (ro'yxatdan)" };
 function botFormHtml(A) {
@@ -1841,11 +2043,12 @@ function botFunnelHtml(B) {
   const T = B.total, base = T.clicks || T.started || 0;
   const steps = `<div class="funnel">${BOT_STEPS.map(([k, n]) => `<div class="fstep"><span class="lbl">${n}</span><span class="trk"><i style="width:${base ? (100 * T[k]) / base : 0}%"></i></span>
       <span class="val num">${num(T[k])}<small>${base && k !== "clicks" ? share(T[k], base) + "%" : ""}</small></span></div>`).join("")}</div>`;
-  const links = B.links.filter((r) => r.clicks || r.started || r.contact);
+  const L = ltList("mk-bot", B.links.filter((r) => r.clicks || r.started || r.contact), { sorts: [["leads", "Yangi lidlar", (r) => r.leads, -1], ...BOT_STEPS.map(([k, n]) => [k, n, (r) => r[k], -1]), ["dup", "Takror", (r) => r.dup, -1], ["src", "Manba: A–Z", (r) => r.source, 1], ["name", "Nomi: A–Z", (r) => r.title, 1]] });
+  const links = L.rows;
   const tbl = links.length > 1 || (links.length === 1 && links[0].id === null) ? (S.wide
-    ? `<table class="tbl" style="margin-top:14px"><thead><tr><th>Havola</th><th>Manba</th>${BOT_STEPS.map(([, n]) => `<th class="r">${n}</th>`).join("")}<th class="r">Yangi lid</th><th class="r">Takror</th></tr></thead><tbody>
+    ? `<table class="tbl" style="margin-top:14px">${thead([["Havola", "", "name"], ["Manba", "", "src"], ...BOT_STEPS.map(([k, n]) => [n, "r", k]), ["Yangi lid", "r", "leads"], ["Takror", "r", "dup"]], L)}<tbody>
       ${links.map((r) => `<tr><td><b>${esc(r.title)}</b></td><td>${esc(r.source || "—")}</td>${BOT_STEPS.map(([k]) => `<td class="r num">${num(r[k])}</td>`).join("")}<td class="r num"><b>${num(r.leads)}</b></td><td class="r num">${r.dup || "—"}</td></tr>`).join("")}</tbody></table>`
-    : `<div class="list" style="margin-top:10px">${links.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.title)}</div><div class="s">${esc(r.source || "")} · bosdi ${r.clicks} · botga kirdi ${r.started} · anketa ${r.done}${r.dup ? ` · takror ${r.dup}` : ""}</div></div>
+    : `<div style="margin-top:10px">${L.bar}</div><div class="list">${links.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.title)}</div><div class="s">${esc(r.source || "")} · bosdi ${r.clicks} · botga kirdi ${r.started} · anketa ${r.done}${r.dup ? ` · takror ${r.dup}` : ""}</div></div>
       <div style="text-align:right"><div class="amt num">${r.leads}</div><div class="tiny">yangi lid</div></div></div>`).join("")}</div>`) : "";
   const hint = base ? `<dl class="kv" style="margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line)">
       <dt>Yangi lid</dt><dd class="num"><b>${num(T.leads)}</b>${T.dup ? ` <span class="tiny">· ${T.dup} takror (bazada bor edi)</span>` : ""}</dd>
@@ -1855,8 +2058,15 @@ function botFunnelHtml(B) {
   return `<section class="card"><div class="card-h"><b>Reklama → Telegram bot</b><span class="tiny">anketani botda to'ldirganlar · forma «Telegram bot»</span></div>${steps}${hint}${tbl}</section>`;
 }
 
+function mkFilters(d) {
+  const O = d.opts || { campaigns: [], vias: [], managers: [] }, f = S.filter;
+  const pick = (k, label, items) => (items.length > 1 || f[k] ? ltSelect(`data-change="mk-f" data-k="${k}"`, label, items, f[k]) : "");
+  const keep = (items, cur) => (cur && !items.some(([v]) => String(v) === cur) ? [...items, [cur, cur]] : items);
+  return pick("mksrc", "Manba", keep(d.sources.map((x) => [x, x === "—" ? "Ko'rsatilmagan" : x]), f.mksrc)) + pick("mkcamp", "Kampaniya", keep(O.campaigns.map((x) => [x, x]), f.mkcamp))
+    + pick("mkvia", "Kanal", keep(O.vias.map((x) => [x, x]), f.mkvia)) + pick("mkmgr", "Menejer", keep(O.managers.map((x) => [x.id, x.name]), f.mkmgr));
+}
 SCREENS.marketing = {
-  load: () => api(`marketing?period=${encodeURIComponent(mkPeriod())}&source=${encodeURIComponent(S.filter.mksrc || "")}`),
+  load: () => { const f = S.filter; return api("marketing?" + new URLSearchParams({ period: mkPeriod(), source: f.mksrc || "", campaign: f.mkcamp || "", via: f.mkvia || "", manager: f.mkmgr || "" })); },
   view(d) {
     const T = d.total, u = T.unique || 0;
     const mode = S.filter.mkp || "30d";
@@ -1875,20 +2085,24 @@ SCREENS.marketing = {
         <dt>Gaplashishdan sinovga</dt><dd class="num">${pct(share(T.trial, T.reached))}</dd>
         <dt>Sinovdan to'lovga</dt><dd class="num">${pct(share(T.paid, T.trial))}</dd></dl>`;
     const dim = S.filter.mkdim || "source";
-    const rows = d.by[dim] || [];
+    const nm0 = (k) => (k === "—" ? null : k), rate = (a, b) => (b ? a / b : null);
+    const Lb = ltList("mk-by", d.by[dim] || [], { search: (r) => r.key, ph: "Nomi bo'yicha qidirish…",
+      sorts: [["leads", "Lidlar soni", (r) => r.leads, -1], ["dup", "Takrorlar", (r) => r.dup, -1], ["cont", "Bog'lanildi, %", (r) => rate(r.contacted, r.unique), -1], ["trial", "Sinov", (r) => r.trial, -1], ["paid", "To'lov", (r) => r.paid, -1], ["conv", "Konversiya", (r) => r.conv, -1], ["name", "Nomi: A–Z", (r) => nm0(r.key), 1]] });
+    const rows = Lb.rows;
+    const Lg = ltList("mk-mgr", d.managers, { sorts: [["leads", "Lidlar soni", (m) => m.leads, -1], ["cont", "Bog'lanildi, %", (m) => rate(m.contacted, m.leads), -1], ["fast", "Tez javob, %", (m) => rate(m.fast, m.leads), -1], ["med", "Javob vaqti: tezdan", (m) => m.median_min, 1], ["trial", "Sinov", (m) => m.trial, -1], ["paid", "To'lov", (m) => m.paid, -1], ["conv", "Konversiya", (m) => m.conv, -1], ["name", "Ism: A–Z", (m) => m.name, 1]] });
     const dimName = MK_DIMS.find((x) => x[0] === dim)[1];
     const nm = (k) => (k === "—" ? (dim === "source" ? "Manba ko'rsatilmagan" : "Ko'rsatilmagan") : k);
-    const brk = rows.length ? (S.wide ? `<table class="tbl"><thead><tr><th>${esc(dimName)}</th><th class="r">Lid</th><th class="r" title="Shu odamning qayta to'ldirgan anketasi yoki boshqa kanaldagi yozuvi — lid bitta sanaldi">Takror</th><th>Bog'lanildi</th><th class="r">Sinov</th><th class="r">To'lov</th><th class="r">Konversiya</th></tr></thead><tbody>
+    const brk = rows.length ? (S.wide ? `<table class="tbl">${thead([[dimName, "", "name"], ["Lid", "r", "leads"], ["Takror", "r", "dup"], ["Bog'lanildi", "", "cont"], ["Sinov", "r", "trial"], ["To'lov", "r", "paid"], ["Konversiya", "r", "conv"]], Lb)}<tbody>
         ${rows.map((r) => `<tr><td><b>${esc(nm(r.key))}</b></td><td class="r num">${r.leads}</td><td class="r num">${r.dup || "—"}</td><td>${rateCell(r.contacted, r.unique)}</td><td class="r num">${r.trial}</td><td class="r num">${r.paid}</td><td class="r num"><b>${pct(r.conv)}</b></td></tr>`).join("")}</tbody></table>`
       : `<div class="list">${rows.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(nm(r.key))}</div><div class="s">bog'lanildi ${pct(share(r.contacted, r.unique))} · sinov ${r.trial} · to'lov ${r.paid}${r.dup ? ` · takror ${r.dup}` : ""}</div></div>
         <div style="text-align:right"><div class="amt num">${r.leads}</div><div class="tiny">konv. ${pct(r.conv)}</div></div></div>`).join("")}</div>`)
-      : `<div class="tiny" style="padding:12px 0">${dim === "source" || dim === "via" ? "Bu davrda lid yo'q" : `Jadvalda «${esc(dimName)}» ustuni yo'q yoki bo'sh`}</div>`;
+      : Lb.active ? ltNone(Lb, "") : `<div class="tiny" style="padding:12px 0">${dim === "source" || dim === "via" ? "Bu davrda lid yo'q" : `Jadvalda «${esc(dimName)}» ustuni yo'q yoki bo'sh`}</div>`;
     const cs = Object.fromEntries((d.calls?.by_staff || []).map((x) => [x.name, x]));
     const callCell = (m) => (cs[m.name] ? `${cs[m.name].calls} <span class="tiny">· ${fmtTalk(cs[m.name].talk_s)}</span>` : "—");
-    const mgr = d.managers.length ? (S.wide ? `<table class="tbl"><thead><tr><th>Menejer</th><th class="r">Lid</th><th>Bog'lanildi</th><th>${d.sla_min} daq ichida</th><th class="r">Median javob</th>${d.calls ? `<th class="r">Qo'ng'iroq</th>` : ""}<th class="r">Sinov</th><th class="r">To'lov</th><th class="r">Konversiya</th></tr></thead><tbody>
-        ${d.managers.map((m) => `<tr><td><div class="row" style="gap:10px"><div class="avatar xs">${esc(initials(m.name))}</div><b>${esc(m.name)}</b></div></td><td class="r num">${m.leads}</td><td>${rateCell(m.contacted, m.leads)}</td><td>${rateCell(m.fast, m.leads)}</td>
+    const mgr = d.managers.length ? (S.wide ? `<table class="tbl">${thead([["Menejer", "", "name"], ["Lid", "r", "leads"], ["Bog'lanildi", "", "cont"], [`${d.sla_min} daq ichida`, "", "fast"], ["Median javob", "r", "med"], ...(d.calls ? [["Qo'ng'iroq", "r"]] : []), ["Sinov", "r", "trial"], ["To'lov", "r", "paid"], ["Konversiya", "r", "conv"]], Lg)}<tbody>
+        ${Lg.rows.map((m) => `<tr><td><div class="row" style="gap:10px"><div class="avatar xs">${esc(initials(m.name))}</div><b>${esc(m.name)}</b></div></td><td class="r num">${m.leads}</td><td>${rateCell(m.contacted, m.leads)}</td><td>${rateCell(m.fast, m.leads)}</td>
           <td class="r num">${fmtMin(m.median_min)}</td>${d.calls ? `<td class="r num">${callCell(m)}</td>` : ""}<td class="r num">${m.trial}</td><td class="r num">${m.paid}</td><td class="r num"><b>${pct(m.conv)}</b></td></tr>`).join("")}</tbody></table>`
-      : `<div class="list">${d.managers.map((m) => `<div class="item"><div class="avatar xs">${esc(initials(m.name))}</div><div class="grow"><div class="t">${esc(m.name)}</div>
+      : `${Lg.bar}<div class="list">${Lg.rows.map((m) => `<div class="item"><div class="avatar xs">${esc(initials(m.name))}</div><div class="grow"><div class="t">${esc(m.name)}</div>
         <div class="s">bog'lanildi ${pct(share(m.contacted, m.leads))} · ${d.sla_min} daq ichida ${pct(share(m.fast, m.leads))} · median ${fmtMin(m.median_min)}</div>
         ${cs[m.name] ? `<div class="s">${cs[m.name].calls} qo'ng'iroq · ${fmtTalk(cs[m.name].talk_s)}</div>` : ""}</div>
         <div style="text-align:right"><div class="amt num">${m.leads}</div><div class="tiny">to'lov ${m.paid} · ${pct(m.conv)}</div></div></div>`).join("")}</div>`)
@@ -1909,10 +2123,10 @@ SCREENS.marketing = {
         ${["owner", "finance", "developer"].includes(S.me.user.role) ? `<div class="btns"><button class="btn soft sm" data-act="tab" data-tab="settings">${icon("cog", 15)} Sozlamalarda ulash</button></div>` : ""}</section>`;
     }
     const cpl = d.spend ? kpi("Lid narxi (CPL)", d.cpl ? money(d.cpl) : "—", `xarajat ${money(d.spend)}${d.spend_auto ? " (Meta)" : ""}${d.cac ? ` · CAC ${money(d.cac)}` : ""}`)
-      : kpi("Lid narxi (CPL)", "—", d.spend_auto ? "bu davrda Meta xarajati yo'q" : mode === "month" ? "bu oyga xarajat kiritilmagan" : "oy tanlang — xarajat oy bo'yicha");
+      : kpi("Lid narxi (CPL)", "—", d.narrowed ? "faqat manba bo'yicha hisoblanadi" : d.spend_auto ? "bu davrda Meta xarajati yo'q" : mode === "month" ? "bu oyga xarajat kiritilmagan" : "oy tanlang — xarajat oy bo'yicha");
     return `<div class="filters">
         <div class="seg" style="min-width:260px">${MK_PERIODS.map(([k, n]) => `<button data-act="mk-period" data-v="${k}" aria-pressed="${mode === k}">${n}</button>`).join("")}</div>
-        <select class="input" data-change="mk-source" aria-label="Manba"><option value="">Barcha manbalar</option>${d.sources.map((x) => `<option ${x === d.source ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
+        ${ltMore("mk", ["mksrc", "mkcamp", "mkvia", "mkmgr"].filter((k) => S.filter[k]).length, mkFilters(d))}${d.source || d.narrowed ? `<button class="lnk tiny" data-act="mk-clear">tozalash</button>` : ""}
         <span class="grow"></span><span class="tiny">${esc(mode === "month" ? "" : d.label)}</span></div>
       ${mode === "month" ? periodNav() : ""}
       <div class="kpis">
@@ -1927,7 +2141,7 @@ SCREENS.marketing = {
       <div class="cols"><div class="col"><section class="card"><div class="card-h"><b>Voronka</b><span class="tiny">${num(u)} ta noyob lid</span></div>${funnel}</section></div>
         <div class="col">${calls}</div></div>
       ${d.bot && (d.bot.total.clicks || d.bot.total.contact || canFeeds()) ? botFunnelHtml(d.bot) : ""}
-      <section class="card"><div class="tabs" role="tablist">${MK_DIMS.map(([k, n]) => `<button data-act="filter" data-k="mkdim" data-v="${k}" aria-pressed="${dim === k}">${n}</button>`).join("")}</div>${brk}</section>
+      <section class="card"><div class="tabs" role="tablist">${MK_DIMS.map(([k, n]) => `<button data-act="filter" data-k="mkdim" data-v="${k}" aria-pressed="${dim === k}">${n}</button>`).join("")}</div>${Lb.bar ? `<div style="margin:12px 0 4px">${Lb.bar}</div>` : ""}${brk}</section>
       <section class="card"><div class="card-h"><b>Sotuv menejerlari</b><span class="tiny">javob tezligi va natija</span></div>${mgr}</section>
       ${canFeeds() ? "" : feedsHtml(d.feeds)}`;
   },
@@ -1993,8 +2207,16 @@ function adcBalance(d) {
 }
 
 function adcTree(d) {
-  const cur = d.currency, C = d.campaigns;
-  if (!C.length) return empty("chart", "Bu davrda reklamaga pul sarflanmagan");
+  const cur = d.currency;
+  if (!d.campaigns.length) return empty("chart", "Bu davrda reklamaga pul sarflanmagan");
+  const names = (x) => [x.name, ...(x.adsets || []).flatMap((a) => [a.name, ...a.ads.map((y) => y.name)])].join(" ");
+  const L = ltList("adc", d.campaigns, { search: names, ph: "Kampaniya, to'plam yoki reklama nomi…",
+    filters: [{ k: "st", label: "Holat", get: (x) => x.status_label }, { k: "obj", label: "Maqsad", get: (x) => x.objective },
+      { k: "res", label: "Natija", opts: [["lead", "Lid bergan"], ["none", "Lid bermagan"], ["paid", "To'lov bo'lgan"]], test: (x, v) => (v === "paid" ? x.our_paid > 0 : (v === "lead") === (x.leads + x.our_leads > 0)) }],
+    sorts: [["spend", "Xarajat: kattadan", (x) => x.spend, -1], ["impr", "Ko'rishlar", (x) => x.impressions, -1], ["clk", "Havola bosildi", (x) => x.link_clicks, -1], ["cpc", "CPC: arzondan", (x) => x.cpc, 1], ["leads", "Meta lidlari", (x) => x.leads, -1], ["cpl", "CPL (Meta): arzondan", (x) => x.cpl, 1],
+      ["our", "Bizga kelgan lidlar", (x) => x.our_leads, -1], ["ocpl", "Haqiqiy CPL: arzondan", (x) => x.our_cpl, 1], ["paid", "To'lov qildi", (x) => x.our_paid, -1], ["name", "Nomi: A–Z", (x) => x.name, 1]] });
+  const C = L.rows.map((c) => ({ ...c, adsets: L.sort(c.adsets).map((a) => ({ ...a, ads: L.sort(a.ads) })) }));
+  if (!C.length) return `${L.bar}${ltNone(L, "")}`;
   const st = (x) => (x.status_label ? pill(x.tone || "grey", x.status_label) : "");
   const bud = (x) => (x.daily ? `${cmoney(x.daily, cur)}/kun` : x.lifetime ? `${cmoney(x.lifetime, cur)} jami` : "");
   const cells = (x) => `<td class="r num"><b>${esc(cmoney(x.spend, cur))}</b><div class="adc-share"><i style="width:${x.share || 0}%"></i></div></td>
@@ -2015,14 +2237,15 @@ function adcTree(d) {
           <div class="tiny">${st(c)} ${c.objective ? esc(c.objective) + " · " : ""}${esc(bud(c))}${bud(c) ? " · " : ""}${c.adsets.length} to'plam</div></td>${cells(c)}</tr>${sets}`;
     }).join("");
     const T = d.total;
-    return `<div class="table-wrap"><table class="tbl adc-tbl"><thead><tr><th>Kampaniya → to'plam → reklama</th><th class="r">Xarajat</th><th class="r">Ko'rish</th><th class="r">Havola bosildi</th><th class="r">CPC</th>
-        <th class="r">Meta lid</th><th class="r">CPL (Meta)</th><th class="r">Bizga kelgan</th><th class="r">Haqiqiy CPL</th><th class="r">To'lov qildi</th></tr></thead>
-      <tbody>${rows}</tbody><tfoot><tr><td>Jami</td><td class="r num">${esc(cmoney(T.spend, cur))}</td><td class="r num">${num(T.impressions)}</td><td class="r num">${num(T.link_clicks)}</td>
+    const all = d.campaigns;
+    return `<div style="margin-bottom:10px">${L.bar}</div><div class="table-wrap"><table class="tbl adc-tbl">${thead([["Kampaniya → to'plam → reklama", "", "name"], ["Xarajat", "r", "spend"], ["Ko'rish", "r", "impr"], ["Havola bosildi", "r", "clk"], ["CPC", "r", "cpc"],
+        ["Meta lid", "r", "leads"], ["CPL (Meta)", "r", "cpl"], ["Bizga kelgan", "r", "our"], ["Haqiqiy CPL", "r", "ocpl"], ["To'lov qildi", "r", "paid"]], L)}
+      <tbody>${rows}</tbody><tfoot><tr><td>${L.active ? "Jami (barcha kampaniyalar)" : "Jami"}</td><td class="r num">${esc(cmoney(T.spend, cur))}</td><td class="r num">${num(T.impressions)}</td><td class="r num">${num(T.link_clicks)}</td>
         <td class="r num">${T.cpc ? esc(cmoney(T.cpc, cur)) : "—"}</td><td class="r num">${num(T.leads)}</td><td class="r num">${T.cpl ? esc(cmoney(T.cpl, cur)) : "—"}</td>
-        <td class="r num">${num(C.reduce((a, c) => a + c.our_leads, 0))}</td><td></td><td class="r num">${num(C.reduce((a, c) => a + c.our_paid, 0))}</td></tr></tfoot></table></div>`;
+        <td class="r num">${num(all.reduce((a, c) => a + c.our_leads, 0))}</td><td></td><td class="r num">${num(all.reduce((a, c) => a + c.our_paid, 0))}</td></tr></tfoot></table></div>`;
   }
   const line = (x) => `<div class="s">${esc(cmoney(x.spend, cur))}${x.share !== null ? ` · ${x.share}%` : ""} · Meta lid ${num(x.leads)}${x.cpl ? ` (${esc(cmoney(x.cpl, cur))})` : ""} · bizga ${num(x.our_leads)} · to'lov ${num(x.our_paid)}</div>`;
-  return `<div class="adc-mob">${C.map((c) => `<details class="adc-d"><summary><div class="grow"><div class="t">${esc(c.name)}</div><div class="tiny">${st(c)} ${esc(bud(c))}</div>${line(c)}</div>
+  return `<div style="margin-bottom:10px">${L.bar}</div><div class="adc-mob">${C.map((c) => `<details class="adc-d"><summary><div class="grow"><div class="t">${esc(c.name)}</div><div class="tiny">${st(c)} ${esc(bud(c))}</div>${line(c)}</div>
       <div class="amt num">${esc(cshort(c.spend, cur))}</div></summary>
       ${c.adsets.map((a) => `<div class="adc-sub"><div class="t">${esc(a.name)} ${st(a)}</div>${line(a)}
         ${a.ads.map((ad) => `<div class="adc-ad"><span class="grow">${esc(ad.name)}</span><span class="num">${esc(cmoney(ad.spend, cur))} · ${num(ad.leads)} lid</span></div>`).join("")}</div>`).join("")}</details>`).join("")}</div>`;
@@ -2345,16 +2568,19 @@ SCREENS.complaints = {
     const f = S.filter.cmp || "open";
     const list = d.items.filter((x) => f === "all" || x.status === f);
     const cnt = (k) => d.items.filter((x) => k === "all" || x.status === k).length;
+    const L = ltList("cmp", list, { search: (x) => `${x.student} ${x.text} ${x.note || ""} #${x.id}`, ph: "O'quvchi, matn yoki #raqam…",
+      filters: [{ k: "by", label: "Hal qilgan", get: (x) => x.resolved_by }],
+      sorts: [["new", "Yangilari tepada", (x) => x.created_at, -1], ["old", "Eng uzoq kutgani", (x) => x.created_at, 1], ["name", "O'quvchi: A–Z", (x) => x.student, 1]] });
     return `<div class="tiny" style="margin-bottom:6px">Shikoyatlar faqat Axmadali va Umidaga tushadi — administrator va boshqalar ko'rmaydi.</div>
     <div class="chips">${[["open", "Ochiq"], ["resolved", "Hal qilingan"], ["all", "Hammasi"]].map(([k, n]) => `<button class="chip" data-act="filter" data-k="cmp" data-v="${k}" aria-pressed="${f === k}">${n}<span class="n">${cnt(k)}</span></button>`).join("")}</div>
-    ${list.length ? `<div class="cards">${list.map((x) => `<article class="card task ${x.status === "open" ? "red" : ""}">
+    ${L.bar}${L.rows.length ? `<div class="cards">${L.rows.map((x) => `<article class="card task ${x.status === "open" ? "red" : ""}">
       <div class="head"><span class="dot"></span><div class="title">${esc(x.student)} <span class="tiny">#${x.id} · ${esc(fmtDate(x.created_at, false))} ${fmtTime(x.created_at)}</span></div></div>
       <div class="body">${esc(x.text)}</div>
       ${x.note ? `<div class="tiny">${icon("check", 13)} ${esc(x.resolved_by || "")}: ${esc(x.note)}</div>` : ""}
       <div class="btns"><button class="btn plain sm" data-act="st-open" data-id="${x.student_id}">${icon("users", 16)} O'quvchi</button>
         <button class="btn plain sm" data-act="cv-open" data-id="${x.student_id}">${icon("msg", 16)} Yozishmalar</button>
         ${x.status === "open" ? `<button class="btn ok sm" data-act="cmp-resolve" data-id="${x.id}">${icon("check", 16)} Hal qilindi</button>` : ""}</div></article>`).join("")}</div>`
-      : `<div class="card">${empty("msg", f === "open" ? "Ochiq shikoyat yo'q" : "Shikoyat yo'q")}</div>`}`;
+      : ltNone(L, `<div class="card">${empty("msg", f === "open" ? "Ochiq shikoyat yo'q" : "Shikoyat yo'q")}</div>`)}`;
   },
 };
 
@@ -2389,12 +2615,17 @@ SCREENS.protect = {
 SCREENS.convos = {
   load: () => api("conversations?q=" + encodeURIComponent(S.filter.cvq || "")),
   view(d) {
+    const ago = (x, n) => x.last_at && Date.now() - new Date(x.last_at).getTime() < n * 864e5;
+    const L = ltList("cv", d.items, {
+      filters: [{ k: "fl", label: "Belgi", opts: [["1", "Kontakt almashgan"], ["0", "Belgilanmagan"]], test: (x, v) => (v === "1") === !!x.flagged },
+        { k: "at", label: "Oxirgi xabar", opts: [["1", "Oxirgi 24 soat"], ["7", "7 kun"], ["30", "30 kun"]], test: (x, v) => ago(x, +v) }],
+      sorts: [["at", "Oxirgi xabar", (x) => x.last_at, -1], ["n", "Xabarlari ko'pi", (x) => x.messages, -1], ["name", "Ism: A–Z", (x) => x.name, 1]] });
     return `<div class="tiny" style="margin-bottom:6px">O'quvchining o'qituvchi bilan yozishmasi, murojaatlari, video dars chati va dars yozuvlari. Har bir ochilish jurnalga yoziladi.</div>
     <input class="input" id="cv-q" type="search" placeholder="O'quvchi ismi…" value="${esc(S.filter.cvq || "")}" data-input="cv-search">
-    ${d.items.length ? `<div class="card"><div class="list">${d.items.map((x) => `<div class="item click" data-act="cv-open" data-id="${x.id}"><div class="avatar xs">${esc(initials(x.name))}</div>
+    ${L.bar}${L.rows.length ? `<div class="card"><div class="list">${L.rows.map((x) => `<div class="item click" data-act="cv-open" data-id="${x.id}"><div class="avatar xs">${esc(initials(x.name))}</div>
       <div class="grow"><div class="t">${esc(x.name)}</div><div class="s">${x.messages} xabar${x.last_at ? " · " + esc(fmtDate(x.last_at, false)) + " " + fmtTime(x.last_at) : ""}</div></div>
       ${x.flagged ? pill("bad", "kontakt") : ""}${icon("eye", 18)}</div>`).join("")}</div></div>`
-      : `<div class="card">${empty("msg", "Yozishma topilmadi")}</div>`}`;
+      : ltNone(L, `<div class="card">${empty("msg", "Yozishma topilmadi")}</div>`)}`;
   },
 };
 
@@ -3064,17 +3295,23 @@ SCREENS.tasks = {
     const plat = d.tasks.filter((x) => f === "all" || (f === "red" && x.severity === "red") || (f === "late" && platLate(x)) || taskCat(x) === f);
     const crm = ["all", "late", "lead"].includes(f) ? crmOpen.filter((t) => f !== "late" || t.late) : [];
     // muddati o'tganlar tepada, keyin muddat bo'yicha; muddatsizlar oxirida
-    const rows = [...plat.map((x) => ({ late: platLate(x), due: x.due_at, red: x.severity === "red", html: platTaskCard(x) })),
-      ...crm.map((t) => ({ late: t.late, due: t.due, red: t.late, html: crmTaskCard(t, today) }))]
+    const all = [...plat.map((x) => ({ late: !!platLate(x), due: x.due_at, red: x.severity === "red", at: x.created_at, title: cleanTitle(x.title), text: x.body || "", who: ROLE_NAMES[x.role] || "Shaxsan", x })),
+      ...crm.map((t) => ({ late: !!t.late, due: t.due, red: !!t.late, at: t.created_at, title: `${t.text || t.type} ${t.lead || ""}`, text: "", who: t.responsible || "Biriktirilmagan", t }))]
       .sort((a, b) => (b.late - a.late) || (b.red - a.red) || ((a.due ? new Date(a.due).getTime() : 9e15) - (b.due ? new Date(b.due).getTime() : 9e15)));
+    const dueIn = (r, n) => r.due && new Date(r.due).getTime() - now < n * 864e5;
+    const L = ltList("tasks", all, { search: (r) => `${r.title} ${r.text}`, ph: "Vazifa, o'quvchi yoki lid…",
+      filters: [{ k: "who", label: "Kimga", get: (r) => r.who }, { k: "due", label: "Muddat", opts: [["today", "Bugun"], ["3", "3 kun ichida"], ["7", "7 kun ichida"], ["none", "Muddatsiz"]],
+        test: (r, v) => (v === "none" ? !r.due : v === "today" ? !!r.due && dayKey(r.due) === today : dueIn(r, +v)) }],
+      sorts: [["imp", "Muhimlari tepada", () => 0, 1], ["due", "Muddati yaqin", (r) => (r.due ? new Date(r.due).getTime() : null), 1], ["new", "Yangi qo'shilgani", (r) => r.at, -1], ["old", "Eng eskisi", (r) => r.at, 1], ["name", "Nomi: A–Z", (r) => r.title, 1]] });
+    const rows = L.rows;
     const chips = `<div class="chips">${keys.map(([k, n]) => `<button class="chip" data-act="filter" data-k="task" data-v="${k}" aria-pressed="${f === k}">${n}<span class="n">${cnt[k]}</span></button>`).join("")}</div>`;
     const tm = crmTm();
     const crmBar = d.crm && (f === "lead" || f === "all") ? `<div class="filters"><span class="tiny">Lidlar vazifalari:</span><div class="seg inline"><button data-act="crm-tm" data-v="mine" aria-pressed="${tm === "mine"}">Meniki</button><button data-act="crm-tm" data-v="all" aria-pressed="${tm === "all"}">Hammasi</button></div>
         ${f === "lead" ? `<button class="chip" data-act="crm-td" aria-pressed="${S.filter.crmtd === "1"}">${icon("check", 14)} Bajarilganlar (14 kun)</button>` : ""}
         <span class="grow"></span><span class="tiny">Har bir ochiq lidda keyingi qadam (vazifa) bo'lsin</span></div>` : "";
     const done = f === "lead" && S.filter.crmtd === "1" ? crmAll.filter((t) => t.done) : [];
-    return `${chips}${crmBar}
-    ${rows.length ? `<div class="cards">${rows.map((r) => r.html).join("")}</div>` : `<div class="card">${empty("check", "Ochiq vazifa yo'q", "Hammasi bajarilgan")}</div>`}
+    return `${chips}${crmBar}${L.bar}
+    ${rows.length ? `<div class="cards">${rows.map((r) => (r.x ? platTaskCard(r.x) : crmTaskCard(r.t, today))).join("")}</div>` : ltNone(L, `<div class="card">${empty("check", "Ochiq vazifa yo'q", "Hammasi bajarilgan")}</div>`)}
     ${done.length ? `<h2 class="sec">Bajarilgan<small>${done.length}</small></h2><div class="cards">${done.map((t) => crmTaskCard(t, today)).join("")}</div>` : ""}`;
   },
 };
@@ -3289,34 +3526,39 @@ function leadNext(x) {
   return ["lead-call", "phone", "Aloqa natijasi"];
 }
 // ================================================================== TO'LOVLAR (xodimlar)
+const payList = (key, rows) => ltList(key, rows, { search: (p) => `${p.student} #${p.id}`, ph: "O'quvchi ismi yoki #ID…",
+  filters: [{ k: "m", label: "Usul", get: (p) => p.method, name: (v) => ({ stripe: "Karta (Stripe)", zelle: "Zelle", uzs: "So'm" }[v] || v) }, { k: "f", label: "O'quvchi", opts: [["1", "Yangi o'quvchi"], ["0", "Davom etayotgan"]], test: (p, v) => (v === "1") === !!p.first },
+    { k: "d", label: "Chegirma", opts: [["1", "Chegirmali"], ["0", "Chegirmasiz"]], test: (p, v) => (v === "1") === !!p.pct }],
+  sorts: [["at", "Sana: yangisi", (p) => p.at, -1], ["amt", "Summa: kattadan", (p) => p.amount, -1], ["les", "Darslar soni", (p) => p.lessons, -1], ["name", "O'quvchi: A–Z", (p) => p.student, 1], ["m", "Usul bo'yicha", (p) => p.method, 1], ["pct", "Chegirma", (p) => p.pct, -1], ["id", "Raqami (ID)", (p) => p.id, 1]] });
 SCREENS.payments = {
   load: () => api("payments"),
   view(d) {
+    const Lw = payList("pay-w", d.awaiting), Lu = payList("pay-u", d.unaudited);
     const row = (p, actions) => `<article class="card">
       <div class="between"><div><b>${esc(p.student)}</b> <span class="tiny">#${p.id}</span><div class="tiny">${esc(p.method)} · ${p.lessons} dars${p.pct ? ` · −${p.pct}% ${esc(p.kind)}` : ""}${p.first ? " · yangi o'quvchi" : ""}</div></div>
         <div style="text-align:right"><b class="num" style="font-size:1.15rem">${money(p.amount)}</b>${p.amount_uzs ? `<div class="tiny">${esc(uzs(p.amount_uzs))}</div>` : ""}</div></div>
       <div class="btns">${actions}</div></article>`;
     if (S.wide) {
-      const cols = ["#", "O'quvchi", "Usul", ["Darslar", "r"], "Chegirma", ["Summa", "r"], "Sana", ""];
+      const cols = [["#", "", "id"], ["O'quvchi", "", "name"], ["Usul", "", "m"], ["Darslar", "r", "les"], ["Chegirma", "", "pct"], ["Summa", "r", "amt"], ["Sana", "", "at"], ""];
       const tr = (p, actions) => `<tr><td class="tiny">${p.id}</td><td><b>${esc(p.student)}</b>${p.first ? `<div class="tiny">yangi o'quvchi</div>` : ""}</td>
         <td>${esc(p.method)}</td><td class="r num">${p.lessons}</td><td>${p.pct ? pill("gold", "−" + p.pct + "% " + p.kind) : "—"}</td>
         <td class="r num"><b>${money(p.amount)}</b>${p.amount_uzs ? `<div class="tiny">${esc(uzs(p.amount_uzs))}</div>` : ""}</td>
         <td>${p.at ? esc(fmtDate(p.at, false)) + " " + fmtTime(p.at) : ""}</td><td class="r"><div class="btns nowrap">${actions}</div></td></tr>`;
       return `<h2 class="sec">Tasdiq kutayotganlar<small>${d.awaiting.length}</small></h2>
-        ${d.awaiting.length ? table(cols, d.awaiting.map((p) => tr(p, `${p.has_proof ? `<button class="btn plain sm" data-act="pay-proof" data-id="${p.id}" title="Chekni botga yuborish" aria-label="Chek">${icon("file", 15)}</button>` : ""}
-          <button class="btn bad sm" data-act="pay-reject" data-id="${p.id}">Rad</button><button class="btn ok sm" data-act="pay-confirm" data-id="${p.id}">${icon("check", 16)} Tasdiqlash</button>`)))
+        ${d.awaiting.length ? L0(Lw, table(cols, Lw.rows.map((p) => tr(p, `${p.has_proof ? `<button class="btn plain sm" data-act="pay-proof" data-id="${p.id}" title="Chekni botga yuborish" aria-label="Chek">${icon("file", 15)}</button>` : ""}
+          <button class="btn bad sm" data-act="pay-reject" data-id="${p.id}">Rad</button><button class="btn ok sm" data-act="pay-confirm" data-id="${p.id}">${icon("check", 16)} Tasdiqlash</button>`)), Lw))
           : `<div class="card">${empty("inbox", "Tasdiq kutayotgan to'lov yo'q")}</div>`}
         ${d.can_audit ? `<h2 class="sec">Tekshirilmagan to'lovlar<small>${d.unaudited.length}</small></h2>
-        ${d.unaudited.length ? table(cols, d.unaudited.map((p) => tr(p, `<button class="btn bad sm" data-act="pay-audit-bad" data-id="${p.id}">${icon("alert", 15)} Muammo</button>
-          <button class="btn soft sm" data-act="pay-audit-ok" data-id="${p.id}">${icon("check", 16)} Tekshirildi</button>`))) : `<div class="card">${empty("shield", "Hammasi tekshirilgan")}</div>`}` : ""}`;
+        ${d.unaudited.length ? L0(Lu, table(cols, Lu.rows.map((p) => tr(p, `<button class="btn bad sm" data-act="pay-audit-bad" data-id="${p.id}">${icon("alert", 15)} Muammo</button>
+          <button class="btn soft sm" data-act="pay-audit-ok" data-id="${p.id}">${icon("check", 16)} Tekshirildi</button>`)), Lu)) : `<div class="card">${empty("shield", "Hammasi tekshirilgan")}</div>`}` : ""}`;
     }
     return `<h2 class="sec">Tasdiq kutayotganlar<small>${d.awaiting.length}</small></h2>
-      ${d.awaiting.length ? d.awaiting.map((p) => row(p, `${p.has_proof ? `<button class="btn plain sm" data-act="pay-proof" data-id="${p.id}">${icon("file", 15)} Chek</button>` : ""}
+      ${d.awaiting.length ? L0(Lw, Lw.rows.map((p) => row(p, `${p.has_proof ? `<button class="btn plain sm" data-act="pay-proof" data-id="${p.id}">${icon("file", 15)} Chek</button>` : ""}
         <button class="btn bad sm" data-act="pay-reject" data-id="${p.id}">Rad etish</button>
-        <button class="btn ok sm" data-act="pay-confirm" data-id="${p.id}">${icon("check", 16)} Tasdiqlash</button>`)).join("") : `<div class="card">${empty("inbox", "Tasdiq kutayotgan to'lov yo'q")}</div>`}
+        <button class="btn ok sm" data-act="pay-confirm" data-id="${p.id}">${icon("check", 16)} Tasdiqlash</button>`)).join("")) : `<div class="card">${empty("inbox", "Tasdiq kutayotgan to'lov yo'q")}</div>`}
       ${d.can_audit ? `<h2 class="sec">Tekshirilmagan to'lovlar<small>${d.unaudited.length}</small></h2>
-      ${d.unaudited.length ? d.unaudited.map((p) => row(p, `<button class="btn bad sm" data-act="pay-audit-bad" data-id="${p.id}">${icon("alert", 15)} Muammo</button>
-        <button class="btn soft sm" data-act="pay-audit-ok" data-id="${p.id}">${icon("check", 16)} Tekshirildi</button>`)).join("") : `<div class="card">${empty("shield", "Hammasi tekshirilgan")}</div>`}` : ""}`;
+      ${d.unaudited.length ? L0(Lu, Lu.rows.map((p) => row(p, `<button class="btn bad sm" data-act="pay-audit-bad" data-id="${p.id}">${icon("alert", 15)} Muammo</button>
+        <button class="btn soft sm" data-act="pay-audit-ok" data-id="${p.id}">${icon("check", 16)} Tekshirildi</button>`)).join("")) : `<div class="card">${empty("shield", "Hammasi tekshirilgan")}</div>`}` : ""}`;
   },
 };
 
@@ -3373,16 +3615,19 @@ SCREENS.payroll = {
   view(d) {
     const total = d.rows.reduce((a, r) => a + r.amount, 0);
     const st = { draft: ["Qoralama", "grey"], approved: ["Tasdiqlangan", "brand"], paid: ["To'landi", "ok"] };
+    const L = ltList("pr", d.rows, { search: (r) => r.name, ph: "Xodim ismi…",
+      filters: [{ k: "r", label: "Rol", get: (r) => r.role, name: (v) => ROLE_NAMES[v] || v }, { k: "s", label: "Holat", get: (r) => r.status, name: (v) => st[v]?.[0] || v }],
+      sorts: [["amt", "To'lanadigan: kattadan", (r) => r.amount, -1], ["pend", "Kutilmoqda: kattadan", (r) => r.pending, -1], ["name", "Ism: A–Z", (r) => r.name, 1], ["role", "Rol bo'yicha", (r) => ROLE_NAMES[r.role] || r.role, 1], ["st", "Holat bo'yicha", (r) => st[r.status]?.[0] || r.status, 1]] });
     return `${periodNav()}
     <div class="card"><div class="between"><div class="stat"><span class="k">Jami oylik · ${esc(d.period)}</span><span class="v">${money(total)}</span></div>${pill("gold", d.rows.length + " xodim")}</div>
       ${d.can_manage ? `<div class="btns"><button class="btn plain sm" data-act="payroll" data-a="close">${icon("refresh", 16)} Hisoblash</button>
         <button class="btn soft sm" data-act="payroll" data-a="approve">${icon("check", 16)} Tasdiqlash</button>
         <button class="btn ok sm" data-act="payroll" data-a="paid">${icon("coin", 16)} To'landi</button></div>` : ""}</div>
-    ${d.rows.length && S.wide ? table(["Xodim", "Rol", ["Kutilmoqda", "r"], ["To'lanadi", "r"], "Holat"], d.rows.map((r) => `<tr>
+    ${L.bar}${!L.rows.length && L.active ? ltNone(L, "") : d.rows.length && S.wide ? table([["Xodim", "", "name"], ["Rol", "", "role"], ["Kutilmoqda", "r", "pend"], ["To'lanadi", "r", "amt"], ["Holat", "", "st"]], L.rows.map((r) => `<tr>
       <td><div class="row" style="gap:10px"><div class="avatar xs">${esc(initials(r.name))}</div><b>${esc(r.name)}</b></div></td><td>${esc(ROLE_NAMES[r.role] || r.role)}</td>
       <td class="r num">${r.pending ? `<span style="color:var(--warn)">${coins(r.pending)}</span>` : "—"}</td><td class="r num"><b>${money(r.amount)}</b></td>
-      <td>${pill(st[r.status]?.[1] || "grey", st[r.status]?.[0] || r.status)}</td></tr>`))
-    : d.rows.length ? `<div class="card"><div class="list">${d.rows.map((r) => `<div class="item">
+      <td>${pill(st[r.status]?.[1] || "grey", st[r.status]?.[0] || r.status)}</td></tr>`), L)
+    : d.rows.length ? `<div class="card"><div class="list">${L.rows.map((r) => `<div class="item">
       <div class="avatar sm">${esc(initials(r.name))}</div>
       <div class="grow"><div class="t">${esc(r.name)}</div><div class="s">${esc(ROLE_NAMES[r.role] || r.role)}${r.pending ? ` · kutilmoqda ${coins(r.pending)}` : ""}</div></div>
       <div style="text-align:right"><div class="amt">${money(r.amount)}</div>${pill(st[r.status]?.[1] || "grey", st[r.status]?.[0] || r.status)}</div></div>`).join("")}</div></div>`
@@ -3395,7 +3640,8 @@ async function run(fn, okMsg) {
   try {
     const r = await fn();
     haptic("success");
-    if (okMsg) toast(typeof okMsg === "function" ? okMsg(r) : okMsg, "ok");
+    const m = typeof okMsg === "function" ? okMsg(r) : okMsg || "";
+    if (m !== "") toast(m, "ok");  // funksiya "" qaytarsa — xabar kerak emas
     return r;
   } catch (e) {
     haptic("error");
@@ -3479,6 +3725,7 @@ async function studentSheet(id) {
     <div class="btns" style="margin-top:10px">
       ${e?.teacher_id && d.can_schedule ? `<button class="btn soft" data-act="enr-schedule" data-id="${e.id}">${icon("calendar", 18)} ${e.schedule ? "Jadvalni o'zgartirish" : "Jadval tuzish"}</button>` : ""}
       ${d.can_act ? `<button class="btn plain" data-act="act-pick" data-id="${d.id}">${icon("eye", 18)} Uning ko'zi bilan</button>` : ""}
+      ${["owner", "admin", "sales"].includes(S.me.user.role) ? `<button class="btn soft" data-act="st-edit" data-id="${d.id}">${icon("pen", 18)} Ma'lumotlarni tahrirlash</button>` : ""}
       <button class="btn plain" data-act="person-open" data-id="${d.id}">${icon("cog", 18)} Boshqa amallar</button>
       ${d.crm_lead_id && CRM_WORK.includes(S.me.user.role) ? `<button class="btn plain" data-act="crm-lead" data-id="${d.crm_lead_id}">${icon("kanban", 18)} CRM kartasi</button>` : ""}
     </div>`);
@@ -3528,6 +3775,15 @@ const A = {
     toast("↩️ O'z rejimingizga qaytdingiz");
   },
   "st-open": (el) => studentSheet(+el.dataset.id),
+  "st-edit": (el) => personEdit(+el.dataset.id, studentSheet),
+  "st-new": () => studentNewSheet(),
+  "sn-force": () => S.sheetSubmit(true),
+  "sn-day": (el) => {
+    const on = el.getAttribute("aria-pressed") !== "true";
+    el.setAttribute("aria-pressed", String(on));
+    $("#sn-t" + el.dataset.i).hidden = !on;
+  },
+  "ed-state": (el) => { const z = S.sel.edStates?.[el.value], x = $("#ed-tz"); if (z && x) x.value = z; },  // shtat tanlansa — zonasi ham
   // Video dars: imzolangan havola bilan xona sahifasiga (Telegram ichida ham, brauzerda ham)
   "room-join": async (el) => {
     if (S.me.user.role === "student" && !S.me.consent && !S.me.acting) {  // sinovdan oldin qoidalarga rozilik
@@ -3912,13 +4168,23 @@ const A = {
     studentSheet(a.id);
   },
   refresh: () => { haptic("light"); load(S.tab); },
+  // ro'yxatlar: filtr va saralash (ltList)
+  "lt-f": (el) => { ltState(el.dataset.l).f[el.dataset.k] = el.value; const id = el.id; render(); ltRefocus(id); },
+  "lt-s": (el) => { const c = S.lt[el.dataset.l]?.cfg, x = c?.sorts.find((y) => y[0] === el.value), id = el.id; ltSetSort(el.dataset.l, el.value, x ? x[1] : 1); ltRefocus(id); },
+  "lt-d": (el) => { const c = S.lt[el.dataset.l]?.cfg; if (c) ltSetSort(el.dataset.l, c.s, -c.d); },
+  "lt-h": (el) => {
+    const c = S.lt[el.dataset.l]?.cfg, k = el.dataset.k;
+    if (c) ltSetSort(el.dataset.l, k, c.s === k ? -c.d : c.sorts.find((y) => y[0] === k)?.[1] || 1);
+  },
+  "lt-open": (el) => { const x = ltState(el.dataset.l); x.open = !x.open; render(); },
+  "lt-clear": (el) => { const x = ltState(el.dataset.l); x.f = {}; x.q = ""; render(); },
   "close-sheet": () => closeSheet(),
   "open-url": (el) => openLink(el.dataset.url),
   filter: (el) => {
     const was = S.filter[el.dataset.k];
     S.filter[el.dataset.k] = el.dataset.v;
     haptic("select");
-    const srv = (v) => v === "deleted";  // serverdan alohida ro'yxat
+    const srv = (v) => v === "deleted" || v === "gone";  // serverdan alohida ro'yxat
     if (el.dataset.reload && was !== el.dataset.v && (srv(was) || srv(el.dataset.v))) return load(S.tab);
     render();
   },
@@ -3999,10 +4265,16 @@ const A = {
   },
   "cat-open": (el) => lmsGo("cat_course", { cat: +el.dataset.id }),
   "cat-all": () => lmsGo("cat_list"),
-  "cat-ask": (el) => {
-    A["st-help"]();
+  "cat-ask": (el) => {  // kurs haqida savol — sotuvga lid (yordam murojaati emas)
+    const id = +el.dataset.id, name = el.dataset.name || "";
+    textSheet({ title: t("cat_ask"), placeholder: t("help_ph"), button: t("send"), async onSubmit() {
+      const text = $("#sheet-text").value.trim();
+      if (!text) return;
+      const r = await run(() => api(`catalog/${id}/ask`, { method: "POST", body: { text } }));
+      if (r) { closeSheet(true); toast(t("cat_asked"), "ok"); }
+    } });
     const ta = $("#sheet-text");
-    if (ta) ta.value = t("cat_ask_text", { c: el.dataset.name || "" });
+    if (ta) ta.value = t("cat_ask_text", { c: name });
   },
   // ---- o'quvchi vaqtni o'zi tanlaydi: haftalik jadval
   "wk-open": async () => {
@@ -4447,7 +4719,8 @@ const A = {
         .forEach((r) => { r.hidden = true; r.querySelector(".adc-tog")?.setAttribute("aria-expanded", "false"); });
     }
   },
-  "mk-source": (el) => { S.filter.mksrc = el.value; load("marketing"); },
+  "mk-f": (el) => { S.filter[el.dataset.k] = el.value; load("marketing", true); },
+  "mk-clear": () => { ["mksrc", "mkcamp", "mkvia", "mkmgr"].forEach((k) => { S.filter[k] = ""; }); load("marketing", true); },
   "adl-new": () => adlSheet(null),
   "adl-edit": (el) => adlSheet((S.data.feeds?.ad?.links || []).find((l) => l.id === +el.dataset.id)),
   "bf-edit": () => bfSheet(),
@@ -4801,18 +5074,27 @@ function crmQs() {
   if (f.crmcourse) q.set("course", f.crmcourse);
   if (f.crmsrc) q.set("source", f.crmsrc);
   if (f.crmmine === "1") q.set("mine", "1");
+  if (f.crmch) q.set("channel", f.crmch);
+  if (f.crmtask) q.set("task", f.crmtask);
+  if (f.crmdays) q.set("days", f.crmdays);
+  if (f.crmunr) q.set("unread", "1");
+  const so = crmSort();
+  if (so !== "updated") q.set("sort", so);
   return q.toString();
 }
+const CRM_SORTS = [["updated", "Oxirgi o'zgargani"], ["new", "Yangi kelganlari"], ["old", "Eng eski lidlar"], ["task", "Vazifa muddati"], ["price", "Byudjet: kattadan"], ["name", "Ism: A–Z"]];
+const crmSort = () => S.ltSort.crm?.[0] || "updated";
+const CRM_FKEYS = ["crmmgr", "crmcourse", "crmsrc", "crmch", "crmtask", "crmdays", "crmunr"];
 function crmCard(x, st) {
   const uns = st?.kind === "unsorted", open = st && st.kind === "open";
   const due = x.task ? `<span class="due ${x.task.late ? "late" : dayKey(x.task.due) === dayKey(new Date().toISOString()) ? "today" : ""}">${icon("clock", 12)}${x.task.late ? "Kechikdi · " : ""}${esc(crmDue(x.task.due))}</span>`
     : open && !S.data.crm?.code ? `<span class="due none">${icon("alert", 12)}Vazifa yo'q</span>` : "";
   const who = [x.contact && x.contact !== x.name ? x.contact : "", x.phone || x.telegram].filter(Boolean);
-  return `<article class="bcard${x.unread ? " unread" : ""}" role="button" tabindex="0" data-act="crm-lead" data-id="${x.id}" data-st="${st?.id || ""}" ${S.wide && !uns ? 'draggable="true"' : ""}>
+  return `<article class="bcard${x.unread ? " unread" : ""}" role="button" tabindex="0" data-act="crm-lead" data-id="${x.id}" data-st="${st?.id || ""}" ${S.wide ? 'draggable="true"' : ""}>
     <span class="t">${crmCh(x.channel)}<span class="nm">${esc(x.name || "Lid #" + x.id)}</span>${x.unread ? `<span class="ub" title="O'qilmagan xabar">${x.unread}</span>` : ""}${x.price ? `<span class="p">${usd(x.price)}</span>` : ""}</span>
     ${who.length ? `<span class="s">${esc(who.join(" · "))}</span>` : ""}
     ${x.badges?.length ? `<span class="tags">${x.badges.map((b) => `<span>${esc(b)}</span>`).join("")}</span>` : ""}
-    ${uns ? `<span class="f acc"><button class="btn ok sm" data-act="crm-accept" data-id="${x.id}">${icon("check", 14)} Qabul qilish</button><button class="btn ghost sm" data-act="crm-decline" data-id="${x.id}" title="Keraksiz murojaat">${icon("x", 14)}</button><span class="grow"></span><span class="tiny">${crmAgo(x.created_at)}</span></span>`
+    ${uns ? `<span class="f acc"><button class="btn ok sm" data-act="crm-accept" data-id="${x.id}">${icon("check", 14)} Qabul qilish</button><button class="btn ghost sm" data-act="crm-decline" data-id="${x.id}" title="Keraksiz murojaat">${icon("x", 14)}</button><span class="grow"></span><span class="tiny">${x.responsible ? esc(x.responsible.split(" ")[0]) + " · " : ""}${crmAgo(x.created_at)}</span></span>`
       : `<span class="f">${due}<span class="grow"></span>${x.responsible ? `<span title="Mas'ul: ${esc(x.responsible)}">${esc(x.responsible.split(" ")[0])}</span>` : `<span class="c-warn" title="Mas'ul biriktirilmagan">—</span>`}</span>`}
   </article>`;
 }
@@ -4821,37 +5103,45 @@ SCREENS.crm = {
   fab: () => (S.wide || S.data.crm?.code === "students" ? "" : `<button class="fab" data-act="crm-new" aria-label="Yangi lid">${icon("plus", 26)}</button>`),
   view(d) {
     const f = S.filter;
-    const cols = d.columns.filter((c) => c.kind !== "unsorted" || c.count);  // saralanmagan — faqat ichida murojaat bo'lsa
+    const cols = d.columns.filter((c) => c.kind !== "unsorted" || c.count || !d.code);  // sotuvda har bir yangi lid shu ustundan boshlanadi
     const open = cols.filter((c) => c.kind === "open"), uns = d.columns.find((c) => c.kind === "unsorted");
     const openN = open.reduce((a, c) => a + c.count, 0), openSum = open.reduce((a, c) => a + c.sum, 0);
     const openLeads = open.flatMap((c) => c.leads);
     const late = openLeads.filter((x) => x.task?.late).length, noTask = openLeads.filter((x) => !x.task).length;
-    const filtered = f.crmq || f.crmmgr || f.crmcourse || f.crmsrc || f.crmmine === "1";
+    const nf = CRM_FKEYS.filter((k) => f[k]).length, filtered = f.crmq || nf || f.crmmine === "1";
     const code = d.code || "", word = CRM_WORD[code] || CRM_WORD[""];
     const pipes = d.pipelines.length > 1 ? `<div class="seg inline">${d.pipelines.map((p) => `<button data-act="crm-pipe" data-v="${p.id}" aria-pressed="${p.id === d.pipeline_id}">${esc(crmPipe(p.name))}</button>`).join("")}</div>` : "";
-    const sel = (k, label, items) => `<select class="input" data-change="crm-f" data-k="${k}" aria-label="${label}"><option value="">${label}: hammasi</option>${items.map((e) => `<option value="${e.id}" ${String(e.id) === String(f[k] || "") ? "selected" : ""}>${esc(e.value)}</option>`).join("")}</select>`;
+    const sel = (k, label, items) => ltSelect(`data-change="crm-f" data-k="${k}"`, label, items.map((e) => [e.id, e.value]), f[k]);
+    const main = [!code && (S.me.user.role !== "sales" || !d.own_only) ? sel("crmmgr", "Menejer", d.managers) : "",
+      code !== "teachers" ? sel("crmcourse", "Kurs", d.courses) : "", !code ? sel("crmsrc", "Manba", d.sources) : ""].join("");
+    const rest = [d.channels?.length > 1 && !code ? sel("crmch", "Kanal", d.channels) : "",
+      sel("crmtask", "Vazifa", [{ id: "late", value: "Kechikkan" }, { id: "today", value: "Bugun" }, { id: "none", value: "Vazifasiz" }]),
+      sel("crmdays", "Kelgan vaqti", [{ id: "1", value: "Oxirgi 24 soat" }, { id: "7", value: "7 kun" }, { id: "30", value: "30 kun" }, { id: "90", value: "90 kun" }]),
+      sel("crmunr", "Xabarlar", [{ id: "1", value: "O'qilmagan" }])].join("");
+    const restN = ["crmch", "crmtask", "crmdays", "crmunr"].filter((k) => f[k]).length;
+    const sorter = `<select class="input" data-change="crm-sort" aria-label="Saralash" title="Saralash">${CRM_SORTS.map(([k, n]) => `<option value="${k}" ${k === crmSort() ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
     const search = `<input class="input q" id="crm-q" type="search" placeholder="Ism, telefon, Telegram yoki #ID…" value="${esc(f.crmq || "")}" data-input="crm-search">`;
     const mine = `<button class="chip" data-act="crm-mine" aria-pressed="${f.crmmine === "1"}">${icon("user", 14)} Meniki</button>`;
     const sum = `<div class="crm-sum"><span><b class="num">${num(openN)}</b> ${word.open}</span>${openSum ? `<span><b class="num">${usd(openSum)}</b> byudjet</span>` : ""}
-      ${uns?.count ? `<span class="c-brand">${icon("inbox", 13)} ${uns.count} ta yangi murojaat — qabul qiling</span>` : ""}
+      ${uns?.count ? `<span class="c-brand">${icon("inbox", 13)} ${uns.count} ta saralanmagan lid — qabul qiling</span>` : ""}
       ${late ? `<button class="lnk c-bad" data-act="tasks-late">${icon("clock", 13)} ${late} ta vazifa kechikdi</button>` : ""}
       ${noTask && !code ? `<span class="c-warn" title="Har bir ochiq lidda keyingi qadam (vazifa) bo'lishi kerak">${icon("alert", 13)} ${noTask} ta lidda vazifa yo'q</span>` : ""}
       ${code === "students" ? `<span class="tiny">Kartalar platformadan o'zi ochiladi va o'quvchi holatiga qarab o'zi suriladi</span>` : ""}
       <span class="grow"></span><span class="tiny">${d.own_only && S.me.user.role === "sales" ? "Sizning va biriktirilmagan lidlar" : ""}${filtered ? ` · <button class="lnk" data-act="crm-clear">filtrni tozalash</button>` : ""}</span></div>`;
     if (S.wide) {
-      return `<div class="crm-bar">${pipes}${search}${!code && (S.me.user.role !== "sales" || !d.own_only) ? sel("crmmgr", "Menejer", d.managers) : ""}${code !== "teachers" ? sel("crmcourse", "Kurs", d.courses) : ""}${!code ? sel("crmsrc", "Manba", d.sources) : ""}${mine}
+      return `<div class="crm-bar">${pipes}${search}${main}${mine}${sorter}${ltMore("crm", restN, rest, false)}
           <span class="grow"></span>${word.add ? `<button class="btn primary sm" data-act="crm-new">${icon("plus", 16)} ${word.add}</button>` : ""}</div>
         ${sum}
         <div class="board">${cols.map((c) => `<section class="bcol${c.closed ? " closed" : ""}${c.kind === "unsorted" ? " uns" : ""}" data-st="${c.id}" data-pid="${d.pipeline_id}" ${c.kind === "unsorted" ? 'data-nodrop="1"' : ""} style="--stage:${crmColor(c.color)}">
           <div class="bcol-h"><div class="nm"><span>${esc(c.name)}</span><span class="n num">${c.count}</span></div>
             <div class="meta">${c.sum ? usd(c.sum) : "&nbsp;"}${c.closed ? `<span class="tiny"> · 30 kun</span>` : ""}</div></div>
-          <div class="bcol-b">${c.leads.map((x) => crmCard(x, c)).join("") || `<div class="bempty">Bo'sh</div>`}
+          <div class="bcol-b">${c.leads.map((x) => crmCard(x, c)).join("") || `<div class="bempty">${c.kind === "unsorted" && !filtered ? "Yangi lidlar shu yerga tushadi" : "Bo'sh"}</div>`}
             ${c.more ? `<div class="tiny bempty">yana ${c.more} ta — qidiruv bilan toping</div>` : ""}</div></section>`).join("")}</div>`;
     }
     const cur = cols.find((c) => String(c.id) === String(f.crmst)) || (uns?.count ? uns : null) || open.find((c) => c.count) || cols[0];
     return `${pipes ? `<div style="display:flex">${pipes}</div>` : ""}${search}
       <div class="chips">${cols.map((c) => `<button class="chip" data-act="filter" data-k="crmst" data-v="${c.id}" aria-pressed="${c.id === cur?.id}"><i class="sdot" style="--stage:${crmColor(c.color)}"></i>${esc(c.name)}<span class="n">${c.count}</span></button>`).join("")}</div>
-      <div class="filters">${!code && (S.me.user.role !== "sales" || !d.own_only) ? sel("crmmgr", "Menejer", d.managers) : ""}${mine}</div>
+      <div class="filters lt">${mine}${sorter}${ltMore("crm", nf, main + rest, false)}</div>
       ${sum}
       <div class="cards">${cur?.leads.map((x) => crmCard(x, cur)).join("") || `<div class="card">${empty("kanban", word.none)}</div>`}</div>`;
   },
@@ -5142,9 +5432,14 @@ SCREENS.crm_chats = {
   view(d) {
     const u = S.filter.crmcu === "1";
     const head = `<div class="filters"><div class="seg inline"><button data-act="crm-cu" data-v="" aria-pressed="${!u}">Hammasi</button><button data-act="crm-cu" data-v="1" aria-pressed="${u}">O'qilmagan</button></div>
-      <span class="grow"></span><span class="tiny">Telegram biznes akkaunt, Instagram va Messenger yozishmalari</span></div>`;
+      <span class="grow"></span><span class="tiny">Telegram biznes akkaunt, bot, Instagram va Messenger yozishmalari</span></div>`;
     if (!d.items.length) return `${head}<div class="card">${empty("msg", u ? "O'qilmagan xabar yo'q" : "Hali yozishma yo'q", crmAdmin() ? "Telegram biznes akkaunt va Instagram'ni CRM sozlamalari → Ulanishlar bo'limida ulang" : "")}</div>`;
-    return `${head}<div class="card"><div class="list">${d.items.map((x) => `<div class="item click chat-row${x.unread ? " unread" : ""}" data-act="crm-lead" data-id="${x.lead_id}" data-chat="1">
+    const L = ltList("chats", d.items, {
+      search: (x) => `${x.name} ${x.text}`, ph: "Ism yoki xabar matni…",
+      filters: [{ k: "ch", label: "Kanal", get: (x) => x.channel_name }, { k: "st", label: "Bosqich", get: (x) => x.stage },
+        { k: "mgr", label: "Mas'ul", get: (x) => x.responsible || "Biriktirilmagan" }],
+      sorts: [["at", "Oxirgi xabar", (x) => x.at, -1], ["unread", "O'qilmaganlar tepada", (x) => x.unread || 0, -1], ["name", "Ism: A–Z", (x) => x.name, 1]] });
+    return `${head}${L.bar}${L.rows.length ? "" : ltNone(L, "")}<div class="card"${L.rows.length ? "" : " hidden"}><div class="list">${L.rows.map((x) => `<div class="item click chat-row${x.unread ? " unread" : ""}" data-act="crm-lead" data-id="${x.lead_id}" data-chat="1">
         <div class="avatar xs">${esc(initials(x.name))}</div>
         <div class="grow"><div class="t">${crmCh(x.channel, 13)} ${esc(x.name || "—")} ${x.unsorted ? pill("brand", "yangi") : `<i class="sdot" style="--stage:${crmColor(x.stage_color)}" title="${esc(x.stage)}"></i><span class="tiny">${esc(x.stage)}</span>`}</div>
           <div class="s">${x.dir === "out" ? "Siz: " : ""}${esc(x.text)}</div></div>
@@ -5154,17 +5449,20 @@ SCREENS.crm_chats = {
 
 // ---------------------------------------------------------------- kontaktlar
 SCREENS.crm_contacts = {
-  load: () => api("crm/contacts" + (S.filter.crmcq ? "?q=" + encodeURIComponent(S.filter.crmcq) : "")),
+  load: () => api("crm/contacts?" + new URLSearchParams({ q: S.filter.crmcq || "", sort: S.filter.crmcs || "", has: S.filter.crmch2 || "" })),
   view(d) {
-    const search = `<input class="input" id="crm-cq" type="search" placeholder="Ism, telefon, Telegram, email…" value="${esc(S.filter.crmcq || "")}" data-input="crm-csearch">`;
-    if (!d.items.length) return `${search}<div class="card">${empty("contacts", S.filter.crmcq ? "Topilmadi" : "Kontakt yo'q")}</div>`;
+    const f = S.filter;
+    const search = `<div class="filters lt"><input class="input q" id="crm-cq" type="search" placeholder="Ism, telefon, Telegram, email…" value="${esc(f.crmcq || "")}" data-input="crm-csearch">
+      ${ltSelect('data-change="crm-cf" data-k="crmch2"', "Kontaktlar", [["lead", "Lidi bor"], ["nolead", "Lidi yo'q"], ["tg", "Telegram bor"], ["ig", "Instagram bor"], ["nophone", "Telefonsiz"]], f.crmch2)}
+      <select class="input" data-change="crm-cf" data-k="crmcs" aria-label="Saralash">${[["", "Oxirgi o'zgargani"], ["new", "Yangi qo'shilgani"], ["name", "Ism: A–Z"], ["leads", "Lidlari ko'pi"]].map(([k, n]) => `<option value="${k}" ${k === (f.crmcs || "") ? "selected" : ""}>${n}</option>`).join("")}</select></div>`;
+    if (!d.items.length) return `${search}<div class="card">${empty("contacts", f.crmcq || f.crmch2 ? "Topilmadi" : "Kontakt yo'q")}</div>`;
     const chs = (x) => `${x.tg ? crmCh("tg") : ""}${x.ig ? crmCh("ig") : ""}`;
     return `${search}${S.wide ? table(["Ism", "Telefon", "Telegram", ["Lidlar", "r"], "Yangilangan"], d.items.map((x) => `<tr class="click" data-act="crm-contact" data-id="${x.id}">
         <td><div class="row" style="gap:10px"><div class="avatar xs">${esc(initials(x.name))}</div><b>${esc(x.name || "—")}</b>${chs(x)}</div></td>
         <td class="num">${esc(x.phones.join(", ") || "—")}</td><td>${esc(x.telegram || "—")}</td><td class="r num">${x.leads}</td><td class="tiny">${crmAgo(x.updated_at)}</td></tr>`))
       : `<div class="card"><div class="list">${d.items.map((x) => `<div class="item click" data-act="crm-contact" data-id="${x.id}"><div class="avatar xs">${esc(initials(x.name))}</div>
           <div class="grow"><div class="t">${esc(x.name || "—")} ${chs(x)}</div><div class="s">${esc([x.phones[0], x.telegram].filter(Boolean).join(" · "))}</div></div><span class="tiny">${x.leads} lid</span></div>`).join("")}</div></div>`}
-      ${d.items.length >= 300 ? `<div class="tiny">Oxirgi 300 ta ko'rsatildi — qidiruvdan foydalaning</div>` : ""}`;
+      ${d.items.length >= 300 ? `<div class="tiny">Birinchi 300 tasi ko'rsatildi — qidiruv yoki filtrdan foydalaning</div>` : ""}`;
   },
 };
 async function crmContactSheet(id) {
@@ -5204,19 +5502,31 @@ function hbars(rows, { val = (r) => r.count, label = (r) => r.name, sub = () => 
 SCREENS.crm_report = {
   load: () => {
     const [a, b] = crmRange();
-    return api(`crm/report?from=${a}&to=${b}${S.filter.crmrpp ? "&pipeline=" + S.filter.crmrpp : ""}`);
+    const f = S.filter, q = new URLSearchParams({ from: a, to: b });
+    for (const [k, p] of [["crmrpp", "pipeline"], ["crmrm", "responsible"], ["crmrs", "source"], ["crmrc", "course"]]) if (f[k]) q.set(p, f[k]);
+    return api("crm/report?" + q);
   },
   view(d) {
     const k = d.kpi, rp = S.filter.crmrp || "30";
     const [a, b] = crmRange();
     const lead = (r, extra) => `<div class="item click" data-act="crm-lead" data-id="${r.id}"><div class="grow"><div class="t">${esc(r.name)}</div><div class="s">${extra}</div></div></div>`;
-    const tblOrList = (head, rows, cells) => (S.wide ? table(head, rows.map((r) => `<tr>${cells(r).map((c, i) => `<td class="${i ? "r num" : ""}">${c}</td>`).join("")}</tr>`))
-      : `<div class="list">${rows.map((r) => { const c = cells(r); return `<div class="item"><div class="grow"><div class="t">${c[0]}</div><div class="s">${head.slice(1).map((h, i) => `${esc(Array.isArray(h) ? h[0] : h).toLowerCase()} ${c[i + 1]}`).join(" · ")}</div></div></div>`; }).join("")}</div>`);
+    const f = S.filter, C3 = [["conv", "Konversiya", (r) => r.conv, -1]];
+    const Lm = ltList("rep-m", d.managers, { sorts: [["leads", "Lidlar soni", (r) => r.leads, -1], ["trials", "Sinov", (r) => r.trials, -1], ["won", "To'lov", (r) => r.won, -1], ["lost", "Rad etilgan", (r) => r.lost, -1], ...C3, ["revenue", "Tushum", (r) => r.revenue, -1], ["name", "Ism: A–Z", (r) => r.name, 1]] });
+    const two = (key, rows) => ltList(key, rows, { sorts: [["leads", "Lidlar soni", (r) => r.leads, -1], ["won", "To'lov", (r) => r.won, -1], ...C3, ["name", "Nomi: A–Z", (r) => r.name, 1]] });
+    const Ls = two("rep-s", d.sources), Lc = two("rep-c", d.courses);
+    const Lst = ltList("rep-st", d.stale, { sorts: [["days", "Ko'p kutgani", (r) => r.days, -1], ["manager", "Menejer", (r) => r.manager, 1], ["name", "Ism: A–Z", (r) => r.name, 1]] });
+    const Ld = ltList("rep-d", d.debtors, { sorts: [["debt", "Qarz: kattadan", (r) => r.debt, -1], ["name", "Ism: A–Z", (r) => r.name, 1]] });
+    const O = d.opts || { managers: [], sources: [], courses: [] }, pick = (k, label, items) => (items.length ? ltSelect(`data-change="crm-rf" data-k="${k}"`, label, items, f[k]) : "");
+    const flt = [pick("crmrm", "Menejer", [...O.managers.map((e) => [e.id, e.value]), ["0", "Biriktirilmagan"]]), pick("crmrs", "Manba", O.sources.map((e) => [e.id, e.value])), pick("crmrc", "Kurs", O.courses.map((e) => [e.id, e.value]))].join("");
+    const nf = ["crmrm", "crmrs", "crmrc"].filter((x) => f[x]).length;
+    const tblOrList = (head, rows, cells, L) => (S.wide ? table(head, rows.map((r) => `<tr>${cells(r).map((c, i) => `<td class="${i ? "r num" : ""}">${c}</td>`).join("")}</tr>`), L)
+      : `${L.bar}<div class="list">${rows.map((r) => { const c = cells(r); return `<div class="item"><div class="grow"><div class="t">${c[0]}</div><div class="s">${head.slice(1).map((h, i) => `${esc(Array.isArray(h) ? h[0] : h).toLowerCase()} ${c[i + 1]}`).join(" · ")}</div></div></div>`; }).join("")}</div>`);
     const fun = d.funnel.filter((x) => x.count || x.kind === "open");
     const byPipe = [...new Set(fun.map((x) => x.pipeline))];
     return `<div class="filters">
         <div class="seg" style="min-width:300px">${CRM_PERIODS.map(([v, n]) => `<button data-act="crm-rp" data-v="${v}" aria-pressed="${rp === v}">${n}</button>`).join("")}</div>
         ${d.pipelines.length > 1 ? `<div class="seg inline"><button data-act="crm-rpp" data-v="" aria-pressed="${!S.filter.crmrpp}">Hammasi</button>${d.pipelines.map((p) => `<button data-act="crm-rpp" data-v="${p.id}" aria-pressed="${String(p.id) === String(S.filter.crmrpp || "")}">${esc(crmPipe(p.name))}</button>`).join("")}</div>` : ""}
+        ${ltMore("rep", nf, flt)}
         <span class="grow"></span><span class="tiny">${esc(fmtDate(a + "T12:00:00Z", false))} — ${esc(fmtDate(b + "T12:00:00Z", false))}</span></div>
       <div class="kpis" style="grid-template-columns:repeat(${S.wide ? 4 : 2},minmax(0,1fr))">
         ${kpi("Yangi lidlar", num(k.leads), `${num(k.open)} ta ochiq lid hozir${k.unsorted ? ` · ${k.unsorted} ta qabul qilinmagan` : ""}`)}
@@ -5234,12 +5544,12 @@ SCREENS.crm_report = {
           ${d.loss_reasons.length ? hbars(d.loss_reasons, { sub: (r) => (k.lost ? share(r.count, k.lost) + "%" : "") }) : `<div class="tiny">Bu davrda rad etilgan lid yo'q</div>`}</section>
           ${d.teachers.length ? `<section class="card"><div class="card-h"><b>O'qituvchilar yuklamasi</b><span class="tiny">faol o'quvchilar</span></div>${hbars(d.teachers.slice(0, 10))}</section>` : ""}</div></div>
       <section class="card"><div class="card-h"><b>Sotuv menejerlari</b><span class="tiny">tanlangan davrdagi lidlar</span></div>
-        ${d.managers.length ? tblOrList(["Menejer", ["Lid", "r"], ["Sinov", "r"], ["To'lov", "r"], ["Rad", "r"], ["Konversiya", "r"], ["Tushum", "r"]], d.managers,
-          (m) => [`<b>${esc(m.name)}</b>`, num(m.leads), num(m.trials), num(m.won), num(m.lost), `<b>${pct(m.conv)}</b>`, usd(m.revenue)]) : `<div class="tiny">Lid yo'q</div>`}</section>
+        ${d.managers.length ? tblOrList([["Menejer", "", "name"], ["Lid", "r", "leads"], ["Sinov", "r", "trials"], ["To'lov", "r", "won"], ["Rad", "r", "lost"], ["Konversiya", "r", "conv"], ["Tushum", "r", "revenue"]], Lm.rows,
+          (m) => [`<b>${esc(m.name)}</b>`, num(m.leads), num(m.trials), num(m.won), num(m.lost), `<b>${pct(m.conv)}</b>`, usd(m.revenue)], Lm) : `<div class="tiny">Lid yo'q</div>`}</section>
       <div class="cols"><div class="col"><section class="card"><div class="card-h"><b>Manbalar</b></div>
-          ${d.sources.length ? tblOrList(["Manba", ["Lid", "r"], ["To'lov", "r"], ["Konversiya", "r"]], d.sources, (r) => [esc(r.name), num(r.leads), num(r.won), pct(r.conv)]) : `<div class="tiny">—</div>`}</section></div>
+          ${d.sources.length ? tblOrList([["Manba", "", "name"], ["Lid", "r", "leads"], ["To'lov", "r", "won"], ["Konversiya", "r", "conv"]], Ls.rows, (r) => [esc(r.name), num(r.leads), num(r.won), pct(r.conv)], Ls) : `<div class="tiny">—</div>`}</section></div>
         <div class="col"><section class="card"><div class="card-h"><b>Kurslar</b></div>
-          ${d.courses.length ? tblOrList(["Kurs", ["Lid", "r"], ["To'lov", "r"], ["Konversiya", "r"]], d.courses, (r) => [esc(r.name), num(r.leads), num(r.won), pct(r.conv)]) : `<div class="tiny">—</div>`}</section></div></div>
+          ${d.courses.length ? tblOrList([["Kurs", "", "name"], ["Lid", "r", "leads"], ["To'lov", "r", "won"], ["Konversiya", "r", "conv"]], Lc.rows, (r) => [esc(r.name), num(r.leads), num(r.won), pct(r.conv)], Lc) : `<div class="tiny">—</div>`}</section></div></div>
       <div class="cols"><div class="col">
           <section class="card"><div class="card-h"><b>Yaqin sinov darslari</b>${pill("brand", String(d.upcoming_trials.length))}</div>
             ${d.upcoming_trials.length ? `<div class="list">${d.upcoming_trials.slice(0, 15).map((r) => lead(r, esc([crmWhen(r.when), r.course, r.manager].filter(Boolean).join(" · ")))).join("")}</div>` : `<div class="tiny">Keyingi 7 kunda sinov belgilanmagan</div>`}</section>
@@ -5247,9 +5557,9 @@ SCREENS.crm_report = {
             ${d.ending.length ? `<div class="list">${d.ending.slice(0, 15).map((r) => lead(r, esc([fmtDate(r.end, false), r.course, r.teacher].filter(Boolean).join(" · ")))).join("")}</div>` : `<div class="tiny">Yo'q</div>`}</section></div>
         <div class="col">
           <section class="card"><div class="card-h"><b>Qotib qolgan lidlar</b>${d.stale_total ? pill("warn", String(d.stale_total)) : ""}</div>
-            ${d.stale.length ? `<div class="list">${d.stale.slice(0, 15).map((r) => lead(r, `${esc(r.status)} · <span class="c-warn">${r.days} kun</span>${r.manager ? " · " + esc(r.manager) : ""}`)).join("")}</div>` : `<div class="tiny">Hammasi harakatda</div>`}</section>
+            ${d.stale.length ? `${Lst.bar}<div class="list">${Lst.rows.slice(0, 15).map((r) => lead(r, `${esc(r.status)} · <span class="c-warn">${r.days} kun</span>${r.manager ? " · " + esc(r.manager) : ""}`)).join("")}</div>` : `<div class="tiny">Hammasi harakatda</div>`}</section>
           <section class="card"><div class="card-h"><b>Qarzdorlar</b>${d.debtors.length ? pill("bad", String(d.debtors.length)) : ""}</div>
-            ${d.debtors.length ? `<div class="list">${d.debtors.slice(0, 15).map((r) => lead(r, `qarz <b class="c-bad">${usd(r.debt)}</b> · to'langan ${usd(r.paid)}${r.status ? " · " + esc(r.status) : ""}`)).join("")}</div>` : `<div class="tiny">Qarzdor yo'q</div>`}</section></div></div>`;
+            ${d.debtors.length ? `${Ld.bar}<div class="list">${Ld.rows.slice(0, 15).map((r) => lead(r, `qarz <b class="c-bad">${usd(r.debt)}</b> · to'langan ${usd(r.paid)}${r.status ? " · " + esc(r.status) : ""}`)).join("")}</div>` : `<div class="tiny">Qarzdor yo'q</div>`}</section></div></div>`;
   },
 };
 
@@ -5334,7 +5644,7 @@ function crmSources(x) {
       <div class="tiny">Misol: <code>{"name": "Ali", "phone": "+1 917 555 0101", "course": "General English", "utm_source": "instagram"}</code></div>
       <div class="src-f">${n("form")}${crmAdmin() ? `<span class="grow"></span><button class="btn ghost sm" data-act="crm-rot" data-v="rotate_form" title="Eski manzil ishlamay qoladi">Manzilni yangilash</button>` : ""}</div></section>
     <section class="card"><div class="card-h"><b>${icon("phone", 16)} Qo'ng'iroqlar (IP telefoniya)</b>${ok(x.telephony?.length, (x.telephony || []).join(", "))}</div>
-      <div class="tiny">Har bir qo'ng'iroq lid tarixiga yoziladi (davomiyligi, kim gaplashgani). Notanish raqamdan kiruvchi qo'ng'iroq — yangi murojaat.</div>
+      <div class="tiny">Har bir qo'ng'iroq lid tarixiga yoziladi (davomiyligi, kim gaplashgani, yozuvi). Bazada yo'q raqamdan qo'ng'iroq kelsa yoki siz notanish raqamga qilib gaplashsangiz — yangi lid «Saralanmagan»ga tushadi, qabul qilingach voronkadagi «IP telefoniya» ustuniga o'tadi.</div>
       <div class="src-f">${n("call")}</div></section>`;
 }
 function crmFieldSheet(f) {
@@ -5366,16 +5676,17 @@ function crmNewSheet() {
   if (!b) return toast("Voronka hali yuklanmadi");
   const pid = b.pipeline_id, p = b.pipelines.find((x) => x.id === pid), cand = b.code === "teachers";
   if (b.code === "students") return toast("O'quvchi kartalari platformadan o'zi ochiladi");
-  const steps = (p?.statuses || []).filter((s) => s.kind === "open");
+  const uns = !cand && (p?.statuses || []).find((s) => s.kind === "unsorted");
+  const steps = [...(uns ? [uns] : []), ...(p?.statuses || []).filter((s) => s.kind === "open")];
   const opt = (items) => `<option value="">—</option>${items.map((e) => `<option value="${e.id}">${esc(e.value)}</option>`).join("")}`;
   openSheet(`<h3>${cand ? "Yangi nomzod" : "Yangi lid"} · ${esc(crmPipe(p?.name))}</h3>
     <div class="grid2"><div class="field"><label for="nl-name">Ism</label><input class="input" id="nl-name" placeholder="Ism Familiya"></div>
       <div class="field"><label for="nl-phone">Telefon</label><input class="input" id="nl-phone" inputmode="tel" placeholder="+1 … yoki +998 …"></div></div>
     <div class="grid2"><div class="field"><label for="nl-tg">Telegram</label><input class="input" id="nl-tg" placeholder="@username"></div>
-      <div class="field"><label for="nl-st">Bosqich</label><select class="input" id="nl-st">${steps.map((s) => `<option value="${s.id}" ${s.code === "new" ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div></div>
+      <div class="field"><label for="nl-st">Bosqich</label><select class="input" id="nl-st">${steps.map((s) => `<option value="${s.id}" ${!uns && s.code === "new" ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div></div>
     ${cand ? "" : `<div class="grid2"><div class="field"><label for="nl-src">Manba</label><select class="input" id="nl-src">${opt(b.sources || [])}</select></div>
       <div class="field"><label for="nl-course">Kurs</label><select class="input" id="nl-course">${opt(b.courses || [])}</select></div></div>`}
-    <div class="tiny">${cand ? "Nomzod sizga biriktiriladi. Yo'nalishlari, darajasi va suhbat vaqtini kartada to'ldirasiz." : "Lid sizga biriktiriladi. Shu raqamning ochiq lidi bo'lsa — ogohlantiramiz."}</div>
+    <div class="tiny">${cand ? "Nomzod sizga biriktiriladi. Yo'nalishlari, darajasi va suhbat vaqtini kartada to'ldirasiz." : "Lid avval «Saralanmagan» ustuniga tushadi va sizga biriktiriladi. Shu raqamning ochiq lidi bo'lsa — ogohlantiramiz."}</div>
     <button class="btn primary block" data-act="sheet-submit">${icon("plus", 18)} Yaratish</button>`);
   S.sheetSubmit = async (force) => {
     const name = $("#nl-name").value.trim(), phone = $("#nl-phone").value.trim();
@@ -5383,7 +5694,7 @@ function crmNewSheet() {
     const cf = {};
     if ($("#nl-src")?.value && b.fids.source) cf[b.fids.source] = $("#nl-src").value;
     if ($("#nl-course")?.value && b.fids.course) cf[b.fids.course] = $("#nl-course").value;
-    const r = await run(() => api("crm/leads", { method: "POST", body: { name: name || phone, phone, telegram: $("#nl-tg").value.trim(), pipeline_id: pid, status_id: +$("#nl-st").value, cf, force: force === true } }));
+    const r = await run(() => api("crm/leads", { method: "POST", body: { name: name || phone, phone, telegram: $("#nl-tg").value.trim(), pipeline_id: pid, status_id: +$("#nl-st").value === uns?.id ? null : +$("#nl-st").value, cf, force: force === true } }));
     if (!r) return;
     if (r.ok === false && r.duplicate) {
       if (confirm(`Bu odamning ochiq lidi bor: «${r.duplicate.name}» (${r.duplicate.status}).\nOK — o'sha lidni ochish, Bekor — baribir yangisini yaratish.`)) return crmLeadSheet(r.duplicate.id);
@@ -5418,7 +5729,10 @@ Object.assign(A, {
   "crm-pipe": (el) => { S.filter.crmp = el.dataset.v; S.filter.crmst = ""; load("crm"); },
   "crm-mine": () => { S.filter.crmmine = S.filter.crmmine === "1" ? "" : "1"; load("crm", true); },
   "crm-f": (el) => { S.filter[el.dataset.k] = el.value; load("crm", true); },
-  "crm-clear": () => { Object.assign(S.filter, { crmq: "", crmmgr: "", crmcourse: "", crmsrc: "", crmmine: "" }); load("crm", true); },
+  "crm-clear": () => { S.filter.crmq = S.filter.crmmine = ""; CRM_FKEYS.forEach((k) => { S.filter[k] = ""; }); load("crm", true); },
+  "crm-sort": (el) => { S.ltSort.crm = [el.value, 1]; LS.set("ltSort", S.ltSort); load("crm", true); },
+  "crm-cf": (el) => { S.filter[el.dataset.k] = el.value; load("crm_contacts", true); },
+  "crm-rf": (el) => { S.filter[el.dataset.k] = el.value; load("crm_report", true); },
   "crm-tm": (el) => { S.filter.crmtm = el.dataset.v; load("tasks", true); },
   "crm-td": () => { S.filter.crmtd = S.filter.crmtd === "1" ? "" : "1"; load("tasks", true); },
   "crm-by-user": async (el) => {  // platforma o'quvchisi (lid) → Voronkadagi kartasi
@@ -6523,12 +6837,14 @@ function lmsStudentsView(d, r) {
     ${r.can_edit ? `<button class="btn primary sm" data-act="lms-enroll">${icon("plus", 15)} O'quvchi qo'shish</button>` : ""}</div>`;
   const auto = d.course.auto_access ? `<div class="tiny">Kursga avtomatik kirish yoqilgan: ${d.course.platform_course_id ? "shu platforma kursidagi" : "barcha"} faol o'quvchilar ro'yxatda. Qo'lda qo'shilganlar — «qo'shilgan» belgisi bilan.</div>` : "";
   if (!r.students.length) return `${tools}${groups}${auto}<div class="card">${empty("users", "O'quvchi yo'q", r.can_edit ? "«O'quvchi qo'shish» — ro'yxatdan belgilang yoki telefon/ism ro'yxatini joylang" : "")}</div>`;
-  const rows = r.students.map((s) => `<tr><td><b>${esc(s.name)}</b>${s.member ? ` ${pill("brand", "qo'shilgan")}` : ""}${s.group ? `<div class="tiny">${esc(s.group)}</div>` : ""}</td>
+  const L = ltList("lms-st", r.students, { filters: [{ k: "p", label: "Progress", opts: [["0", "Boshlamagan"], ["1", "O'qiyapti"], ["2", "Tugatgan"]], test: (s, v) => (v === "0" ? !s.percent : v === "2" ? s.percent >= 100 : s.percent > 0 && s.percent < 100) }],
+    sorts: [["name", "Ism: A–Z", (s) => s.name, 1], ["pr", "Progress: yuqoridan", (s) => s.percent, -1], ["avg", "O'rtacha ball", (s) => s.avg_score, -1], ["star", "Yulduzlar", (s) => s.stars, -1], ["last", "Oxirgi faollik", (s) => s.last, -1]] });
+  const rows = L.rows.map((s) => `<tr><td><b>${esc(s.name)}</b>${s.member ? ` ${pill("brand", "qo'shilgan")}` : ""}${s.group ? `<div class="tiny">${esc(s.group)}</div>` : ""}</td>
     <td class="r"><span class="rate"><span class="num">${s.percent}%</span><span class="bar"><i style="width:${s.percent}%"></i></span></span><div class="tiny">${s.completed} dars</div></td>
     <td>${esc(s.current)}</td><td class="r num">${s.avg_score !== null && s.avg_score !== undefined ? s.avg_score + "%" : "—"}</td><td class="r num">★ ${s.stars}</td>
     <td>${s.last ? esc(lmsAgo(s.last)) : "—"}${s.access_until ? `<div class="tiny">kirish ${esc(fmtDate(s.access_until, false))} gacha</div>` : ""}</td>
     <td class="r">${r.can_edit && s.member ? `<button class="icon-btn sm" data-act="lms-unenroll" data-id="${s.id}" title="Kursdan chiqarish">${icon("userx", 15)}</button>` : ""}</td></tr>`);
-  return `${tools}${groups}${auto}${table(["O'quvchi", ["Progress", "r"], "Hozirgi dars", ["O'rtacha", "r"], ["Yulduz", "r"], "Oxirgi faollik", ""], rows)}`;
+  return `${tools}${groups}${auto}${L.bar}${rows.length ? table([["O'quvchi", "", "name"], ["Progress", "r", "pr"], "Hozirgi dars", ["O'rtacha", "r", "avg"], ["Yulduz", "r", "star"], ["Oxirgi faollik", "", "last"], ""], rows, L) : ltNone(L, "")}`;
 }
 
 async function lmsEnrollSheet() {
@@ -8105,6 +8421,13 @@ async function impCheck() {
 let searchTimer = null;
 let actTimer = null;
 document.addEventListener("input", (e) => {
+  if (e.target.dataset.input === "lt-q") {
+    const el = e.target;
+    ltState(el.dataset.l).q = el.value;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { const pos = el.selectionStart; render(); ltRefocus(el.id, pos); }, 200);
+    return;
+  }
   if (e.target.dataset.input === "tx-search") {
     S.filter.txq = e.target.value;
     clearTimeout(searchTimer);

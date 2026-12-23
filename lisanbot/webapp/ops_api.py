@@ -195,7 +195,32 @@ async def import_run(session, ctx, user, request, body):
             "teachers": [r for r in res if r.get("teacher_created")], "skipped": [r for r in res if not r.get("id")]}
 
 
+async def student_add(session, ctx, user, request, body):
+    row = {k: body.get(k) for k in (*ops.IMPORT_COLUMNS, "course_id", "teacher_id")}
+    source = str(body.get("source") or "").strip()[:40] or None
+    try:
+        return await _call(ops.add_student, session, ctx, user, row, source=source, force=body.get("force") is True)
+    except ValueError as e:
+        raise _err(400, str(e)) from None
+
+
+async def student_form(session, ctx, user, request, body):
+    """«O'quvchi qo'shish» formasi uchun ro'yxatlar."""
+    from ..domain.timeutil import STATE_TZ
+    from ..models import Course
+    from ..services import people
+    from ..services.core import get_policy
+    from .admin_api import LEVELS
+
+    return {"courses": [{"id": c.id, "name": c.name} for c in await session.scalars(
+                select(Course).where(Course.active.is_(True)).order_by(Course.id))],
+            "teachers": [{"id": x.id, "name": x.full_name} for x in await people.teachers(session)],
+            "states": STATE_TZ, "levels": list(LEVELS), "sources": list((await get_policy(session)).lead_sources or [])}
+
+
 def register(add) -> None:
+    add("GET", "student-form", student_form, MANAGE)
+    add("POST", "students/new", student_add, MANAGE)
     add("GET", "availability", availability_get, (Role.TEACHER,) + MANAGE)
     add("POST", "availability", availability_post, (Role.TEACHER,))
     add("POST", "availability/{id}/decide", availability_decide, MANAGE)

@@ -36,6 +36,20 @@ async def catalog_page(session, ctx, user, request, body):
     return await C.page(session, c, _lang(user, request), user.course_id)
 
 
+async def course_ask(session, ctx, user, request, body):
+    """«Menejerdan so'rash» → sotuv lidi («Saralanmagan»), yordam murojaati emas."""
+    from ..services.crm import CrmError
+    from ..services.crm_inbox import course_interest
+    from .api import _text
+
+    c = await _course(session, request)
+    try:
+        await course_interest(session, ctx, user, c.name, _text(body.get("text"), "Xabar", 2000))
+    except CrmError as e:
+        raise _err()(400, str(e)) from None
+    return {"ok": True, "course": c.name}
+
+
 async def catalog_editor(session, ctx, user, request, body):
     return C.editor(await _course(session, request))
 
@@ -49,5 +63,6 @@ async def catalog_save(session, ctx, user, request, body):
 def register(add) -> None:
     add("GET", "catalog", catalog_list)
     add("GET", "catalog/{id}", catalog_page)
+    add("POST", "catalog/{id}/ask", course_ask, (Role.STUDENT,))
     add("GET", "settings/course/{id}/info", catalog_editor, (Role.OWNER, Role.ADMIN, Role.FINANCE))
     add("POST", "settings/course/{id}/info", catalog_save, (Role.OWNER,))

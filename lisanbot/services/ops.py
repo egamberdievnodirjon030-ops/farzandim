@@ -542,6 +542,7 @@ async def check_import(session: AsyncSession, rows: list[dict], new_teachers: bo
     """Har bir qatorni tekshiradi: xatolar (qator ko'chirilmaydi), ogohlantirishlar va nima yaratilishi."""
     courses = {c.code.lower(): c for c in await session.scalars(select(Course))}
     courses.update({c.name.lower(): c for c in courses.copy().values()})
+    by_id = {str(c.id): c for c in courses.values()}
     teachers = list(await session.scalars(select(User).where(User.role == Role.TEACHER, User.is_active.is_(True))))
     twins = await _imported_twins(session, {_name_key(r.get("name")) for r in rows})
     seen: dict[tuple, int] = {}
@@ -556,11 +557,18 @@ async def check_import(session: AsyncSession, rows: list[dict], new_teachers: bo
         if state and state not in STATE_TZ:
             errs.append(f"shtat noto'g'ri: {state}")
         course = courses.get((r.get("course") or "").strip().lower()) if r.get("course") else None
-        if r.get("course") and course is None:
-            errs.append(f"kurs topilmadi: {r.get('course')}")
+        if r.get("course_id"):  # paneldagi forma — ro'yxatdan tanlangan
+            course = by_id.get(str(r["course_id"]))
+        if (r.get("course") or r.get("course_id")) and course is None:
+            errs.append(f"kurs topilmadi: {r.get('course') or r.get('course_id')}")
         tname = " ".join(str(r.get("teacher") or "").split())
         teacher, cands, is_new = None, [], False
-        if tname:
+        if r.get("teacher_id"):
+            teacher = next((t for t in teachers if str(t.id) == str(r["teacher_id"])), None)
+            if teacher is None:
+                errs.append("o'qituvchi topilmadi (o'chirilgan bo'lishi mumkin)")
+            tname = teacher.full_name if teacher else ""
+        elif tname:
             teacher, cands = match_teacher(tname, teachers)
             if teacher is None and len(cands) > 1:
                 errs.append(f"o'qituvchi aniq emas: {tname} — {', '.join(t.full_name for t in cands)}")
@@ -674,10 +682,46 @@ def lessons_left(r: dict, now: datetime) -> int:
     return min(left, paid_n) if paid_n else left
 
 
+async def add_student(session: AsyncSession, ctx: Ctx, actor: User, row: dict, *, source: str | None = None,
+                      force: bool = False, now: datetime | None = None) -> dict:
+    """«O'quvchi qo'shish»: allaqachon o'qiyotgan, lekin bazaga kiritilmagan o'quvchini xodim qo'lda kiritadi.
+    Raqami bazada bor odam ikkinchi marta ochilmaydi; ismi bir xil bo'lsa — so'raladi (``force``)."""
+    from . import crm, crm_inbox, phones
+
+    if actor.role not in MANAGE:
+        raise PermissionError("Ruxsat yo'q")
+    twin = await phones.find_student(session, row.get("phone"))
+    same = "phone" if twin else ""
+    if twin is None and not force:
+        nk = _name_key(row.get("name"))
+        twin = next((u for u in await session.scalars(select(User).where(
+            User.role == Role.STUDENT, User.is_active.is_(True)).order_by(User.id.desc())) if nk and _name_key(u.full_name) == nk), None)
+        same = "name" if twin else ""
+    if twin is not None:
+        return {"ok": False, "same": same, "duplicate": {"id": twin.id, "name": twin.full_name, "status": twin.status},
+                "error": "Bu telefon raqami bazada bor" if same == "phone" else "Shu ismli o'quvchi bazada bor"}
+    if not row.get("course_id"):
+        raise ValueError("Kursni tanlang")
+    res = (await run_import(session, ctx, actor, [row], now, manual=True, source=source))[0]
+    if res.get("error"):
+        raise ValueError(res["error"][:1].upper() + res["error"][1:])
+    # shu odamning CRM'da ochiq lidi bo'lsa — o'quvchiga bog'lanadi (keyingi yangilanishda «To'lov qildi» ga o'zi o'tadi)
+    st = await session.get(User, res["id"])
+    c = await crm.find_contact(session, phone=st.phone, telegram=st.tg_username)
+    lead = await crm.open_lead_of(session, c.id, sales_only=True) if c is not None else None
+    if lead is not None and lead.user_id is None:
+        lead.user_id = st.id
+        await crm.add_note(session, actor, lead, "Platformaga o'quvchi sifatida qo'lda kiritildi")
+    await crm_inbox.sync_students(session, ctx, await crm.load_schema(session, ctx.tz), now, force=True)
+    return {"ok": True, **res}
+
+
 async def run_import(session: AsyncSession, ctx: Ctx, actor: User, rows: list[dict],
-                     now: datetime | None = None, new_teachers: bool = False) -> list[dict]:
+                     now: datetime | None = None, new_teachers: bool = False, *, manual: bool = False,
+                     source: str | None = None) -> list[dict]:
     """Xatosiz qatorlardan o'quvchilarni yaratadi: (kerak bo'lsa) o'qituvchi, yozilish, jadval, to'lov va qolgan
-    darslar, keyingi to'lov sanasi, shaxsiy havola. O'quvchilar lid emas — darrov «o'qiyapti» holatida."""
+    darslar, keyingi to'lov sanasi, shaxsiy havola. O'quvchilar lid emas — darrov «o'qiyapti» holatida.
+    ``manual`` — bitta o'quvchini xodim paneldagi formadan kiritdi (jadval fayli emas)."""
     from . import billing, people
     from .lessons import generate_lessons
 
@@ -699,7 +743,7 @@ async def run_import(session: AsyncSession, ctx: Ctx, actor: User, rows: list[di
             select(Course).where(Course.active.is_(True)).order_by(Course.id))
         st, inv = await people.create_person(session, Role.STUDENT, r["name"], actor, state=state, tz=tz,
                                              course_id=course.id, phone=r["phone"], tg_username=r["telegram"],
-                                             lang=r["lang"], source="import", level=r["level"], note=r["note"])
+                                             lang=r["lang"], source=source or "import", level=r["level"], note=r["note"])
         teacher, rate = None, policy.teacher_rate_cents
         if r["new_teacher"]:
             key = _name_key(r["teacher"])
@@ -721,8 +765,8 @@ async def run_import(session: AsyncSession, ctx: Ctx, actor: User, rows: list[di
         amount = round((r["amount"] or 0) * 100)
         if r["loyalty_months"] or left or amount:
             paid_at = local_to_utc(paid_day, time(12, 0), sched_tz) if paid_day else now
-            info = "Jadvaldan ko'chirildi" + (f": {r['lessons_paid']} ta darsga to'langan" if r["lessons_paid"] else "")
-            info += f", ko'chirilganda {left} ta dars qolgan"
+            info = ("Qo'lda kiritildi" if manual else "Jadvaldan ko'chirildi") + (f": {r['lessons_paid']} ta darsga to'langan" if r["lessons_paid"] else "")
+            info += f", {'kiritilganda' if manual else 'ko\'chirilganda'} {left} ta dars qolgan"
             session.add(Payment(student_id=st.id, enrollment_id=enr.id,
                                 months=r["loyalty_months"] or (1 if amount else 0), lessons=left,
                                 list_cents=amount, amount_cents=amount,
@@ -738,7 +782,7 @@ async def run_import(session: AsyncSession, ctx: Ctx, actor: User, rows: list[di
         if r["note"] or r["warnings"]:
             notes.append(f"• {st.full_name}" + (f" ({teacher.full_name})" if teacher else "") + ": "
                          + "; ".join(([r["note"]] if r["note"] else []) + r["warnings"]))
-        created.append({"row": r["row"], "id": st.id, "name": st.full_name, "invite": people.invite_link(ctx, inv),
+        created.append({"row": r["row"], "id": st.id, "enrollment_id": enr.id, "warnings": r["warnings"], "name": st.full_name, "invite": people.invite_link(ctx, inv),
                         "phone": st.phone, "telegram": st.tg_username, "teacher": teacher.full_name if teacher else None,
                         "lessons_left": left})
     teachers_out = [{"id": t.id, "name": t.full_name, "invite": people.invite_link(ctx, inv)}
@@ -746,9 +790,17 @@ async def run_import(session: AsyncSession, ctx: Ctx, actor: User, rows: list[di
     for t in teachers_out:
         created.append({"teacher_created": True, **t})
     ok = [c for c in created if c.get("id") and not c.get("teacher_created")]
-    await audit(session, actor, "students.import", "user", None,
+    await audit(session, actor, "student.add" if manual else "students.import", "user", ok[0]["id"] if manual and ok else None,
                 {"created": len(ok), "teachers": len(teachers_out), "skipped": len(created) - len(ok) - len(teachers_out)})
-    if ok:
+    if ok and manual:
+        r = next(x for x in checked if not x["errors"])
+        if actor.role == Role.ADMIN and (r["amount"] or ok[0]["lessons_left"]):  # pul va darslar — moliya bir ko'zdan kechirsin
+            await create_task(session, ctx, title=f"Qo'lda qo'shilgan o'quvchini tekshirish: {ok[0]['name']}"[:300],
+                              body=(f"{actor.full_name} qo'shdi. To'lov: {f"${r['amount']:g}" if r['amount'] else 'kiritilmagan'}, "
+                                    f"qolgan darslar: {ok[0]['lessons_left']}." + ("\n" + "\n".join(notes) if notes else ""))[:8000],
+                              group="C", kind="import_check", assignee_role=Role.FINANCE, student_id=ok[0]["id"],
+                              dedup_key=f"student_add:{ok[0]['id']}", now=now)
+    elif ok:
         body = (f"{actor.full_name} {len(ok)} ta o'quvchini jadvaldan ko'chirdi"
                 + (f" va {len(teachers_out)} ta yangi o'qituvchi qo'shdi" if teachers_out else "")
                 + ". O'qituvchi, jadval, to'lov va qolgan darslarni tekshiring; jadvali yo'qlariga jadval tuzing.")

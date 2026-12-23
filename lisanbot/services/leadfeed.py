@@ -723,7 +723,8 @@ def _median(xs: list[float]) -> float | None:
 
 
 async def stats(session: AsyncSession, ctx: Ctx, period: str = "30d", source: str | None = None,
-                now: datetime | None = None) -> dict:
+                now: datetime | None = None, *, campaign: str | None = None, via: str | None = None,
+                manager: int | None = None) -> dict:
     """Marketing paneli: lidlar dinamikasi, manba/kampaniya kesimi, voronka, javob tezligi, menejerlar."""
     from . import quo
 
@@ -774,6 +775,22 @@ async def stats(session: AsyncSession, ctx: Ctx, period: str = "30d", source: st
     sources = sorted({e["source"] for e in events})
     if source:
         events = [e for e in events if e["source"] == source]
+    # filtr ro'yxatlari — shu davrdagi (va tanlangan manbadagi) lidlardan
+    owners = dict((await session.execute(select(User.id, User.sales_id).where(
+        User.id.in_({e["sid"] for e in events if e["sid"]} or {-1})))).all())
+    now_ev = [e for e in events if e["at"] >= start]
+    opt_ids = {owners.get(e["sid"]) for e in now_ev if e["sid"]}
+    opt_names = {u.id: u.full_name for u in await session.scalars(select(User).where(User.id.in_({i for i in opt_ids if i} or {-1})))}
+    opts = {"campaigns": sorted({e["campaign"] for e in now_ev if e["campaign"]}), "vias": sorted({e["via"] for e in now_ev}),
+            "managers": sorted(({"id": i, "name": n} for i, n in opt_names.items()), key=lambda r: r["name"])
+            + ([{"id": 0, "name": "Olinmagan"}] if None in opt_ids else [])}
+    if campaign:
+        events = [e for e in events if e["campaign"] == campaign]
+    if via:
+        events = [e for e in events if e["via"] == via]
+    if manager is not None:  # 0 — hali hech kim olmagan lidlar
+        events = [e for e in events if e["sid"] and (owners.get(e["sid"]) or 0) == manager]
+    narrowed = bool(campaign or via or manager is not None)
     cur = one_per_person([e for e in events if e["at"] >= start])
     prev = one_per_person([e for e in events if e["at"] < start])
 
@@ -887,12 +904,15 @@ async def stats(session: AsyncSession, ctx: Ctx, period: str = "30d", source: st
         if source:
             q = q.where(AdSpend.source == source)
         spend = (spend or 0) + int(await session.scalar(q) or 0)
+    if narrowed:
+        spend = None  # xarajat faqat manba bo'yicha ma'lum: kampaniya/menejerga bo'lib, lid narxini noto'g'ri ko'rsatmaymiz
 
     calls = await quo.call_stats(session, start, end, tz) \
         if (ctx.config.quo_enabled or ctx.config.ringcentral_enabled or await _has_calls(session)) else None
     feed_list = [await feed_json(session, f) for f in feeds.values() if not f.title.startswith("[o'chirilgan] ")]
     return {"period": period, "label": label, "start": _iso(start), "end": _iso(end), "source": source,
-            "sources": sources, "total": total, "prev": {"leads": len(prev)},
+            "sources": sources, "campaign": campaign, "via": via, "manager": manager, "opts": opts, "narrowed": narrowed,
+            "total": total, "prev": {"leads": len(prev)},
             "median_response_min": _median(resp), "series": series, "series_keys": keys,
             "by": {"source": group("source"), "via": group("via"), "campaign": group("campaign"), "adset": group("adset"),
                    "ad": group("ad"), "form": group("form")},
@@ -900,7 +920,9 @@ async def stats(session: AsyncSession, ctx: Ctx, period: str = "30d", source: st
             "cpl": spend // total["leads"] if spend and total["leads"] else None,
             "cac": spend // total["paid"] if spend and total["paid"] else None,
             "calls": calls, "quo": {"enabled": ctx.config.quo_enabled}, "feeds": feed_list,
-            "bot": await adbot.funnel(session, start, end, source, [v for v in visits if not source or v.source == source]),
+            "bot": None if via or manager is not None else await adbot.funnel(
+                session, start, end, source, [v for v in visits if (not source or v.source == source)
+                                              and (not campaign or v.campaign == campaign)]),
             "sla_min": p.sla_lead_take_min + p.sla_contact_min, "source_order": list(p.lead_sources or [])}
 
 

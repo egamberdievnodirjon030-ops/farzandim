@@ -423,6 +423,8 @@ T: dict[str, dict[str, str]] = {
         "ru": "✅ Обращение №{id} принято. Обычно отвечаем в течение {sla} минут.",
         "en": "✅ Request #{id} received. We usually reply within {sla} minutes.",
     },
+    "crm_reply": {"uz": "💬 Menejer (javobingizni shu yerga yozing):", "ru": "💬 Менеджер (ответ напишите здесь):",
+                  "en": "💬 Manager (just reply here):"},
     "help_reply": {"uz": "💬 Administrator:", "ru": "💬 Администратор:", "en": "💬 Administrator:"},
     # ---- freeze
     "freeze_days": {

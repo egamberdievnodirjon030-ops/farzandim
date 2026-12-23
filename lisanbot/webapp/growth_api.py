@@ -39,8 +39,11 @@ async def _feed(session, request) -> LeadFeed:
 
 # ================================================================ marketing statistikasi
 async def marketing(session, ctx, user, request, body):
-    return await _call(leadfeed.stats, session, ctx, request.query.get("period") or "30d",
-                       (request.query.get("source") or "").strip() or None)
+    q = request.query
+    mgr = q.get("manager") or ""
+    return await _call(leadfeed.stats, session, ctx, q.get("period") or "30d", (q.get("source") or "").strip() or None,
+                       campaign=(q.get("campaign") or "").strip() or None, via=(q.get("via") or "").strip() or None,
+                       manager=int(mgr) if mgr.isdigit() else None)
 
 
 # ================================================================ Meta reklama kabineti (balans, xarajat, kampaniyalar)

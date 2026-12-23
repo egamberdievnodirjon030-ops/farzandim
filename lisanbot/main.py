@@ -48,8 +48,8 @@ async def seed(ctx: Ctx) -> None:
         await load_overrides(s)  # Umida/Axmadali tahrirlagan xabar matnlari
         from .services.crm import ensure_layout
 
-        if await ensure_layout(s):  # CRM: standart voronkalar va karta maydonlari (birinchi ishga tushishda)
-            await s.commit()
+        await ensure_layout(s)  # CRM: standart voronkalar; bor bazaga — keyin qo'shilgan voronka va ustunlar
+        await s.commit()
 
 
 def build_dispatcher(ctx: Ctx, storage=None) -> Dispatcher:

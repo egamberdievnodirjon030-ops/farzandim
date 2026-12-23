@@ -75,7 +75,9 @@ async def board(session, ctx, user, request, body):
     q = request.query
     resp = user.id if q.get("mine") == "1" else _qint(q.get("responsible") or q.get("manager"))
     d = await C.board(session, sc, user, pipeline_id=_qint(q.get("pipeline")), q=(q.get("q") or "")[:80],
-                      responsible=resp, course=q.get("course") or "", source=q.get("source") or "")
+                      responsible=resp, course=q.get("course") or "", source=q.get("source") or "",
+                      sort=q.get("sort") or "", channel=q.get("channel") or "", task=q.get("task") or "",
+                      days=_qint(q.get("days")), unread=q.get("unread") == "1")
     d["me"] = user.id
     d["tz"] = ctx.tz
     return d
@@ -96,9 +98,10 @@ async def lead_create(session, ctx, user, request, body):
                                            "status": sc.stages[old.stage_id].name if old.stage_id in sc.stages else ""},
                 "error": "Bu odamning ochiq lidi bor"}
     resp = body.get("responsible_user_id") or (user.id if user.id in sc.people else None)
+    pid, sid = body.get("pipeline_id") or None, body.get("status_id") or None
     try:
-        lead = await C.create_lead(session, sc, user, name=name or phone or tg, contact=contact,
-                                   pipeline_id=body.get("pipeline_id") or None, stage_id=body.get("status_id") or None,
+        lead = await C.create_lead(session, sc, user, name=name or phone or tg, contact=contact, pipeline_id=pid, stage_id=sid,
+                                   unsorted=not sid and not sc.code_of(_qint(str(pid or ""))),  # tanlanmasa — Saralanmagan
                                    price=body.get("price"), responsible_id=resp, raw=_cf(body), channel="manual")
     except C.CrmError as e:
         raise _err(400, str(e)) from None
@@ -150,6 +153,7 @@ async def lead_save(session, ctx, user, request, body):
 async def lead_move(session, ctx, user, request, body):
     sc = await _sc(session, ctx)
     lead = await _lead(session, sc, user, _id(request))
+    was = sc.stages.get(lead.stage_id)
     try:
         changed = await C.move(session, sc, user, lead, int(body.get("pipeline_id") or 0), int(body.get("status_id") or 0),
                                _cf(body))
@@ -157,6 +161,8 @@ async def lead_move(session, ctx, user, request, body):
         return _invalid(e)
     out = {"ok": True, "changed": changed}
     st = sc.stages.get(lead.stage_id)
+    if changed and was and was.kind == C.UNSORTED and st and st.kind == C.OPEN:
+        await I.claim_platform(session, ctx, user, lead)
     if changed and st and st.code == "t_hired" and sc.code_of(lead.pipeline_id) == C.TEACHERS:
         out["hired"] = await I.hire_teacher(session, ctx, sc, user, lead)
     return out
@@ -166,7 +172,8 @@ async def lead_accept(session, ctx, user, request, body):
     sc = await _sc(session, ctx)
     lead = await _lead(session, sc, user, _id(request))
     try:
-        await C.accept(session, sc, user, lead, body.get("status_id") or None)
+        await C.accept(session, sc, user, lead, body.get("status_id") or await I.accept_stage(session, sc, lead))
+        await I.claim_platform(session, ctx, user, lead)
     except C.CrmError as e:
         raise _err(400, str(e)) from None
     return {"ok": True}
@@ -271,7 +278,8 @@ async def tasks(session, ctx, user, request, body):
 
 # ================================================================ kontaktlar, chatlar
 async def contacts(session, ctx, user, request, body):
-    return {"items": await C.contacts_list(session, (request.query.get("q") or "")[:80])}
+    q = request.query
+    return {"items": await C.contacts_list(session, (q.get("q") or "")[:80], sort=q.get("sort") or "", has=q.get("has") or "")}
 
 
 async def contact_get(session, ctx, user, request, body):
@@ -310,7 +318,8 @@ async def report(session, ctx, user, request, body):
     sc = await _sc(session, ctx)
     q = request.query
     return await C.report(session, sc, pipeline_id=_qint(q.get("pipeline")), start=_day(q.get("from"), ctx.tz),
-                          end=_day(q.get("to"), ctx.tz, end=True))
+                          end=_day(q.get("to"), ctx.tz, end=True), responsible=_qint(q.get("responsible")),
+                          source=q.get("source") or "", course=q.get("course") or "")
 
 
 # ================================================================ sozlamalar

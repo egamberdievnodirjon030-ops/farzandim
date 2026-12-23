@@ -166,7 +166,7 @@ def lesson_json(les: Lesson, viewer: User, now: datetime, join_before: int = 15)
 
 def task_json(t: Task, now: datetime) -> dict:
     return {"id": t.id, "title": t.title, "body": t.body, "group": t.group, "kind": t.kind, "severity": t.severity,
-            "ref": t.ref, "student_id": t.student_id,
+            "ref": t.ref, "student_id": t.student_id, "role": t.assignee_role,
             "due_at": iso(t.due_at), "overdue": bool(t.due_at and t.due_at < now), "ack": t.ack_at is not None,
             "created_at": iso(t.created_at)}
 
@@ -245,7 +245,7 @@ async def coins_view(session, ctx, user, request, body):
 
 async def tasks_list(session, ctx, user, request, body):
     now = utcnow()
-    return {"tasks": [task_json(t, now) for t in await open_tasks_for(session, user, 60)]}
+    return {"tasks": [task_json(t, now) for t in await open_tasks_for(session, user, 300)]}
 
 
 async def _own_task(session, user, task_id: int) -> Task:
@@ -756,6 +756,7 @@ async def students_list(session, ctx, user, request, body):
     now = utcnow()
     q = request.query.get("q", "").strip()
     deleted = request.query.get("deleted") == "1"  # o'chirilganlar — qayta yoqish uchun
+    gone = request.query.get("gone") == "1"  # o'qishni tugatgan va yo'qotilganlar
     if q:
         rows = await people.search_students(session, q, 40, sales_id=user.id if user.role == Role.SALES else None)
     elif deleted:
@@ -764,20 +765,28 @@ async def students_list(session, ctx, user, request, body):
             stmt = stmt.where(User.sales_id == user.id)
         rows = list(await session.scalars(stmt.order_by(User.id.desc()).limit(200)))
     else:
+        left = (StudentStatus.LOST, StudentStatus.ENDED)
         stmt = select(User).where(User.role == Role.STUDENT, User.is_active.is_(True),
-                                  User.status.notin_((StudentStatus.LOST, StudentStatus.ENDED)))
+                                  User.status.in_(left) if gone else User.status.notin_(left))
         if user.role == Role.SALES:
             stmt = stmt.where(User.sales_id == user.id)
-        rows = list(await session.scalars(stmt.order_by(User.full_name).limit(300)))
+        rows = list(await session.scalars(stmt.order_by(User.full_name).limit(1000)))
     order = {"high": 0, "medium": 1, "low": 2}
     rows = sorted(rows, key=lambda u: (order.get(u.risk_level, 3), u.full_name))
+    # bitta so'rovda: joriy yozilish (oxirgisi), qolgan darslar va menejer ismlari — ro'yxat uzun bo'lsa ham tez ochilsin
+    enrs = {e.student_id: e for e in await session.scalars(select(Enrollment).where(
+        Enrollment.student_id.in_([u.id for u in rows] or [0]), Enrollment.status != "ended").order_by(Enrollment.id))}
+    balances = await billing.balances(session, [e.id for e in enrs.values()])
+    sales = dict((await session.execute(select(User.id, User.full_name).where(
+        User.id.in_({u.sales_id for u in rows if u.sales_id} or {0})))).all())
     out = []
-    for u in rows[:120]:
-        enr = await payments.current_enrollment(session, u.id)
+    for u in rows:
+        enr = enrs.get(u.id)
         item = {"id": u.id, "name": u.full_name, "status": u.status, "risk": u.risk_level, "active": u.is_active,
                 "teacher": enr.teacher.full_name if enr and enr.teacher else None,
                 "reasons": u.risk_reasons or [], "level": u.level, "course": u.course.name if u.course else None,
-                "balance": await billing.balance(session, enr.id) if enr else None,
+                "balance": balances.get(enr.id, 0) if enr else None, "source": u.source, "sales": sales.get(u.sales_id),
+                "created_at": iso(u.created_at),
                 "next_due": iso(enr.next_due_at) if enr else None,
                 "overdue": bool(enr and billing.overdue_days(enr, now) >= 0)}
         if user.role in Role.CONTACT_VIEWERS:
@@ -785,7 +794,10 @@ async def students_list(session, ctx, user, request, body):
         out.append(item)
     mine = [User.sales_id == user.id] if user.role == Role.SALES else []
     deleted_n = await session.scalar(select(func.count(User.id)).where(User.role == Role.STUDENT, User.is_active.is_(False), *mine))
-    return {"students": out, "deleted": deleted_n or 0}
+    gone_n = await session.scalar(select(func.count(User.id)).where(
+        User.role == Role.STUDENT, User.is_active.is_(True), User.status.in_((StudentStatus.LOST, StudentStatus.ENDED)), *mine))
+    return {"students": out, "deleted": deleted_n or 0, "gone": gone_n or 0,
+            "can_add": user.role in (Role.ADMIN, Role.OWNER, Role.FINANCE)}
 
 
 # ================================================================ sotuv
@@ -1484,12 +1496,12 @@ async def payments_queue(session, ctx, user, request, body):
     q = select(Payment).where(Payment.status == "awaiting")
     if user.role == Role.SALES:
         q = q.where(Payment.is_first.is_(True))
-    awaiting = list(await session.scalars(q.order_by(Payment.id).limit(50)))
+    awaiting = list(await session.scalars(q.order_by(Payment.id).limit(300)))
     unaudited = []
     if user.role == Role.OWNER:
         unaudited = list(await session.scalars(select(Payment).where(Payment.status == "confirmed",
                                                                      Payment.audited_at.is_(None))
-                                               .order_by(Payment.id.desc()).limit(50)))
+                                               .order_by(Payment.id.desc()).limit(300)))
 
     def pj(p: Payment) -> dict:
         return {"id": p.id, "student": p.student.full_name, "method": p.method, "amount": p.amount_cents,

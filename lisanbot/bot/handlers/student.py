@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...domain.pricing import money
 from ...domain.timeutil import fmt_local, utcnow
 from ...i18n import all_variants, t
-from ...models import Feedback, Lesson, Payment, Role, User
+from ...models import Feedback, Lesson, Payment, Role, StudentStatus, User
 from ...services import billing, lessons, payments, student_ops
 from ...services.core import Ctx, get_policy
 from ..keyboards import FbCb, LessonCb, PayCb, ikb, lang_kb
@@ -350,8 +350,12 @@ async def lang(message: Message, user: User) -> None:
 async def free_text(message: Message, session: AsyncSession, ctx: Ctx, user: User) -> None:
     if message.chat.type != "private":
         return
+    from ...services.crm_inbox import bot_chat_reply
     from ..keyboards import app_kb
 
+    if user.status in (*StudentStatus.PIPELINE, StudentStatus.LOST) and \
+            await bot_chat_reply(session, ctx, user, message.text, message.message_id):
+        return await message.answer(t("relay_sent", user.lang))  # menejer bilan suhbat — lid kartasiga
     # botga yozilgan matn — yordam murojaati (xodimlar ilovada javob beradi); boshqa amallar ilovada
     ticket = await student_ops.open_or_append_ticket(session, ctx, user, message.text)
     policy = await get_policy(session)

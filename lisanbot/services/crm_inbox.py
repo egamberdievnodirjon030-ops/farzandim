@@ -3,7 +3,9 @@
 1. **Platforma** — Telegram bot (/start + raqam), reklama havolalari (/go → bot anketasi), Google jadval
    (Meta lid formalari), panelda qo'lda qo'shilgan lid: hammasi avtomatik voronkaga tushadi. Platformadagi
    holat o'zgarsa (sinov belgilandi / o'tdi / rozi bo'ldi / to'ladi / yo'qotildi) — lid ham shu bosqichga suriladi.
-2. **Quo qo'ng'iroqlari** — lid tarixiga yoziladi; notanish raqamdan kiruvchi qo'ng'iroq — yangi murojaat.
+   Ilovadagi kurs sahifasida «Menejerdan so'rash» bosgan odam ham — lid (yordam murojaati emas).
+2. **IP telefoniya** (RingCentral, Quo, Twilio) — qo'ng'iroq lid tarixiga yoziladi; bazada yo'q raqam bilan
+   suhbat — yangi lid, qabul qilingach «IP telefoniya» ustuniga o'tadi.
 3. **Sayt formasi / Tilda / Make / Zapier** — ``POST /webhooks/crm/form/<kalit>`` (JSON yoki oddiy forma).
 4. **Telegram biznes akkaunt** (Whatcrm o'rniga) — akkauntga yozgan yangi mijoz «Saralanmagan»ga tushadi,
    yozishma lid kartasida; javob panelning o'zidan yuboriladi (Telegram Premium → Biznes → Chat-botlar).
@@ -12,12 +14,16 @@
    yangi suhbat faqat shu so'zlardan biri bilan boshlansa lid bo'ladi (Instagram reklamasidagi tayyor matn).
 5. **Instagram / Facebook (Meta)** — Direct va Messenger xabarlari, Facebook/Instagram lid formalari:
    ``/webhooks/meta`` (Meta ilovasi kerak — ISHGA_TUSHIRISH.md, 5m).
+
+Qayerdan kelsa ham har bir yangi lid avval **«Saralanmagan»**ga tushadi; xodim qabul qilgach manbasiga mos
+ustunga o'tadi (Instagram, Telegram, IP telefoniya, Yangi lead) yoki rad etiladi.
 """
 from __future__ import annotations
 
 import hashlib
 import hmac
 import logging
+import re
 import secrets
 from datetime import datetime, timedelta
 from typing import Any
@@ -27,6 +33,7 @@ from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..domain.timeutil import UTC, utcnow
+from ..i18n import t
 from ..models import (
     CrmContact,
     CrmLead,
@@ -34,11 +41,15 @@ from ..models import (
     CrmPipeline,
     Enrollment,
     PhoneCall,
+    RelayMessage,
     Role,
     StudentStatus,
+    Ticket,
     User,
 )
+from ..textutil import esc
 from . import crm as C
+from . import phones
 from .core import Ctx, get_setting, notify, notify_roles, put_setting
 
 log = logging.getLogger(__name__)
@@ -51,6 +62,7 @@ META_CONN_KEY = "crm_meta_connect"  # oxirgi «Avtomatik ulash» natijasi
 TG_BIZ_KEY = "crm_tg_business"
 TG_BIZ_ALL = "crm_tg_business_all"  # {ulanish id: akkaunt} — bitta botga bir nechta Telegram akkaunt
 TG_KEYWORDS_KEY = "crm_tg_keywords"  # ["Instagramdan yozyapman", …] — bo'sh bo'lsa har bir yangi suhbat murojaat
+ASK_ADOPT_KEY = "crm_course_tickets"  # ilovadagi kurs so'rovlari murojaatdan lidga bir marta o'tkazilgan
 PER_CYCLE = 50
 STUDENTS_SYNC_KEY = "crm_students_sync"  # «O'qiyotgan o'quvchilar» voronkasi oxirgi yangilangan vaqt
 STUDENTS_SYNC_EVERY = timedelta(minutes=5)
@@ -95,17 +107,18 @@ async def intake(session: AsyncSession, ctx: Ctx, *, name: str | None = None, ph
                  email: str | None = None, telegram: str | None = None, tg_id: int | None = None,
                  ig_id: str | None = None, source: str | None = None, course: str | None = None,
                  channel: str = "form", utm: dict | None = None, answers: dict | None = None, note: str | None = None,
-                 lang: str | None = None, user: User | None = None, unsorted: bool = False,
+                 lang: str | None = None, user: User | None = None, sales_only: bool = False,
                  responsible_id: int | None = None, sc: C.Schema | None = None) -> tuple[CrmLead, bool]:
-    """Tashqaridan kelgan murojaat → kontakt + lid. Shu odamning ochiq lidi bo'lsa — yangisi ochilmaydi,
-    mavjudiga izoh yoziladi (amoCRM'dagi dublikat tozalagich o'rniga). (lid, yangi_yaratildimi)."""
+    """Tashqaridan kelgan murojaat → kontakt + lid («Saralanmagan»da). Shu odamning ochiq lidi bo'lsa — yangisi
+    ochilmaydi, mavjudiga izoh yoziladi (amoCRM'dagi dublikat tozalagich o'rniga). (lid, yangi_yaratildimi).
+    ``sales_only`` — o'qiyotgan o'quvchining kartasi hisobga olinmaydi (boshqa kurs so'radi — bu yangi savdo)."""
     sc = sc or await C.load_schema(session, ctx.tz)
     c = await C.upsert_contact(session, name=name, phone=phone, telegram=telegram, email=email, tg_id=tg_id,
                                ig_id=ig_id, user_id=user.id if user else None)
     lines = [f"{k}: {v}" for k, v in (answers or {}).items() if v not in (None, "")]
     if note:
         lines.insert(0, note)
-    old = await C.open_lead_of(session, c.id)
+    old = await C.open_lead_of(session, c.id, sales_only=sales_only)
     if old is not None:
         if user and not old.user_id:
             old.user_id = user.id
@@ -125,10 +138,9 @@ async def intake(session: AsyncSession, ctx: Ctx, *, name: str | None = None, ph
     p = C.target_pipeline(sc, lang)
     if p is None:
         raise C.CrmError("Voronka yo'q")
-    st = None if unsorted else C.stage_for_source(sc, p.id, source, channel)
     lead = await C.create_lead(session, sc, None, name=name or c.name or phone or "Murojaat", contact=c, pipeline_id=p.id,
-                               stage_id=st.id if st else None, values=vals, channel=channel, utm=utm or None,
-                               user_id=user.id if user else None, note="\n".join(lines) or None, unsorted=unsorted,
+                               values=vals, channel=channel, utm=utm or None,
+                               user_id=user.id if user else None, note="\n".join(lines) or None, unsorted=True,
                                responsible_id=responsible_id if responsible_id in sc.people else None)
     if user:
         lead.platform_status = user.status
@@ -189,8 +201,10 @@ async def mirror_status(session: AsyncSession, ctx: Ctx, sc: C.Schema) -> int:
     for lead, u in rows:
         if lead.platform_status == u.status:
             continue
-        lead.platform_status = u.status
+        was, lead.platform_status = lead.platform_status, u.status
         await C.add_note(session, None, lead, f"Platformada: {STATUS_TEXT.get(u.status or '', u.status or '—')}")
+        if was in (*LIVE, StudentStatus.ENDED):
+            continue  # lid ochilganda allaqachon o'quvchi edi (boshqa kurs so'ragan) — bu holat eski kursiga tegishli
         code = STATUS_STAGE.get(u.status or "")
         cur = sc.stages.get(lead.stage_id)
         target = sc.stage_by_code(lead.pipeline_id, code) if code else None
@@ -202,10 +216,181 @@ async def mirror_status(session: AsyncSession, ctx: Ctx, sc: C.Schema) -> int:
             continue
         if target.kind == C.OPEN and cur.kind == C.OPEN and target.sort <= cur.sort:
             continue
+        if target.kind == C.OPEN and cur.kind == C.UNSORTED and not lead.responsible_id:
+            if u.sales_id not in sc.people:
+                continue  # hali hech kim olmagan: saralanmaganda turadi, qabul qilinganda shu bosqichga o'tadi
+            lead.responsible_id = u.sales_id
         reason = "platformadan"
         if target.kind == C.LOST and u.lost_reason:
             reason += f": {u.lost_reason}"
         await C.move(session, sc, None, lead, target.pipeline_id, target.id, system=True, reason=reason)
+        n += 1
+    return n
+
+
+async def take_claimed(session: AsyncSession, sc: C.Schema) -> int:
+    """Xodim lidni platformada oldi («Olish», aloqa natijasi yoki qo'ng'iroq) — saralanmagandan ham o'zi chiqadi."""
+    uns = [s.id for s in sc.stages.values() if s.kind == C.UNSORTED]
+    rows = list(await session.execute(select(CrmLead, User).join(User, User.id == CrmLead.user_id).where(
+        CrmLead.deleted.is_(False), CrmLead.stage_id.in_(uns or [0]), User.claimed_at.is_not(None),
+        User.claimed_at > CrmLead.created_at).limit(100)))
+    n = 0
+    for lead, u in rows:
+        if not lead.responsible_id and u.sales_id in sc.people:
+            lead.responsible_id = u.sales_id
+        try:
+            await C.accept(session, sc, None, lead, await accept_stage(session, sc, lead), reason="xodim oldi")
+        except C.CrmError:
+            continue
+        n += 1
+    return n
+
+
+async def sync_person(session: AsyncSession, u: User, name: str | None, phone: str | None, telegram: str | None) -> None:
+    """Platformada odamning ismi, telefoni yoki Telegram'i tuzatildi — CRM kontakti va kartalari ham yangilanadi
+    (CRM'da qo'lda boshqacha yozilgan qiymatga tegilmaydi: faqat eski platforma qiymati almashtiriladi)."""
+    ids = set(await session.scalars(select(CrmLead.contact_id).where(CrmLead.user_id == u.id, CrmLead.contact_id.is_not(None))))
+    for c in await session.scalars(select(CrmContact).where((CrmContact.user_id == u.id) | CrmContact.id.in_(ids or {0}))):
+        if u.full_name != name and c.name in ("", name):
+            c.name = u.full_name[:200]
+        nums = list(c.phones or [])
+        if u.phone and phones.tail(u.phone) != phones.tail(phone):
+            old = phones.tail(phone)
+            C.set_phones(c, [u.phone, *[x for x in nums if phones.tail(x) not in (old, phones.tail(u.phone))]])
+        if u.tg_username and c.telegram in (None, C.tg_handle(telegram)):
+            c.telegram = C.tg_handle(u.tg_username)
+        c.updated_at = utcnow()
+    if u.full_name != name:
+        for x in await session.scalars(select(CrmLead).where(CrmLead.user_id == u.id, CrmLead.name == name)):
+            x.name = u.full_name[:200]
+
+
+async def accept_stage(session: AsyncSession, sc: C.Schema, lead: CrmLead) -> int | None:
+    """Qabul qilingan lid qayerga: platformada sinov belgilab ulgurgan bo'lsa — o'sha bosqichga, aks holda manbasiga qarab."""
+    code = STATUS_STAGE.get(lead.platform_status or "") if lead.user_id else None
+    st = sc.stage_by_code(lead.pipeline_id, code) if code else None
+    return st.id if st and st.kind == C.OPEN else None
+
+
+async def claim_platform(session: AsyncSession, ctx: Ctx, actor: User, lead: CrmLead) -> None:
+    """Voronkada qabul qilingan lid platformada ham «olingan» bo'ladi (15 daqiqalik nazorat vazifasi yopiladi)."""
+    from . import sales
+
+    u = await session.get(User, lead.user_id) if lead.user_id else None
+    if u is None or u.status not in StudentStatus.PIPELINE or (actor.role == Role.SALES and u.sales_id not in (None, actor.id)):
+        return
+    await sales.claim(session, ctx, actor, u)
+
+
+# ================================================================ 1a. ilovadan kurs haqida savol
+async def _user_contact(session: AsyncSession, u: User) -> CrmContact:
+    c = await session.scalar(select(CrmContact).where(CrmContact.user_id == u.id, CrmContact.deleted.is_(False))
+                             .order_by(CrmContact.id.desc()).limit(1))
+    if c is None:
+        cid = await session.scalar(select(CrmLead.contact_id).where(CrmLead.user_id == u.id, CrmLead.deleted.is_(False),
+                                                                    CrmLead.contact_id.is_not(None))
+                                   .order_by(CrmLead.id.desc()).limit(1))
+        c = await session.get(CrmContact, cid) if cid else None
+    return c or await C.upsert_contact(session, name=u.full_name, phone=u.phone, telegram=u.tg_username, user_id=u.id)
+
+
+async def course_interest(session: AsyncSession, ctx: Ctx, u: User, course: str | None, text: str,
+                          at: datetime | None = None) -> tuple[CrmLead, bool]:
+    """Ilovada kurs sahifasidan «Menejerdan so'rash»: yordam murojaati emas — sotuv lidi («Saralanmagan»da).
+    Matn lid kartasidagi chatga tushadi, menejer javobi odamga bot orqali boradi."""
+    sc = await C.load_schema(session, ctx.tz)
+    c = await _user_contact(session, u)
+    lead = await C.open_lead_of(session, c.id, sales_only=True) or await session.scalar(
+        select(CrmLead).where(CrmLead.user_id == u.id, CrmLead.deleted.is_(False),
+                              CrmLead.pipeline_id.in_([p.id for p in sc.sales()] or [0]),
+                              CrmLead.stage_id.in_([s.id for s in sc.stages.values() if s.kind not in C.CLOSED] or [0]))
+        .order_by(CrmLead.id.desc()).limit(1))
+    made = lead is None
+    if lead is None:
+        p = C.target_pipeline(sc, u.lang if u.lang == "ru" else None)
+        if p is None:
+            raise C.CrmError("Voronka yo'q")
+        vals: dict[str, Any] = {}
+        C.put_text(sc, vals, "source", "Telegram")
+        C.put_text(sc, vals, "course", course)
+        C.put_text(sc, vals, "level", u.level)
+        lead = await C.create_lead(session, sc, None, name=u.full_name, contact=c, pipeline_id=p.id, values=vals,
+                                   channel="bot", user_id=u.id, unsorted=True,
+                                   responsible_id=u.sales_id if u.sales_id in sc.people else None)
+        lead.platform_status = u.status
+    student = f" · {STATUS_TEXT[u.status]}" if u.status in (*LIVE, StudentStatus.ENDED) else ""
+    await C.add_note(session, None, lead, f"Ilovadan kurs so'radi: {course or '—'}{student}")
+    await bot_message(session, sc, lead, u, text, at=at)
+    head = "📥 Yangi lid (ilovadan kurs so'radi)" if made else "💬 Lid ilovadan kurs so'radi"
+    now = utcnow()
+    if at is None:
+        await notify_lead(session, sc, lead, f"{head}: {lead.name}" + (f" — {course}" if course else "")
+                          + f"\n«{text[:200]}»\nPanel → CRM → Voronka",
+                          dedup=f"crmask:{lead.id}:{now:%Y%m%d%H}{now.minute // 15}")
+    return lead, made
+
+
+async def bot_message(session: AsyncSession, sc: C.Schema, lead: CrmLead, u: User, text: str, *,
+                      ext_id: str | None = None, at: datetime | None = None) -> CrmMessage:
+    m = CrmMessage(lead_id=lead.id, channel="bot", direction="in", text=text[:8000],
+                   chat_id=str(u.tg_id) if u.tg_id else None, ext_id=ext_id, created_at=at or utcnow())
+    session.add(m)
+    lead.unread = (lead.unread or 0) + 1
+    lead.last_msg_at = m.created_at
+    lead.updated_at = utcnow()
+    await session.flush()
+    return m
+
+
+async def bot_chat_reply(session: AsyncSession, ctx: Ctx, u: User, text: str, message_id: int,
+                         reply_to: int | None = None) -> CrmLead | None:
+    """Odam menejerning bot orqali kelgan xabariga javob yozdi — lid kartasidagi chatga qo'shiladi.
+    Reply bo'lsa — aynan o'sha xabar; oddiy matn bo'lsa — menejer oxirgi 3 kunda yozgan bo'lsa."""
+    q = select(CrmMessage).where(CrmMessage.channel == "bot", CrmMessage.direction == "out", CrmMessage.status == "ok",
+                                 CrmMessage.chat_id == str(u.tg_id))
+    if reply_to:
+        q = q.where(CrmMessage.ext_id == f"{u.tg_id}:{reply_to}")
+    else:
+        q = q.where(CrmMessage.created_at >= utcnow() - timedelta(days=3))
+    last = await session.scalar(q.order_by(CrmMessage.id.desc()).limit(1))
+    lead = await session.get(CrmLead, last.lead_id) if last else None
+    if lead is None or lead.deleted:
+        return None
+    sc = await C.load_schema(session, ctx.tz)
+    await bot_message(session, sc, lead, u, text, ext_id=f"{u.tg_id}:{message_id}")
+    now = utcnow()
+    await notify_lead(session, sc, lead, f"💬 Yangi xabar (bot): {lead.name}\n«{text[:200]}»\nPanel → CRM → Chatlar",
+                      dedup=f"crmmsg:{lead.id}:{now:%Y%m%d%H}{now.minute // 15}")
+    return lead
+
+
+# Ilova o'zi yozib beradigan tayyor matn (3 tilda) — shu matn bilan ochilgan eski murojaatlar ham lidga aylanadi
+_ASK_RE = re.compile(r"^\s*(?:«(?P<uz>[^»]{2,80})» kursi haqida batafsil bilmoqchiman"
+                     r"|Хочу узнать подробнее о курсе «(?P<ru>[^»]{2,80})»"
+                     r"|I['’]d like to know more about the [“\"](?P<en>[^”\"]{2,80})[”\"] course)\s*[.!]?\s*$", re.IGNORECASE)
+
+
+async def adopt_course_tickets(session: AsyncSession, ctx: Ctx) -> int:
+    """Bir marta: avval «Yozishmalar»ga yordam murojaati bo'lib tushgan kurs so'rovlari lidga o'tkaziladi.
+    Faqat hali javob berilmagan va ichida boshqa savol yo'q murojaatlar."""
+    from .tasks import close_by_ref
+
+    if await get_setting(session, ASK_ADOPT_KEY):
+        return 0
+    await put_setting(session, ASK_ADOPT_KEY, 1)
+    n = 0
+    for tk in list(await session.scalars(select(Ticket).where(Ticket.status == "open", Ticket.first_response_at.is_(None)))):
+        texts = list(dict.fromkeys(await session.scalars(select(RelayMessage.text).where(
+            RelayMessage.kind == "ticket", RelayMessage.ticket_id == tk.id, RelayMessage.sender_id == tk.student_id)
+            .order_by(RelayMessage.id))))
+        hits = [_ASK_RE.match(x or "") for x in texts]
+        u = await session.get(User, tk.student_id)
+        if not texts or not all(hits) or u is None or u.role != Role.STUDENT or not u.is_active:
+            continue
+        for x, h in zip(texts, hits, strict=True):
+            await course_interest(session, ctx, u, next(v for v in h.groups() if v), x, at=tk.opened_at)
+        tk.status, tk.closed_at = "closed", utcnow()
+        await close_by_ref(session, f"ticket:{tk.id}", None, "CRM'ga lid qilib o'tkazildi", kinds=("ticket",))
         n += 1
     return n
 
@@ -374,6 +559,7 @@ async def log_calls(session: AsyncSession, ctx: Ctx, sc: C.Schema) -> int:
     from .ringcentral import history_before
 
     rc_since = await history_before(session)
+    staff = {phones.tail(u.phone) for u in sc.people.values() if u.phone} - {None}
     for call in calls:
         if call.quo_id.startswith("tw:") and call.completed_at is None and call.started_at > hold:
             break  # Twilio qo'ng'iroq'i hali davom etyapti — tugagach yoziladi (natija va davomiyligi bilan)
@@ -382,17 +568,25 @@ async def log_calls(session: AsyncSession, ctx: Ctx, sc: C.Schema) -> int:
             continue
         if call.quo_id.startswith("rc:") and rc_since and call.started_at < rc_since:
             continue  # RingCentral ulanishidan oldingi tarix: eski qo'ng'iroqlardan yangi lid ochilmaydi
+        if phones.tail(call.client_number) in staff:
+            continue  # xodim yoki o'qituvchining o'z raqami — mijoz emas
         c = await C.find_contact(session, phone=call.client_number)
+        if c is not None and c.ignored:
+            continue
         lead = await C.open_lead_of(session, c.id) if c else None
+        incoming = call.direction == "incoming"
+        talked = call.status == "completed" and bool(call.duration_s)
         if lead is None and c is not None:
             lead = await session.scalar(select(CrmLead).where(CrmLead.contact_id == c.id, CrmLead.deleted.is_(False))
                                         .order_by(CrmLead.updated_at.desc()).limit(1))
-        incoming = call.direction == "incoming"
+            st = sc.stages.get(lead.stage_id) if lead else None
+            if incoming and st and st.kind == C.LOST and not sc.code_of(lead.pipeline_id):
+                lead = None  # rad etilgan mijoz o'zi qo'ng'iroq qildi — yangi lid
         if lead is None:
-            if not incoming:
-                continue
-            lead, _ = await intake(session, ctx, name=call.client_number, phone=call.client_number, channel="call",
-                                   source="Qo'ng'iroq", unsorted=True, sc=sc)
+            if not incoming and not talked:
+                continue  # biz tergan notanish raqam javob bermadi — lid ochilmaydi
+            lead, _ = await intake(session, ctx, name=(c.name if c else "") or call.client_number, phone=call.client_number,
+                                   channel="call", source="Qo'ng'iroq", responsible_id=call.staff_id if talked else None, sc=sc)
         dur = int(call.duration_s or 0)
         text = (f"{'Kiruvchi' if incoming else 'Chiquvchi'} qo'ng'iroq · {dur // 60}:{dur % 60:02d}"
                 + (f" · {call.status}" if call.status != "completed" else "")
@@ -414,7 +608,9 @@ async def job(session: AsyncSession, ctx: Ctx, now: datetime | None = None) -> d
     if not await get_setting(session, SINCE_KEY):
         await put_setting(session, SINCE_KEY, utcnow().isoformat(timespec="seconds"))
     res = {"created": await push_platform(session, ctx, sc), "hidden": await purge_private_chats(session, sc)}
+    await adopt_course_tickets(session, ctx)
     res["moved"] = await mirror_status(session, ctx, sc)
+    res["taken"] = await take_claimed(session, sc)
     res["students"] = await sync_students(session, ctx, sc)
     res["calls"] = await log_calls(session, ctx, sc)
     return res
@@ -479,7 +675,7 @@ async def _lead_for_chat(session: AsyncSession, ctx: Ctx, sc: C.Schema, *, chann
                          lang: str | None = None) -> tuple[CrmLead, bool]:
     src = {"tg": "Telegram", "ig": "Instagram", "fb": "Facebook"}[channel]
     return await intake(session, ctx, name=name, tg_id=tg_id, ig_id=ig_id, telegram=telegram, source=src,
-                        channel=channel, unsorted=True, lang=lang, sc=sc)
+                        channel=channel, lang=lang, sc=sc)
 
 
 def _norm(t: str) -> str:
@@ -590,6 +786,8 @@ async def reply_info(session: AsyncSession, ctx: Ctx, lead: CrmLead) -> dict:
                                 .order_by(CrmMessage.id.desc()).limit(1))
     if last is None:
         return {"can": False}
+    if last.channel == "bot":
+        return {"can": bool(ctx.bot), "channel": "bot", "why": None if ctx.bot else "Bot ishlamayapti"}
     if last.channel == "tg":
         conn, info = pick_conn(await biz_accounts(session), last.conn_id)
         off = info is not None and not info.get("enabled", True)
@@ -621,6 +819,12 @@ async def send_reply(session: AsyncSession, ctx: Ctx, actor: User, lead: CrmLead
                 raise C.CrmError("Telegram biznes akkaunt ulanmagan (CRM sozlamalari → Ulanishlar)")
             m.conn_id = conn
             sent = await ctx.bot.send_message(chat_id=int(last.chat_id), text=text[:4000], business_connection_id=conn)
+            m.ext_id = f"{last.chat_id}:{getattr(sent, 'message_id', '')}"
+        elif last.channel == "bot":
+            if not ctx.bot:
+                raise C.CrmError("Bot ishlamayapti")
+            u = await session.scalar(select(User).where(User.tg_id == int(last.chat_id)))
+            sent = await ctx.bot.send_message(int(last.chat_id), f"{t('crm_reply', u.lang if u else 'uz')}\n{esc(text[:3500])}")
             m.ext_id = f"{last.chat_id}:{getattr(sent, 'message_id', '')}"
         else:
             m.ext_id = await meta_send(ctx, last.chat_id or "", text[:1000])

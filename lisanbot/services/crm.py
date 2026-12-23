@@ -32,7 +32,7 @@ from ..models import (
     User,
 )
 from . import phones
-from .core import get_setting
+from .core import get_setting, put_setting
 
 UNSORTED, OPEN, WON, LOST = "unsorted", "open", "won", "lost"
 CLOSED = (WON, LOST)
@@ -42,6 +42,7 @@ TASK_TYPES = {"follow": "Bog'lanish", "call": "Qo'ng'iroq", "meeting": "Uchrashu
               "other": "Boshqa"}
 CHANNELS = {"bot": "Telegram bot", "sheet": "Lid formasi (jadval)", "form": "Sayt formasi", "tg": "Telegram chat",
             "ig": "Instagram", "fb": "Facebook", "call": "Qo'ng'iroq", "manual": "Qo'lda", "platform": "Platforma"}
+CALL_STAGE_KEY = "crm_call_stage"  # «IP telefoniya» ustuni bor bazaga bir marta qo'shilgan (o'chirilsa — qaytmaydi)
 OWN_ONLY_KEY = "crm_own_only"  # sotuvchi faqat o'z lidlarini ko'radi (amoCRM'dagi «Menejer» roli kabi)
 CLOSED_DAYS = 30  # voronkada yopilgan lidlar shuncha kun ko'rinadi
 PALETTE = ("#99ccff", "#ffcc66", "#ff8f92", "#eb93ff", "#ccff66", "#ffce5a", "#98cbff", "#ffcccc", "#c1c1c1",
@@ -62,7 +63,8 @@ def _opts(*values: str, keys: tuple[str, ...] = ()) -> list[dict]:
 DEFAULT_PIPELINES = [
     ("Call-Center (UZB)", True, None, [
         ("Saralanmagan", "#c1c1c1", UNSORTED, None), ("Instagram", "#ff8f92", OPEN, "instagram"),
-        ("Telegram", "#eb93ff", OPEN, "telegram"), ("Yangi lead", "#99ccff", OPEN, "new"),
+        ("Telegram", "#eb93ff", OPEN, "telegram"), ("IP telefoniya", "#87f2c0", OPEN, "call"),
+        ("Yangi lead", "#99ccff", OPEN, "new"),
         ("Bog'lanib bo'lmadi", "#ff8f92", OPEN, "no_answer"), ("Ma'lumot berildi", "#ffcc66", OPEN, "informed"),
         ("Guruh linki yuborildi", "#99ccff", OPEN, "group_link"), ("Ustoz kerak", "#99ccff", OPEN, "need_teacher"),
         ("Sinov darsi belgilandi", "#ffcccc", OPEN, "trial_set"),
@@ -71,7 +73,8 @@ DEFAULT_PIPELINES = [
         ("Rad etildi / Otkaz", "#d5d8db", LOST, "lost")]),
     ("Call-Center (RUSS)", False, "ru", [
         ("Неразобранное", "#c1c1c1", UNSORTED, None), ("Инстаграм", "#ff8f92", OPEN, "instagram"),
-        ("Телеграм", "#ffce5a", OPEN, "telegram"), ("Новый лид", "#98cbff", OPEN, "new"),
+        ("Телеграм", "#ffce5a", OPEN, "telegram"), ("IP телефония", "#87f2c0", OPEN, "call"),
+        ("Новый лид", "#98cbff", OPEN, "new"),
         ("Не удалось связаться", "#ff8f92", OPEN, "no_answer"),
         ("Информация предоставлена", "#eb93ff", OPEN, "informed"),
         ("Пробный урок назначен", "#fff000", OPEN, "trial_set"), ("Нужен преподаватель", "#ff8f92", OPEN, "need_teacher"),
@@ -182,11 +185,36 @@ async def ensure_extra_pipelines(session: AsyncSession) -> list[str]:
     return made
 
 
+async def ensure_call_stage(session: AsyncSession) -> int:
+    """«IP telefoniya» ustuni: sotuv voronkalariga Instagram/Telegram ustunlaridan keyin, bor bazaga bir marta
+    qo'shiladi. Keyin nomi, rangi, o'rni «CRM sozlamalari»da o'zgartiriladi yoki o'chiriladi."""
+    if await get_setting(session, CALL_STAGE_KEY):
+        return 0
+    n = 0
+    for p in await session.scalars(select(CrmPipeline).where(CrmPipeline.code.is_(None), CrmPipeline.archived.is_(False))):
+        rows = list(await session.scalars(select(CrmStage).where(CrmStage.pipeline_id == p.id)))
+        if any(s.code == "call" for s in rows):
+            continue
+        after = [s.sort for s in rows if s.code in ("instagram", "telegram") and not s.archived] or \
+                [s.sort for s in rows if s.kind == UNSORTED] or [0]
+        at = max(after)
+        for s in rows:
+            if s.sort > at:
+                s.sort += 10
+        session.add(CrmStage(pipeline_id=p.id, name="IP телефония" if p.lang == "ru" else "IP telefoniya",
+                             color="#87f2c0", sort=at + 10, kind=OPEN, code="call"))
+        n += 1
+    await put_setting(session, CALL_STAGE_KEY, 1)
+    await session.flush()
+    return n
+
+
 async def ensure_layout(session: AsyncSession) -> bool:
     """Birinchi ishga tushishda standart voronkalar va maydonlar yaratiladi. True — yaratildi.
     Maxsus voronkalar (o'quvchilar, o'qituvchilar) bor bazaga ham qo'shiladi."""
     if await session.scalar(select(CrmPipeline.id).limit(1)):
         await ensure_extra_pipelines(session)
+        await ensure_call_stage(session)
         return False
     codes: dict[str, list[int]] = defaultdict(list)
     for i, (name, main, lang, stages) in enumerate(DEFAULT_PIPELINES):
@@ -205,6 +233,7 @@ async def ensure_layout(session: AsyncSession) -> bool:
                              role=extra.get("role"), required=req or None))
     await session.flush()
     await ensure_extra_pipelines(session)
+    await ensure_call_stage(session)
     return True
 
 
@@ -540,12 +569,14 @@ async def upsert_contact(session: AsyncSession, *, name: str | None = None, phon
     return c
 
 
-async def open_lead_of(session: AsyncSession, contact_id: int) -> CrmLead | None:
-    """Kontaktning ochiq (yopilmagan) lidi — takroriy murojaat yangi lid ochmasin."""
+async def open_lead_of(session: AsyncSession, contact_id: int, *, sales_only: bool = False) -> CrmLead | None:
+    """Kontaktning ochiq (yopilmagan) lidi — takroriy murojaat yangi lid ochmasin. ``sales_only`` — faqat sotuv
+    voronkalaridan (o'qiyotgan o'quvchi yoki o'qituvchi nomzodi kartasi hisobga olinmaydi)."""
     closed = select(CrmStage.id).where(CrmStage.kind.in_(CLOSED))
-    return await session.scalar(select(CrmLead).where(
-        CrmLead.contact_id == contact_id, CrmLead.deleted.is_(False), CrmLead.stage_id.not_in(closed))
-        .order_by(CrmLead.updated_at.desc()).limit(1))
+    q = select(CrmLead).where(CrmLead.contact_id == contact_id, CrmLead.deleted.is_(False), CrmLead.stage_id.not_in(closed))
+    if sales_only:
+        q = q.where(CrmLead.pipeline_id.not_in(select(CrmPipeline.id).where(CrmPipeline.code.is_not(None))))
+    return await session.scalar(q.order_by(CrmLead.updated_at.desc()).limit(1))
 
 
 # ================================================================ lid amallari
@@ -569,8 +600,10 @@ def target_pipeline(sc: Schema, lang: str | None) -> CrmPipeline | None:
 
 
 def stage_for_source(sc: Schema, pipeline_id: int, source: str | None, channel: str | None = None) -> CrmStage | None:
+    """Saralanmagandan qabul qilingan lid qaysi ustunga o'tadi: qo'ng'iroq → IP telefoniya, Instagram, Telegram, yangi."""
     s = (source or "").casefold()
-    code = ("instagram" if ("instagram" in s or "facebook" in s or channel in ("ig", "fb", "sheet"))
+    code = ("call" if channel == "call" or "ng'iroq" in s
+            else "instagram" if ("instagram" in s or "facebook" in s or channel in ("ig", "fb", "sheet"))
             else "telegram" if ("telegram" in s or channel in ("tg", "bot")) else "new")
     return sc.stage_by_code(pipeline_id, code) or sc.stage_by_code(pipeline_id, "new") or sc.first_open(pipeline_id)
 
@@ -726,7 +759,8 @@ async def update(session: AsyncSession, sc: Schema, actor: User | None, lead: Cr
     return bool(lines) or changed
 
 
-async def accept(session: AsyncSession, sc: Schema, actor: User, lead: CrmLead, stage_id: int | None = None) -> None:
+async def accept(session: AsyncSession, sc: Schema, actor: User | None, lead: CrmLead, stage_id: int | None = None, *,
+                 reason: str = "qabul qilindi") -> None:
     """Saralanmagan murojaatni qabul qilish: manbaga mos bosqichga o'tadi, qabul qilgan xodim — mas'ul."""
     cur = sc.stages.get(lead.stage_id)
     if not cur or cur.kind != UNSORTED:
@@ -735,9 +769,9 @@ async def accept(session: AsyncSession, sc: Schema, actor: User, lead: CrmLead, 
                                                                        lead.channel)
     if st is None or st.kind != OPEN:
         raise CrmError("Ochiq bosqichni tanlang")
-    if not lead.responsible_id and actor.id in sc.people:
+    if not lead.responsible_id and actor is not None and actor.id in sc.people:
         lead.responsible_id = actor.id
-    await move(session, sc, actor, lead, st.pipeline_id, st.id, system=True, reason="qabul qilindi")
+    await move(session, sc, actor, lead, st.pipeline_id, st.id, system=True, reason=reason)
 
 
 async def decline(session: AsyncSession, sc: Schema, actor: User, lead: CrmLead, personal: bool = False) -> None:
@@ -842,7 +876,8 @@ async def _contacts(session: AsyncSession, ids: set[int]) -> dict[int, CrmContac
     return {c.id: c for c in await session.scalars(select(CrmContact).where(CrmContact.id.in_(ids)))}
 
 
-async def _open_tasks(session: AsyncSession, lead_ids: list[int] | None = None) -> dict[int, dict]:
+async def _open_tasks(session: AsyncSession, lead_ids: list[int] | None = None,
+                      tz: str = "Asia/Tashkent") -> dict[int, dict]:
     now = utcnow()
     q = (select(CrmTask.lead_id, func.min(CrmTask.due_at), func.count()).where(CrmTask.done.is_(False))
          .group_by(CrmTask.lead_id))
@@ -850,7 +885,10 @@ async def _open_tasks(session: AsyncSession, lead_ids: list[int] | None = None) 
         if not lead_ids:
             return {}
         q = q.where(CrmTask.lead_id.in_(lead_ids))
-    return {lid: {"due": iso(due), "late": due < now, "n": n} for lid, due, n in await session.execute(q)}
+    day_end = datetime.combine(as_utc(now).astimezone(ZoneInfo(tz)).date() + timedelta(days=1), datetime.min.time(),
+                               ZoneInfo(tz)).astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
+    return {lid: {"due": iso(due), "late": due < now, "today": now <= due < day_end, "n": n}
+            for lid, due, n in await session.execute(q)}
 
 
 def card_json(sc: Schema, lead: CrmLead, c: CrmContact | None, task: dict | None = None) -> dict:
@@ -877,8 +915,38 @@ def card_json(sc: Schema, lead: CrmLead, c: CrmContact | None, task: dict | None
             "updated_at": iso(lead.updated_at), "created_at": iso(lead.created_at), "task": task}
 
 
+_FAR = datetime(2999, 1, 1)
+BOARD_SORTS = ("updated", "new", "old", "price", "task", "name")
+
+
+def _task_match(want: str, t: dict | None) -> bool:
+    if want == "none":
+        return t is None
+    if want == "late":
+        return bool(t and t["late"])
+    if want == "today":
+        return bool(t and t["today"])
+    return True
+
+
+def _board_sort(leads: list[CrmLead], sort: str, tasks: dict[int, dict]) -> list[CrmLead]:
+    if sort == "new":
+        return sorted(leads, key=lambda x: x.created_at, reverse=True)
+    if sort == "old":
+        return sorted(leads, key=lambda x: x.created_at)
+    if sort == "price":
+        return sorted(leads, key=lambda x: -(x.price or 0))
+    if sort == "name":
+        return sorted(leads, key=lambda x: (x.name or "").casefold())
+    if sort == "task":  # muddati eng yaqin (kechikkan) vazifa tepada, vazifasizlar oxirida
+        return sorted(leads, key=lambda x: tasks[x.id]["due"] if x.id in tasks else iso(_FAR))
+    return leads  # oxirgi o'zgargani tepada
+
+
 async def board(session: AsyncSession, sc: Schema, viewer: User, *, pipeline_id: int | None = None, q: str = "",
-                responsible: int | None = None, course: str = "", source: str = "", per_column: int = 150) -> dict:
+                responsible: int | None = None, course: str = "", source: str = "", per_column: int = 150,
+                sort: str = "", channel: str = "", task: str = "", days: int | None = None,
+                unread: bool = False) -> dict:
     p = sc.pipeline(pipeline_id) if pipeline_id else sc.main()
     if not sc.can_see(p, viewer):
         p = sc.main()
@@ -901,10 +969,19 @@ async def board(session: AsyncSession, sc: Schema, viewer: User, *, pipeline_id:
             continue
         if source and sf and str((x.fields or {}).get(str(sf.id))) != source:
             continue
+        if channel and x.channel != channel:
+            continue
+        if days and x.created_at < utcnow() - timedelta(days=days):
+            continue
+        if unread and not x.unread:
+            continue
         if q and not _match_q(q, x, contacts.get(x.contact_id or 0)):
             continue
         out.append(x)
-    tasks = await _open_tasks(session, [x.id for x in out])
+    tasks = await _open_tasks(session, [x.id for x in out], sc.tz)
+    if task:
+        out = [x for x in out if _task_match(task, tasks.get(x.id))]
+    out = _board_sort(out, sort, tasks)
     by_stage: dict[int, list[CrmLead]] = defaultdict(list)
     for x in out:
         by_stage[x.stage_id].append(x)
@@ -917,6 +994,7 @@ async def board(session: AsyncSession, sc: Schema, viewer: User, *, pipeline_id:
     return {"pipeline_id": p.id, "code": p.code, "pipelines": pipelines_json(sc, viewer), "columns": cols,
             "managers": sc.staff_options(Role.SALES), "courses": list(cf.options or []) if cf else [],
             "sources": list(sf.options or []) if sf else [],
+            "channels": [{"id": k, "value": CHANNELS.get(k, k)} for k in sorted({x.channel for x in leads if x.channel})],
             "fids": {"course": cf.id if cf else None, "source": sf.id if sf else None}, "own_only": oo}
 
 
@@ -927,7 +1005,7 @@ def task_json(sc: Schema, t: CrmTask, lead_name: str | None = None) -> dict:
             "done": t.done, "result": t.result, "responsible": sc.name_of(t.responsible_id),
             "responsible_user_id": t.responsible_id, "late": late,
             "today": not t.done and not late and t.due_at < now + timedelta(days=1), "lead_id": t.lead_id,
-            "lead": lead_name, "done_at": iso(t.done_at)}
+            "lead": lead_name, "done_at": iso(t.done_at), "created_at": iso(t.created_at)}
 
 
 def message_json(sc: Schema, m: CrmMessage) -> dict:
@@ -992,8 +1070,23 @@ async def tasks_list(session: AsyncSession, sc: Schema, *, done: bool = False, r
     return [task_json(sc, t, name) for t, name in rows]
 
 
-async def contacts_list(session: AsyncSession, q: str = "", limit: int = 300) -> list[dict]:
+CONTACT_SORTS = ("updated", "new", "name", "leads")
+
+
+async def contacts_list(session: AsyncSession, q: str = "", limit: int = 300, *, sort: str = "", has: str = "") -> list[dict]:
     stmt = select(CrmContact).where(CrmContact.deleted.is_(False))
+    n_leads = (select(func.count(CrmLead.id)).where(CrmLead.contact_id == CrmContact.id, CrmLead.deleted.is_(False))
+               .correlate(CrmContact).scalar_subquery())
+    if has in ("lead", "nolead"):
+        stmt = stmt.where(n_leads > 0 if has == "lead" else n_leads == 0)
+    elif has == "tg":
+        stmt = stmt.where(or_(CrmContact.tg_id.is_not(None), CrmContact.telegram.is_not(None)))
+    elif has == "ig":
+        stmt = stmt.where(CrmContact.ig_id.is_not(None))
+    elif has == "nophone":
+        stmt = stmt.where(CrmContact.phone_tail.is_(None))
+    order = {"name": (func.lower(CrmContact.name), CrmContact.id), "new": (CrmContact.created_at.desc(), CrmContact.id.desc()),
+             "leads": (n_leads.desc(), CrmContact.updated_at.desc())}.get(sort, (CrmContact.updated_at.desc(),))
     s = (q or "").strip()
     if s:
         like = f"%{s.casefold()}%"
@@ -1003,7 +1096,7 @@ async def contacts_list(session: AsyncSession, q: str = "", limit: int = 300) ->
         if len(d) >= 3:
             conds.append(CrmContact.phone_tail.like(f"%{d[-9:]}%"))
         stmt = stmt.where(or_(*conds))
-    rows = list(await session.scalars(stmt.order_by(CrmContact.updated_at.desc()).limit(limit)))
+    rows = list(await session.scalars(stmt.order_by(*order).limit(limit)))
     counts = dict((await session.execute(select(CrmLead.contact_id, func.count()).where(
         CrmLead.contact_id.in_([c.id for c in rows]), CrmLead.deleted.is_(False)).group_by(CrmLead.contact_id))).all()) \
         if rows else {}
@@ -1060,7 +1153,8 @@ async def chats(session: AsyncSession, sc: Schema, viewer: User, *, unread_only:
         out.append({"lead_id": x.id, "name": (c.name if c else "") or x.name, "unread": x.unread, "channel": m.channel if m else x.channel,
                     "text": (m.text if m else "")[:160], "dir": m.direction if m else None, "at": iso(x.last_msg_at),
                     "stage": st.name if st else "", "stage_color": st.color if st else None,
-                    "unsorted": bool(st and st.kind == UNSORTED), "responsible": sc.name_of(x.responsible_id)})
+                    "unsorted": bool(st and st.kind == UNSORTED), "responsible": sc.name_of(x.responsible_id),
+                    "channel_name": CHANNELS.get((m.channel if m else x.channel) or "", "")})
     return out
 
 
@@ -1077,13 +1171,19 @@ def _money(v: Any) -> float:
 
 
 async def report(session: AsyncSession, sc: Schema, *, pipeline_id: int | None, start: datetime | None,
-                 end: datetime | None) -> dict:
+                 end: datetime | None, responsible: int | None = None, source: str = "", course: str = "") -> dict:
     sales_ids = [p.id for p in sc.sales()]  # hisobot — sotuv voronkalari bo'yicha (o'quvchilar/o'qituvchilarsiz)
     if pipeline_id not in sales_ids:
         pipeline_id = None
     q = select(CrmLead).where(CrmLead.deleted.is_(False),
                               CrmLead.pipeline_id == pipeline_id if pipeline_id else CrmLead.pipeline_id.in_(sales_ids))
+    if responsible is not None:  # 0 — mas'uli yo'q lidlar
+        q = q.where(CrmLead.responsible_id == responsible if responsible else CrmLead.responsible_id.is_(None))
     all_leads = list(await session.scalars(q))
+    cf, sf = sc.f("course"), sc.f("source")
+    for f, want in ((cf, course), (sf, source)):
+        if f and want:
+            all_leads = [x for x in all_leads if str((x.fields or {}).get(str(f.id))) == want]
     now = utcnow()
 
     def kind(x: CrmLead) -> str:
@@ -1189,7 +1289,9 @@ async def report(session: AsyncSession, sc: Schema, *, pipeline_id: int | None, 
             "loss_reasons": [{"name": n, "count": c} for n, c in loss],
             "teachers": [{"name": n, "count": c} for n, c in teachers.most_common()],
             "upcoming_trials": upcoming, "ending": ending, "debtors": debtors[:50], "stale": stale[:50],
-            "stale_total": len(stale), "pipelines": [x for x in pipelines_json(sc) if not x["code"]]}
+            "stale_total": len(stale), "pipelines": [x for x in pipelines_json(sc) if not x["code"]],
+            "opts": {"managers": sc.staff_options(Role.SALES), "courses": list(cf.options or []) if cf else [],
+                     "sources": list(sf.options or []) if sf else []}}
 
 
 def platform_view(u: User | None) -> dict | None:
