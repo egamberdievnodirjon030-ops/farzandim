@@ -27283,7 +27283,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       vq = k => M.F[k - 1].t ? `${M.F[k-1].t} · ` : '';
     return `<div class="mosb"><b>${H.foiz===null?'—':H.foiz+'%'}</b><p>${H.foiz===null?"Javobda tekshirsa bo'ladigan ma'lumot yo'q.":`Ma'lumot beradigan ${H.asos} ta gapdan ${H.mos} tasi videoga mos, ${H.qisman} tasi qisman mos, ${H.boshqa} tasi videoda yo'q${H.zid?`, ${H.zid} tasi videoga zid`:''}.`} Videodagi ${H.jami} ta fikrdan ${H.F.size} tasi ishlatilgan.</p></div>
       <p class="small mute">Qisman mos gap yarim hisoblanadi, umumiy gaplar kirmaydi. “Videoda yo'q” degani xato degani emas: talaba uni boshqa manbadan olgan bo'lishi mumkin.</p>
-      <h3>Javob gapma-gap</h3><ol class="mosl">${M.G.map((x,i)=>`<li><span class="chip ${MNOM[x.h][0]}">${MNOM[x.h][1]}</span><div><p>${esc(M.g[i])}</p>${x.f.map(k=>`<p class="small mute">Videoda: ${esc(vq(k)+M.F[k-1].m)}</p>`).join('')}${x.i?`<p class="small mute">Izoh: ${esc(x.i)}</p>`:''}</div></li>`).join('')}</ol>
+      <h3>Javob gapma-gap</h3><ol class="mosl">${M.G.map((x,i)=>`<li><span class="chip ${MNOM[x.h][0]}">${MNOM[x.h][1]}</span><div><p>${esc(M.g[i])}</p>${x.f.map(k=>`<p class="small mute">Videoda: ${esc(vq(k)+M.F[k-1].m)}</p>`).join('')}${x.i?`<p class="small mute">${esc(x.i[0].toUpperCase()+x.i.slice(1))}</p>`:''}</div></li>`).join('')}</ol>
       <h3>Videodagi fikrlar</h3><ol class="mosl">${M.F.map((x,i)=>`<li><span class="chip ${H.F.has(i+1)?'ok':''}">${H.F.has(i+1)?'Ishlatilgan':'Aytilmagan'}</span><div><p>${esc((x.t?x.t+' · ':'')+x.m)}</p></div></li>`).join('')}</ol>${btn('Qayta solishtirish')}`
   }
   let aiP = null;
