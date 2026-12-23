@@ -97,18 +97,18 @@ function VideoGate(v, o) {
     seek(t) { v.currentTime = Math.max(0, Math.min(v.duration || 0, t)); },
     restore(t) { silent = true; v.currentTime = t; },      // sahifa ochilganda joyini tiklash, o'tkazish hisoblanmaydi
     // Necha marta to'liq qayta ko'rilgan: eng kam ko'rilgan soniya bo'yicha (oxirgi soniya hisobga olinmaydi)
-    fullAgain() {
-      const n = Math.floor(v.duration || 0) - 1;
+    fullAgain(heat = s.heat, D = v.duration) {
+      const n = Math.floor(D || 0) - 1;
       if (n < 1) return 0;
       let m = Infinity;
-      for (let i = 0; i < n; i++) m = Math.min(m, s.heat[i] || 0);
+      for (let i = 0; i < n; i++) m = Math.min(m, heat[i] || 0);
       return m;
     },
     // Eng ko'p qaytilgan joylar: ketma-ket, bir xil ko'p ko'rilgan soniyalar
-    top(k) {
+    top(k, heat = s.heat) {
       const r = [];
-      for (let i = 0; i < s.heat.length; i++) {
-        const n = s.heat[i] || 0, p = r[r.length - 1];
+      for (let i = 0; i < heat.length; i++) {
+        const n = heat[i] || 0, p = r[r.length - 1];
         if (!n) continue;
         if (p && p.n === n && p.b === i) p.b = i + 1; else r.push({ a: i, b: i + 1, n });
       }
