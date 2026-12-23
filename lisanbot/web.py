@@ -164,16 +164,24 @@ def build_app(ctx: Ctx) -> web.Application:
 
     async def meta_hook(request: web.Request) -> web.Response:
         # Instagram Direct, Messenger va Facebook/Instagram lid formalari
-        from .services import crm_inbox
+        from .services import crm_inbox, instagram
 
         body = await request.read()
-        if not crm_inbox.meta_signature_ok(body, request.headers.get("X-Hub-Signature-256"), ctx.config.meta_app_secret):
+        sign = request.headers.get("X-Hub-Signature-256")
+        # Ilovada ikkita sir bor: Meta ilovasiniki va «Instagram app secret» — qaysi biri bilan imzolangani farqsiz
+        if not any(crm_inbox.meta_signature_ok(body, sign, x) for x in
+                   (ctx.config.meta_app_secret, ctx.config.instagram_app_secret)):
+            if sign and instagram.on(ctx):
+                log.warning("meta webhook: imzo mos kelmadi (INSTAGRAM_APP_SECRET / META_APP_SECRET ni tekshiring)")
+                async with ctx.sessionmaker() as s:
+                    if await instagram.hook_bad(s):
+                        await s.commit()
             return web.Response(status=403)
         try:
             payload = json.loads(body or b"{}")
         except ValueError:
             return web.Response(status=400)
-        async with ctx.sessionmaker() as s:
+        async with ctx.meta_lock, ctx.sessionmaker() as s:  # bir odamning ikki xabari birga kelsa ikkita lid ochilmasin
             try:
                 await crm_inbox.handle_meta(s, ctx, payload)
                 await s.commit()
@@ -203,6 +211,11 @@ def build_app(ctx: Ctx) -> web.Application:
         return web.Response(text=_go_page(url, ok), content_type="text/html", status=200 if ok else 404,
                             headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
 
+    async def privacy(request: web.Request) -> web.Response:
+        # Meta ilovasini «Live» qilish uchun ochiq maxfiylik sahifasi va ma'lumotni o'chirish yo'li (#delete) kerak
+        return web.Response(text=_privacy_page(ctx.bot_username or ""), content_type="text/html",
+                            headers={"Cache-Control": "public, max-age=3600"})
+
     from .webapp.api import setup as setup_webapp
 
     setup_webapp(app, ctx)
@@ -218,7 +231,53 @@ def build_app(ctx: Ctx) -> web.Application:
     app.router.add_get("/webhooks/meta", meta_verify)
     app.router.add_post("/webhooks/meta", meta_hook)
     app.router.add_get("/go/{code}", go)
+    app.router.add_get("/privacy", privacy)
     return app
+
+
+def _privacy_page(bot: str) -> str:
+    """Maxfiylik siyosati (inglizcha va o'zbekcha): Meta ilovasi tekshiruvchilari va mijozlar uchun."""
+    from html import escape
+
+    link = f'<a href="https://t.me/{escape(bot, quote=True)}">@{escape(bot)}</a>' if bot else "Telegram"
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Lisan Academy — Privacy Policy</title>
+<style>:root{{color-scheme:light dark;--bg:#fff;--ink:#14161a;--muted:#5d6470;--line:#e4e7ec;--acc:#2a6df4}}
+@media (prefers-color-scheme:dark){{:root{{--bg:#0f1115;--ink:#eef0f3;--muted:#9aa2ae;--line:#262b33;--acc:#7ba4ff}}}}
+body{{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}}
+main{{max-width:680px;margin:0 auto;padding:40px 16px 72px}}h1{{font-size:28px;line-height:1.25;margin:0 0 8px}}
+h2{{font-size:18px;margin:32px 0 8px}}p,li{{margin:0 0 8px}}ul{{padding-left:20px}}a{{color:var(--acc)}}
+nav{{color:var(--muted);margin-bottom:8px}}article+article{{border-top:1px solid var(--line);margin-top:48px;padding-top:40px}}</style></head>
+<body><main><nav><a href="#en">English</a> · <a href="#uz">O'zbekcha</a></nav>
+<article id="en"><h1>Privacy Policy</h1><p>Lisan Academy is an online English school. This page explains what we store about
+people who contact us or study with us.</p>
+<h2>What we collect</h2><ul><li><b>When you message us on Instagram, Facebook Messenger or Telegram:</b> your name, username,
+the account ID given to us by the platform, and the messages you exchange with us.</li>
+<li><b>When you leave a request or sign up:</b> your name, phone number, email, state, English level and course.</li>
+<li><b>When you call us:</b> the phone number, time and length of the call, and a recording if the call is recorded.</li>
+<li><b>When you study with us:</b> your schedule, attendance, homework, lesson recordings and payment history.
+Card details are processed by the payment provider; we do not store card numbers.</li></ul>
+<h2>How we use it</h2><p>Only to answer you, book a trial lesson, run your lessons and keep payment records. We do not sell this
+data and do not give it to advertisers. Instagram and Messenger messages are used only to reply to you.</p>
+<h2>Who can see it</h2><p>Lisan Academy staff who need it for their work, and the technical services that run our platform
+(hosting, messaging, telephony, payments).</p>
+<h2 id="delete">How to delete your data</h2><p>Send us the words <b>“Delete my data”</b> in the chat where you wrote to us, or in
+Telegram: {link}. We delete your messages and contact details and confirm it in the same chat. Payment records may be kept when
+the law requires it.</p><h2>Contact</h2><p>Telegram: {link}</p></article>
+<article id="uz" lang="uz"><h1>Maxfiylik siyosati</h1><p>Lisan Academy — onlayn ingliz tili maktabi. Bu sahifada bizga yozgan
+yoki bizda o'qiydigan odamlar haqida nima saqlashimiz yozilgan.</p>
+<h2>Nimani olamiz</h2><ul><li><b>Instagram, Facebook Messenger yoki Telegram'da yozsangiz:</b> ismingiz, username, platforma bergan
+akkaunt raqami va yozishmalar.</li><li><b>So'rov qoldirsangiz yoki ro'yxatdan o'tsangiz:</b> ism, telefon, email, shtat, ingliz tili
+darajasi va kurs.</li><li><b>Qo'ng'iroq qilsangiz:</b> telefon raqami, vaqti, davomiyligi va yozib olingan bo'lsa — yozuvi.</li>
+<li><b>Bizda o'qisangiz:</b> dars jadvali, davomat, vazifalar, dars yozuvlari va to'lovlar tarixi. Karta ma'lumotlarini to'lov
+xizmati qabul qiladi, biz karta raqamini saqlamaymiz.</li></ul>
+<h2>Nima uchun</h2><p>Faqat sizga javob berish, sinov darsini belgilash, darslarni olib borish va to'lov hisobini yuritish uchun.
+Ma'lumotlarni sotmaymiz va reklama beruvchilarga bermaymiz.</p>
+<h2>Kim ko'radi</h2><p>Ishi uchun kerak bo'lgan akademiya xodimlari va platformani ishlatadigan texnik xizmatlar (server, xabarlar,
+telefoniya, to'lov).</p>
+<h2>Ma'lumotni o'chirish</h2><p>Bizga yozgan chatingizda yoki Telegram'da ({link}) <b>«Ma'lumotlarimni o'chiring»</b> deb yozing.
+Xabarlaringiz va kontaktingizni o'chirib, o'sha chatda tasdiqlaymiz. Qonun talab qilsa, to'lov yozuvlari saqlanishi mumkin.</p>
+</article></main></body></html>"""
 
 
 def _go_page(url: str, ok: bool) -> str:

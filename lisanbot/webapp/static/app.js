@@ -5416,15 +5416,36 @@ function crmRead(root) {
   return out;
 }
 const NOTE_IC = { call_in: "callIn", call_out: "callOut", system: "bolt", stage: "chevR", note: "msg" };
+const crmMsgs = (d) => d.messages.map((m) => `<div class="msg ${m.dir}${m.status === "failed" ? " failed" : ""}"><div class="b">${esc(m.text)}</div>
+      <div class="tiny">${m.dir === "out" ? esc(m.author || "Telefondan") + " · " : ""}${crmWhen(m.at)}${m.status === "failed" ? ` · <span class="c-bad">yuborilmadi: ${esc(m.error || "")}</span>` : ""}</div></div>`).join("");
+// Ochiq yozishma va «Chatlar» ro'yxati o'zi yangilanib turadi (sahifani yangilash shart emas). Kompyuter oldida odam
+// bo'lmasa — so'ralmaydi: karta ochiq qolib ketgani uchun xabar «o'qilgan» bo'lib qolmasin.
+let crmActive = Date.now();
+for (const ev of ["pointermove", "pointerdown", "keydown", "touchstart"]) addEventListener(ev, () => { crmActive = Date.now(); }, { passive: true });
+setInterval(async () => {
+  if (document.hidden || !S.me || Date.now() - crmActive > 180000) return;
+  const box = $("#lc-chat"), cur = S.crmLead;
+  if (box && cur) {
+    const d = await api(`crm/leads/${cur.id}`).catch(() => null);
+    if (!d || S.crmLead !== cur || !$("#lc-chat")) return;
+    if (d.reply?.can !== cur.reply?.can && !$("#ch-text")?.value.trim()) return crmLeadSheet(cur.id, true);
+    const sig = (x) => x.messages.map((m) => m.id + (m.status || "")).join();
+    if (sig(d) === sig(cur)) return;
+    cur.messages = d.messages;
+    box.innerHTML = crmMsgs(d);
+    box.scrollTop = box.scrollHeight;
+  } else if (S.tab === "crm_chats" && !S.sheet && !document.activeElement?.matches?.("input,select,textarea")) load("crm_chats", true);
+}, 15000);
 function crmChat(d) {
   if (!d.messages.length && !d.reply?.can) return "";
   const ch = d.reply?.channel || d.messages[d.messages.length - 1]?.channel;
-  const msgs = d.messages.map((m) => `<div class="msg ${m.dir}${m.status === "failed" ? " failed" : ""}"><div class="b">${esc(m.text)}</div>
-      <div class="tiny">${m.dir === "out" ? esc(m.author || "Telefondan") + " · " : ""}${crmWhen(m.at)}${m.status === "failed" ? ` · <span class="c-bad">yuborilmadi: ${esc(m.error || "")}</span>` : ""}</div></div>`).join("");
+  const msgs = crmMsgs(d);
   return `<section class="lc-box"><div class="lc-bh"><b>Chat</b>${ch ? `<span class="tiny">${crmCh(ch, 13)} ${esc(CH[ch]?.[1] || "")}${d.reply?.via ? ` · ${esc(d.reply.via)}` : ""}</span>` : ""}</div>
     <div class="chat" id="lc-chat">${msgs || `<div class="tiny">Hali xabar yo'q</div>`}</div>
     ${d.reply?.can ? `<div class="row chat-in"><textarea class="input" id="ch-text" rows="2" placeholder="Javob yozing — mijozga ${esc(CH[ch]?.[1] || "")}${d.reply?.via ? ` (${esc(d.reply.via)})` : ""} orqali boradi" maxlength="4000"></textarea>
       <button class="btn primary sm" data-act="crm-send" aria-label="Yuborish">${icon("send", 16)}</button></div>`
+      : d.reply?.late ? `<div class="banner warn chat-late"><span>${icon("clock", 18)}</span><div class="grow tiny" style="color:var(--ink)">${esc(d.reply.why)}</div>
+        ${d.reply.open ? `<button class="btn soft sm" data-act="open-url" data-url="${esc(d.reply.open)}">${icon("image", 15)} Instagram'da ochish</button>` : ""}</div>`
       : d.reply?.why ? `<div class="tiny">Javob yozish uchun: ${esc(d.reply.why)}${crmAdmin() ? ` — <button class="lnk" data-act="tab" data-tab="crm_settings">CRM sozlamalari</button>` : ""}</div>` : ""}</section>`;
 }
 // «Platforma» bo'limi (avvalgi «Platforma lidlari»): sinov darsi, aloqa natijasi, botga havola, to'lovga o'tkazish
@@ -5496,6 +5517,7 @@ async function crmLeadSheet(id, scrollChat) {
   const ct = c ? `<div class="lc-ct"><div class="between"><b>${esc(c.name || "Kontakt")}</b><button class="btn ghost sm" data-act="crm-contact" data-id="${c.id}">${icon("pen", 14)} Tahrirlash</button></div>
       ${c.phones.map((ph) => `<div class="row"><a href="tel:${esc(ph)}">${icon("phone", 14)} ${esc(ph)}</a><button class="btn ghost sm" data-act="copy" data-v="${esc(ph)}" aria-label="Nusxa">${icon("copy", 14)}</button></div>`).join("")}
       ${c.telegram ? `<div><button class="lnk" data-act="open-url" data-url="${esc("https://t.me/" + c.telegram.replace(/^@/, ""))}">${icon("send", 14)} ${esc(c.telegram)}</button></div>` : ""}
+      ${c.instagram ? `<div><button class="lnk" data-act="open-url" data-url="${esc("https://instagram.com/" + encodeURIComponent(c.instagram))}">${icon("image", 14)} @${esc(c.instagram)}</button></div>` : ""}
       ${c.email ? `<div class="tiny">${esc(c.email)}</div>` : ""}
       ${!c.phones.length && !c.telegram && !c.email ? `<div class="tiny c-warn">Telefon yozilmagan — chatda so'rang</div>` : ""}</div>
       ${d.other_leads.length ? `<details class="lc-done"><summary class="tiny">Boshqa lidlari: ${d.other_leads.length}</summary>${d.other_leads.map((x) => `<div class="item click" data-act="crm-lead" data-id="${x.id}"><div class="grow"><div class="t">${esc(x.name)}</div><div class="s">${esc(x.status)} · ${crmAgo(x.updated_at)}</div></div></div>`).join("")}</details>` : ""}`
@@ -5853,15 +5875,16 @@ function crmSources(x) {
           <div class="between"><span class="tiny">Har qatorga bittasi. Bo'sh bo'lsa — yuqoridagilardan boshqa har bir yangi suhbat «Yangi murojaat» bo'ladi.</span>
           <button class="btn soft sm" data-act="crm-tgkw">${icon("check", 14)} Saqlash</button></div></div></details>
       <div class="src-f">${n("tg")}${x.last_msg.tg ? `<span class="tiny">oxirgi xabar ${crmAgo(x.last_msg.tg)}</span>` : ""}<span class="grow"></span><button class="btn soft sm" data-act="tab" data-tab="crm_chats">Chatlar</button></div></section>
-    <section class="card"><div class="card-h"><b>${icon("image", 16)} Instagram Direct, Messenger va Meta lid formalari</b>${ok(x.meta_secret && x.meta_token)}</div>
-      <div class="tiny">Instagram'ga yozgan odam — «Saralanmagan»ga, Facebook/Instagram lid formasi — Instagram bosqichiga (kampaniya, reklama va javoblar bilan). Javob paneldan Instagram'ga ketadi.</div>
-      ${x.meta_conn ? `<div class="tiny" style="margin-top:6px">${x.meta_conn.ok ? "✅" : "⚠️"} Meta'ga ulangan: sahifa «${esc(x.meta_conn.page || "")}»${x.meta_conn.instagram ? `, Instagram @${esc(x.meta_conn.instagram)}` : ""} · ${crmAgo(x.meta_conn.at)}</div>` : ""}
-      <ol class="crm-steps"><li>developers.facebook.com → ilova → <b>Instagram</b> va <b>Messenger</b> mahsulotlarini qo'shing.</li>
+    ${crmInstagram(x, n)}
+    <section class="card"><div class="card-h"><b>${icon("msg", 16)} Facebook Messenger va Meta lid formalari</b>${ok(x.meta_secret && x.meta_token)}</div>
+      <div class="tiny">Ixtiyoriy. Facebook sahifasiga yozganlar va Facebook/Instagram ichidagi lid formalari (kampaniya, reklama va javoblar bilan) «Saralanmagan»ga tushadi. Formalar Google jadvaldan kelayotgan bo'lsa, bu shart emas.</div>
+      ${x.meta_conn && x.meta_token ? `<div class="tiny" style="margin-top:6px">${x.meta_conn.ok ? "✅" : "⚠️"} Meta'ga ulangan: sahifa «${esc(x.meta_conn.page || "")}»${x.meta_conn.instagram ? `, Instagram @${esc(x.meta_conn.instagram)}` : ""} · ${crmAgo(x.meta_conn.at)}</div>` : ""}
+      <ol class="crm-steps"><li>developers.facebook.com → ilova → <b>Messenger</b> mahsulotini qo'shing.</li>
         <li>Serverdagi <code>.env</code>: <code>META_APP_SECRET</code> ${x.meta_secret ? "✅" : "—"} va <code>META_PAGE_TOKEN</code> ${x.meta_token ? "✅" : "—"} (sahifa tokeni) → <code>bash deploy/update.sh</code>.</li>
         <li>Pastdagi <b>«Avtomatik ulash»</b> — webhook va sahifa obunasini o'zi sozlaydi (Meta sahifalarida qo'lda qilish shart emas).</li>
         <li>Begona odamlarning xabarlari kelishi uchun Meta ilovani tekshiruvdan o'tkazish (App Review) kerak.</li></ol>
       ${x.meta_url && crmAdmin() ? `<details class="tiny"><summary>Qo'lda ulash uchun: Callback URL va Verify token</summary>${copyRow(x.meta_url)}${copyRow(x.meta_verify)}</details>` : ""}
-      <div class="src-f">${n("ig", "Instagram")}${n("fb", "Facebook")}${crmAdmin() ? `<span class="grow"></span><button class="btn ghost sm" data-act="crm-rot" data-v="rotate_meta">Tokenni yangilash</button>${x.meta_secret && x.meta_token ? `<button class="btn primary sm" data-act="crm-meta">Avtomatik ulash</button>` : ""}` : ""}</div></section>
+      <div class="src-f">${n("fb")}${crmAdmin() ? `<span class="grow"></span><button class="btn ghost sm" data-act="crm-rot" data-v="rotate_meta">Tokenni yangilash</button>${x.meta_secret && x.meta_token ? `<button class="btn primary sm" data-act="crm-meta">Avtomatik ulash</button>` : ""}` : ""}</div></section>
     <section class="card"><div class="card-h"><b>${icon("link", 16)} Sayt formasi, Tilda, Make / Zapier</b>${ok(x.form_url && x.counts.form, "keldi", "tayyor")}</div>
       <div class="tiny">Formadagi ism, telefon, email, kurs, izoh va utm_* belgilar o'zi taniladi (JSON yoki oddiy forma). Tilda → Sayt sozlamalari → Formalar → Webhook.</div>
       ${x.form_url ? copyRow(x.form_url) : ""}
@@ -5870,6 +5893,36 @@ function crmSources(x) {
     <section class="card"><div class="card-h"><b>${icon("phone", 16)} Qo'ng'iroqlar (IP telefoniya)</b>${ok(x.telephony?.length, (x.telephony || []).join(", "))}</div>
       <div class="tiny">Har bir qo'ng'iroq lid tarixiga yoziladi (davomiyligi, kim gaplashgani, yozuvi). Bazada yo'q raqamdan qo'ng'iroq kelsa yoki siz notanish raqamga qilib gaplashsangiz — yangi lid «Saralanmagan»ga tushadi, qabul qilingach voronkadagi «IP telefoniya» ustuniga o'tadi.</div>
       <div class="src-f">${n("call")}</div></section>`;
+}
+// Instagram Direct: bitta token bilan (services/instagram.py). Token yozilmagan bo'lsa — qadamlar, yozilgan bo'lsa — holat.
+function crmInstagram(x, n) {
+  const g = x.instagram || {}, adm = crmAdmin();
+  const viaPage = !g.on && x.meta_secret && x.meta_token;  // eski yo'l: Facebook sahifasi orqali
+  const state = !g.on ? pill(viaPage ? "ok" : "grey", viaPage ? "sahifa orqali" : "ulanmagan")
+    : g.error ? pill("bad", "uzilgan") : g.ok ? pill("ok", `@${g.username}`) : pill("warn", "ulanmoqda…");
+  const row = (good, text) => `<div class="tiny ig-row">${good === true ? "✅" : good === false ? "❌" : "⚠️"} <span>${text}</span></div>`;
+  const hook = x.meta_url && adm ? `<details class="lc-sec"${g.on && !g.live ? " open" : ""}><summary>Xabarlar darhol kelishi uchun (webhook)</summary>
+      <div class="tiny">Meta ilovasida: Instagram → API setup with Instagram login → <b>Configure webhooks</b> → shu ikki qatorni qo'ying → <b>Verify and save</b> → <b>messages</b> ni yoqing.</div>
+      <div class="tiny" style="margin-top:8px">Callback URL</div>${copyRow(x.meta_url)}<div class="tiny" style="margin-top:8px">Verify token</div>${copyRow(x.meta_verify)}
+      <div class="tiny" style="margin-top:8px">Ilovani <b>Live</b> qilishda so'raladigan havola (Privacy policy; ma'lumotni o'chirish uchun oxiriga <code>#delete</code> qo'shing)</div>${copyRow(`${x.base}/privacy`)}</details>` : "";
+  const body = g.on ? `
+      ${g.error ? `<div class="banner bad"><span>${icon("alert", 18)}</span><div class="grow tiny" style="color:var(--ink)"><b>${esc(g.error)}</b>${g.raw ? `<br>Meta javobi: ${esc(g.raw)}` : ""}<br>Shu vaqtda yozganlar yo'qolmaydi: ulanish tiklansa, server ularni o'zi o'qib oladi.</div></div>`
+        : g.ok ? row(true, `Akkaunt <b>@${esc(g.username)}</b> · oxirgi tekshiruv ${crmAgo(g.polled || g.checked)}`) : row(null, "Server ulanmoqda — bir daqiqadan keyin sahifani yangilang.")}
+      ${g.ok ? row(!g.refresh_error || null, `Token ${esc(fmtDate(g.expires, false))} gacha${g.refresh_error ? ` — uzaymadi: ${esc(g.refresh_error)}` : ", server uni o'zi uzaytirib turadi"}`) : ""}
+      ${g.ok ? (g.hook_bad ? row(false, "Meta xabar yubordi, lekin imzosi mos kelmadi: <code>INSTAGRAM_APP_SECRET</code> noto'g'ri. Xabarlar hozir ~1 daqiqa kechikib keladi.")
+        : g.live ? row(true, `Xabarlar darhol keladi (webhook ${crmAgo(g.hook)})`)
+        : row(null, g.hook_test ? "Webhook sinovi keldi. Birinchi haqiqiy xabardan keyin darhol kelish yoqiladi, hozircha ~1 daqiqa kechikadi." : "Xabarlar ~1 daqiqa kechikib keladi. Darhol kelishi uchun pastdagi webhookni sozlang.")) : ""}
+      ${g.ok && !g.secret ? row(null, "<code>INSTAGRAM_APP_SECRET</code> yozilmagan — webhook ishlamaydi.") : ""}
+      ${g.denied ? row(null, `Ba'zi suhbatlarni Meta ko'rsatmadi (${esc(g.denied)}). Bunda ilovani App Review'dan o'tkazish kerak.`) : ""}`
+    : `<ol class="crm-steps"><li>Telefonda akademiya Instagram'i: <b>Professional akkaunt</b> bo'lsin va sozlamalarda <b>«Разрешить доступ к сообщениям»</b> yoqilsin (Сообщения → Подключенные инструменты).</li>
+        <li>developers.facebook.com → ilova → <b>Instagram → API setup with Instagram login</b> → <b>Add account</b> → <b>Generate token</b>.</li>
+        <li>Serverdagi <code>.env</code> ga: <code>INSTAGRAM_TOKEN=</code> va shu sahifadagi <code>INSTAGRAM_APP_SECRET=</code>${g.secret ? " ✅" : ""}</li>
+        <li><code>bash deploy/update.sh</code> — qolganini server o'zi qiladi, shu kartada akkaunt nomi chiqadi.</li></ol>`;
+  return `<section class="card"><div class="card-h"><b>${icon("image", 16)} Instagram Direct</b>${state}</div>
+      <div class="tiny">Akademiya Instagram'iga yozgan har bir odam «Saralanmagan»ga tushadi, yozishma lid kartasida, javob paneldan Instagram'ga ketadi. Facebook sahifasi kerak emas.</div>
+      ${body}${hook}
+      <div class="src-f">${n("ig")}${x.last_msg.ig ? `<span class="tiny">oxirgi xabar ${crmAgo(x.last_msg.ig)}</span>` : ""}<span class="grow"></span>
+        ${adm && g.on ? `<button class="btn primary sm" data-act="crm-ig">Tekshirish</button>` : ""}<button class="btn soft sm" data-act="tab" data-tab="crm_chats">Chatlar</button></div></section>`;
 }
 function crmFieldSheet(f) {
   const d = S.data.crm_settings;
@@ -6068,7 +6121,18 @@ Object.assign(A, {
     openSheet(`<h3>${r.ok ? "✅ Meta ulandi" : "⚠️ Meta qisman ulandi"}</h3>
       <div class="tiny">Ilova «${esc(r.app || "")}» · sahifa «${esc(r.page || "")}»${r.instagram ? ` · Instagram @${esc(r.instagram)}` : ""}</div>
       ${r.steps.map((x) => `<div class="tiny" style="margin-top:6px">${x.ok ? "✅" : "❌"} ${esc(x.title)}${x.ok ? "" : `<br><span class="c-bad">${esc(x.error || "Meta javob bermadi")}</span>`}</div>`).join("")}
-      <div class="tiny" style="margin-top:10px">${r.ok ? "Sinov: ilova admini akademiya sahifasiga Messenger'dan yoki Instagram'dan yozsin — xabar CRM → Chatlar'da chiqadi. Begona odamlarniki App Review'dan keyin keladi." : "❌ qatordagi xatoni o'qing: odatda ilovaga Instagram/Messenger mahsuloti qo'shilmagan yoki token olishda sahifa/Instagram belgilanmagan."}</div>
+      <div class="tiny" style="margin-top:10px">${r.ok ? "Sinov: ilova admini akademiya sahifasiga Messenger'dan yozsin — xabar CRM → Chatlar'da chiqadi. Begona odamlarniki App Review'dan keyin keladi." : "❌ qatordagi xatoni o'qing: odatda ilovaga Instagram/Messenger mahsuloti qo'shilmagan yoki token olishda sahifa/Instagram belgilanmagan."}</div>
+      <div class="row" style="margin-top:12px"><button class="btn soft" data-act="close-sheet">Yopish</button></div>`);
+    load("crm_settings", true);
+  },
+  "crm-ig": async (el) => {
+    el.disabled = true; el.textContent = "Tekshirilmoqda…";
+    const r = await run(() => api("crm/settings/instagram", { method: "POST", body: {} }));
+    el.disabled = false; el.textContent = "Tekshirish";
+    if (!r) return;
+    openSheet(`<h3>${r.ok ? `Instagram ulandi: @${esc(r.username)}` : "Instagram to'liq ulanmadi"}</h3>
+      ${r.steps.map((x) => `<div class="tiny ig-row">${x.ok ? "✅" : "❌"} <span>${esc(x.title)}${x.ok ? "" : `<br><span class="c-bad">${esc(x.error)}</span>${x.raw ? `<br>Meta javobi: ${esc(x.raw)}` : ""}`}</span></div>`).join("")}
+      <div class="tiny" style="margin-top:12px">${r.ok ? "Sinov: boshqa Instagram akkauntdan akademiyaga yozing. Xabar bir daqiqa ichida CRM → Chatlar'da chiqadi." : "❌ qatordagi sababni tuzating va qayta tekshiring."}</div>
       <div class="row" style="margin-top:12px"><button class="btn soft" data-act="close-sheet">Yopish</button></div>`);
     load("crm_settings", true);
   },

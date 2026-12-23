@@ -155,7 +155,11 @@ class Config:
     ringcentral_jwt: str | None = None  # Developer Console → Credentials → JWT (Super Admin foydalanuvchi yaratadi)
     ringcentral_widget_client_id: str | None = None  # ikkinchi ilova (Client-side web app) — paneldagi telefon oynasi
     ringcentral_server_url: str = "https://platform.ringcentral.com"
-    # CRM: Instagram/Messenger (Meta) — lidlar va chatlar (ixtiyoriy). Kalitlar faqat serverdagi .env da
+    # CRM: Instagram Direct — bitta token bilan, Facebook sahifasisiz (services/instagram.py)
+    instagram_token: str | None = None  # Meta ilova → Instagram → API setup with Instagram login → Generate token
+    instagram_app_secret: str | None = None  # o'sha sahifadagi «Instagram app secret» (webhook imzosi)
+    instagram_graph_url: str = "https://graph.instagram.com"
+    # CRM: Messenger va Meta lid formalari (ixtiyoriy). Kalitlar faqat serverdagi .env da
     meta_app_secret: str | None = None  # Meta ilova → Settings → Basic → App secret (webhook imzosi)
     meta_page_token: str | None = None  # Facebook sahifa tokeni (lid formalari va Instagram javoblari)
     meta_graph_version: str = "v26.0"
@@ -281,6 +285,9 @@ class Config:
             ringcentral_jwt=g("RINGCENTRAL_JWT"),
             ringcentral_widget_client_id=g("RINGCENTRAL_WIDGET_CLIENT_ID"),
             ringcentral_server_url=(g("RINGCENTRAL_SERVER_URL", default="https://platform.ringcentral.com") or "").rstrip("/"),
+            instagram_token=g("INSTAGRAM_TOKEN"),
+            instagram_app_secret=g("INSTAGRAM_APP_SECRET"),
+            instagram_graph_url=g("INSTAGRAM_GRAPH_URL", default="https://graph.instagram.com") or "https://graph.instagram.com",
             meta_app_secret=g("META_APP_SECRET"),
             meta_page_token=g("META_PAGE_TOKEN"),
             meta_graph_version=g("META_GRAPH_VERSION", default="v26.0") or "v26.0",

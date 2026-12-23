@@ -145,7 +145,7 @@ async def run() -> int:
                "Ko'p yozuv uchun: sudo bash deploy/storagebox.sh (ISHGA_TUSHIRISH.md, «Storage Box»)")
 
     # ---- integratsiyalar
-    print("", flush=True)
+    print(flush=True)
     for name, on, hint in [
         ("Stripe (karta to'lovi)", cfg.stripe_enabled, "STRIPE_SECRET_KEY va STRIPE_WEBHOOK_SECRET"),
         ("Zoom (yozuv va kechikish)", cfg.zoom_enabled, "ZOOM_WEBHOOK_SECRET"),
@@ -174,6 +174,7 @@ async def run() -> int:
         r.line(WARN, "Twilio: PUBLIC_BASE_URL https:// emas — Twilio webhooklari kelmaydi")
 
     await check_ringcentral(r, cfg)
+    await check_instagram(r, cfg)
     await check_meta(r, cfg)
     await check_meta_ads(r, cfg)
 
@@ -192,14 +193,53 @@ def _err(d: dict) -> str:
     return str((d.get("error") or {}).get("message") or "")[:160]
 
 
+async def check_instagram(r: Report, cfg: Config, sm=None) -> None:
+    """Instagram Direct (INSTAGRAM_TOKEN): token ishlaydimi, xabarlarga ruxsat bormi. Token bazada uzaytirilgan
+    bo'lishi mumkin — tekshiruv bot ishlatadigan nusxani oladi va natijani CRM sozlamalariga ham yozadi."""
+    from .services import instagram
+    from .services.core import Ctx
+
+    title = "Instagram Direct"
+    if not cfg.instagram_token:
+        r.line(WARN, f"{title}: {OFF_TXT}", "Yoqish uchun: INSTAGRAM_TOKEN va INSTAGRAM_APP_SECRET (ISHGA_TUSHIRISH.md, 5m, 2-band)")
+        return
+    engine = None if sm else make_engine(cfg.database_url)
+    try:
+        ctx = Ctx(config=cfg, sessionmaker=sm or make_sessionmaker(engine))
+        async with ctx.sessionmaker() as s:
+            res = await instagram.connect(s, ctx)
+            await s.commit()
+            inf = await instagram.info(s, ctx)
+    except Exception as e:  # noqa: BLE001
+        r.line(WARN, f"{title}: tekshirib bo'lmadi", type(e).__name__)
+        return
+    finally:
+        if engine is not None:
+            await engine.dispose()
+    bad = next((x for x in res["steps"] if not x["ok"]), None)
+    if bad:
+        r.line(FAIL, f"{title}: {bad['title']} — {bad['error']}", f"Meta: {bad['raw']}" if bad["raw"] else "")
+        return
+    r.line(OK, f"{title}: @{res['username']} ulandi, token {inf['expires'][:10]} gacha (server o'zi uzaytirib turadi)")
+    if inf["hook_bad"]:
+        r.line(WARN, f"{title}: webhook imzosi mos kelmadi", "INSTAGRAM_APP_SECRET noto'g'ri — o'sha sahifadagi "
+               "«Instagram app secret» ni yozing (xabarlar baribir keladi, ~1 daqiqa kechikib)")
+    elif not inf["live"]:
+        r.line(WARN, f"{title}: webhook hali kelmagan — xabarlar ~1 daqiqa kechikib keladi",
+               "Darhol kelishi uchun Meta ilovasida «Configure webhooks» (manzil va so'z — CRM sozlamalari → Lid manbalari)")
+
+
 async def check_meta(r: Report, cfg: Config) -> None:
-    """Instagram/Messenger kalitlari: sahifa tokeni haqiqiy, sahifaniki, muddatsiz va App secret shu ilovaniki."""
-    title = "Instagram/Messenger chatlari"
-    if not cfg.meta_app_secret and not cfg.meta_page_token:
-        r.line(WARN, f"{title}: {OFF_TXT}", "Yoqish uchun: META_APP_SECRET va META_PAGE_TOKEN (ISHGA_TUSHIRISH.md, 5m)")
+    """Messenger va lid formalari kalitlari: sahifa tokeni haqiqiy, sahifaniki, muddatsiz va App secret shu ilovaniki.
+    Instagram o'z tokeni bilan ulangan bo'lsa — bu kalitlar ixtiyoriy."""
+    direct = bool(cfg.instagram_token)
+    title = "Messenger va lid formalari" if direct else "Instagram/Messenger chatlari"
+    bad = WARN if direct else FAIL
+    if not cfg.meta_page_token and (direct or not cfg.meta_app_secret):
+        r.line(WARN, f"{title}: {OFF_TXT}", "Messenger kerak bo'lsa: META_APP_SECRET va META_PAGE_TOKEN (ISHGA_TUSHIRISH.md, 5m)")
         return
     if not (cfg.meta_app_secret and cfg.meta_page_token):
-        r.line(FAIL, f"{title}: kalitlardan biri yo'q",
+        r.line(bad, f"{title}: kalitlardan biri yo'q",
                f"META_APP_SECRET {'bor' if cfg.meta_app_secret else NO}, META_PAGE_TOKEN {'bor' if cfg.meta_page_token else NO}"
                " — ikkalasi ham .env da bo'lsin")
         return
@@ -209,14 +249,14 @@ async def check_meta(r: Report, cfg: Config) -> None:
             app = await _graph(http, base, "app", access_token=cfg.meta_page_token)
             if not app.get("id"):
                 if "expired" in _err(app):
-                    r.line(FAIL, "META_PAGE_TOKEN muddati tugagan — Instagram/Facebook xabarlari CRM chatlariga kelmayapti",
+                    r.line(bad, "META_PAGE_TOKEN muddati tugagan — Instagram/Facebook xabarlari CRM chatlariga kelmayapti",
                            "Muddatsiz sahifa tokenini oling (ISHGA_TUSHIRISH.md, 5m, «Sahifa tokeni (muddatsiz)»). "
                            f"Meta: {_err(app)}")
                 elif "blocked" in _err(app).lower():
-                    r.line(FAIL, "Meta ilovani bloklagan (API access blocked) — Instagram/Facebook chatlari ishlamaydi",
+                    r.line(bad, "Meta ilovani bloklagan (API access blocked) — Instagram/Facebook chatlari ishlamaydi",
                            "developers.facebook.com → ilova → tepadagi ogohlantirishlar (Alerts) va Confirm account")
                 else:
-                    r.line(FAIL, "META_PAGE_TOKEN ishlamayapti",
+                    r.line(bad, "META_PAGE_TOKEN ishlamayapti",
                            f"Tokenni qayta oling (Graph API Explorer → me/accounts). Meta: {_err(app)}")
                 return
             dbg = await _graph(http, base, "debug_token", input_token=cfg.meta_page_token,
@@ -226,14 +266,14 @@ async def check_meta(r: Report, cfg: Config) -> None:
         r.line(WARN, f"{title}: Meta'ga ulanib bo'lmadi", f"{type(e).__name__}: {str(e)[:120]}")
         return
     if "error" in dbg:
-        r.line(FAIL, f"META_APP_SECRET noto'g'ri (yoki boshqa ilovaniki — token «{app.get('name')}» ilovasidan)",
+        r.line(bad, f"META_APP_SECRET noto'g'ri (yoki boshqa ilovaniki — token «{app.get('name')}» ilovasidan)",
                f"Meta for Developers → {app.get('name')} → App settings → Basic → App secret → Show. Meta: {_err(dbg)}")
         return
     d = dbg.get("data") or {}
     if not d.get("is_valid"):
-        r.line(FAIL, "META_PAGE_TOKEN yaroqsiz", "Tokenni qayta oling (Graph API Explorer → me/accounts)")
+        r.line(bad, "META_PAGE_TOKEN yaroqsiz", "Tokenni qayta oling (Graph API Explorer → me/accounts)")
     elif str(d.get("type", "")).upper() != "PAGE":
-        r.line(FAIL, f"META_PAGE_TOKEN sahifa tokeni emas ({d.get('type')})",
+        r.line(bad, f"META_PAGE_TOKEN sahifa tokeni emas ({d.get('type')})",
                "Graph API Explorer → me/accounts?fields=name,access_token → sahifa yonidagi access_token ni oling")
     elif d.get("expires_at"):
         r.line(WARN, f"{title}: sahifa «{me.get('name')}» — lekin token muddatli",

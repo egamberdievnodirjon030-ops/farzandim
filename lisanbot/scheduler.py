@@ -51,6 +51,7 @@ class Scheduler:
         self.storage_seconds = 600
         self.feeds_seconds = 300  # lidlar jadvali (Google Sheets) har 5 daqiqada o'qiladi
         self.ringcentral_seconds = 180  # RingCentral qo'ng'iroqlar jurnali har 3 daqiqada o'qiladi
+        self.instagram_seconds = 40  # Instagram Direct: yangi xabarlar (webhook ishlab tursa — har 3 daqiqada)
         self.meta_ads_seconds = 600  # Meta reklama kabineti: tekshiruv har 10 daqiqada, so'rov — soatiga bir marta
         self._last_slow: datetime | None = None
         self._stop = asyncio.Event()
@@ -246,6 +247,18 @@ class Scheduler:
                 except TimeoutError:
                     pass
 
+        async def instagram_loop():
+            # Instagram Direct: ulanish, token muddati va webhook yetkazmagan xabarlar (token yozilmagan bo'lsa — jim)
+            from .services import instagram
+
+            while not self._stop.is_set():
+                if self.ctx.config.instagram_token:
+                    await self._run("instagram", instagram.job, utcnow())
+                try:
+                    await asyncio.wait_for(self._stop.wait(), timeout=self.instagram_seconds)
+                except TimeoutError:
+                    pass
+
         async def ringcentral_loop():
             # IP telefoniya: tugagan qo'ng'iroqlar lid kartasi va statistikaga (kalit yozilmagan bo'lsa — hech narsa qilmaydi)
             from .services import ringcentral
@@ -260,7 +273,8 @@ class Scheduler:
 
         tasks = [asyncio.create_task(outbox_loop()), asyncio.create_task(storage_loop()),
                  asyncio.create_task(feeds_loop()), asyncio.create_task(crm_loop()),
-                 asyncio.create_task(meta_ads_loop()), asyncio.create_task(ringcentral_loop())]
+                 asyncio.create_task(meta_ads_loop()), asyncio.create_task(ringcentral_loop()),
+                 asyncio.create_task(instagram_loop())]
         try:
             while not self._stop.is_set():
                 await self.tick()

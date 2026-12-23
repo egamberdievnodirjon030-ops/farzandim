@@ -864,6 +864,8 @@ details.more[open] summary::before{content:"▾"}
 .c-warn{color:var(--warn)}
 .crm-off .muted{max-width:72ch}
 .crm-steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:var(--t-md);color:var(--ink-2)}
+.ig-row{display:flex;gap:8px;align-items:flex-start;margin-top:8px}.ig-row>span{min-width:0;overflow-wrap:anywhere}
+.chat-late{flex-wrap:wrap}
 .crm-steps code,.crm-off code,.card code{font-size:.84em;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-xs);padding:0 5px}
 .crm-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .crm-bar .input{width:auto;min-width:0;min-height:var(--h-sm);padding-top:6px;padding-bottom:6px;color:var(--ink-2)}

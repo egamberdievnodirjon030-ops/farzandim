@@ -90,7 +90,9 @@ Sessiya 7 kun, cookie HttpOnly; chiqishda serverda bekor qilinadi; Telegram akka
 ## Integratsiyalar
 
 **CRM lid manbalari.** Telegram biznes akkaunt — Telegram → Business → Chat-botlar (Premium kerak).
-Meta (Instagram Direct, Messenger, lid formalari): `META_APP_SECRET`, `META_PAGE_TOKEN`, webhook
+Instagram Direct (`services/instagram.py`, Facebook sahifasisiz): `INSTAGRAM_TOKEN`, `INSTAGRAM_APP_SECRET` — obuna, token
+uzaytirish va webhook yetkazmagan xabarlar avtomatik; `/privacy` — Meta ilovasi uchun ochiq sahifa.
+Messenger va lid formalari: `META_APP_SECRET`, `META_PAGE_TOKEN`, webhook
 `https://<PUBLIC_BASE_URL>/webhooks/meta`. Sayt formasi / Tilda / Make: `https://<PUBLIC_BASE_URL>/webhooks/crm/form/<kalit>`
 (kalit — CRM sozlamalari → Lid manbalari). Qadamlar: ISHGA_TUSHIRISH.md → 5m.
 

@@ -21,6 +21,7 @@ from ..models import (
 )
 from ..services import crm as C
 from ..services import crm_inbox as I
+from ..services import instagram
 from ..services.core import audit, put_setting
 from ..services.perms import can
 
@@ -500,6 +501,14 @@ async def meta_connect(session, ctx, user, request, body):
         raise _err(400, str(e)) from e
 
 
+async def instagram_connect(session, ctx, user, request, body):
+    """Instagram Direct: tokenni tekshirish va xabarlarga obuna (natija qadamma-qadam)."""
+    _need_admin(user)
+    if not instagram.on(ctx):
+        raise _err(400, "Avval serverdagi .env ga INSTAGRAM_TOKEN yozing va bash deploy/update.sh qiling")
+    return await instagram.connect(session, ctx)
+
+
 def register(add) -> None:
     add("GET", "crm/board", board, "crm.view")
     add("POST", "crm/leads", lead_create, "crm.create")
@@ -528,3 +537,4 @@ def register(add) -> None:
     add("POST", "crm/settings/field", set_field, "crm.settings")
     add("POST", "crm/settings/option", set_option, "crm.settings")
     add("POST", "crm/settings/meta_connect", meta_connect, "crm.settings")
+    add("POST", "crm/settings/instagram", instagram_connect, "crm.settings")

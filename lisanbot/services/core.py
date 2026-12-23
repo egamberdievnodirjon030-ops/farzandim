@@ -1,6 +1,7 @@
 """Umumiy servislar: kontekst, siyosat, bildirishnomalar navbati (outbox), audit."""
 from __future__ import annotations
 
+import asyncio
 import logging
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -28,6 +29,7 @@ class Ctx:
     bot: Any = None  # aiogram.Bot (testlarda soxta)
     bot_username: str = "lisan_bot"
     extra: dict[str, Any] = field(default_factory=dict)
+    meta_lock: asyncio.Lock = field(default_factory=asyncio.Lock)  # Instagram/Messenger xabarlari navbat bilan yoziladi
 
     @property
     def tz(self) -> str:

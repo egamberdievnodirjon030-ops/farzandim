@@ -1050,7 +1050,8 @@ async def lead_card(session: AsyncSession, sc: Schema, lead: CrmLead) -> dict:
 
 def contact_json(c: CrmContact) -> dict:
     return {"id": c.id, "name": c.name, "phones": list(c.phones or []), "telegram": c.telegram, "email": c.email,
-            "emails": [c.email] if c.email else [], "tg": bool(c.tg_id), "ig": bool(c.ig_id), "user_id": c.user_id,
+            "emails": [c.email] if c.email else [], "tg": bool(c.tg_id), "ig": bool(c.ig_id), "instagram": c.instagram,
+            "user_id": c.user_id,
             "updated_at": iso(c.updated_at)}
 
 

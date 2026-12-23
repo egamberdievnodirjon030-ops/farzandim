@@ -1081,16 +1081,82 @@ ishlayveradi.
 
 Whatcrm'ni shundan keyin o'chirsa bo'ladi.
 
-### 2. Instagram Direct, Messenger va Meta lid formalari
+### 2. Instagram Direct — bitta token bilan
 
-Kompyuter brauzerida, Meta ilovasining admini qiladi (5o'dagi «Lisan Platforma» ilovasi shu ish uchun ham bo'ladi —
-yangisini yaratish shart emas).
+Akademiya Instagram'iga yozganlar CRM → Chatlar'ga tushadi, javob paneldan ketadi. **Facebook sahifasi, sahifa tokeni va
+Graph API Explorer kerak emas.** Kompyuter brauzerida, Meta ilovasining admini qiladi (~10 daqiqa).
 
-0. **Instagram tayyorlash** (telefon, akademiya Instagram'i): akkaunt **Professional (Biznes)** bo'lsin va akademiya
-   Facebook sahifasiga ulangan bo'lsin. Instagram → Sozlamalar → **Xabarlar va hikoyaga javoblar** → Xabarlarni boshqarish →
-   **Ulangan vositalar** → «Xabarlarga ruxsat berish» ni yoqing (busiz Instagram xabarlari kelmaydi).
-1. developers.facebook.com → **My Apps** → ilova → **Add product** (yoki «Use cases») → **Messenger** va **Instagram**
-   («API setup with Facebook login») → Set up.
+**A. Telefonda, akademiya Instagram'ida**
+1. Akkaunt **Professional (Biznes yoki Kreator)** va **ochiq (public)** bo'lsin.
+2. Sozlamalar → **Сообщения и ответы на истории** → **Инструменты для сообщений / Подключенные инструменты** →
+   **«Разрешить доступ к сообщениям»** (Allow access to messages) ni yoqing. Busiz xabarlar umuman kelmaydi.
+
+**B. Meta ilovasida token olish**
+1. developers.facebook.com → **Мои приложения** (My Apps) → `Lisan Platforma`. Tepada qizil ogohlantirish bo'lsa — avval uni
+   bajaring (pastdagi jadval, «API access blocked»).
+2. Chap menyu → **Instagram → API setup with Instagram login**. Menyuda Instagram bo'lmasa: **Сценарии использования**
+   (Use cases) → «Manage messaging & content on Instagram» ni qo'shing → **Настроить** (Customize).
+3. Ruxsatlarda `instagram_business_basic` va `instagram_business_manage_messages` qo'shilgan bo'lsin.
+4. **Generate access tokens** → **Add account** → akademiya Instagram'i bilan kiring → xabarlarga ruxsatni **yoqilgan** qoldiring →
+   akkaunt yonidagi **Generate token** → tokenni nusxalang.
+5. O'sha sahifaning tepasida **Instagram app secret → Show** → nusxalang (bu «App settings → Basic» dagi App secret'dan boshqa).
+
+**C. Serverga yozish** (PowerShell'dan `ssh` bilan; token va secret'ni chatga yubormang)
+```
+nano /opt/lisan/.env
+INSTAGRAM_TOKEN=IGAA...
+INSTAGRAM_APP_SECRET=...
+```
+Ctrl+O, Enter, Ctrl+X → `cd /opt/lisan && bash deploy/update.sh`. Oxirgi tekshiruvda
+**«Instagram Direct: @… ulandi, token … gacha»** chiqadi. Qolganini server o'zi qiladi: akkauntni taniydi, xabarlarga obuna
+bo'ladi, tokenni har hafta uzaytiradi (qo'lda yangilash shart emas), uzilib qolsa rahbar va dasturchiga Telegram'da yozadi.
+
+**D. Xabarlar darhol kelishi uchun (webhook)** — busiz ham ishlaydi, faqat ~1 daqiqa kechikadi
+1. Panel → CRM sozlamalari → Lid manbalari → **Instagram Direct** kartasi → «Xabarlar darhol kelishi uchun» → Callback URL va
+   Verify token'ni nusxalang.
+2. Meta ilovasi → o'sha sahifa → **Configure webhooks** → ikkalasini qo'ying → **Verify and save** → **messages** ni yoqing.
+3. Ilovani **Live** (Опубликовано) qiling. **Privacy policy URL:** `https://<server>/privacy`, **User data deletion:**
+   `https://<server>/privacy#delete` (sahifa tayyor; matnini bir o'qib chiqing).
+
+**E. Sinov:** boshqa (ilovaga aloqasi yo'q) Instagram akkauntdan akademiyaga yozing → 1–2 daqiqada CRM → Chatlar'da chiqadi →
+paneldan javob yozing → javob Instagram'ga boradi. Kartadagi **«Tekshirish»** tugmasi har qadamni ✅/❌ bilan ko'rsatadi.
+
+**Bilib qo'ying**
+- Ulangan paytdan **oldingi** yozishmalar olib kelinmaydi. Ulanish uzilib qolgan paytda yozganlar esa yo'qolmaydi — tiklangach
+  server ularni o'zi o'qib oladi.
+- Instagram qoidasi: dasturdan javob faqat mijoz yozganidan keyin **24 soat** ichida ketadi. Keyin chat o'rnida «Instagram'da
+  ochish» tugmasi chiqadi — ilovaning o'zidan yozsa bo'ladi, u yozishmaga ham qo'shiladi.
+- Rasm va ovozli xabar matn bo'lib ko'rinadi («📎 Rasm»), o'zini Instagram'da oching. Uzun javob bir nechta xabar bo'lib ketadi.
+- Tanish odam yozsa — kartasida «Shaxsiy chat»: keyingi xabarlari CRM'ga tushmaydi.
+
+| Nima chiqdi | Nima qilish kerak |
+|---|---|
+| «API access blocked» | Meta ilovani to'xtatgan. developers.facebook.com → ilova → tepadagi ogohlantirish (Alerts / «Требуемые действия») → akkauntni tasdiqlang yoki «Запросить проверку». Blok ochilmaguncha hech qaysi token ishlamaydi |
+| «Instagram tokeni eskirgan yoki bekor qilingan» | B-4 dan yangi token oling (Instagram paroli almashsa ham token bekor bo'ladi) → `.env` → `bash deploy/update.sh` |
+| «Xabarlarga ruxsat yo'q» | A-2 yoqilmagan yoki token olishda xabarlarga ruxsat berilmagan — yoqib, tokenni qayta oling |
+| «Webhook imzosi mos kelmadi» | `INSTAGRAM_APP_SECRET` o'rniga boshqa secret yozilgan — B-5 dagisini yozing |
+| Add account'da «Insufficient developer role» | Ilova → **App roles → Roles → Add people → Instagram Tester** → akademiya username'i; keyin Instagram → Настройки → **Разрешения для сайтов → Приложения и сайты → Приглашения для тестировщиков** → qabul qiling |
+| O'zingizning akkauntingizdan keladi, begonalardan kelmaydi (yoki «Ba'zi suhbatlarni Meta ko'rsatmadi») | Meta ilovani tekshiruvdan o'tkazishni so'rayapti — pastdagi App Review |
+
+**App Review (faqat yuqoridagi oxirgi holatda).** Ilova → App Review → **Permissions and features** →
+`instagram_business_basic` va `instagram_business_manage_messages` → **Request advanced access**. Tayyor matnlar:
+- *instagram_business_basic:* "Our app is an internal CRM used only by the staff of Lisan Academy, an online English school. We use
+  this permission to read the ID and username of our own Instagram professional account, so that staff can see which account is
+  connected and incoming messages are matched to it."
+- *instagram_business_manage_messages:* "People ask about our English courses in Instagram Direct. Our CRM shows these conversations to
+  our staff, and staff reply from the CRM within 24 hours. Every reply is typed by a person; we do not send bulk or automated
+  messages. Messages are used only to answer the person and can be deleted on request (see our privacy policy)."
+- *Video (1–2 daqiqa, ekranni yozib oling, tugmalar inglizcha izoh bilan):* 1) panelga kirish; 2) CRM sozlamalari → Instagram
+  kartasi: ulangan akkaunt; 3) telefonda boshqa akkauntdan akademiyaga xabar yozish; 4) xabar CRM → Chatlar'da chiqishi;
+  5) paneldan javob yozish; 6) telefonda javob kelgani.
+- Meta odatda **Business verification** (kompaniya hujjatlari) ham so'raydi.
+
+### 2a. Facebook Messenger va Meta lid formalari (ixtiyoriy)
+
+Faqat Facebook sahifasiga yozilgan xabarlar yoki Meta lid formalari to'g'ridan-to'g'ri kerak bo'lsa. Formalar Google jadvaldan
+(5j) kelayotgan bo'lsa, bu bo'lim shart emas. `INSTAGRAM_TOKEN` yozilgan bo'lsa, bu yo'l Instagram'ga tegmaydi.
+
+1. developers.facebook.com → **My Apps** → ilova → **Add product** (yoki «Use cases») → **Messenger** → Set up.
 2. **App secret:** ilova → **Settings → Basic → App secret → Show** → serverdagi `.env` ga `META_APP_SECRET=`.
 3. **Sahifa tokeni (muddatsiz):**
    - developers.facebook.com/tools/explorer → Meta App: ilova → **Get User Access Token** → ruxsatlar:
@@ -1101,10 +1167,10 @@ yangisini yaratish shart emas).
    - Explorer'ga qaytib, Access Token maydoniga uzun tokenni qo'ying, so'rov: `me/accounts?fields=name,access_token` →
      Submit → akademiya sahifasi yonidagi `access_token` — shu **META_PAGE_TOKEN** (Debugger'da «Expires: Never»).
    - `.env` ga `META_PAGE_TOKEN=` (PowerShell'dan `ssh` bilan kiring — Hetzner brauzer konsoli `_` belgisini buzadi) →
-     `cd /opt/lisan` → `bash deploy/update.sh`. Oxirgi tekshiruvda **«Instagram/Messenger chatlari: sahifa «…», ilova «…» —
+     `cd /opt/lisan` → `bash deploy/update.sh`. Oxirgi tekshiruvda **«Messenger va lid formalari: sahifa «…», ilova «…» —
      kalitlar to'g'ri»** chiqishi kerak; ❌ bo'lsa qaysi kalit noto'g'riligi (secret boshqa ilovaniki, token sahifaniki emas
-     yoki muddatli) yoziladi. Panel → CRM sozlamalari → Lid manbalari → Instagram kartasida ikkalasi ✅ bo'ladi.
-4. **Webhook — avtomatik:** panel → CRM sozlamalari → Lid manbalari → Instagram kartasi → **«Avtomatik ulash»**. Server
+     yoki muddatli) yoziladi. Panel → CRM sozlamalari → Lid manbalari → Messenger kartasida ikkalasi ✅ bo'ladi.
+4. **Webhook — avtomatik:** panel → CRM sozlamalari → Lid manbalari → Messenger kartasi → **«Avtomatik ulash»**. Server
    kalitlar bilan Meta'ga o'zi yozadi: Messenger va Instagram webhooklari (shu server manzili + Verify token) va sahifaning
    ilovaga obunasi. Natija oynasida har qadam ✅/❌ va Meta'ning xato matni chiqadi (odatda ❌ — ilovaga Instagram yoki
    Messenger mahsuloti qo'shilmagan, yoki token olishda sahifa/Instagram belgilanmagan). Kartada «Meta'ga ulangan: sahifa
@@ -1146,7 +1212,7 @@ O'quvchi kartasida (O'quvchilar) **«CRM kartasi»** tugmasi uning lidini ochadi
 bo'limida — sinov darsi, o'qituvchi, kursga yozish va «O'quvchi kartasi», yoki **«Platformaga qo'shish»**.
 
 **Exode** amoCRM orqali ishlaydi — amoCRM'siz unga to'g'ridan-to'g'ri ulanish yo'q (to'lov va o'quvchilar
-platformaning o'zida yuritiladi). Kalitlar (`META_APP_SECRET`, `META_PAGE_TOKEN` va boshqalar) — parol kabi:
+platformaning o'zida yuritiladi). Kalitlar (`INSTAGRAM_TOKEN`, `INSTAGRAM_APP_SECRET`, `META_APP_SECRET`, `META_PAGE_TOKEN` va boshqalar) — parol kabi:
 chatga, Telegramga yoki git'ga yozmang, faqat serverdagi `.env` ga.
 
 ## 5n. Ta'lim — kurslar, darsliklar, materiallar va amaliyot (Exode o'rniga)

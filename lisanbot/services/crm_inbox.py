@@ -12,8 +12,9 @@
    Lid **bo'lmaydi**: xodim va o'qituvchilar (platformadagi Telegram'i bo'yicha), o'qiyotgan o'quvchilar,
    botga ulangan akkauntlarning o'zi, «Shaxsiy chat» deb belgilanganlar. «Reklama so'zlari» yozilgan bo'lsa —
    yangi suhbat faqat shu so'zlardan biri bilan boshlansa lid bo'ladi (Instagram reklamasidagi tayyor matn).
-5. **Instagram / Facebook (Meta)** — Direct va Messenger xabarlari, Facebook/Instagram lid formalari:
-   ``/webhooks/meta`` (Meta ilovasi kerak — ISHGA_TUSHIRISH.md, 5m).
+5. **Instagram Direct** — bitta token bilan to'g'ridan-to'g'ri (``services/instagram.py``); **Messenger va
+   Facebook/Instagram lid formalari** — sahifa tokeni bilan. Ikkalasining webhooki bitta: ``/webhooks/meta``
+   (Meta ilovasi kerak — ISHGA_TUSHIRISH.md, 5m).
 
 Qayerdan kelsa ham har bir yangi lid avval **«Saralanmagan»**ga tushadi; xodim qabul qilgach manbasiga mos
 ustunga o'tadi (Instagram, Telegram, IP telefoniya, Yangi lead) yoki rad etiladi.
@@ -25,6 +26,7 @@ import hmac
 import logging
 import re
 import secrets
+import time
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -33,7 +35,7 @@ from sqlalchemy import exists, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..domain.timeutil import UTC, utcnow
+from ..domain.timeutil import utcnow
 from ..i18n import t
 from ..models import (
     CrmContact,
@@ -50,7 +52,7 @@ from ..models import (
 )
 from ..textutil import esc
 from . import crm as C
-from . import phones
+from . import instagram, phones
 from .core import Ctx, get_setting, notify, notify_roles, put_setting
 from .perms import own_leads
 
@@ -724,11 +726,44 @@ async def purge_private_chats(session: AsyncSession, sc: C.Schema) -> int:
     return n
 
 
-async def incoming_message(session: AsyncSession, ctx: Ctx, *, channel: str, chat_id: str, text: str,
-                           ext_id: str | None, name: str | None = None, telegram: str | None = None,
-                           conn_id: str | None = None, lang: str | None = None, at: datetime | None = None) -> CrmMessage | None:
+_sent: dict[tuple[str, str, str], float] = {}  # paneldan hozirgina yuborilgan javoblar (Meta ularni «echo» qilib qaytaradi)
+
+
+def _sent_mark(channel: str, chat_id: str, text: str, on: bool = True) -> None:
+    now = time.monotonic()
+    for k in [k for k, v in _sent.items() if now - v > 180]:
+        del _sent[k]
+    if on:
+        _sent[(channel, chat_id, text.strip())] = now
+    else:
+        _sent.pop((channel, chat_id, text.strip()), None)
+
+
+async def _have_message(session: AsyncSession, *, channel: str, chat_id: str, direction: str, text: str,
+                        ext_id: str | None, at: datetime | None) -> bool:
+    """Shu xabar allaqachon yozilganmi: ID bo'yicha; Instagram'da esa vaqti va matni bo'yicha ham — webhook bilan
+    suhbatlar ro'yxati bir xabarga turlicha ID berishi mumkin."""
     if ext_id and await session.scalar(select(CrmMessage.id).where(CrmMessage.channel == channel,
                                                                    CrmMessage.ext_id == ext_id)):
+        return True
+    if channel not in ("ig", "fb"):
+        return False
+    if direction == "out" and time.monotonic() - _sent.get((channel, chat_id, text.strip()), -1e9) < 180:
+        return True
+    if at is None:
+        return False
+    gap = timedelta(seconds=20 if direction == "out" else 1.5)
+    near = await session.scalars(select(CrmMessage.text).where(
+        CrmMessage.channel == channel, CrmMessage.chat_id == str(chat_id), CrmMessage.direction == direction,
+        CrmMessage.status == "ok", CrmMessage.created_at >= at - gap, CrmMessage.created_at <= at + gap))
+    return any(x.strip() == text[:8000].strip() or (x.startswith("📎") and text.startswith("📎")) for x in near)
+
+
+async def incoming_message(session: AsyncSession, ctx: Ctx, *, channel: str, chat_id: str, text: str,
+                           ext_id: str | None, name: str | None = None, telegram: str | None = None,
+                           instagram: str | None = None, conn_id: str | None = None, lang: str | None = None,
+                           at: datetime | None = None) -> CrmMessage | None:
+    if await _have_message(session, channel=channel, chat_id=chat_id, direction="in", text=text, ext_id=ext_id, at=at):
         return None  # Meta/Telegram bir xabarni qayta yuborishi mumkin
     c = await C.find_contact(session, tg_id=int(chat_id) if channel == "tg" else None,
                              ig_id=chat_id if channel != "tg" else None)
@@ -744,11 +779,13 @@ async def incoming_message(session: AsyncSession, ctx: Ctx, *, channel: str, cha
     lead, made = await _lead_for_chat(session, ctx, sc, channel=channel, name=name, telegram=telegram, lang=lang,
                                       tg_id=int(chat_id) if channel == "tg" else None,
                                       ig_id=chat_id if channel != "tg" else None)
+    if instagram and (c := await session.get(CrmContact, lead.contact_id)) is not None and not c.instagram:
+        c.instagram = instagram[:64]
     m = CrmMessage(lead_id=lead.id, channel=channel, direction="in", text=text[:8000], chat_id=str(chat_id),
                    conn_id=conn_id, ext_id=ext_id, created_at=at or utcnow())
     session.add(m)
     lead.unread = (lead.unread or 0) + 1
-    lead.last_msg_at = m.created_at
+    lead.last_msg_at = max(m.created_at, lead.last_msg_at or m.created_at)
     lead.updated_at = utcnow()
     await session.flush()
     who = {"tg": "Telegram", "ig": "Instagram", "fb": "Messenger"}[channel]
@@ -760,10 +797,9 @@ async def incoming_message(session: AsyncSession, ctx: Ctx, *, channel: str, cha
 
 
 async def outgoing_echo(session: AsyncSession, ctx: Ctx, *, channel: str, chat_id: str, text: str,
-                        ext_id: str | None, conn_id: str | None = None) -> CrmMessage | None:
+                        ext_id: str | None, conn_id: str | None = None, at: datetime | None = None) -> CrmMessage | None:
     """Xodim telefondan (Telegram/Instagram ilovasidan) javob yozdi — yozishmaga qo'shiladi."""
-    if ext_id and await session.scalar(select(CrmMessage.id).where(CrmMessage.channel == channel,
-                                                                   CrmMessage.ext_id == ext_id)):
+    if await _have_message(session, channel=channel, chat_id=chat_id, direction="out", text=text, ext_id=ext_id, at=at):
         return None
     c = await C.find_contact(session, tg_id=int(chat_id) if channel == "tg" else None,
                              ig_id=chat_id if channel != "tg" else None)
@@ -774,10 +810,11 @@ async def outgoing_echo(session: AsyncSession, ctx: Ctx, *, channel: str, chat_i
     if lead is None:
         return None
     m = CrmMessage(lead_id=lead.id, channel=channel, direction="out", text=text[:8000], chat_id=str(chat_id),
-                   conn_id=conn_id, ext_id=ext_id, created_at=utcnow())
+                   conn_id=conn_id, ext_id=ext_id, created_at=at or utcnow())
     session.add(m)
-    lead.unread = 0
-    lead.last_msg_at = m.created_at
+    if lead.last_msg_at is None or m.created_at >= lead.last_msg_at:  # undan keyin mijoz yana yozmagan
+        lead.unread = 0
+        lead.last_msg_at = m.created_at
     await session.flush()
     return m
 
@@ -801,8 +838,24 @@ async def reply_info(session: AsyncSession, ctx: Ctx, lead: CrmLead) -> dict:
         why = (f"Telegram akkaunt ({acc_label(info)}) botdan uzilgan — o'sha akkauntda Telegram Business → "
                "Chat-botlar'da qayta ulang") if off else None if ok else "Telegram biznes akkaunt ulanmagan"
         return {"can": ok, "channel": "tg", "why": why, "via": acc_label(info) if info else None}
-    ok = bool(ctx.config.meta_page_token)
-    return {"can": ok, "channel": last.channel, "why": None if ok else "META_PAGE_TOKEN sozlanmagan"}
+    direct = last.channel == "ig" and instagram.on(ctx)
+    if not direct and not ctx.config.meta_page_token:
+        return {"can": False, "channel": last.channel,
+                "why": "Instagram ulanmagan" if last.channel == "ig" else "META_PAGE_TOKEN sozlanmagan"}
+    c = await session.get(CrmContact, lead.contact_id) if lead.contact_id and last.channel == "ig" else None
+    info = {"can": True, "channel": last.channel, "why": None, "via": None,
+            "open": f"https://ig.me/m/{c.instagram}" if c and c.instagram else None}
+    if direct:
+        st = await instagram.state(session, ctx)
+        info["via"] = f"@{st['username']}" if st.get("username") else None
+    seen = await session.scalar(select(func.max(CrmMessage.created_at)).where(
+        CrmMessage.lead_id == lead.id, CrmMessage.channel == last.channel, CrmMessage.direction == "in"))
+    if seen is None or utcnow() - seen > instagram.WINDOW:
+        app = "Instagram" if last.channel == "ig" else "Messenger"
+        info.update(can=False, late=True, why=f"Mijoz oxirgi marta 24 soatdan ko'proq oldin yozgan. {app} bunda paneldan "
+                    f"javob yuborishga ruxsat bermaydi — {app} ilovasining o'zidan yozing yoki qo'ng'iroq qiling. "
+                    "Mijoz yana yozsa, shu yerdan ham ochiladi.")
+    return info
 
 
 async def send_reply(session: AsyncSession, ctx: Ctx, actor: User, lead: CrmLead, text: str) -> CrmMessage:
@@ -833,19 +886,52 @@ async def send_reply(session: AsyncSession, ctx: Ctx, actor: User, lead: CrmLead
             sent = await ctx.bot.send_message(int(last.chat_id), f"{t('crm_reply', u.lang if u else 'uz')}\n{esc(text[:3500])}")
             m.ext_id = f"{last.chat_id}:{getattr(sent, 'message_id', '')}"
         else:
-            m.ext_id = await meta_send(ctx, last.chat_id or "", text[:1000])
+            return await _send_meta(session, ctx, actor, lead, last, text[:4000])
     except C.CrmError:
         raise
     except Exception as e:  # noqa: BLE001 — xato matni chatda ko'rinadi, xodim qayta urinadi
         m.status, m.error = "failed", str(e)[:300]
     session.add(m)
+    await _replied(session, actor, lead)
+    return m
+
+
+async def _replied(session: AsyncSession, actor: User, lead: CrmLead) -> None:
     lead.unread = 0
     lead.last_msg_at = utcnow()
     lead.updated_at = utcnow()
     if lead.responsible_id is None and actor.role != Role.STUDENT:
         lead.responsible_id = actor.id
     await session.flush()
-    return m
+
+
+async def _send_meta(session: AsyncSession, ctx: Ctx, actor: User, lead: CrmLead, last: CrmMessage, text: str) -> CrmMessage:
+    """Instagram / Messenger javobi. Uzun matn bo'laklarga bo'linadi — har biri alohida xabar bo'lib yoziladi."""
+    direct = last.channel == "ig" and instagram.on(ctx)
+    if not direct and not ctx.config.meta_page_token:
+        raise C.CrmError("Instagram ulanmagan (CRM sozlamalari → Lid manbalari)" if last.channel == "ig"
+                         else "META_PAGE_TOKEN sozlanmagan")
+    chat, out = last.chat_id or "", []
+    tok = await instagram.token(session, ctx) if direct else ""
+    for part in instagram.chunks(text, instagram.MAX_BYTES if last.channel == "ig" else 1900):
+        m = CrmMessage(lead_id=lead.id, channel=last.channel, direction="out", text=part, chat_id=chat, author_id=actor.id,
+                       status="ok", created_at=utcnow())
+        _sent_mark(last.channel, chat, part)
+        try:
+            m.ext_id = await (instagram.send(ctx, tok, chat, part) if direct else meta_send(ctx, chat, part))
+        except instagram.IgError as e:
+            m.status, m.error = "failed", e.text[:300]
+        except C.CrmError as e:
+            m.status, m.error = "failed", str(e)[:300]
+        except Exception as e:  # noqa: BLE001 — manzilida token bor, shuning uchun faqat xato turi yoziladi
+            m.status, m.error = "failed", f"Meta'ga ulanib bo'lmadi ({type(e).__name__})"
+        out.append(m)
+        if m.status != "ok":
+            _sent_mark(last.channel, chat, part, on=False)
+            break
+    session.add_all(out)  # hammasi yuborilgach: Meta'ni kutayotganda baza band qilinmaydi
+    await _replied(session, actor, lead)
+    return out[-1]
 
 
 # ---------------------------------------------------------------- Telegram biznes akkaunt
@@ -995,28 +1081,67 @@ async def _leadgen(session: AsyncSession, ctx: Ctx, value: dict, page_obj: str) 
     return {"lead_id": lead.id, "new": made}
 
 
+ATTACH = {"image": "Rasm", "video": "Video", "audio": "Ovozli xabar", "file": "Fayl", "share": "Post", "reel": "Reels",
+          "ig_reel": "Reels", "ig_post": "Post", "story_mention": "Hikoyasida akademiyani belgiladi", "location": "Joylashuv",
+          "template": "Tugmali xabar", "fallback": "Havola"}
+
+
+def _meta_text(msg: dict) -> str:
+    text = (msg.get("text") or "").strip()
+    files = [ATTACH.get(a.get("type") or "", "Fayl") for a in msg.get("attachments") or []]
+    if files and not text:
+        text = "📎 " + ", ".join(files) + " (Instagram'da oching)"
+    if not text:
+        return "📎 Xabar turini Instagram dasturga bermadi (Instagram'da oching)"
+    return ("Hikoyangizga javob: " if (msg.get("reply_to") or {}).get("story") else "") + text
+
+
+async def _meta_message(session: AsyncSession, ctx: Ctx, channel: str, own: set[str], ev: dict) -> CrmMessage | None:
+    msg = ev.get("message") or {}
+    sender, recipient = str((ev.get("sender") or {}).get("id") or ""), str((ev.get("recipient") or {}).get("id") or "")
+    text, at = _meta_text(msg), instagram.parse_time(ev.get("timestamp"))
+    if at is not None and at > utcnow() + timedelta(minutes=5):
+        at = None
+    if msg.get("is_echo") or sender in own:
+        return await outgoing_echo(session, ctx, channel=channel, chat_id=recipient, text=text, ext_id=msg.get("mid"), at=at)
+    username = None
+    if channel == "ig" and instagram.on(ctx):
+        name, username = await instagram.person(session, ctx, sender)
+    else:
+        name = None if await C.find_contact(session, ig_id=sender) else await _profile_name(ctx, sender)
+    m = await incoming_message(session, ctx, channel=channel, chat_id=sender, text=text, ext_id=msg.get("mid"), name=name,
+                               instagram=username, at=at)
+    ref = ev.get("referral") or msg.get("referral") or {}
+    ad = (ref.get("ads_context_data") or {}).get("ad_title") or ref.get("ad_id")
+    if m is not None and ad:  # Instagram reklamasidagi «Xabar yozish» tugmasidan kelgan
+        lead = await session.get(CrmLead, m.lead_id)
+        if lead is not None and not lead.utm:
+            lead.utm = {"ad": str(ad)[:200], "platform": channel}
+    return m
+
+
 async def handle_meta(session: AsyncSession, ctx: Ctx, payload: dict) -> list[dict]:
     obj = payload.get("object")
     channel = "ig" if obj == "instagram" else "fb"
+    direct = channel == "ig" and instagram.on(ctx)
+    mine = instagram.own_ids(await instagram.state(session, ctx)) if direct else set()
     out: list[dict] = []
     for entry in payload.get("entry") or []:
-        page_id = str(entry.get("id") or "")
-        for ev in entry.get("messaging") or []:
+        own = mine | {str(entry.get("id") or "")}
+        events = list(entry.get("messaging") or [])
+        # Instagram Login ba'zi hodisalarni «changes» ko'rinishida yuboradi (Meta sahifasidagi «Test» tugmasi ham)
+        events += [ch.get("value") or {} for ch in entry.get("changes") or [] if ch.get("field") == "messages"]
+        for ev in events:
             msg = ev.get("message") or {}
-            if not msg or msg.get("is_deleted"):
+            if str(msg.get("mid") or "").startswith("random_mid"):
+                await instagram.hook_seen(session, test=True)  # «Test» tugmasi: ulanish ishlayapti, lekin bu mijoz emas
+                out.append({"test": True})
                 continue
-            sender, recipient = str((ev.get("sender") or {}).get("id") or ""), str((ev.get("recipient") or {}).get("id") or "")
-            text = msg.get("text") or ("📎 " + ", ".join(a.get("type", "fayl") for a in msg.get("attachments") or [])
-                                       if msg.get("attachments") else "[xabar]")
-            ts = ev.get("timestamp")
-            at = datetime.fromtimestamp(ts / 1000, UTC).replace(tzinfo=None) if isinstance(ts, (int, float)) else None
-            if msg.get("is_echo") or sender == page_id:
-                m = await outgoing_echo(session, ctx, channel=channel, chat_id=recipient, text=text, ext_id=msg.get("mid"))
-            else:
-                known = await C.find_contact(session, ig_id=sender)
-                name = None if known else await _profile_name(ctx, sender)
-                m = await incoming_message(session, ctx, channel=channel, chat_id=sender, text=text,
-                                           ext_id=msg.get("mid"), name=name, at=at)
+            if direct:
+                await instagram.hook_seen(session)
+            if not msg or msg.get("is_deleted") or msg.get("is_self"):
+                continue
+            m = await _meta_message(session, ctx, channel, own, ev)
             out.append({"message": m.id if m else None})
         for ch in entry.get("changes") or []:
             if ch.get("field") == "leadgen":
@@ -1066,14 +1191,15 @@ async def meta_connect(session: AsyncSession, ctx: Ctx) -> dict:
     app_token, callback = f"{app['id']}|{cfg.meta_app_secret}", f"{base}/webhooks/meta"
     ig = ((page.get("instagram_business_account") or {}).get("username"))
     steps = []
-    for title, obj, fields in (("Messenger (sahifa xabarlari)", "page", "messages,message_echoes"),
-                               ("Instagram xabarlari", "instagram", "messages")):
+    subs = [("Messenger (sahifa xabarlari)", "page", "messages,message_echoes"),
+            ("Instagram xabarlari", "instagram", "messages")]
+    for title, obj, fields in subs[:1] if instagram.on(ctx) else subs:  # Instagram o'z tokeni bilan alohida ulangan
         r = await _graph_raw(ctx, "POST", f"{app['id']}/subscriptions", app_token, object=obj, callback_url=callback,
                              verify_token=verify, fields=fields, include_values="true")
         steps.append({"title": f"Webhook: {title}", "ok": bool(r.get("success")), "error": _gerr(r)})
     r = await _graph_raw(ctx, "POST", "me/subscribed_apps", token, subscribed_fields="messages,message_echoes")
     steps.append({"title": f"Sahifa «{page.get('name')}» ilovaga obuna", "ok": bool(r.get("success")), "error": _gerr(r)})
-    if not ig:
+    if not ig and not instagram.on(ctx):
         steps.append({"title": "Instagram akkaunt", "ok": False,
                       "error": "Sahifaga Instagram (Professional) akkaunt ulanmagan yoki token olishda belgilanmagan"})
     await put_setting(session, META_CONN_KEY, {"at": utcnow().isoformat(timespec="seconds"), "page": page.get("name"),
@@ -1117,7 +1243,7 @@ async def integrations(session: AsyncSession, ctx: Ctx) -> dict:
         "form_url": f"{base}/webhooks/crm/form/{form_key}" if base else None, "form_key": form_key,
         "meta_url": f"{base}/webhooks/meta" if base else None, "meta_verify": verify,
         "meta_secret": bool(ctx.config.meta_app_secret), "meta_token": bool(ctx.config.meta_page_token),
-        "meta_conn": await get_setting(session, META_CONN_KEY),
+        "meta_conn": await get_setting(session, META_CONN_KEY), "instagram": await instagram.info(session, ctx),
         "tg_business": {"connected": bool(live), "name": ", ".join(acc_label(v) for v in live) or None,
                         "can_reply": all(v.get("can_reply") for v in live) if live else None,
                         "accounts": [{"name": v.get("name"), "username": v.get("username"), "enabled": bool(v.get("enabled")),

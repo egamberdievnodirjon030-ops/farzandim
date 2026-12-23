@@ -53,7 +53,7 @@ def routes(monkeypatch) -> dict[str, tuple]:
 
 # ================================================================ eski huquqlar joyida
 def test_every_route_keeps_its_roles(routes):
-    new = {"GET people/{id}/perms", "POST people/{id}/perms"}
+    new = {"GET people/{id}/perms", "POST people/{id}/perms", "POST crm/settings/instagram"}
     assert set(routes) == set(BEFORE["routes"]) | new
     for path, old in BEFORE["routes"].items():
         roles, real = routes[path]
@@ -64,7 +64,7 @@ def test_every_route_keeps_its_roles(routes):
         have = {r for r in ROLES if perms.allowed(who(r), roles)}
         assert have == set(old["roles"]) - REFUSED_INSIDE.get(path, set()), path
     for path in new:
-        assert routes[path][0] == (Role.OWNER,)
+        assert routes[path][0] == ("crm.settings" if path.endswith("settings/instagram") else (Role.OWNER,))
 
 
 def test_actions_on_people_keep_their_roles():

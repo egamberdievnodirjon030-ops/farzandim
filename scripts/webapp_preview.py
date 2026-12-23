@@ -484,6 +484,14 @@ async def demo_crm(ctx: Ctx) -> None:
                       "username": "lisan_support", "at": now.isoformat(timespec="seconds")}})
         await put_setting(s, I.META_CONN_KEY, {"at": now.isoformat(timespec="seconds"), "page": "Lisan Academy",
                                                "instagram": "lisan.academy", "app": "Lisan Platforma", "ok": True})
+        if ctx.config.instagram_token:  # Instagram Direct ulangan holat (namuna)
+            from lisanbot.services import instagram as IG
+
+            at = now.isoformat(timespec="seconds")
+            await put_setting(s, IG.STATE_KEY, {"src": IG._src(ctx), "first_at": at, "user_id": "1", "username": "lisan.academy",
+                                                "subscribed": True, "checked_at": at})
+            await put_setting(s, IG.POLL_KEY, {"account": "1", "since": at, "at": at})
+            await put_setting(s, IG.HOOK_KEY, {"at": at})
         for j, (ch, nm, txt) in enumerate([("tg", "Muxlisa Ergasheva", "Assalomu alaykum! Nursing kursi bormi?"),
                                            ("ig", "dilshod.ny", "Salom, narxlar qanday?"),
                                            ("tg", "Bobur Xolmatov", "Truck driverlar uchun kurs haqida bilmoqchi edim"),
@@ -872,6 +880,8 @@ async def main() -> None:
                  # namunaviy reklama hisobi (haqiqiy emas; preview tarmoqqa chiqmaydi)
                  meta_ads_token=None if args.no_meta else "demo", meta_ad_account_ids=[] if args.no_meta else ["act_1000000001"],
                  meta_app_secret=None if args.no_meta else "demo", meta_page_token=None if args.no_meta else "demo",
+                 instagram_token=None if args.no_meta else "demo", instagram_app_secret=None if args.no_meta else "demo",
+                 instagram_graph_url="http://127.0.0.1:9",  # preview tarmoqqa chiqmaydi
                  materials_dir=str(Path(db).parent / "materials"))
     engine = make_engine(cfg.database_url)
     await create_all(engine)

@@ -943,6 +943,7 @@ class CrmContact(Base):
     telegram: Mapped[str | None] = mapped_column(String(64))  # @username
     tg_id: Mapped[int | None] = mapped_column(BigInteger, index=True)  # Telegram chat (biznes akkaunt / bot)
     ig_id: Mapped[str | None] = mapped_column(String(64), index=True)  # Instagram / Messenger foydalanuvchisi
+    instagram: Mapped[str | None] = mapped_column(String(64))  # Instagram username (@ siz)
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)  # platformadagi o'quvchi
     deleted: Mapped[bool] = mapped_column(Boolean, default=False)
     # «Shaxsiy chat»: Telegram/Instagram akkauntga yozgan, lekin mijoz emas (tanish, hamkasb) — xabarlari CRM'ga olinmaydi
