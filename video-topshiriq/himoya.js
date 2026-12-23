@@ -82,7 +82,7 @@ function Himoya(o) {
     w.addEventListener("keydown", e => {
       if (!H.ochiq || !e.isTrusted) return;
       const k = (e.key || "").toLowerCase(), m = e.ctrlKey || e.metaKey;
-      if (e.key === "F12" || e.key === "PrintScreen" || (m && !e.altKey && ["p", "s", "u", "o", "j", "h"].includes(k)) || (m && e.shiftKey && ["i", "j", "c", "k"].includes(k))) {
+      if (e.key === "PrintScreen" || (m && !e.altKey && ["p", "s", "o", "j", "h"].includes(k))) {
         e.preventDefault(); e.stopImmediatePropagation();
         cb("onXabar", "Bu tugma himoyali rejimda yopiq");
         return;

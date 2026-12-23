@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   VIDEO DARS + YOZMA TOPSHIRIQ, kodi ochiq.
-  Ochish: faylni Chrome yoki Edge'da oching. Yonida video-gate.js, himoya.js va namuna.mp4 turishi kerak.
+  Ochish: faylni Chrome yoki Edge'da oching. Yonida video-gate.js, himoya.js, kod-himoya.js va namuna.mp4 turishi kerak.
   Tahrirlash: VS Code yoki Notepad++.
   Sozlanadigan joylar (Ctrl+F bilan toping):
     const A =            fan, mavzu, muddat, so'z va manba talabi
@@ -1619,6 +1619,11 @@ td.n {
 .hbar { display: none; background: var(--band); color: var(--bandink); font-size: 15px }
 .himoya .hbar { display: block }
 .hbar .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; padding-block: 8px }
+#v-st { position: relative }
+.kod { position: absolute; inset: 0; z-index: 1400; background: var(--bg); min-height: 70vh }
+.kod > div { position: sticky; top: 0; max-width: 560px; margin: 0 auto; padding: 64px 20px; display: grid; gap: 16px; justify-items: center; text-align: center }
+.kod h2 { font-size: 30px; line-height: 1.15; margin: 0 }
+.kod b { font-size: 88px; line-height: 1; color: var(--red); font-variant-numeric: tabular-nums }
 .vheat { display: flex; align-items: flex-end; gap: 2px; height: 130px; border-bottom: 1px solid var(--axis) }
 .vheat i { flex: 1; background: var(--s1); border-radius: 2px 2px 0 0 }
 .vheat i.z { height: 2px; background: var(--grid) }
@@ -1678,6 +1683,7 @@ td.n {
 
 <main>
   <section id="v-st" role="tabpanel" aria-labelledby="tab-st">
+    <div class="kod" id="kod" role="alert" hidden><div><h2 id="kod-h"></h2><b id="kod-n"></b><p id="kod-t"></p><button id="kod-b" class="btn pri">Qayta kirish</button></div></div>
     <div class="wrap taskbar">
       <div class="t">
         <span class="small mute" id="st-fan"></span>
@@ -1749,7 +1755,7 @@ td.n {
       <span>Biometrik profil: <b id="m-bio">—</b> <button id="bio-off" class="linkbtn" hidden>rozilikni bekor qilish</button></span>
     </div>
     <div class="wrap rules">
-      <p>Hujjat matniga nusxa olish, kesib olish, tashqaridan qo'yish va sudrab tashlash butunlay o'chirilgan, katta matn bo'lagini birdan kiritish ham bloklanadi. Istisno: “Foydalanilgan adabiyotlar” bo'limi va havola oynasining URL maydoni — u yerga faqat havola yoki bibliografik yozuv qo'yiladi. Yozish faqat himoyali rejimda ochiladi: boshqa oynaga o'tilsa, maydon yopiladi. Manbani himoyali rejimdan chiqib ham qo'shish mumkin. Har bir o'zgarish avtomatik saqlanadi: chiqib ketib, keyin shu joydan davom ettirishingiz mumkin. O'qituvchi yozish jarayonini ko'radi.</p>
+      <p>Hujjat matniga nusxa olish, kesib olish, tashqaridan qo'yish va sudrab tashlash butunlay o'chirilgan, katta matn bo'lagini birdan kiritish ham bloklanadi. Istisno: “Foydalanilgan adabiyotlar” bo'limi va havola oynasining URL maydoni — u yerga faqat havola yoki bibliografik yozuv qo'yiladi. Yozish faqat himoyali rejimda ochiladi: boshqa oynaga o'tilsa, maydon yopiladi. Manbani himoyali rejimdan chiqib ham qo'shish mumkin. Har bir o'zgarish avtomatik saqlanadi: chiqib ketib, keyin shu joydan davom ettirishingiz mumkin. O'qituvchi yozish jarayonini ko'radi. Sahifa kodini (F12, “Посмотреть код”) ochish taqiqlangan: 5 soniyada yopilmasa, tizimdan chiqarilasiz va bu o'qituvchiga yuboriladi.</p>
     </div>
     <div class="wrap rules">
       <p id="demo-note">Namunada matn shu brauzerning o'zida saqlanadi; server rejimida (server.js) har bir o'zgarish serverga yoziladi. <button id="reset" class="link">Demoni qaytadan boshlash</button> · <button id="v-skip" class="link">Videoni ko'rilgan deb belgilash (faqat sinash uchun)</button></p>
@@ -24138,6 +24144,7 @@ var __async = (__this, __arguments, generator) => {
 </script>
 <script src="video-gate.js"></script>
 <script src="himoya.js"></script>
+<script src="kod-himoya.js"></script>
 <script>
 (() => {
   'use strict';
@@ -24215,6 +24222,14 @@ var __async = (__this, __arguments, generator) => {
         n: 0,
         majbur: 0,
         robot: 0
+      },
+      kod: {
+        urin: 0,
+        och: 0,
+        chiq: 0,
+        edit: 0,
+        oxirgi: 0,
+        chiqdi: false
       }
     },
     grades: {}
@@ -24243,15 +24258,19 @@ var __async = (__this, __arguments, generator) => {
     TOKEN = '';
   const otdi = () => !!A.dueAt && Date.now() > A.dueAt;
 
+  let lsQ = null; // brauzer xotirasiga biz yozgan oxirgi nusxa
+
   function persist() {
     try {
       if (MODE === 'server') {
         localStorage.setItem(KEY + '-grades', JSON.stringify(S.grades));
         return true
       }
-      localStorage.setItem(KEY, JSON.stringify(S));
+      lsQ = JSON.stringify(S);
+      localStorage.setItem(KEY, lsQ);
       return true
     } catch (e) {
+      lsQ = null;
       return false
     }
   }
@@ -24332,7 +24351,7 @@ var __async = (__this, __arguments, generator) => {
   const vg = VideoGate(dv, {
     state: me.video,
     maxRate: 1,
-    onChange: drawV,
+    onChange: () => drawV(),
     onLog: () => persist(),
     onDone() {
       persist();
@@ -24369,7 +24388,7 @@ var __async = (__this, __arguments, generator) => {
     $('#v-rate').value = String(dv.playbackRate);
     if (Date.now() > vNote) $('#v-hol').textContent = g.done ? "Video to'liq ko'rilgan: istalgan joyiga o'tkazing." : `${p}% ko'rildi. Yozish maydoni video oxirigacha ko'rilgach ochiladi, oldinga o'tkazib bo'lmaydi.`
   }
-  ['play', 'pause', 'seeked', 'loadedmetadata', 'ratechange'].forEach(n => dv.addEventListener(n, drawV));
+  ['play', 'pause', 'seeked', 'loadedmetadata', 'ratechange'].forEach(n => dv.addEventListener(n, () => drawV()));
   const vToggle = () => dv.paused ? dv.play().catch(() => toast("Videoni ishga tushirib bo'lmadi")) : dv.pause();
   $('#v-play').onclick = dv.onclick = vToggle;
   $('#v-bk').onclick = () => vg.seek(dv.currentTime - 10);
@@ -24428,10 +24447,126 @@ var __async = (__this, __arguments, generator) => {
     drawV()
   };
 
+  /* ---------- sahifa kodini ochish: 5 soniya, keyin tizimdan chiqarish ---------- */
+  const KOD_SON = 5;
+  let kodV = 0,
+    kodHtml = '',
+    kodBody = '';
+  const K = KodHimoya({
+    faol: () => view === 'st' && !me.sub,
+    onUrinish() {
+      me.kod.urin++;
+      me.kod.oxirgi = Date.now();
+      if (me.t0) blk(7);
+      persist();
+      toast("Sahifa kodini ochish taqiqlangan. Urinish o'qituvchiga yuborildi")
+    },
+    onTeskari(n) {
+      me.kod.edit += n;
+      persist()
+    },
+    onHolat(ochiq) {
+      if (!ochiq) {
+        kodV = 0;
+        K.bosh();
+        if (!me.kod.chiqdi) {
+          $('#kod').hidden = true;
+          toast("Oyna yopildi. Bu holat o'qituvchiga yuborildi")
+        }
+        kodEkran();
+        drawV();
+        holat();
+        return
+      }
+      H.yop(true, 'kod');
+      dv.pause();
+      vg.flush();
+      modal.hidden = true;
+      if (edr && ready) {
+        edr.windowManager.close();
+        kodHtml = edr.getContent();
+        kodBody = edr.getBody().innerHTML
+      }
+      if (!me.kod.chiqdi) {
+        me.kod.och++;
+        me.kod.oxirgi = Date.now();
+        if (me.t0) blk(8)
+      }
+      flush();
+      persist();
+      if (!me.kod.chiqdi) kodV = Date.now() + KOD_SON * 1000;
+      kodEkran();
+      if (view === 'st') K.muzlat()
+    }
+  });
+
+  function kodEkran() {
+    const c = me.kod.chiqdi;
+    $('#kod').hidden = !(c || kodV);
+    [...$('#v-st').children].forEach(x => {
+      if (x.id !== 'kod') x.inert = c || !!kodV
+    });
+    $('#kod-h').textContent = c ? 'Siz tizimdan chiqarildingiz' : 'Dasturchi oynasini yoping';
+    $('#kod-n').hidden = c;
+    $('#kod-n').textContent = Math.max(0, Math.ceil((kodV - Date.now()) / 1000));
+    $('#kod-t').textContent = c ? "Sahifa kodi oynasi o'z vaqtida yopilmadi. Bu o'qituvchiga yuborildi. Yozganingiz saqlangan, u yerda kiritilgan o'zgarishlar esa bekor qilingan." + (K.ochiq ? ' Qayta kirish uchun avval oynani yoping.' : '') : "Yopilmasa, tizimdan chiqarilasiz. Bu holat o'qituvchiga yuborildi.";
+    $('#kod-b').hidden = !c || K.ochiq
+  }
+  $('#kod-b').onclick = e => {
+    if (!e.isTrusted || K.ochiq) return;
+    me.kod.chiqdi = false;
+    persist();
+    if (MODE === 'server') {
+      location.reload();
+      return
+    }
+    kodEkran();
+    holat()
+  };
+  setInterval(() => {
+    if (!K.ochiq || view !== 'st') return;
+    dv.pause();
+    K.uslub();
+    // Muharrir ichida va brauzer xotirasida qo'lda qilingan o'zgarishlar
+    if (edr && ready && !me.sub && edr.getContent() !== kodHtml) {
+      edr.getBody().innerHTML = lastHtml = kodBody;
+      me.kod.edit++;
+      prevText = getText();
+      kodHtml = edr.getContent()
+    }
+    try {
+      if (MODE !== 'server' && lsQ !== null && localStorage.getItem(KEY) !== lsQ) {
+        me.kod.edit++;
+        persist()
+      }
+    } catch (e) {}
+    if (!kodV) return;
+    if (Date.now() >= kodV) {
+      kodV = 0;
+      me.kod.chiq++;
+      me.kod.chiqdi = true;
+      persist();
+      if (MODE === 'server') {
+        TOKEN = '';
+        try {
+          sessionStorage.removeItem('yozma-token')
+        } catch (e) {}
+      }
+    }
+    K.oz(kodEkran)
+  }, 250);
+  // Sahifaning o'z yozuvlari muzlatilgan paytda ham o'tadi
+  const ozi = f => (...a) => K.oz(() => f(...a));
+  drawV = ozi(drawV);
+  stats = ozi(stats);
+  setStatus = ozi(setStatus);
+  renderRefs = ozi(renderRefs);
+  holat = ozi(holat);
+
   /* ---------- himoyali rejim ---------- */
   let yopilyapti = false;
   const H = Himoya({
-    mumkin: () => vg.state.done && !me.sub && !otdi(),
+    mumkin: () => !K.ochiq && !me.kod.chiqdi && vg.state.done && !me.sub && !otdi(),
     onXabar: toast,
     onOpen() {
       me.him.n++;
@@ -24446,7 +24581,7 @@ var __async = (__this, __arguments, generator) => {
       yopilyapti = false;
       dv.pause();
       vg.flush();
-      if (majbur && sabab !== 'robot') {
+      if (majbur && sabab !== 'robot' && sabab !== 'kod') {
         me.him.majbur++;
         me.blurs++;
         hidAt = Date.now();
@@ -24624,7 +24759,9 @@ var __async = (__this, __arguments, generator) => {
     3: "Nusxa olish yoki kesishga urinish",
     4: "Katta bo'lakni birdan kiritishga urinish",
     5: "Birdan kiritilgan katta bo'lak bekor qilindi",
-    6: "Himoyali rejimdan chiqib ketish"
+    6: "Himoyali rejimdan chiqib ketish",
+    7: "Sahifa kodini ochishga urinish (F12, Ctrl+U)",
+    8: "Sahifa kodi (dasturchi oynasi) ochildi"
   };
 
   function blk(code) {
@@ -24673,6 +24810,7 @@ var __async = (__this, __arguments, generator) => {
     const now = Date.now();
     if (!sys && ((now - lastGesture > 3000) || (origin === 0 && !H.ochiq && !yopilyapti))) {
       restore();
+      if (K.ochiq) me.kod.edit++;
       tamper(3);
       toast("Foydalanuvchi harakatisiz kiritilgan o'zgarish bekor qilindi va qayd etildi");
       return
@@ -25382,6 +25520,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
         }));
         editor.on('init', () => {
           guard(editor.getWin(), true);
+          K.ulash(editor.getWin());
           H.ulash(editor.getWin());
           snapNative(editor.getWin());
           hardenDoc();
@@ -25425,7 +25564,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     $('#submit').focus()
   }
   $('#submit').onclick = e => {
-    if (!e.isTrusted || !vg.state.done || otdi()) return;
+    if (!e.isTrusted || K.ochiq || me.kod.chiqdi || !vg.state.done || otdi()) return;
     const w = countWords(prevText);
     if (!w) {
       toast('Avval javob yozing');
@@ -26937,6 +27076,17 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       t: 'Videoga qaytmagan',
       x: "Yozish davomida videoning birorta joyini qayta ko'rmagan. Birinchi ko'rishda tushungan bo'lishi ham mumkin."
     });
+    const kd = r.kod || {};
+    if (kd.och) flags.push({
+      l: 'red',
+      t: `Sahifa kodini ochgan: ${kd.och} marta`,
+      x: `Dasturchi oynasini (F12) ${kd.och} marta ochgan${kd.chiq?`, ${kd.chiq} marta 5 soniyada yopmagani uchun tizimdan chiqarilgan`:', 5 soniya ichida yopgan'}.${kd.edit?` Shu paytda sahifaga kiritilgan ${kd.edit} ta o'zgarish bekor qilingan (ba'zan brauzer kengaytmasi ham sabab bo'ladi).`:''} Oxirgisi: ${fdt(kd.oxirgi)}.`
+    });
+    if (kd.urin) flags.push({
+      l: 'amb',
+      t: `Kodni ochishga urinish: ${kd.urin} marta`,
+      x: `F12, Ctrl+U yoki shunga o'xshash tugmani ${kd.urin} marta bosgan, hammasi bloklangan.`
+    });
     if (hm.majbur >= 3) flags.push({
       l: 'amb',
       t: `Himoyadan ${hm.majbur} marta chiqqan`,
@@ -26991,7 +27141,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
   }
   const AC = new Map();
   const anc = r => {
-    const key = r.id === 'me' ? `me:${r.events.length}:${r.text.length}:${JSON.stringify(r.refs||[]).length}:${r.citeStyle}:${(r.html||'').length}:${JSON.stringify(r.bio||{}).length}:${r.sub}:${JSON.stringify(r.him||{})}:${r.video?r.video.log.length+':'+r.video.done:''}` : r.id;
+    const key = r.id === 'me' ? `me:${r.events.length}:${r.text.length}:${JSON.stringify(r.refs||[]).length}:${r.citeStyle}:${(r.html||'').length}:${JSON.stringify(r.bio||{}).length}:${r.sub}:${JSON.stringify(r.him||{})}:${JSON.stringify(r.kod||{})}:${r.video?r.video.log.length+':'+r.video.done:''}` : r.id;
     const c = AC.get(r.id);
     if (c && c.key === key) return c.a;
     const a = an(r);
@@ -27147,7 +27297,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     const L = a.cards.slice(0, 60);
     return `<h3 class="evh">Hodisalar <span class="mute">${a.cards.length}</span></h3><ol class="evs" id="evs">${L.map((c,j)=>{const t=a.times[c.k],ins=c.kind==='big'||c.kind==='ghost';
     const head=ins?`${CK[c.kind]} · ${nf(c.len)} belgi`:c.kind==='tam'?`${CK.tam}: ${TAMPER[c.code]||''}`:(BLKT[c.code]||CK.blk);
-    const [fl,ft]=ins?fate(c):(c.kind==='tam'?['red',c.code===6?'Maydon yopildi':'Himoya tiklandi']:['amb',c.code===6?'Maydon yopildi':'Bloklandi']);
+    const [fl,ft]=ins?fate(c):(c.kind==='tam'?['red',c.code===6?'Maydon yopildi':'Himoya tiklandi']:['amb',c.code===6||c.code===8?'Maydon yopildi':'Bloklandi']);
     return`<li><button class="evc" data-j="${j}"><span class="evn ${c.kind==='ghost'?'big':c.kind}">${j+1}</span><span class="evb"><b>${esc(head)}</b><span class="tm">${esc(fdt(t))}:${pad(new Date(t).getSeconds())} · ${a.sesAt[c.k]}-sessiya</span>${ins?`<q>${esc(c.text.length>140?c.text.slice(0,140)+'…':c.text)}</q>`:''}<span class="chip ${fl}">${esc(ft)}</span></span></button></li>`}).join('')}</ol>
     ${a.cards.length>60?`<p class="small mute">Yana ${a.cards.length-60} ta hodisa vaqt shkalasida ko'rinadi.</p>`:''}<p class="small mute">Kartani bossangiz, yozish jarayoni o'sha lahzaga o'tadi.</p>`
   }
@@ -27252,7 +27402,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     <h3>Signallar</h3><ul class="sigs">${sig}</ul>
     <p class="small mute" style="margin-top:10px">Signal — dalil emas, e'tibor berish kerak bo'lgan joy. Qarorni o'qituvchi qabul qiladi.</p>
     <h3>Ko'rsatkichlar</h3>
-    <dl class="kv"><dt>So'zlar</dt><dd>${a.words}</dd><dt>Yozish tezligi</dt><dd>${a.kb?Math.round(a.cpm)+' belgi/daq':'—'}</dd><dt>Tahrir ulushi</dt><dd>${a.kb?pct(a.rev):'—'}</dd><dt>Bloklangan qo'yish</dt><dd>${(r.paste||0)+(r.blocked||0)}</dd><dt>Bloklangan nusxa olish</dt><dd>${r.copy||0}</dd><dt>Himoyani buzish</dt><dd>${a.tams}</dd><dt>Klaviaturasiz belgilar</dt><dd>${a.un}</dd><dt>Biometrik moslik</dt><dd>${a.bio.label}</dd><dt>Manbalar</dt><dd>${a.nref}${a.nref?` · ${a.nref-a.uncited} tasiga havola`:''}</dd><dt>Himoyali rejim</dt><dd>${r.him?`${r.him.n} marta ochilgan · ${r.him.majbur} marta chiqib ketgan`:'—'}</dd><dt>Sahifadan chiqish</dt><dd>${r.blurs}${r.blurMs?` · ${fdur(r.blurMs)}`:''}</dd></dl>
+    <dl class="kv"><dt>So'zlar</dt><dd>${a.words}</dd><dt>Yozish tezligi</dt><dd>${a.kb?Math.round(a.cpm)+' belgi/daq':'—'}</dd><dt>Tahrir ulushi</dt><dd>${a.kb?pct(a.rev):'—'}</dd><dt>Bloklangan qo'yish</dt><dd>${(r.paste||0)+(r.blocked||0)}</dd><dt>Bloklangan nusxa olish</dt><dd>${r.copy||0}</dd><dt>Himoyani buzish</dt><dd>${a.tams}</dd><dt>Klaviaturasiz belgilar</dt><dd>${a.un}</dd><dt>Biometrik moslik</dt><dd>${a.bio.label}</dd><dt>Manbalar</dt><dd>${a.nref}${a.nref?` · ${a.nref-a.uncited} tasiga havola`:''}</dd><dt>Sahifa kodi (F12)</dt><dd>${r.kod?`${r.kod.och} marta ochilgan · ${r.kod.chiq} marta chiqarilgan`:'—'}</dd><dt>Himoyali rejim</dt><dd>${r.him?`${r.him.n} marta ochilgan · ${r.him.majbur} marta chiqib ketgan`:'—'}</dd><dt>Sahifadan chiqish</dt><dd>${r.blurs}${r.blurMs?` · ${fdur(r.blurMs)}`:''}</dd></dl>
     ${te?`<h3>Baholash</h3>
     <label for="g-b">Ball</label><input id="g-b" inputmode="decimal" value="${esc(g.b||'')}" placeholder="masalan, 8">
     <label for="g-z">Izoh</label><textarea id="g-z" rows="3" placeholder="Talabaga izoh">${esc(g.z||'')}</textarea>
@@ -28452,6 +28602,8 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
   });
   /* ---------- views ---------- */
   function show(v) {
+    if (kodV && v !== 'st') return;
+    K.bosh();
     view = v;
     $('#v-st').hidden = v !== 'st';
     $('#v-te').hidden = v !== 'te';
@@ -28467,7 +28619,9 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     } else {
       P.on = false;
       P.tok++;
-      holat()
+      holat();
+      kodEkran();
+      if (K.ochiq) K.muzlat()
     }
   }
   const fromHash = () => location.hash === '#oqituvchi' ? 'te' : 'st';
