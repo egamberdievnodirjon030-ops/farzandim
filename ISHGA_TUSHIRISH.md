@@ -1527,7 +1527,7 @@ yoki ruxsat olib tashlansa, sahifada qizil xabar chiqadi va targetolog bilan das
 - **Telefonda:** bot chatining pastida **«Ilova»** tugmasi (yoki `/app`). Har kim o'z roliga mos ekranni ko'radi.
 - **Kompyuterda:** brauzerda `https://<domen>/panel/` → telefonda QR kodni skanerlang → botda **«✅ Kirish»**.
   Telegram Desktop'dan: botga `/panel` yozing → **«💻 Panelga kirish»** tugmasi.
-  Sessiya 7 kun saqlanadi; chiqish — panel chap pastidagi tugma.
+  Sessiya 7 kun saqlanadi; chiqish — chap pastda o'z ismingizni bosing → «Chiqish».
 
 ### Bosh sahifa va yangi interfeys
 
@@ -1550,14 +1550,21 @@ Boshqa qulayliklar (kompyuter paneli):
   O'quvchi kartasi shu yerning o'zida ochiladi.
 - **Chap menyu guruhlari yig'iladi** (Ta'lim, Jamoa, CRM, Moliya, Tizim — sarlavhasini bosing); yuqoridagi tugma
   menyuni **ixcham ikonlar qatoriga** aylantiradi. Tanlov shu kompyuterda eslab qolinadi.
-- **Qorong'i / yorug' mavzu** — chap pastdagi oy/quyosh tugmasi (Telegram ichida Telegram mavzusi ishlaydi).
+- **Shaxsiy menyu** — chap pastda o'z ismingiz (telefonda — yuqori o'ngdagi harfli belgi): mening profilim, rollar bo'yicha
+  kirish (rahbarda), **qorong'i / yorug' ko'rinish**, chiqish. Telegram ichida Telegram mavzusi ishlaydi.
+- **Asosiy tugma doim bir joyda**: «O'quvchi qo'shish», «Yangi lid», «Yangi vazifa», «Yangi kurs», «Fayl yuklash» — kompyuterda
+  sahifaning yuqori o'ng burchagida (ko'k), telefonda pastdagi ko'k tugma.
+- **Brauzerning «orqaga» tugmasi** oldingi bo'limga qaytaradi, sahifa yangilansa — o'sha bo'lim ochiladi. Telefonda «Yana» ichidan
+  ochilgan bo'limdan Telegram'ning «Orqaga» tugmasi bilan qaytiladi.
+- **Vazifalar** muddati bo'yicha guruhlangan ro'yxat: Muddati o'tgan → Bugun → Ertaga → Keyinroq → Muddatsiz. Chapdagi doira —
+  «bajarildi», qatorning o'zi — kerakli joyni (lid, o'quvchi, dars) ochadi.
 - **Moliya** sahifasida kunlik tushum grafigi (karta / Zelle / so'm) va o'tgan oy bilan solishtirish.
 
 ### Filtr va saralash
 
 O'quvchilar, Xodimlar, Voronka, Chatlar, Kontaktlar, Sotuv hisoboti, Marketing, Reklama kabineti, Lid manbalari, LTV va reklama,
 Vazifalar, Shikoyatlar, Yozishmalar, To'lovlar va Oyliklar bo'limlarida bir xil ishlaydi: qidiruv, filtrlar, saralash ro'yxati va
-**↑/↓** (tartibni almashtirish). Kompyuterda jadval sarlavhasini bosish ham saralaydi, telefonda filtrlar **«Filtr»** tugmasi ostida.
+**↑/↓** (tartibni almashtirish). Kompyuterda jadval sarlavhasini bosish ham saralaydi, telefonda filtr va saralash qidiruv yonidagi **«Filtr»** tugmasi ostida.
 Tanlangan saralash shu qurilmada eslab qolinadi; «tozalash» filtrni olib tashlaydi. Bitta yozuvli ro'yxatda bu qator chiqmaydi.
 
 Marketingda kampaniya, kanal yoki menejer bo'yicha filtrlansa, «Lid narxi (CPL)» chiqmaydi: xarajat faqat manba bo'yicha ma'lum.
@@ -1579,7 +1586,7 @@ o'z vaqtida turadi va balandligi davomiyligiga teng (1 soatlik dars — 1 katak)
 | Vaqt zonasi | Hamma vaqt foydalanuvchining zonasida (odatda Toshkent) — pastda yozib qo'yilgan |
 
 Tepada faqat ikkita ixcham blok qoladi: **sinovdan keyingi qarorlar** (bitta kartada, har o'quvchi bir qatorda:
-«Rozi» / «Rozi emas») va **keyingi dars** qatori (vaqtgacha sanoq va tugmalar; vaqt o'tib ketgan bo'lsa — sariq,
+«Rozi» / «Rozi emas») va **keyingi dars** qatori (vaqtgacha sanoq va tugmalar; vaqt o'tib ketgan bo'lsa — sarg'ish hoshiya,
 «Boshlanish vaqti o'tdi»).
 
 ### Rahbarni (super admin) qo'shish yoki almashtirish

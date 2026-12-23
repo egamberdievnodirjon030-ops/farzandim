@@ -569,7 +569,7 @@ function renderTop() {
   if (!chips) return;
   const live = S.lesson.status === "in_progress";
   chips.innerHTML = `${S.rec.on ? `<span class="chip rec"><i></i>REC</span> ` : ""}${live ? `<span class="chip live"><i></i><span id="timer">00:00</span></span>`
-    : `<span class="chip">${esc(t("notStarted"))}</span>`}${isHost() && !live && S.lesson.status === "scheduled" ? ` <button class="btn sm primary" data-act="start">${IC.play} Boshlash</button>` : ""}`;
+    : `<span class="chip ns">${esc(t("notStarted"))}</span>`}${isHost() && !live && S.lesson.status === "scheduled" ? ` <button class="btn sm primary" data-act="start">${IC.play} Boshlash</button>` : ""}`;
   const sub = $("#top-sub");
   if (sub) sub.textContent = `${S.peers.size + 1} · ${t(S.role)}`;
 }

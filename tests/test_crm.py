@@ -785,3 +785,26 @@ async def test_extra_pipelines_added_to_existing_base(ctx):
         sc = await _sc(s, ctx)
         assert sc.coded(C.STUDENTS) is None and sc.coded(C.TEACHERS) is not None
         assert len([f for f in sc.fields if f.code == "cand_exp"]) == 1
+
+
+async def test_webhook_secret_survives_parallel_first_open(ctx, monkeypatch):
+    """CRM sozlamalari ikki oynada birdan ochilsa: kalitni ikkinchi oyna yozib ulgurgan bo'lsa ham sahifa ochiladi."""
+    from lisanbot.models import Setting
+
+    async with ctx.sessionmaker() as s:
+        s.add(Setting(key="race_secret", value="birinchi"))
+        await s.commit()
+    real, calls = I.get_setting, []
+
+    async def stale(session, key, default=None):
+        calls.append(key)
+        return None if len(calls) == 1 else await real(session, key, default)
+
+    async def insert(session, key, value, actor=None):
+        session.add(Setting(key=key, value=value))
+
+    monkeypatch.setattr(I, "get_setting", stale)
+    monkeypatch.setattr(I, "put_setting", insert)
+    async with ctx.sessionmaker() as s:
+        assert await I.secret(s, "race_secret") == "birinchi"
+        await s.commit()

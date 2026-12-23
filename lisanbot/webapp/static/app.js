@@ -207,7 +207,7 @@ const T = {
     choose_plan: "Paketni tanlang", months: "{n} oy", lessons: "{n} dars", per_lesson: "{p} / dars", method: "To'lov usuli",
     card: "Karta (Stripe)", card_s: "Visa, Mastercard, Apple Pay", zelle: "Zelle", zelle_s: "AQSh bank o'tkazmasi",
     uzs: "So'm o'tkazma", uzs_s: "Markaziy bank kursi: {r}", total: "Jami", pay_btn: "{a} to'lash",
-    pay_pending: "To'lov tekshirilmoqda", pay_pending_s: "Tasdiqlangach chek botga keladi", paid: "To'lovlar tarixi",
+    pay_pending: "To'lov tekshirilmoqda", pay_pending_s: "Tasdiqlangach chek botga keladi", paid: "To'lovlar tarixi", ph_confirmed: "Qabul qilindi", ph_awaiting: "Tekshirilmoqda", ph_rejected: "Rad etildi", ph_cancelled: "Bekor",
     pay_overdue: "To'lov muddati o'tdi", pay_overdue_s: "Darslar to'xtab qolmasligi uchun to'lang",
     rate: "Darsni baholang", rate_s: "Fikringiz o'qituvchini yaxshilashga yordam beradi", comment_ph: "Nimani yaxshilash kerak? (ixtiyoriy)",
     send: "Yuborish", cancel: "Bekor qilish", wish_ph: "Qaysi kun va soat qulay? Masalan: payshanba 19:00",
@@ -258,7 +258,7 @@ const T = {
     choose_plan: "Выберите пакет", months: "{n} мес.", lessons: "{n} уроков", per_lesson: "{p} / урок", method: "Способ оплаты",
     card: "Карта (Stripe)", card_s: "Visa, Mastercard, Apple Pay", zelle: "Zelle", zelle_s: "Банковский перевод в США",
     uzs: "Перевод в сумах", uzs_s: "Курс ЦБ: {r}", total: "Итого", pay_btn: "Оплатить {a}",
-    pay_pending: "Оплата проверяется", pay_pending_s: "Чек придёт в бот после подтверждения", paid: "История оплат",
+    pay_pending: "Оплата проверяется", pay_pending_s: "Чек придёт в бот после подтверждения", paid: "История оплат", ph_confirmed: "Принята", ph_awaiting: "Проверяется", ph_rejected: "Отклонена", ph_cancelled: "Отменена",
     pay_overdue: "Срок оплаты прошёл", pay_overdue_s: "Оплатите, чтобы уроки не остановились",
     rate: "Оцените урок", rate_s: "Ваш отзыв помогает преподавателю", comment_ph: "Что улучшить? (необязательно)",
     send: "Отправить", cancel: "Отмена", wish_ph: "Когда удобно? Например: четверг 19:00",
@@ -309,7 +309,7 @@ const T = {
     choose_plan: "Choose a package", months: "{n} mo", lessons: "{n} lessons", per_lesson: "{p} / lesson", method: "Payment method",
     card: "Card (Stripe)", card_s: "Visa, Mastercard, Apple Pay", zelle: "Zelle", zelle_s: "US bank transfer",
     uzs: "UZS transfer", uzs_s: "Central Bank rate: {r}", total: "Total", pay_btn: "Pay {a}",
-    pay_pending: "Payment is being verified", pay_pending_s: "You'll get the receipt in the bot", paid: "Payment history",
+    pay_pending: "Payment is being verified", pay_pending_s: "You'll get the receipt in the bot", paid: "Payment history", ph_confirmed: "Confirmed", ph_awaiting: "Checking", ph_rejected: "Rejected", ph_cancelled: "Cancelled",
     pay_overdue: "Payment is overdue", pay_overdue_s: "Pay now so your lessons don't pause",
     rate: "Rate your lessons", rate_s: "Your feedback helps your teacher", comment_ph: "What should we improve? (optional)",
     send: "Send", cancel: "Cancel", wish_ph: "When works for you? e.g. Thursday 7pm",
@@ -422,7 +422,7 @@ function tabsFor(role) {
     case "sales": return [tb("board", "dash", "Asosiy"), tb("crm", "kanban", "Voronka"), tb("students", "users", "O'quvchilar"), tb("tasks", "tasks", "Vazifalar"), more];
     case "finance": return [tb("board", "dash", "Asosiy"), tb("students", "users", "O'quvchilar"), tb("tasks", "tasks", "Vazifalar"), tb("dash", "chart", "Moliya"), more];
     case "owner": return [tb("board", "dash", "Asosiy"), tb("students", "users", "O'quvchilar"), tb("crm", "kanban", "Voronka"), tb("tasks", "tasks", "Vazifalar"), more];
-    case "marketing": return [tb("marketing", "trend", "Marketing"), tb("adcab", "wallet", "Kabinet"), tb("feeds", "send", "Manbalar"), tb("ads", "coin", "ROAS")];
+    case "marketing": return [tb("marketing", "trend", "Marketing"), tb("adcab", "wallet", "Kabinet"), tb("feeds", "send", "Manbalar"), tb("ads", "coin", "ROAS"), tb("crm_report", "chart", "Sotuv")];
     case "expert": return [tb("lms", "grad", "Kurslar"), tb("lms_library", "book", "Kutubxona")];
     default: return [tb("board", "dash", "Asosiy"), tb("tasks", "tasks", "Vazifalar"), tb("people", "user", "Xodimlar"), more];
   }
@@ -479,7 +479,8 @@ const moreItems = () => { const tabs = new Set(tabsFor(S.me.user.role).map((x) =
 // ------------------------------------------------------------------ umumiy bo'laklar
 const pill = (cls, text) => `<span class="pill ${cls}">${esc(text)}</span>`;
 const empty = (ic, title, sub = "") => `<div class="empty"><div class="ic">${icon(ic, 26)}</div><b>${esc(title)}</b>${sub ? `<span class="tiny">${esc(sub)}</span>` : ""}</div>`;
-const skeleton = () => `<div class="skeleton skel-card"></div><div class="skeleton skel-card"></div><div class="skeleton w60"></div>`;
+const skelRows = (n) => Array.from({ length: n }, (_, i) => `<div class="skel-r"><div class="skeleton"></div><div class="grow" style="flex:1"><div class="skeleton" style="width:${[46, 34, 52, 40, 30, 44][i % 6]}%"></div><div class="skeleton" style="width:${[70, 58, 64, 76, 50, 62][i % 6]}%;margin-top:8px;height:10px"></div></div></div>`).join("");
+const skeleton = () => `<div class="skel" aria-busy="true" aria-label="Yuklanmoqda">${["board", "dash", "crm_report", "lms", "marketing", "analytics"].includes(S.tab) ? `<div class="skel-k">${"<div class=\"skeleton\"></div>".repeat(S.wide ? 5 : 4)}</div>` : ""}<div class="card skel-l">${skelRows(S.wide ? 8 : 6)}</div></div>`;
 function ring(value, total, color = "var(--brand)") {
   const pct = total > 0 ? Math.max(0, Math.min(1, value / total)) : 0, r = 27, c = 2 * Math.PI * r;
   return `<div class="ring"><svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="7"/>
@@ -514,9 +515,9 @@ function ltCmp(a, b) {
   if (typeof a === "string" || typeof b === "string") return Math.sign(String(a).localeCompare(String(b), "uz", { numeric: true, sensitivity: "base" }));
   return Math.sign(Number(a) - Number(b));
 }
-function ltSelect(attrs, label, items, cur, all = "hammasi") {
+function ltSelect(attrs, label, items, cur) {
   const on = cur !== undefined && cur !== null && cur !== "";
-  return `<select class="input${on ? " on" : ""}" ${attrs} aria-label="${esc(label)}"><option value="">${esc(label)}: ${all}</option>${items.map(([v, n]) => `<option value="${esc(v)}" ${String(v) === String(cur ?? "") ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
+  return `<select class="input${on ? " on" : ""}" ${attrs} aria-label="${esc(label)}"><option value="">${on ? `${esc(label)}: hammasi` : esc(label)}</option>${items.map(([v, n]) => `<option value="${esc(v)}" ${String(v) === String(cur ?? "") ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
 }
 // Telefonda (va juda ko'p filtr bo'lsa kompyuterda ham) filtrlar «Filtr» tugmasi ostida turadi
 function ltMore(key, n, inner, always = S.wide) {
@@ -551,11 +552,13 @@ function ltList(key, rows, cfg) {
     return (Math.abs(c) === 2 ? c : c * d) || a[1] - b[1];
   }).map((x) => x[0]));
   const nf = Object.values(st.f).filter(Boolean).length, active = nf > 0 || !!st.q;
-  const q = cfg.search ? `<input class="input q" type="search" id="lt-q-${key}" placeholder="${esc(cfg.ph || "Qidirish…")}" value="${esc(st.q)}" data-input="lt-q" data-l="${key}">` : "";
+  const q = cfg.qHtml || !cfg.search ? cfg.qHtml || "" : `<input class="input q" type="search" id="lt-q-${key}" placeholder="${esc(cfg.ph || "Qidirish…")}" value="${esc(st.q)}" data-input="lt-q" data-l="${key}">`;
   const sel = filters.map((x) => ltSelect(`id="lt-f-${key}-${x.k}" data-change="lt-f" data-l="${key}" data-k="${x.k}"`, x.label, x.opts, st.f[x.k])).join("");
   const srt = sorts.length > 1 ? `<span class="lt-sort"><select class="input" id="lt-s-${key}" data-change="lt-s" data-l="${key}" aria-label="Saralash">${sorts.map(([k, n]) => `<option value="${k}" ${k === s ? "selected" : ""}>${esc(n)}</option>`).join("")}</select><button class="btn soft sm" data-act="lt-d" data-l="${key}" title="${d > 0 ? "O'sish tartibida" : "Kamayish tartibida"} — almashtirish" aria-label="Tartibni almashtirish">${icon(d > 0 ? "chevU" : "chevD", 15)}</button></span>` : "";
   const cnt = active ? `<span class="tiny">${out.length} / ${rows.length} · <button class="lnk" data-act="lt-clear" data-l="${key}">tozalash</button></span>` : "";
-  const bar = rows.length > 1 || active ? `<div class="filters lt">${q}${ltMore(key, nf, sel)}${cfg.extra || ""}${srt}${cnt}</div>` : cfg.extra ? `<div class="filters lt">${cfg.extra}</div>` : "";
+  // telefonda bitta qator: qidiruv + «Filtr» (saralash ham o'sha oynada); kompyuterda hammasi ochiq
+  const tools = S.wide ? ltMore(key, nf, sel) + (cfg.extra || "") + srt : (cfg.extra || "") + ltMore(key, nf, sel + srt);
+  const bar = rows.length > 1 || active || cfg.qHtml ? `<div class="filters lt">${q}${rows.length > 1 || active ? tools : cfg.extra || ""}${cnt}</div>` : cfg.extra ? `<div class="filters lt">${cfg.extra}</div>` : "";
   S.lt[key].cfg = { sorts: sorts.map((x) => [x[0], x[3] || 1]), s, d };
   return { key, rows: sort(out), sort, bar, s, d, active, can: (k) => sorts.some((x) => x[0] === k), total: rows.length };
 }
@@ -572,23 +575,25 @@ const LESSON_PILL = { done: "ok", no_show_student: "bad", no_show_teacher: "warn
 const lessonPill = (st) => pill(LESSON_PILL[st] || "grey", t("st_" + st));
 const SLOT_CLS = { done: "done", no_show_student: "miss", no_show_teacher: "miss", cancelled: "cancel", in_progress: "live" };
 
-function topbar(subtitle) {
-  const u = S.me.user;
-  if (S.wide) {
-    const cur = navNow().find((x) => x.id === curTab());
-    const crumbs = `<nav class="crumbs" aria-label="Joylashuv">${cur?.g && cur.g !== cur.label ? `<span>${esc(cur.g)}</span>${icon("chevR", 12)}` : ""}<span>${esc(cur?.label || "")}</span></nav>`;
-    return `<header class="topbar desk"><div class="grow">${crumbs}
-      <h1 class="page-title">${esc(cur?.label || "")}</h1>${subtitle ? `<div class="hello">${esc(subtitle)}</div>` : ""}</div>
-      <div class="top-actions">${u.role !== "student" ? `<button class="btn soft sm kbtn" data-act="cmdk" title="Bo'lim yoki o'quvchini topish">${icon("search", 16)}<span>Qidirish</span><kbd>${MOD} K</kbd></button>` : ""}
-      <button class="icon-btn" data-act="refresh" aria-label="Yangilash" title="Yangilash">${icon("refresh", 18)}</button></div></header>`;
-  }
-  return `<header class="topbar">
-    <div class="avatar">${esc(initials(u.name))}</div>
-    <div class="who"><div class="hello">${esc(subtitle || t("hello"))}</div><div class="name">${esc(u.name)}</div></div>
-    ${u.role !== "student" ? `<span class="role-chip">${esc(ROLE_NAMES[u.role] || u.role)}</span>` : ""}
-    ${S.me.can_switch ? `<button class="icon-btn" data-act="act-open" aria-label="Rollar bo'yicha kirish" title="Rollar bo'yicha kirish">${icon("eye", 20)}</button>` : ""}
-    <button class="icon-btn" data-act="refresh" aria-label="Yangilash">${icon("refresh", 20)}</button>
-  </header>`;
+// Sarlavha — hamma bo'limda bir xil: chapda bo'lim nomi, o'ngda amallar (qidiruv, telefon, yangilash, asosiy tugma).
+// Bo'limning asosiy amali SCREENS.x.prime(d) → { act, label, ic }: kompyuterda sarlavhada, telefonda pastdagi «+» tugmasi.
+function pageTitle() {
+  const cur = curTab(), x = (S.wide ? null : tabsFor(S.me.user.role).find((n) => n.id === cur && n.id !== "board")) || navFor(S.me.user.role).find((n) => n.id === cur) || navNow().find((n) => n.id === cur);
+  return x?.label || SCREENS[S.tab]?.title || "";
+}
+function topActs(prime) {
+  const u = S.me.user, staff = u.role !== "student", p = S.me.profile;
+  const phone = phoneOn() ? `<button class="icon-btn ph-ic${PH.logged ? " on" : ""}${PH.active ? " talk" : ""}" data-act="ph-toggle" aria-label="Telefon — RingCentral" title="Telefon — RingCentral">${icon("phone", 18)}<i class="dot"></i></button>` : "";
+  const refresh = `<button class="icon-btn" data-act="refresh" aria-label="Yangilash" title="Yangilash">${icon("refresh", 18)}</button>`;
+  if (S.wide) return `<div class="top-acts">${staff ? `<button class="find" data-act="cmdk" title="Bo'lim yoki o'quvchini topish">${icon("search", 16)}<span>Qidirish</span><kbd>${MOD} K</kbd></button>` : ""}${phone}${refresh}
+    ${prime ? `<button class="btn primary" data-act="${prime.act}">${icon(prime.ic || "plus", 17)} ${esc(prime.label)}</button>` : ""}</div>`;
+  return `<div class="top-acts">${phone}${refresh}${staff ? `<button class="avatar" data-act="user-menu" aria-haspopup="menu" aria-label="Profil va sozlamalar">${esc(initials(u.name))}${p && !p.complete && !S.me.acting ? `<i class="todo"></i>` : ""}</button>` : ""}</div>`;
+}
+function topbar(subtitle, title) {
+  const d = S.data[S.tab], scr = SCREENS[S.tab], prime = d && !(d instanceof Error) ? scr.prime?.(d) : null;
+  const hi = S.me.user.role === "student" && S.tab === "home" && !title;
+  const sub = subtitle || (hi ? t("hello") : "");
+  return `<header class="top"><div class="grow">${sub ? `<div class="hello">${esc(sub)}</div>` : ""}<h1 class="page-title${(title || (hi ? S.me.user.name : pageTitle()) || "").length > 15 ? " long" : ""}">${esc(title || (hi ? S.me.user.name : pageTitle()))}</h1></div>${topActs(prime)}</header>`;
 }
 
 // O'qituvchi tanlanadigan joyda ro'yxat bo'sh bo'lsa — bo'sh tanlov o'rniga nima qilish kerakligi
@@ -613,20 +618,46 @@ function sidebar() {
       <span>${esc(g.name)}</span>${!open && n ? `<i class="badge">${n}</i>` : ""}${icon("chevD", 14)}</button>
       <div class="side-items">${g.items.map(btn).join("")}</div></div>`;
   }).join("");
-  const dark = isDark();
+  const pr = S.me.profile, todo = pr && !pr.complete && !S.me.acting;
   return `<aside class="sidebar">
-    <div class="side-brand"><div class="boot-mark sm">L</div><div class="sb-t"><b>Lisan Academy</b><div class="tiny">Boshqaruv paneli</div></div>
+    <div class="side-brand"><div class="boot-mark sm">L</div><div class="sb-t"><b>Lisan Academy</b></div>
       <button class="icon-btn sb-rail" data-act="rail" title="${S.rail ? "Menyuni yoyish" : "Menyuni yig'ish"}" aria-label="${S.rail ? "Menyuni yoyish" : "Menyuni yig'ish"}">${icon("rail", 17)}</button></div>
-    ${u.role !== "student" ? `<button class="side-search" data-act="cmdk" title="Qidirish (${MOD} K)">${icon("search", 16)}<span>Qidirish…</span><kbd>${MOD} K</kbd></button>` : ""}
     <nav class="side-nav" aria-label="Menyu">${nav}</nav>
-    <div class="side-foot">
-    ${S.me.can_switch ? `<button class="side-act" data-act="act-open" title="${actLabel()}">${icon("eye", 18)}<span>${actLabel()}</span></button>` : ""}
-    ${localPanel() ? `<button class="side-act" data-act="local-open" title="Bot ishlayotgan kompyuterda: internet almashsa ham panel uzilmaydi">${icon("home", 18)}<span>Shu kompyuterda ochish</span></button>` : ""}
-    <div class="side-user"><button class="avatar su-prof" data-act="prof-open" data-id="me" title="Mening profilim" aria-label="Mening profilim" ${S.me.profile ? "" : "disabled"}>${esc(initials(u.name))}</button><div class="grow su-t"><b>${esc(u.name)}</b><div class="tiny">${esc(ROLE_NAMES[u.role] || u.role)}${S.me.profile && !S.me.profile.complete ? ` · <span style="color:var(--bad)">profil ${S.me.profile.filled}/${S.me.profile.total}</span>` : ""}</div></div>
-      ${tg ? "" : `<button class="icon-btn" data-act="theme" title="${dark ? "Yorug' mavzu" : "Qorong'i mavzu"}" aria-label="${dark ? "Yorug' mavzu" : "Qorong'i mavzu"}">${icon(dark ? "sun" : "moon", 18)}</button>`}
-      ${PANEL ? `<button class="icon-btn" data-act="logout" title="Chiqish" aria-label="Chiqish">${icon("logout", 18)}</button>` : ""}</div></div>
+    <div class="side-foot"><button class="side-user" data-act="user-menu" aria-haspopup="menu" title="Profil, mavzu va chiqish"><span class="avatar">${esc(initials(u.name))}${todo ? `<i class="todo"></i>` : ""}</span>
+      <span class="grow su-t"><b>${esc(u.name)}</b><span class="tiny">${esc(ROLE_NAMES[u.role] || u.role)}${todo ? ` · <span class="c-bad">profil ${pr.filled}/${pr.total}</span>` : ""}</span></span>${icon("sort", 15)}</button></div>
   </aside>`;
 }
+
+// Foydalanuvchi menyusi: profil, boshqa odam ko'rinishi, mavzu, chiqish. Kompyuterda — kichik oyna, telefonda — pastki oyna
+function userMenuHtml() {
+  const u = S.me.user, p = S.me.profile, dark = isDark();
+  const b = (act, ic, label, extra = "", cls = "") => `<button class="${cls}" data-act="${act}" ${extra}>${icon(ic, 18)}<span class="grow">${esc(label)}</span></button>`;
+  return `<div class="menu-u"><div class="avatar">${esc(initials(u.name))}</div><div class="grow"><b>${esc(u.name)}</b><div class="tiny">${esc(ROLE_NAMES[u.role] || u.role)}</div></div></div>
+    <div class="menu-l"><hr>
+    ${p ? `<button data-act="prof-open" data-id="me">${icon("user", 18)}<span class="grow">Mening profilim</span>${p.complete ? "" : pill("bad", `${p.filled}/${p.total}`)}</button>` : ""}
+    ${S.me.can_switch ? b("act-open", "eye", actLabel()) : ""}
+    ${tg ? "" : b("theme", dark ? "sun" : "moon", dark ? "Yorug' ko'rinish" : "Qorong'i ko'rinish")}
+    ${localPanel() ? b("local-open", "home", "Shu kompyuterda ochish", 'title="Bot ishlayotgan kompyuterda: internet almashsa ham panel uzilmaydi"') : ""}
+    ${PANEL ? `<hr>${b("logout", "logout", "Chiqish", "", "danger")}` : ""}</div>`;
+}
+function menuClose() { const m = $("#menu-pop"); if (!m) return false; m.remove(); document.querySelector('[data-act="user-menu"][aria-expanded="true"]')?.removeAttribute("aria-expanded"); return true; }
+function userMenu(el) {
+  if (menuClose()) return;
+  if (!S.wide) return openSheet(userMenuHtml());
+  const m = document.createElement("div"), r = el.getBoundingClientRect();
+  m.id = "menu-pop";
+  m.className = "menu-pop";
+  m.setAttribute("role", "menu");
+  m.innerHTML = userMenuHtml();
+  m.style.left = `${Math.max(10, r.left)}px`;
+  m.style.bottom = `${innerHeight - r.top + 6}px`;
+  document.body.append(m);
+  hydrate(m);
+  el.setAttribute("aria-expanded", "true");
+  m.querySelector(".menu-l button")?.focus({ preventScroll: true });
+}
+document.addEventListener("click", (e) => { if ($("#menu-pop") && !e.target.closest('[data-act="user-menu"]')) setTimeout(menuClose, 0); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menuClose()) e.stopImmediatePropagation(); }, true);
 
 function tabbar() {
   const tabs = tabsFor(S.me.user.role);
@@ -648,23 +679,38 @@ function render() {
   const data = S.data[S.tab];
   const body = data === undefined ? skeleton() : data instanceof Error ? errorView(data) : scr.view(data);
   const head = scr.head ? scr.head(data) : scr.top && !S.wide ? scr.top(data) : topbar();
-  const fab = scr.fab && data && !(data instanceof Error) ? scr.fab(data) : "";
-  document.documentElement.classList.toggle("wide", S.wide);
-  document.documentElement.classList.toggle("rail", S.wide && S.rail);
-  const bar = actingBar() + profileBar();
+  const prime = !S.wide && scr.prime && data && !(data instanceof Error) ? scr.prime(data) : null;
+  const fab = prime ? `<button class="fab" data-act="${prime.act}" aria-label="${esc(prime.label)}">${icon(prime.ic || "plus", 24)}</button>` : "";
+  const root = document.documentElement.classList;
+  root.toggle("wide", S.wide);
+  root.toggle("rail", S.wide && S.rail);
+  root.toggle("has-fab", !!fab);
+  root.toggle("acting", !!S.me.acting);
+  const bar = profileBar();
   const key = S.tab + (data === undefined ? ":load" : ":data");
   const fade = key !== S.fadeKey ? " fade-in" : "";
   S.fadeKey = key;
   const calPrev = document.querySelector(".cal"), calTop = calPrev?.querySelector(".cal-body")?.scrollTop, calKey = calPrev?.dataset.cal;
+  const navTop = document.querySelector(".side-nav")?.scrollTop;  // menyu joyi saqlanadi, tanlangan bo'lim doim ko'rinadi
+  menuClose();
   $("#app").innerHTML = S.wide
-    ? `${sidebar()}<main class="page${fade}">${bar}${head}${body}</main>${fab}`
-    : `<main class="page${fade}">${bar}${head}${body}</main>${fab}${tabbar()}`;
+    ? `${sidebar()}<main class="page${fade}${scr.full ? " full" : ""}">${actingBar()}${head}${bar}${body}</main>`
+    : `<main class="page${fade}">${actingBar()}${head}${profileBar()}${body}</main>${fab}${tabbar()}`;
+  if (S.wide) {
+    const nav = document.querySelector(".side-nav"), on = nav?.querySelector('[aria-current="page"]');
+    if (navTop) nav.scrollTop = navTop;
+    if (on && (on.offsetTop < nav.scrollTop + 10 || on.offsetTop + on.offsetHeight > nav.scrollTop + nav.clientHeight - 10)) nav.scrollTop = on.offsetTop - nav.clientHeight / 2;
+  }
   hydrate($("#app"));
   tick();
-  if (!S.sheet) try { LMS_SUB.has(S.tab) ? tg?.BackButton?.show() : tg?.BackButton?.hide(); } catch (_) { /* */ }
+  if (!S.sheet) backSync();
   lmsRenderHook();
   calRenderHook(calTop, calKey);
 }
+
+// Telegram'ning «Orqaga» tugmasi: ichki sahifalarda va telefonda «Yana» ichidan ochilgan bo'limlarda
+const underMore = () => !S.wide && S.tab !== "more" && !LMS_SUB.has(S.tab) && !!SCREENS.more && tabsFor(S.me.user.role).some((x) => x.id === "more") && !tabsFor(S.me.user.role).some((x) => x.id === S.tab);
+function backSync() { try { LMS_SUB.has(S.tab) || underMore() ? tg?.BackButton?.show() : tg?.BackButton?.hide(); } catch (_) { /* */ } }
 
 // Rahbar boshqa odam sifatida ishlayotganini doim ko'rsatib turadi
 function actingBar() {
@@ -680,10 +726,10 @@ function actingBar() {
 function profileBar() {
   const p = S.me.profile;
   if (!p || p.complete || S.profHide || S.me.acting) return "";
-  return `<div class="banner ${p.required ? "bad" : ""} prof-bar">${icon("user", 18)}<div class="grow"><b>Majburiy ma'lumotlar to'ldirilmagan (${p.filled}/${p.total})</b>
-    <div class="tiny">${p.required ? "To'ldirmaguningizcha sizga yangi o'quvchi va sinov darsi biriktirilmaydi." : "F.I.Sh, tug'ilgan sana, telefon, Telegram, rasm va boshqalar."}</div></div>
-    <button class="btn primary sm" data-act="prof-open" data-id="me">To'ldirish</button>
-    <button class="btn plain sm" data-act="prof-hide" aria-label="Yopish">${icon("x", 16)}</button></div>`;
+  return `<div class="prof-bar${p.required ? " bad" : ""}" title="${p.required ? "To'ldirmaguningizcha sizga yangi o'quvchi va sinov darsi biriktirilmaydi" : "F.I.Sh, tug'ilgan sana, telefon, Telegram, rasm va boshqalar"}">
+    <span class="grow"><b>Profil to'liq emas: ${p.filled}/${p.total}</b><span class="pb-t"> — ${p.required ? "to'ldirmaguningizcha yangi o'quvchi biriktirilmaydi" : "majburiy ma'lumotlarni to'ldiring"}</span></span>
+    <button class="btn xs" data-act="prof-open" data-id="me">To'ldirish</button>
+    <button class="btn ghost xs icon-only" data-act="prof-hide" aria-label="Yopish">${icon("x", 15)}</button></div>`;
 }
 
 // ---- Profil (majburiy ma'lumotlar): A shaxsiy, B malaka, C dars sozlamalari, D hujjatlar
@@ -801,9 +847,10 @@ function tabAlias(tab) {
   if (S.me?.user?.role === "student") return ["materials", "exercises", "learn"].includes(tab) ? "study" : tab;
   return GONE_TABS[tab] || (["materials", "exercises", "learn"].includes(tab) ? "lms" : tab);
 }
-function go(tab) {
+function go(tab, back = false) {
   tab = tabAlias(tab);
   if (!SCREENS[tab]) return;
+  if (PANEL && !back && !LMS_SUB.has(tab)) try { history[S.tab && S.tab !== tab ? "pushState" : "replaceState"]({ tab }, "", "?tab=" + tab); } catch (_) { /* */ }
   S.tab = tab;
   haptic("select");
   window.scrollTo({ top: 0 });
@@ -811,11 +858,17 @@ function go(tab) {
   else { render(); load(tab, true); }
 }
 
+window.addEventListener("popstate", (e) => {
+  if (!S.me || !e.state?.tab) return;
+  if (S.sheet) closeSheet(true);
+  go(e.state.tab, true);
+});
+
 // ------------------------------------------------------------------ bottom sheet
 function openSheet(html, onMount) {
   closeSheet(true);
   const root = $("#sheet-root");
-  root.innerHTML = `<div class="backdrop" data-act="close-sheet"></div><section class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div class="inner">${html}</div></section>`;
+  root.innerHTML = `<div class="backdrop" data-act="close-sheet"></div><section class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><button class="sheet-x" data-act="close-sheet" aria-label="Yopish">${icon("x", 18)}</button><div class="inner">${html}</div></section>`;
   S.sheet = true;
   try { tg?.BackButton?.show(); } catch (_) { /* */ }
   hydrate(root);
@@ -838,7 +891,7 @@ function closeSheet(silent) {
   closeViewer();
   $("#sheet-root").innerHTML = "";
   S.sheet = null;
-  try { if (!LMS_SUB.has(S.tab)) tg?.BackButton?.hide(); } catch (_) { /* */ }
+  if (S.me) backSync();
   if (!silent) haptic("light");
 }
 
@@ -1193,7 +1246,7 @@ SCREENS.pay = {
       <span class="grow"><b>${esc(title)}</b><div class="tiny">${esc(sub)}</div></span></button>`;
     return `
     ${plans.first_deadline ? `<div class="banner"><span style="color:var(--gold)">${icon("bolt", 22)}</span><div class="grow">${esc(t("first_discount"))} <b class="num" data-until="${plans.first_deadline}">--:--</b></div></div>` : ""}
-    <div class="card flat" style="flex-direction:row;align-items:center"><div class="grow"><div class="tiny">${esc(t("course"))}</div><b>${esc(plans.course)}</b></div>${pill("brand", t("days_week", { n: plans.days }))}</div>
+    <div class="card flat pay-c"><div class="grow"><div class="tiny">${esc(t("course"))}</div><b>${esc(plans.course)}</b></div>${pill("brand", t("days_week", { n: plans.days }))}</div>
     ${inst ? `<div class="banner brand"><span>${icon("card", 20)}</span><div class="grow"><b>${esc(t("installment"))}: ${money(inst.amount)}</b><div class="tiny">${inst.due ? esc(fmtDate(inst.due)) : ""}</div></div></div>` : `
     <h2 class="sec">${esc(t("choose_plan"))}</h2>
     ${plans.plans.map((p) => `<button class="plan" data-act="sel" data-k="months" data-v="${p.months}" aria-pressed="${S.sel.months === p.months}">
@@ -1217,8 +1270,8 @@ function historyBlock(hist) {
   const st = { confirmed: "ok", awaiting: "warn", rejected: "bad" };
   return `<h2 class="sec">${esc(t("paid"))}</h2><div class="card"><div class="list">${hist.map((p) => `
     <div class="item"><div class="ic" style="background:var(--surface-2)">${icon(p.method === "stripe" ? "card" : "inbox", 18)}</div>
-    <div class="grow"><div class="t">№${p.id} · ${esc(t("lessons", { n: p.lessons }))}</div><div class="s">${p.at ? esc(fmtDate(p.at, false)) : ""} · ${esc(p.method)}</div></div>
-    <div style="text-align:right"><div class="amt">${money(p.amount)}</div>${pill(st[p.status] || "grey", p.status === "confirmed" ? "✓" : p.status)}</div></div>`).join("")}</div></div>`;
+    <div class="grow"><div class="t">№${p.id} · ${esc(t("lessons", { n: p.lessons }))}</div><div class="s">${[p.at ? fmtDate(p.at, false) : "", { stripe: t("card"), zelle: t("zelle"), uzs: t("uzs") }[p.method] || p.method].filter(Boolean).map(esc).join(" · ")}</div></div>
+    <div style="text-align:right"><div class="amt">${money(p.amount)}</div>${pill(st[p.status] || "grey", T.uz["ph_" + p.status] ? t("ph_" + p.status) : p.status)}</div></div>`).join("")}</div></div>`;
 }
 
 SCREENS.profile = {
@@ -1362,13 +1415,14 @@ SCREENS.today = {
     const [from, n] = calRange();
     return api(`teacher/lessons?from=${from}&days=${n}${tq ? "&" + tq : ""}`);
   },
+  full: true,
   top: () => topbar(fmtDate(new Date().toISOString())),
   view(d) {
     const v = calView();
     const pending = d.lessons.filter((l) => l.outcome_needed);
     // Sinovdan keyingi qarorlar — bitta ixcham kartada (ro'yxat uzun bo'lib ketmasin)
-    const decide = pending.length ? `<div class="card cal-decide"><div class="between"><div class="tiny">Sinov tugadi — o'quvchi darslarda davom etishga rozimi?</div>${pill("gold", `${pending.length} ta qaror`)}</div>
-      ${pending.map((l) => `<div class="cal-dec"><b class="grow">${esc(l.student)}</b><button class="btn ok sm" data-act="trial-out" data-id="${l.student_id}" data-v="1">${icon("check", 16)} Rozi</button><button class="btn bad sm" data-act="trial-out" data-id="${l.student_id}" data-v="0">Rozi emas</button></div>`).join("")}</div>` : "";
+    const decide = pending.length ? `<div class="card cal-decide"><div class="cal-dq">${icon("help", 17)}<span><b>Sinov darsi tugadi.</b> O'quvchi davom etishga rozimi?</span></div>
+      ${pending.map((l) => `<div class="cal-dec"><b>${esc(l.student)}</b><button class="btn ok sm" data-act="trial-out" data-id="${l.student_id}" data-v="1">${icon("check", 16)} Rozi</button><button class="btn bad sm" data-act="trial-out" data-id="${l.student_id}" data-v="0">Rozi emas</button></div>`).join("")}</div>` : "";
     const [from, n] = calRange();
     const nav = v === "list" ? "" : `<button class="btn soft sm" data-act="cal-go" data-v="0">Bugun</button>
       <button class="btn ghost sm icon-only" data-act="cal-go" data-v="-1" aria-label="Oldingi">${icon("chevL", 18)}</button>
@@ -1433,7 +1487,7 @@ function teacherActions(l, onHero = false) {
 
 SCREENS.students = {
   load: () => (S.me.user.role === "teacher" ? api("teacher/students") : api("students" + (S.filter.q ? "?q=" + encodeURIComponent(S.filter.q) : S.filter.st === "deleted" ? "?deleted=1" : S.filter.st === "gone" ? "?gone=1" : ""))),
-  fab: (d) => (!S.wide && d.can_add ? `<button class="fab" data-act="st-new" aria-label="O'quvchi qo'shish">${icon("plus", 26)}</button>` : ""),
+  prime: (d) => (d.can_add ? { act: "st-new", label: "O'quvchi qo'shish" } : null),
   view(d) {
     if (S.me.user.role === "teacher") {
       return d.students.length ? `<div class="card"><div class="list">${d.students.map((s) => `
@@ -1441,7 +1495,7 @@ SCREENS.students = {
         <div class="grow"><div class="t">${esc(s.name)} ${s.trial ? pill(s.status === "agreed" ? "ok" : "gold", s.status === "agreed" ? "rozi bo'ldi" : "sinov") : ""}</div><div class="s">${esc([s.level, s.schedule, s.goal && s.trial ? s.goal : ""].filter(Boolean).join(" · ") || s.course || "")}</div>
         <div class="s">${s.trial ? (s.trial_at ? "Sinov: " + esc(fmtDate(s.trial_at, false)) + " " + fmtTime(s.trial_at) : "") + " · botda emas" : `${s.done} dars${s.feedback ? " · " + "★".repeat(s.feedback) : ""}`}</div></div>
         ${s.trial ? "" : `<button class="btn soft sm" data-act="tc-msg" data-id="${s.student_id}" data-name="${esc(s.name)}">${icon("msg", 16)}</button>`}
-        ${s.outcome_needed ? `<div class="btns" style="flex-basis:100%"><button class="btn ok sm" data-act="trial-out" data-id="${s.student_id}" data-v="1">${icon("check", 16)} Rozi</button><button class="btn bad sm" data-act="trial-out" data-id="${s.student_id}" data-v="0">Rozi emas</button></div>` : ""}</div>`).join("")}</div></div>`
+        ${s.outcome_needed ? `<div class="btns tight" style="${S.wide ? "" : "flex-basis:100%"}"><button class="btn ok sm" data-act="trial-out" data-id="${s.student_id}" data-v="1">${icon("check", 16)} Rozi</button><button class="btn bad sm" data-act="trial-out" data-id="${s.student_id}" data-v="0">Rozi emas</button></div>` : ""}</div>`).join("")}</div></div>`
         : `<div class="card">${empty("users", "O'quvchi biriktirilmagan")}</div>`;
     }
     const f = S.filter.st || "all";
@@ -1451,31 +1505,28 @@ SCREENS.students = {
       : { all: d.students.length, risk: d.students.filter((s) => s.risk === "high").length, debt: d.students.filter((s) => s.overdue).length, free: d.students.filter((s) => !s.teacher).length, deleted: d.deleted || 0, gone: d.gone || 0 };
     const chipList = [["all", "Hammasi"], ["free", "O'qituvchisiz"], ["risk", "Xavf yuqori"], ["debt", "Qarzdor"], ...(d.gone || f === "gone" ? [["gone", "Tugatgan / yo'qotilgan"]] : []), ...(d.deleted || f === "deleted" ? [["deleted", "O'chirilganlar"]] : [])];
     const RISK = { high: 0, medium: 1, low: 2 };
-    const L = ltList("students", list, {
+    const L = ltList("students", list, { qHtml: `<input class="input q" id="q" type="search" placeholder="Ism, telefon yoki ID…" value="${esc(S.filter.q || "")}" data-input="search">`,
       filters: [{ k: "t", label: "O'qituvchi", get: (s) => s.teacher || "Biriktirilmagan" }, { k: "c", label: "Kurs", get: (s) => s.course || "Ko'rsatilmagan" },
         { k: "l", label: "Daraja", get: (s) => s.level || "Ko'rsatilmagan" }, { k: "s", label: "Holat", get: (s) => s.status, name: (v) => STATUS_UZ[v] || v },
         { k: "m", label: "Menejer", get: (s) => s.sales || "Biriktirilmagan" }, { k: "src", label: "Manba", get: (s) => (s.source === "import" ? "Jadvaldan ko'chirilgan" : s.source || "Ko'rsatilmagan") }],
       sorts: [["risk", "Xavfi yuqorilar tepada", (s) => RISK[s.risk] ?? 3, 1], ["name", "Ism: A–Z", (s) => s.name, 1], ["bal", "Qolgan dars: kamdan", (s) => s.balance, 1], ["due", "Keyingi to'lov: yaqin", (s) => s.next_due, 1],
         ["new", "Yangi qo'shilgani", (s) => s.created_at, -1], ["teacher", "O'qituvchi bo'yicha", (s) => s.teacher, 1], ["course", "Kurs bo'yicha", (s) => s.course, 1], ["status", "Holat bo'yicha", (s) => STATUS_UZ[s.status] || s.status, 1]] });
     const rows = L.rows;
-    const addBtn = d.can_add ? `<button class="btn primary sm" data-act="st-new">${icon("plus", 16)} O'quvchi qo'shish</button>` : "";
     const teacherLine = (s) => (s.teacher ? esc(s.teacher) : `<span style="color:var(--bad)">O'qituvchi biriktirilmagan</span>`);
     const riskDot = { high: "var(--bad)", medium: "var(--gold)", low: "var(--ok)" };
     const stPill = (s) => s.active === false ? pill("bad", "o'chirilgan") : pill(s.status === "active" ? "ok" : s.status === "suspended" ? "bad" : s.status === "frozen" ? "violet" : "grey", STATUS_UZ[s.status] || s.status);
     if (S.wide) {
       const riskPill = { high: pill("bad", "yuqori"), medium: pill("gold", "o'rta"), low: pill("ok", "past") };
-      return `<div class="toolbar"><input class="input" id="q" type="search" placeholder="Ism, telefon yoki ID…" value="${esc(S.filter.q || "")}" data-input="search">
-        <div class="chips">${chipList.map(([k, n]) => `<button class="chip" data-act="filter" data-k="st" data-v="${k}" data-reload="1" aria-pressed="${f === k}">${n}<span class="n">${cnt[k]}</span></button>`).join("")}</div>${addBtn ? `<span class="grow"></span>${addBtn}` : ""}</div>${L.bar}
+      return `<div class="chips">${chipList.map(([k, n]) => `<button class="chip" data-act="filter" data-k="st" data-v="${k}" data-reload="1" aria-pressed="${f === k}">${n}<span class="n">${cnt[k]}</span></button>`).join("")}</div>${L.bar}
         ${rows.length ? table([["O'quvchi", "", "name"], ["O'qituvchi", "", "teacher"], ["Kurs / daraja", "", "course"], ["Holat", "", "status"], ["Xavf", "", "risk"], ["Qolgan dars", "r", "bal"], ["Keyingi to'lov", "", "due"], "Aloqa"], rows.map((s) => `<tr class="click" data-act="st-open" data-id="${s.id}">
           <td><div class="row" style="gap:10px"><div class="avatar xs">${esc(initials(s.name))}</div><div><b>${esc(s.name)}</b> <span class="tiny">#${s.id}</span>${s.reasons.length ? `<div class="tiny" style="color:var(--bad)">${esc(s.reasons.join("; "))}</div>` : ""}</div></div></td>
-          <td>${s.teacher ? esc(s.teacher) : pill("bad", "biriktirilmagan")}</td>
-          <td>${esc(s.course || "—")}<div class="tiny">${esc(s.level || "")}</div></td><td>${stPill(s)}</td><td>${riskPill[s.risk] || "—"}</td>
+          <td class="nw">${s.teacher ? esc(s.teacher) : pill("bad", "biriktirilmagan")}</td>
+          <td class="nw">${esc(s.course || "—")}${s.level ? `<div class="tiny">${esc(s.level)}</div>` : ""}</td><td>${stPill(s)}</td><td>${riskPill[s.risk] || "—"}</td>
           <td class="r num">${s.balance ?? "—"}</td><td>${s.next_due ? esc(fmtDate(s.next_due, false)) : "—"}${s.overdue ? " " + pill("bad", "kechikkan") : ""}</td>
           <td>${s.phone ? `<a href="tel:${esc(s.phone)}">${esc(s.phone)}</a>` : "—"}${s.tg ? `<div class="tiny">@${esc(s.tg)}</div>` : ""}</td></tr>`), L)
           : ltNone(L, `<div class="card">${empty("users", "Topilmadi")}</div>`)}`;
     }
-    return `<input class="input" id="q" type="search" placeholder="Ism, telefon yoki ID…" value="${esc(S.filter.q || "")}" data-input="search">
-      <div class="chips">${chipList.map(([k, n]) => `<button class="chip" data-act="filter" data-k="st" data-v="${k}" data-reload="1" aria-pressed="${f === k}">${n}<span class="n">${cnt[k]}</span></button>`).join("")}</div>${L.bar}
+    return `<div class="chips">${chipList.map(([k, n]) => `<button class="chip" data-act="filter" data-k="st" data-v="${k}" data-reload="1" aria-pressed="${f === k}">${n}<span class="n">${cnt[k]}</span></button>`).join("")}</div>${L.bar}
       ${rows.length ? `<div class="card"><div class="list">${rows.map((s) => `
         <div class="item click" style="align-items:flex-start" data-act="st-open" data-id="${s.id}"><div class="avatar sm" style="position:relative">${esc(initials(s.name))}<i style="position:absolute;right:-3px;top:-3px;width:12px;height:12px;border-radius:50%;border:2px solid var(--surface);background:${riskDot[s.risk] || "var(--ink-3)"}"></i></div>
         <div class="grow"><div class="between"><div class="t">${esc(s.name)} <span class="tiny">#${s.id}</span></div>${stPill(s)}</div>
@@ -1492,8 +1543,8 @@ SCREENS.more = {
   load: async () => ({}),
   view() {
     const items = moreItems();
-    return `<div class="more-grid">${items.map((x, i) => `${x.g && x.g !== items[i - 1]?.g ? `<div class="more-h">${esc(x.g)}</div>` : ""}<button class="more-tile" data-act="tab" data-tab="${x.id}"><span class="ic">${icon(x.ic, 18)}</span><span>${esc(x.label)}</span></button>`).join("")}</div>
-      ${S.me.can_switch ? `<button class="btn plain block" data-act="act-open">${icon("eye", 18)} ${actLabel()}</button>` : ""}`;
+    return `<button class="find big" data-act="cmdk">${icon("search", 18)}<span>Bo'lim yoki o'quvchini topish</span></button>
+      <div class="more-grid">${items.map((x, i) => `${x.g && x.g !== items[i - 1]?.g ? `<div class="more-h">${esc(x.g)}</div>` : ""}<button class="more-tile" data-act="tab" data-tab="${x.id}"><span class="ic">${icon(x.ic, 18)}</span><span>${esc(x.label)}</span></button>`).join("")}</div>`;
   },
 };
 
@@ -1501,7 +1552,7 @@ SCREENS.more = {
 const ROLE_PILL = { owner: "violet", finance: "gold", sales: "brand", admin: "ok", teacher: "brand", developer: "grey", expert: "violet" };
 SCREENS.people = {
   load: () => api("people"),
-  fab: (d) => (d.can_invite ? `<button class="fab" data-act="person-new" aria-label="Xodim qo'shish">${icon("plus", 26)}</button>` : ""),
+  prime: (d) => (d.can_invite ? { act: "person-new", label: "Xodim qo'shish" } : null),
   view(d) {
     const f = S.filter.prole || "all";
     const roles = [["all", "Hammasi"], ["teacher", "O'qituvchilar"], ["admin", "Admin"], ["sales", "Sotuv"], ["marketing", "Targetolog"], ["expert", "Kurs eksperti"], ["finance", "Moliya"], ["off", "O'chirilgan"]];
@@ -1746,18 +1797,17 @@ SCREENS.settings = {
     const val = (x) => (x.type === "bool" ? (x.value ? "Ha" : "Yo'q") : x.type === "json" ? JSON.stringify(x.value) : String(x.value ?? ""));
     const canExport = S.me.user.role === "owner"; // bazani yuklab olish — faqat Axmadali
     const h = d.health;
-    return `${canExport ? `<div class="card"><div class="between"><b>${icon("file", 18)} Excel eksport</b><span class="tiny">Google Sheets ga import qilish mumkin</span></div>
-        <div class="row" style="gap:8px;margin-top:8px"><input class="input" id="ex-period" type="month" value="${S.period}" style="max-width:200px">
-        <button class="btn primary" data-act="export">${icon("upload", 18)} ${PANEL ? "Yuklab olish" : "Botga yuborish"}</button></div></div>` : ""}
-      ${d.can_fx ? `<div class="card"><div class="between"><b>Dollar kursi</b><span class="tiny">${d.fx.rate ? `1$ = ${d.fx.rate} so'm · ${esc(d.fx.date || "")} · ${esc(d.fx.source || "")}` : "o'rnatilmagan"}</span></div>
-        <div class="row" style="gap:8px;margin-top:8px"><input class="input" id="fx-rate" inputmode="decimal" placeholder="12850" value="${d.fx.rate || ""}" style="max-width:200px"><button class="btn soft" data-act="fx-save">${icon("check", 18)} Saqlash</button></div></div>` : ""}
-      <h2 class="sec">Kurslar va narxlar<small>1 dars uchun · yopiq ro'yxat</small></h2>
-      ${d.can_edit ? `<button class="btn soft sm" data-act="course-new" style="margin-bottom:6px">${icon("plus", 16)} Yangi kurs</button>` : ""}
-      <div class="card"><div class="list">${d.courses.map((c) => `<div class="item"><div class="grow"><div class="t">${esc(c.name)} <span class="tiny">${esc(c.code)}</span></div>${c.active ? "" : `<div class="s">nofaol</div>`}</div>
-        <b class="num">${money(c.price)}</b>${d.can_edit ? `<button class="btn soft sm" data-act="price-edit" data-id="${c.id}">O'zgartirish</button>` : ""}
-        <button class="btn soft sm" data-act="cat-edit" data-id="${c.id}" title="O'quvchi ilovasidagi kurs sahifasi">${icon("book", 16)} Katalog</button></div>`).join("")}</div></div>
+    return `${canExport || d.can_fx ? `<div class="set-g">${canExport ? `<section class="card"><div><b>Excel eksport</b><div class="tiny">Oylik ma'lumot. Google Sheets'ga ham import qilinadi.</div></div>
+        <div class="in-row"><input class="input" id="ex-period" type="month" value="${S.period}" aria-label="Oy">
+        <button class="btn primary" data-act="export">${icon("download", 17)} ${PANEL ? "Yuklab olish" : "Botga yuborish"}</button></div></section>` : ""}
+      ${d.can_fx ? `<section class="card"><div><b>Dollar kursi</b><div class="tiny">${d.fx.rate ? esc([`1$ = ${d.fx.rate} so'm`, d.fx.date, d.fx.source].filter(Boolean).join(" · ")) : "o'rnatilmagan"}</div></div>
+        <div class="in-row"><input class="input" id="fx-rate" inputmode="decimal" placeholder="12850" value="${d.fx.rate || ""}" aria-label="Dollar kursi"><button class="btn soft" data-act="fx-save">${icon("check", 17)} Saqlash</button></div></section>` : ""}</div>` : ""}
+      <h2 class="sec"><span>Kurslar va narxlar<small> · 1 dars uchun</small></span>${d.can_edit ? `<button class="btn soft sm" data-act="course-new">${icon("plus", 16)} Yangi kurs</button>` : ""}</h2>
+      <div class="card"><div class="list">${d.courses.map((c) => `<div class="item crs"><div class="grow"><div class="t">${esc(c.name)}</div><div class="s">${esc(c.code)}${c.active ? "" : " · nofaol"}</div></div>
+        <b class="num">${money(c.price)}</b><div class="btns tight">${d.can_edit ? `<button class="btn soft sm" data-act="price-edit" data-id="${c.id}">${icon("pen", 15)} Narxi</button>` : ""}
+        <button class="btn soft sm" data-act="cat-edit" data-id="${c.id}" title="O'quvchi ilovasidagi kurs sahifasi">${icon("book", 15)} Katalog</button></div></div>`).join("")}</div></div>
       ${Object.entries(groups).map(([g, items]) => `<h2 class="sec">${esc(g)}<small>${items.length}</small></h2><div class="card"><div class="list">${items.map((x) => `
-        <div class="item${d.can_edit ? " click" : ""}" ${d.can_edit ? `data-act="policy-edit" data-k="${x.key}"` : ""}><div class="grow"><div class="t">${esc(x.desc || x.key)}</div><div class="s"><code>${esc(x.key)}</code>${x.changed ? " · o'zgartirilgan" : ""}</div></div>
+        <div class="item${d.can_edit ? " click" : ""}" title="${esc(x.key)}" ${d.can_edit ? `data-act="policy-edit" data-k="${x.key}"` : ""}><div class="grow"><div class="t">${esc(x.desc || x.key)}</div>${x.changed ? `<div class="s">o'zgartirilgan</div>` : ""}</div>
         <b class="pol-v">${esc(val(x).slice(0, 60))}</b></div>`).join("")}</div></div>`).join("")}
       ${h ? `<h2 class="sec">Tizim holati</h2><div class="card"><div class="between"><span>Navbatdagi xabarlar</span><b>${h.backlog}</b></div><div class="between"><span>Xatoli xabarlar</span><b>${h.failed}</b></div>
         <div class="tiny" style="margin-top:6px">${Object.entries(h.flags).map(([k, v]) => `${esc(k)}: ${v ? "bor" : "—"}`).join(" · ")}</div>
@@ -1773,8 +1823,21 @@ const tgHtml = (html) => esc(html).replace(/&lt;(\/?)(b|i|u|s|code)&gt;/g, "<$1$
 SCREENS.report = {
   load: () => api("report"),
   view(d) {
-    return `<div class="card report">${tgHtml(d.html)}</div>
-      <div class="tiny">Har kuni guruhga avtomatik yuboriladi. Excel eksport — «Sozlamalar» bo'limida.</div>`;
+    // Bot matni bo'laklarga ajratiladi: sarlavha, ko'rsatkichlar va «•» bilan boshlangan ro'yxatlar
+    const secs = [];
+    let cur = { title: "", rows: [], items: [] };
+    for (const raw of d.html.split("\n")) {
+      const line = raw.replace(/✅\s*(?=\d)/g, "o'tildi ").replace(/⏰/g, "· kechikib").replace(/\p{Extended_Pictographic}\uFE0F?\s*/gu, "").trim(), h = line.match(/^[^\p{L}<]*<b>([^<]+?):?<\/b>:?$/u);
+      if (!line) continue;
+      if (h) { if (cur.title || cur.rows.length || cur.items.length) secs.push(cur); cur = { title: h[1], rows: [], items: [] }; }
+      else if (/^[•–-]\s/.test(line)) cur.items.push(line.replace(/^[•–-]\s*(\[[A-Z]\]\s*)?/, ""));
+      else cur.rows.push(line);
+    }
+    secs.push(cur);
+    return `<div class="note">${icon("send", 16)}<span>Shu hisobot har kuni guruhga avtomatik yuboriladi. Excel eksport — «Sozlamalar» bo'limida.</span></div>
+      <div class="rep">${secs.map((x) => `<section class="card">${x.title ? `<div class="card-h"><b>${tgHtml(x.title)}</b>${x.items.length && !x.rows.length ? `<span class="cnt">${x.items.length}</span>` : ""}</div>` : ""}
+        ${x.rows.length ? `<div class="rep-r">${x.rows.map((r) => { const m = r.match(/^([^:<]{2,24}):\s+(.*)$/); return m ? `<div><span>${tgHtml(m[1])}</span><p>${tgHtml(m[2])}</p></div>` : `<p>${tgHtml(r)}</p>`; }).join("")}</div>` : ""}
+        ${x.items.length ? `<ul>${x.items.map((r) => `<li>${tgHtml(r)}</li>`).join("")}</ul>` : ""}</section>`).join("")}</div>`;
   },
 };
 
@@ -1792,7 +1855,7 @@ SCREENS.ops = {
     const WB = { empty: ["yozilmagan", "grey"], pending: ["Umida tasdiqlashi kerak", "gold"], approved: ["tasdiqlangan", "ok"] };
     const wb = d.wb.items.map((x) => `<div class="card flat"><div class="between"><b>${x.month}-oy</b>${pill(WB[x.status][1], WB[x.status][0])}</div>
       <textarea class="input" id="wb-${x.month}" rows="3" placeholder="Foydali maslahat, ibora, mini-dars… (sotuv yo'q)">${esc(x.text)}</textarea>
-      <div class="btns"><button class="btn soft sm" data-act="wb-save" data-v="${x.month}">${icon("check", 16)} Saqlash</button>
+      <div class="btns tight"><button class="btn soft sm" data-act="wb-save" data-v="${x.month}">${icon("check", 16)} Saqlash</button>
       ${x.status === "pending" && d.wb.can_approve ? `<button class="btn ok sm" data-act="wb-approve" data-v="${x.month}">Tasdiqlash</button>` : ""}</div></div>`).join("");
     return `<div class="cols"><div class="col">
       <section class="card"><h3>${icon("clock", 18)} O'qituvchilar bo'sh vaqti</h3><div class="tiny">O'qituvchi o'z smenasi ichida kiritadi — 3 soat ichida tasdiqlang.</div><div class="list">${av}</div></section>
@@ -1819,16 +1882,17 @@ SCREENS.analytics = {
     const dim = S.filter.ltvdim || "source";
     const Lv = ltList("ltv", L.by[dim] || [], { sorts: [["ltv", "LTV: kattadan", (r) => r.ltv, -1], ["students", "O'quvchilar soni", (r) => r.students, -1], ["revenue", "Tushum", (r) => r.revenue, -1], ["profit", "Foyda", (r) => r.profit, -1], ["ltvp", "LTV (foyda)", (r) => r.ltv_profit, -1], ["months", "O'rtacha oy", (r) => r.months, -1], ["key", "Nomi: A–Z", (r) => r.key, 1]] });
     const rows = Lv.rows;
-    const target = L.target ? `${money(L.target)} · ${L.ltv >= L.target ? "bajarilmoqda" : "past"}` : L.suggest_target ? "belgilash vaqti keldi (2 oydan ko'p o'lchandi)" : `hali belgilanmagan — bot ${L.observed_days} kundan beri o'lchayapti`;
+    const target = L.target ? `${money(L.target)} · ${L.ltv >= L.target ? "bajarilmoqda" : "past"}` : "belgilanmagan";
+    const targetNote = L.target ? "" : L.suggest_target ? "belgilash vaqti keldi" : `${L.observed_days} kundan beri o'lchanmoqda`;
     const ltvRows = rows.length ? (S.wide ? table([[LTV_DIMS.find((x) => x[0] === dim)[1], "", "key"], ["O'quvchi", "r", "students"], ["Tushum", "r", "revenue"], ["Foyda", "r", "profit"], ["LTV", "r", "ltv"], ["LTV (foyda)", "r", "ltvp"], ["O'rt. oy", "r", "months"]],
       rows.map((r) => `<tr><td><b>${esc(r.key)}</b></td><td class="r">${r.students}</td><td class="r num">${money(r.revenue)}</td><td class="r num">${money(r.profit)}</td><td class="r num"><b>${money(r.ltv)}</b></td><td class="r num">${money(r.ltv_profit)}</td><td class="r">${r.months}</td></tr>`), Lv)
       : `${Lv.bar}<div class="card"><div class="list">${rows.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.key)}</div><div class="s">${r.students} o'quvchi · ${r.months} oy · tushum ${money(r.revenue)}</div></div>
         <div style="text-align:right"><div class="amt">${money(r.ltv)}</div><div class="tiny">foyda ${money(r.ltv_profit)}</div></div></div>`).join("")}</div></div>`)
       : `<div class="card">${empty("chart", "Hali ma'lumot yo'q", "Tasdiqlangan (va Zelle/so'm uchun — tekshirilgan) to'lovlar kerak")}</div>`;
-    return `<section class="hero"><div class="label">${icon("chart", 16)} LTV — bitta o'quvchidan jami tushum</div>
-      <div class="when num" style="font-size:2.1rem">${money(L.ltv)}</div>
-      <div class="meta"><span class="glass">Foyda bo'yicha ${money(L.ltv_profit)}</span><span class="glass">${L.students} o'quvchi</span><span class="glass">Maqsad: ${esc(target)}</span></div>
-      ${isOwner() ? `<div class="btns"><button class="btn btn-white sm" data-act="ltv-target">${icon("star", 16)} LTV maqsadini belgilash</button></div>` : ""}</section>
+    return `<section class="card fig row-w"><div class="grow"><div class="fig-k">LTV — bitta o'quvchidan jami tushum</div>
+      <div class="fig-v num">${money(L.ltv)}</div>
+      ${figs([["Foyda bo'yicha", money(L.ltv_profit)], ["O'quvchilar", L.students], ["Maqsad", esc(target), targetNote]])}</div>
+      ${isOwner() ? `<button class="btn soft sm" data-act="ltv-target">${icon("star", 16)} Maqsadni belgilash</button>` : ""}</section>
     <div class="chips">${LTV_DIMS.map(([k, n]) => `<button class="chip" data-act="filter" data-k="ltvdim" data-v="${k}" aria-pressed="${dim === k}">${n}</button>`).join("")}</div>
     ${ltvRows}
     ${adsHtml(A)}`;
@@ -2115,7 +2179,7 @@ SCREENS.marketing = {
       const cchart = chartBox("mk-calls", { keys: ck, cls: cc, names: cn, h: 150, label: "Kunlik qo'ng'iroqlar", zero: "Qo'ng'iroq yo'q",
         days: d.series.map((x) => ({ day: x.day, v: C.days[x.day] || {} })) });
       calls = `<section class="card"><div class="card-h"><b>Qo'ng'iroqlar</b></div>
-        <div class="kpis" style="grid-template-columns:repeat(${S.wide ? 4 : 2},minmax(0,1fr))">${kpi("Jami", num(C.total))}${kpi("Chiquvchi", num(C.out))}${kpi("Javobsiz", `<span style="color:${C.missed ? "var(--bad)" : "inherit"}">${num(C.missed)}</span>`)}${kpi("Gaplashilgan vaqt", fmtTalk(C.talk_s))}</div>
+        <div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))">${kpi("Jami", num(C.total))}${kpi("Chiquvchi", num(C.out))}${kpi("Javobsiz", `<span style="color:${C.missed ? "var(--bad)" : "inherit"}">${num(C.missed)}</span>`)}${kpi("Gaplashilgan vaqt", fmtTalk(C.talk_s))}</div>
         ${cchart}</section>`;
     } else {
       calls = `<section class="card"><div class="card-h"><b>Qo'ng'iroqlar</b>${pill("grey", "ulanmagan")}</div>
@@ -2192,18 +2256,15 @@ function adcBalance(d) {
   else if (B.kind === "cap") { label = "Limitgacha qoldi"; big = B.cap_left; note = "hisob xarajat limiti bo'yicha"; }
   else { label = "To'lanadigan summa"; big = B.due; note = "karta orqali yechiladi — hisobda oldindan pul turmaydi"; }
   const days = B.days_left;
-  const runway = days === null || days === undefined ? "" : `<span class="glass">${icon("clock", 13)} taxminan ${days < 1 ? "1 kundan kam" : `${Math.floor(days)} kunga`} yetadi</span>`;
   const low = B.kind !== "postpaid" && days !== null && days !== undefined && days < 3;
-  return `<section class="hero adc-hero ${low ? "low" : ""}">
-      <div class="label">${icon("wallet", 16)} ${esc(label)}${acc.length === 1 && acc[0].name ? ` · ${esc(acc[0].name)}` : ""}</div>
-      <div class="when num">${esc(cmoney(big, cur))}<small> ${esc(note)}</small></div>
-      <div class="meta">${runway}
-        ${B.avg7 ? `<span class="glass">kuniga o'rtacha ${esc(cmoney(B.avg7, cur))} (7 kun)</span>` : ""}
-        ${B.daily_budget ? `<span class="glass">faol kampaniyalar byudjeti: ${esc(cmoney(B.daily_budget, cur))}/kun</span>` : ""}
-        ${B.lifetime_spent !== null ? `<span class="glass">umumiy sarflangan: ${esc(cmoney(B.lifetime_spent, cur))}</span>` : ""}
-        ${B.kind === "prepaid" && B.due ? `<span class="glass">to'lanmagan: ${esc(cmoney(B.due, cur))}</span>` : ""}
-        ${bad ? `<span class="glass">${icon("alert", 13)} hisob: ${esc(bad.status_label)}</span>` : ""}</div>
-      ${low ? `<div class="adc-warn">${icon("alert", 16)} Balans tugayapti — reklama to'xtab qolmasligi uchun hisobni to'ldiring.</div>` : ""}</section>`;
+  return `<section class="card fig${low ? " low" : ""}">
+      <div class="fig-k">${esc(label)}${acc.length === 1 && acc[0].name ? ` · ${esc(acc[0].name)}` : ""}</div>
+      <div class="fig-v num">${esc(cmoney(big, cur))}</div><div class="tiny">${esc(note)}</div>
+      ${figs([days === null || days === undefined ? null : ["Yetadi", days < 1 ? "1 kundan kam" : `${Math.floor(days)} kun`, "taxminan"],
+        B.avg7 ? ["Kuniga o'rtacha", esc(cmoney(B.avg7, cur)), "7 kun"] : null, B.daily_budget ? ["Kunlik byudjet", esc(cmoney(B.daily_budget, cur)), "faol kampaniyalar"] : null,
+        B.lifetime_spent !== null ? ["Umumiy sarflangan", esc(cmoney(B.lifetime_spent, cur))] : null, B.kind === "prepaid" && B.due ? ["To'lanmagan", esc(cmoney(B.due, cur))] : null,
+        bad ? ["Hisob holati", `<span class="c-bad">${esc(bad.status_label)}</span>`] : null])}
+      ${low ? `<div class="note bad">${icon("alert", 16)}<span><b>Balans tugayapti</b> — reklama to'xtab qolmasligi uchun hisobni to'ldiring.</span></div>` : ""}</section>`;
 }
 
 function adcTree(d) {
@@ -2591,14 +2652,16 @@ SCREENS.protect = {
     const only = S.filter.pjOnly || "", days = String(S.filter.pjDays || 7);
     const EV = { view: ["eye", "", "ochdi"], shot: ["alert", "bad", "skrinshotga urindi"], print: ["file", "bad", "chop etishga urindi"] };
     const chip = (k, v, n) => `<button class="chip" data-act="pj-filter" data-k="${k}" data-v="${v}" aria-pressed="${(k === "pjOnly" ? only : days) === v}">${n}</button>`;
-    const intro = `<div class="banner"><span>${icon("lock", 18)}</span><div class="grow"><b>Yuklab olish faqat Rahbarda — qolganlar materiallarni faqat ilovada ko'radi</b>
+    const intro = `<details class="note"><summary>${icon("lock", 17)}<span><b>Yuklab olish faqat Rahbarda</b> — qolganlar materiallarni faqat ilovada ko'radi.</span><span class="lnk">Batafsil</span></summary>
       <div class="tiny">O'qituvchi kurs va kutubxona materiallarini faqat dars vaqtida ochadi (darsdan 20 daqiqa oldin va dars davomida). Nusxalash va chop etish yopiq; ekranda ism, ID va vaqt belgisi turadi — Zoom/Meet'da ekran ulashilsa yoki yozib olinsa ham kim tarqatgani ko'rinadi.
-      Brauzer telefon kamerasi yoki tizim skrinshotini 100% to'sa olmaydi, shuning uchun shu jurnal: darsdan tashqari ko'rishlar va skrinshot tugmasini bosishlar shu yerda. Himoyani Sozlamalar → «Boshqa» → «Materiallar himoyasi» bilan o'chirish mumkin.</div></div></div>`;
-    const filters = `<div class="chips">${chip("pjOnly", "", "Hammasi")}${chip("pjOnly", "outside", "Darsdan tashqari")}${chip("pjOnly", "shot", "Skrinshot / chop etish")}</div>
-      <div class="chips">${chip("pjDays", "1", "Bugun")}${chip("pjDays", "7", "7 kun")}${chip("pjDays", "30", "30 kun")}</div>`;
-    const people = d.summary.length ? table(["Kim", ["Ochgan", "num"], ["Darsdan tashqari", "num"], ["Skrinshot", "num"]], d.summary.map((p) => `<tr${p.role === "student" ? ` class="click" data-act="st-open" data-id="${p.id}"` : ""}>
+      Brauzer telefon kamerasi yoki tizim skrinshotini 100% to'sa olmaydi, shuning uchun shu jurnal: darsdan tashqari ko'rishlar va skrinshot tugmasini bosishlar shu yerda. Himoyani Sozlamalar → «Boshqa» → «Materiallar himoyasi» bilan o'chirish mumkin.</div></details>`;
+    const filters = `<div class="filters"><div class="chips">${chip("pjOnly", "", "Hammasi")}${chip("pjOnly", "outside", "Darsdan tashqari")}${chip("pjOnly", "shot", "Skrinshot / chop etish")}</div><span class="grow"></span>
+      <div class="seg inline">${chip("pjDays", "1", "Bugun")}${chip("pjDays", "7", "7 kun")}${chip("pjDays", "30", "30 kun")}</div></div>`.replace(/(<div class="seg inline">.*?<\/div>)/s, (m) => m.replaceAll('class="chip" ', ""));
+    const people = !d.summary.length ? "" : !S.wide ? `<div class="card"><div class="list">${d.summary.map((p) => `<div class="item${p.role === "student" ? " click" : ""}"${p.role === "student" ? ` data-act="st-open" data-id="${p.id}"` : ""}><div class="avatar xs">${esc(initials(p.name))}</div>
+      <div class="grow"><div class="t">${esc(p.name)}</div><div class="s">${esc(ROLE_NAMES[p.role] || p.role)} · ${p.views} marta ochgan</div>
+      ${p.outside || p.shots ? `<div class="row wrap" style="gap:6px;margin-top:4px">${p.outside ? pill("warn", `darsdan tashqari ${p.outside}`) : ""}${p.shots ? pill("bad", `skrinshot ${p.shots}`) : ""}</div>` : ""}</div></div>`).join("")}</div></div>` : table(["Kim", ["Ochgan", "num"], ["Darsdan tashqari", "num"], ["Skrinshot", "num"]], d.summary.map((p) => `<tr${p.role === "student" ? ` class="click" data-act="st-open" data-id="${p.id}"` : ""}>
       <td><b>${esc(p.name)}</b> <span class="tiny">${esc(ROLE_NAMES[p.role] || p.role)} · #${p.id}</span></td><td class="num">${p.views}</td>
-      <td class="num">${p.outside ? pill("warn", p.outside) : "0"}</td><td class="num">${p.shots ? pill("bad", p.shots) : "0"}</td></tr>`)) : "";
+      <td class="num">${p.outside ? pill("warn", p.outside) : "0"}</td><td class="num">${p.shots ? pill("bad", p.shots) : "0"}</td></tr>`));
     const rows = d.items.map((x) => {
       const [ic, cls, verb] = EV[x.event] || EV.view;
       const flag = x.event === "view" && !x.in_lesson ? "warn" : cls;
@@ -2656,16 +2719,14 @@ SCREENS.texts = {
     const rows = d.items.filter((x) => !x.locked && x.lang === lang && (f === "all" || (f === "pending" && x.pending_id) || (f === "changed" && x.active))
       && (!q || x.key.toLowerCase().includes(q) || x.default.toLowerCase().includes(q) || (x.active || "").toLowerCase().includes(q)));
     const cnt = (k) => d.items.filter((x) => !x.locked && x.lang === lang && (k === "all" || (k === "pending" && x.pending_id) || (k === "changed" && x.active))).length;
-    return `<div class="tiny" style="margin-bottom:6px">${isOwner() ? "Siz o'zgartirgan matn darhol kuchga kiradi. Umida o'zgartirganlarini shu yerda tasdiqlaysiz." : "O'zgartirganingiz Axmadali tasdiqlagach kuchga kiradi. Narx va chegirma matnlarini faqat Axmadali o'zgartiradi."} {…} — bot o'zi qo'yadigan qiymatlar (ism, summa) — ularni o'chirmang.</div>
-    <div class="seg" style="margin-bottom:6px">${[["uz", "O'zbekcha"], ["ru", "Русский"], ["en", "English"]].map(([k, n]) => `<button data-act="filter" data-k="txlang" data-v="${k}" aria-pressed="${lang === k}">${n}</button>`).join("")}</div>
+    return `<div class="note">${icon("pen", 16)}<span>${isOwner() ? "Siz o'zgartirgan matn darhol kuchga kiradi. Umida o'zgartirganlarini shu yerda tasdiqlaysiz." : "O'zgartirganingiz Axmadali tasdiqlagach kuchga kiradi. Narx va chegirma matnlarini faqat Axmadali o'zgartiradi."} {…} — bot o'zi qo'yadigan qiymatlar (ism, summa), ularni o'chirmang.</span></div>
+    <div class="filters"><input class="input q" id="tx-q" type="search" placeholder="Matn yoki kalit…" value="${esc(S.filter.txq || "")}" data-input="tx-search"><div class="seg inline">${[["uz", "O'zbekcha"], ["ru", "Русский"], ["en", "English"]].map(([k, n]) => `<button data-act="filter" data-k="txlang" data-v="${k}" aria-pressed="${lang === k}">${n}</button>`).join("")}</div></div>
     <div class="chips">${[["pending", "Tasdiq kutmoqda"], ["changed", "O'zgartirilgan"], ["all", "Hammasi"]].map(([k, n]) => `<button class="chip" data-act="filter" data-k="tx" data-v="${k}" aria-pressed="${f === k}">${n}<span class="n">${cnt(k)}</span></button>`).join("")}</div>
-    <input class="input" id="tx-q" type="search" placeholder="Qidirish…" value="${esc(S.filter.txq || "")}" data-input="tx-search">
     ${rows.length ? `<div class="cards">${rows.map((x) => `<article class="card">
-      <div class="between"><code class="tiny">${esc(x.key)}</code><span>${x.price ? pill("gold", "narx") : ""}${x.active ? pill("ok", "o'zgartirilgan") : ""}</span></div>
-      <div style="white-space:pre-wrap;margin-top:4px">${esc(x.active || x.default)}</div>
+      <div class="between"><code class="tiny">${esc(x.key)}</code><span class="row" style="gap:6px">${x.price ? pill("gold", "narx") : ""}${x.active ? pill("ok", "o'zgartirilgan") : ""}${x.can_edit ? `<button class="btn soft xs" data-act="tx-edit" data-k="${esc(x.key)}" data-l="${x.lang}">${icon("pen", 14)} Tahrirlash</button>` : ""}</span></div>
+      <div class="tx-b">${esc(x.active || x.default)}</div>
       ${x.pending ? `<div class="banner" style="margin-top:6px"><div class="grow"><b class="tiny">Tasdiq kutmoqda:</b><div style="white-space:pre-wrap">${esc(x.pending)}</div></div></div>` : ""}
-      <div class="btns">${x.can_edit ? `<button class="btn soft sm" data-act="tx-edit" data-k="${esc(x.key)}" data-l="${x.lang}">${icon("pen", 16)} Tahrirlash</button>` : ""}
-        ${x.pending_id && d.can_approve ? `<button class="btn ok sm" data-act="tx-decide" data-id="${x.pending_id}" data-v="1">${icon("check", 16)} Tasdiqlash</button><button class="btn bad sm" data-act="tx-decide" data-id="${x.pending_id}" data-v="0">Rad</button>` : ""}</div></article>`).join("")}</div>`
+      ${x.pending_id && d.can_approve ? `<div class="btns tight"><button class="btn ok sm" data-act="tx-decide" data-id="${x.pending_id}" data-v="1">${icon("check", 16)} Tasdiqlash</button><button class="btn bad sm" data-act="tx-decide" data-id="${x.pending_id}" data-v="0">Rad</button></div>` : ""}</article>`).join("")}</div>`
       : `<div class="card">${empty("pen", f === "pending" ? "Tasdiq kutayotgan matn yo'q" : "Topilmadi")}</div>`}`;
   },
 };
@@ -2685,9 +2746,9 @@ SCREENS.study = {
     const [ex, mat, lms] = await Promise.all([api("exercises"), api("materials"), student ? api("lms/home").catch(() => null) : null]);
     return { ex, mat, lms };
   },
-  fab: (d) => {
+  prime: (d) => {
     const seg = studySeg(d);
-    return seg === "lms" ? "" : seg === "ex" ? (d.ex.can_create ? `<button class="fab" data-act="ex-new" aria-label="Mashq yaratish">${icon("plus", 26)}</button>` : "") : SCREENS.materials.fab(d.mat);
+    return seg === "lms" ? null : seg === "ex" ? (d.ex.can_create ? { act: "ex-new", label: "Mashq yaratish" } : null) : SCREENS.materials.prime(d.mat);
   },
   view(d) {
     const seg = studySeg(d);
@@ -3182,10 +3243,10 @@ const mbText = (mb) => (mb >= 1000 ? `${+(mb / 1000).toFixed(1)} GB` : `${mb} MB
 const fmtSize = (n) => (!n ? "" : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
 SCREENS.materials = {
   load: () => api("materials"),
-  fab: (d) => (d.can_upload ? `<button class="fab" data-act="mat-new" aria-label="Material yuklash">${icon("upload", 26)}</button>` : ""),
+  prime: (d) => (d.can_upload ? { act: "mat-new", label: "Material yuklash", ic: "upload" } : null),
   view(d) {
     const student = S.me.user.role === "student";
-    const intro = d.can_upload ? `<div class="banner brand"><span>${icon("book", 18)}</span><div class="grow tiny">PDF, Word, rasm, audio, video (${d.max_mb} MB gacha) yoki havola yuklang — o'quvchiga botda darhol boradi va shu yerda saqlanadi. Faylni botga to'g'ridan-to'g'ri yuborsangiz ham bo'ladi (Telegram chegarasi — 2 GB).</div></div>` : "";
+    const intro = d.can_upload ? `<div class="note">${icon("book", 18)}<span>PDF, Word, rasm, audio, video (${d.max_mb} MB gacha) yoki havola yuklang — o'quvchiga botda darhol boradi va shu yerda saqlanadi. Faylni botga to'g'ridan-to'g'ri yuborsangiz ham bo'ladi (Telegram chegarasi — 2 GB).</span></div>` : "";
     if (!d.materials.length) return `${intro}<div class="card">${empty("book", student ? t("tab_materials") : "Material yo'q", student ? "" : "Pastdagi tugma bilan yuklang")}</div>`;
     const groups = [["all", t("mat_all")], ["video", t("mt_video")], ["docs", t("mat_docs")], ["image", t("mt_image")], ["audio", t("mt_audio")], ["link", t("mt_link")]]
       .filter(([k]) => k === "all" || d.materials.some((m) => matGroup(m) === k));
@@ -3202,11 +3263,11 @@ SCREENS.wallet = {
   view(d) {
     const total = d.confirmed + d.pending;
     const pct = d.target ? Math.min(100, Math.round((100 * total) / d.target)) : null;
-    return `<section class="hero">
-      <div class="label">${icon("coin", 16)} Kassa · ${esc(d.period)}</div>
-      <div class="when num" style="font-size:2.2rem">${coins(d.confirmed)} <span style="font-size:1rem;opacity:.8">coin</span></div>
-      <div class="meta"><span class="glass">kutilmoqda ${coins(d.pending)}</span><span class="glass">1 coin = $1</span></div>
-      ${pct !== null ? `<div style="position:relative;z-index:1"><div class="between tiny" style="color:#fff;opacity:.9"><span>Oylik maqsad ${coins(d.target)}</span><b>${pct}%</b></div><div class="bar" style="background:rgba(255,255,255,.25);margin-top:6px"><i style="width:${pct}%;background:#fff"></i></div></div>` : ""}
+    return `<section class="card fig">
+      <div class="fig-k">Tasdiqlangan · ${esc(d.period)}</div>
+      <div class="fig-v num">${coins(d.confirmed)} <small>coin</small></div>
+      ${pct !== null ? `<div class="between tiny"><span>Oylik maqsad ${coins(d.target)}</span><b>${pct}%</b></div><div class="bar"><i style="width:${pct}%"></i></div>` : ""}
+      ${figs([["Kutilmoqda", coins(d.pending), "tasdiqlangach qo'shiladi"], ["Jami", coins(total), "1 coin = $1"]])}
     </section>
     ${d.kpi ? `<div class="card"><div class="between"><b>Administrator KPI</b>${pill("brand", "≈ " + coins(d.kpi.estimate) + " coin")}</div>
       <div class="bar"><i style="width:${d.kpi.possible ? Math.round((100 * d.kpi.earned) / d.kpi.possible) : 100}%"></i></div>
@@ -3261,29 +3322,38 @@ function taskTarget(x) {
 }
 // Eski vazifa nomlaridagi bot buyruqlari: «… (yozuvsiz darslar: /verify)» → «…»
 const cleanTitle = (t) => (t || "").replace(/\s*\((?:[^()]*:\s*)?\/[a-z_]+\)/gi, "").trim();
-function platTaskCard(x) {
-  const ref = (x.ref || "").split(":"), go2 = taskTarget(x), [cn, ci] = TASK_CAT[taskCat(x)];
-  const goBtn = go2 ? `<button class="btn soft sm" data-act="${go2[0]}" ${go2[1]}>${icon(go2[3], 16)} ${go2[2]}</button>` : "";
-  const extra = x.kind === "ticket" && ref[0] === "ticket" ? `<button class="btn plain sm" data-act="ticket-close" data-id="${ref[1]}">Yopish</button>`
-    : x.kind === "freeze" && ref[0] === "freeze" && ["admin", "owner", "finance"].includes(S.me.user.role) ? `<button class="btn ok sm" data-act="fz-decide" data-id="${ref[1]}" data-v="ok">${icon("snow", 15)} Tasdiqlash</button><button class="btn bad sm" data-act="fz-decide" data-id="${ref[1]}" data-v="no">Rad</button>`
-    : x.kind === "churn" && x.student_id && ["owner", "finance"].includes(S.me.user.role) ? `<button class="btn plain sm" data-act="cv-open" data-id="${x.student_id}">${icon("msg", 16)} Yozishmalar</button>` : "";
-  return `<article class="card task ${x.severity}${go2 ? " click" : ""}"${go2 ? ` data-act="${go2[0]}" ${go2[1]}` : ""}>
-  <div class="head"><span class="dot"></span><div class="title">${esc(cleanTitle(x.title))}</div>${x.due_at ? `<span class="sla" data-until="${x.due_at}">--:--</span>` : ""}</div>
-  ${x.body && cleanBody(x.body) ? `<div class="body">${esc(cleanBody(x.body))}</div>` : ""}
-  <div class="tiny task-cat">${icon(ci, 13)} ${esc(cn)} · #${x.id}</div>
-  <div class="btns">${goBtn}${extra}
-    ${(x.severity === "red" || x.severity === "yellow") && !x.ack ? `<button class="btn plain sm" data-act="task-ack" data-id="${x.id}">${icon("eye", 15)} Qabul qildim</button>` : ""}
-    <button class="btn ok sm" data-act="task-done" data-id="${x.id}">${icon("check", 16)} Bajarildi</button></div>
-    </article>`;
+// Vazifa — bitta qator: chapda «bajarildi» doirasi, o'rtada nima va kim, o'ngda muddat. Qator bosilsa — kerakli joy ochiladi.
+const slaTag = (at) => (at ? `<span class="sla" data-until="${at}">--:--</span>` : "");
+function platTaskRow(x) {
+  const ref = (x.ref || "").split(":"), go2 = taskTarget(x), [cn, ci] = TASK_CAT[taskCat(x)], body = x.body ? cleanBody(x.body) : "";
+  const extra = x.kind === "ticket" && ref[0] === "ticket" ? `<button class="btn soft xs" data-act="ticket-close" data-id="${ref[1]}">Yopish</button>`
+    : x.kind === "freeze" && ref[0] === "freeze" && ["admin", "owner", "finance"].includes(S.me.user.role) ? `<button class="btn ok xs" data-act="fz-decide" data-id="${ref[1]}" data-v="ok">${icon("snow", 14)} Tasdiqlash</button><button class="btn bad xs" data-act="fz-decide" data-id="${ref[1]}" data-v="no">Rad</button>`
+    : x.kind === "churn" && x.student_id && ["owner", "finance"].includes(S.me.user.role) ? `<button class="btn soft xs" data-act="cv-open" data-id="${x.student_id}">${icon("msg", 14)} Yozishmalar</button>` : "";
+  const ack = (x.severity === "red" || x.severity === "yellow") && !x.ack ? `<button class="btn soft xs" data-act="task-ack" data-id="${x.id}">${icon("eye", 14)} Qabul qildim</button>` : "";
+  return `<div class="trow${go2 ? " click" : ""}"${go2 ? ` role="button" tabindex="0" data-act="${go2[0]}" ${go2[1]}` : ""}>
+    <button class="tcheck" data-act="task-done" data-id="${x.id}" title="Bajarildi" aria-label="Bajarildi">${icon("check", 14)}</button>
+    <div class="grow"><div class="tt">${x.severity === "red" ? `<i class="dot bad" title="Qizil"></i>` : x.severity === "yellow" ? `<i class="dot warn"></i>` : ""}${esc(cleanTitle(x.title))}</div>
+      ${body ? `<div class="tb">${esc(body)}</div>` : ""}<div class="tm">${S.wide ? "" : slaTag(x.due_at)}${icon(ci, 13)} ${esc(cn)}${go2 && go2[2] !== cn ? ` · ${esc(go2[2])}` : ""}</div></div>
+    ${ack || extra ? `<div class="ta">${ack}${extra}</div>` : ""}
+    ${S.wide ? slaTag(x.due_at) : ""}${go2 ? icon("chevR", 16) : ""}</div>`;
 }
-function crmTaskCard(t, today) {
-  const sev = t.done ? "" : t.late ? "red" : dayKey(t.due) === today ? "yellow" : "";
-  return `<article class="card task ${sev}${t.lead_id ? " click" : ""}"${t.lead_id ? ` data-act="crm-lead" data-id="${t.lead_id}"` : ""}>
-    <div class="head"><span class="dot"></span><div class="title">${esc(t.text || t.type)}${t.lead ? ` <span class="muted">· ${esc(t.lead)}</span>` : ""}</div>${!t.done && t.due ? `<span class="sla" data-until="${t.due}">--:--</span>` : t.done ? pill("ok", "bajarildi") : ""}</div>
-    <div class="tiny task-cat">${icon("kanban", 13)} Lid · ${esc(t.type)} · <span class="${t.late && !t.done ? "c-bad" : ""}">${esc(crmDue(t.due))}</span>${t.responsible ? ` · ${esc(t.responsible)}` : ""}${t.result ? ` · natija: ${esc(t.result)}` : ""}</div>
-    <div class="btns">${t.lead_id ? `<button class="btn soft sm" data-act="crm-lead" data-id="${t.lead_id}">${icon("kanban", 15)} ${esc((t.lead || "Lid").slice(0, 28))}</button>` : ""}
-      ${t.done ? "" : `<button class="btn ok sm" data-act="crm-task-done" data-id="${t.id}" data-from="list">${icon("check", 16)} Bajarildi</button>`}</div>
-  </article>`;
+function crmTaskRow(t) {
+  return `<div class="trow${t.done ? " done" : ""}${t.lead_id ? " click" : ""}"${t.lead_id ? ` role="button" tabindex="0" data-act="crm-lead" data-id="${t.lead_id}"` : ""}>
+    ${t.done ? `<span class="tcheck on">${icon("check", 14)}</span>` : `<button class="tcheck" data-act="crm-task-done" data-id="${t.id}" data-from="list" title="Bajarildi" aria-label="Bajarildi">${icon("check", 14)}</button>`}
+    <div class="grow"><div class="tt">${esc(t.text || t.type)}${t.lead ? ` <span class="muted">· ${esc(t.lead)}</span>` : ""}</div>
+      <div class="tm">${S.wide || t.done ? "" : slaTag(t.due)}${icon("kanban", 13)} ${esc(t.type)}${S.wide || t.done ? ` · ${esc(crmDue(t.due))}` : ""}${t.responsible ? ` · ${esc(t.responsible)}` : ""}${t.result ? ` · natija: ${esc(t.result)}` : ""}</div></div>
+    ${S.wide && !t.done ? slaTag(t.due) : ""}${t.lead_id ? icon("chevR", 16) : ""}</div>`;
+}
+// Muddat bo'yicha guruhlar; har guruhda dastlab 25 ta qator
+const TASK_GR = [["late", "Muddati o'tgan"], ["today", "Bugun"], ["tomorrow", "Ertaga"], ["later", "Keyinroq"], ["none", "Muddatsiz"]];
+function taskGroups(rows, grouped) {
+  const row = (r) => (r.x ? platTaskRow(r.x) : crmTaskRow(r.t));
+  const box = (key, xs) => { const n = S.filter["tk_" + key] ? xs.length : 25; return `<div class="card tlist">${xs.slice(0, n).map(row).join("")}${xs.length > n ? `<button class="tmore" data-act="filter" data-k="tk_${key}" data-v="1">Yana ${xs.length - n} ta ko'rsatish ${icon("chevD", 15)}</button>` : ""}</div>`; };
+  if (!grouped) return box("all", rows);
+  const now = Date.now(), d0 = dayKey(new Date(now).toISOString()), d1 = dayKey(new Date(now + 864e5).toISOString());
+  const of = (r) => (r.late ? "late" : !r.due ? "none" : dayKey(r.due) === d0 ? "today" : dayKey(r.due) === d1 ? "tomorrow" : "later");
+  return TASK_GR.map(([k, n]) => [k, n, rows.filter((r) => of(r) === k)]).filter(([, , xs]) => xs.length)
+    .map(([k, n, xs]) => `<section class="tg ${k}"><h2 class="sec"><span>${n} <span class="cnt${k === "late" ? " bad" : ""}">${xs.length}</span></span></h2>${box(k, xs)}</section>`).join("");
 }
 SCREENS.tasks = {
   load: async () => {
@@ -3292,7 +3362,7 @@ SCREENS.tasks = {
       crm ? api(`crm/tasks?mine=${crmTm() === "mine" ? 1 : ""}&done=${S.filter.crmtd === "1" ? 1 : ""}`).catch(() => null) : null]);
     return { ...d, crm: c };
   },
-  fab: () => (["owner", "finance", "sales", "admin"].includes(S.me.user.role) ? `<button class="fab" data-act="task-new" aria-label="Vazifa qo'shish">${icon("plus", 26)}</button>` : ""),
+  prime: () => (["owner", "finance", "sales", "admin"].includes(S.me.user.role) ? { act: "task-new", label: "Yangi vazifa" } : null),
   view(d) {
     const now = Date.now(), today = dayKey(new Date().toISOString());
     const crmAll = d.crm?.items || [], crmOpen = crmAll.filter((t) => !t.done);
@@ -3321,13 +3391,12 @@ SCREENS.tasks = {
     const rows = L.rows;
     const chips = `<div class="chips">${keys.map(([k, n]) => `<button class="chip" data-act="filter" data-k="task" data-v="${k}" aria-pressed="${f === k}">${n}<span class="n">${cnt[k]}</span></button>`).join("")}</div>`;
     const tm = crmTm();
-    const crmBar = d.crm && (f === "lead" || f === "all") ? `<div class="filters"><span class="tiny">Lidlar vazifalari:</span><div class="seg inline"><button data-act="crm-tm" data-v="mine" aria-pressed="${tm === "mine"}">Meniki</button><button data-act="crm-tm" data-v="all" aria-pressed="${tm === "all"}">Hammasi</button></div>
-        ${f === "lead" ? `<button class="chip" data-act="crm-td" aria-pressed="${S.filter.crmtd === "1"}">${icon("check", 14)} Bajarilganlar (14 kun)</button>` : ""}
-        <span class="grow"></span><span class="tiny">Har bir ochiq lidda keyingi qadam (vazifa) bo'lsin</span></div>` : "";
+    const crmBar = d.crm && (f === "lead" || f === "all") ? `<div class="seg inline" role="group" aria-label="Lidlar vazifalari"><button data-act="crm-tm" data-v="mine" aria-pressed="${tm === "mine"}">Mening lidlarim</button><button data-act="crm-tm" data-v="all" aria-pressed="${tm === "all"}">Hamma lidlar</button></div>
+        ${f === "lead" ? `<button class="chip" data-act="crm-td" aria-pressed="${S.filter.crmtd === "1"}">${icon("check", 14)} Bajarilganlar (14 kun)</button>` : ""}` : "";
     const done = f === "lead" && S.filter.crmtd === "1" ? crmAll.filter((t) => t.done) : [];
-    return `${chips}${crmBar}${L.bar}
-    ${rows.length ? `<div class="cards">${rows.map((r) => (r.x ? platTaskCard(r.x) : crmTaskCard(r.t, today))).join("")}</div>` : ltNone(L, `<div class="card">${empty("check", "Ochiq vazifa yo'q", "Hammasi bajarilgan")}</div>`)}
-    ${done.length ? `<h2 class="sec">Bajarilgan<small>${done.length}</small></h2><div class="cards">${done.map((t) => crmTaskCard(t, today)).join("")}</div>` : ""}`;
+    return `${chips}${S.wide ? L.bar.replace(/<\/div>$/, `<span class="grow"></span>${crmBar}</div>`) : (crmBar ? `<div class="filters">${crmBar}</div>` : "") + L.bar}
+    ${rows.length ? taskGroups(rows, ["imp", "due"].includes(L.s)) : ltNone(L, `<div class="card">${empty("check", "Ochiq vazifa yo'q", "Hammasi bajarilgan")}</div>`)}
+    ${done.length ? `<h2 class="sec">Bajarilgan<span class="cnt">${done.length}</span></h2><div class="card tlist">${done.map(crmTaskRow).join("")}</div>` : ""}`;
   },
 };
 
@@ -3396,17 +3465,11 @@ const moreBtn = (tab, label = "Hammasi") => (canTab(tab) ? `<button class="btn g
 
 SCREENS.board = {
   load: () => api("dashboard"),
-  head(d) {
-    const now = new Date().toISOString();
-    const name = d && !(d instanceof Error) ? d.name : S.me.user.name.split(" ")[0];
-    return `<header class="board-head"><div class="grow">
-        <div class="hello">${esc(fmtDate(now, true))}</div>
-        <h1 class="page-title">${esc(greet())}, ${esc(name)}</h1>
-        <div class="tiny">Raqamlar oy boshidan · o'tgan oyning shu kunlari bilan solishtiriladi</div></div>
-      <div class="top-actions">${S.wide ? `<button class="btn soft sm" data-act="cmdk">${icon("search", 16)} Qidirish <kbd>${navigator.platform?.includes("Mac") ? "⌘" : "Ctrl"} K</kbd></button>` : ""}
-        ${!S.wide && S.me.can_switch ? `<button class="icon-btn" data-act="act-open" aria-label="Rollar bo'yicha kirish" title="Rollar bo'yicha kirish">${icon("eye", 18)}</button>` : ""}
-        <button class="icon-btn" data-act="refresh" aria-label="Yangilash" title="Yangilash">${icon("refresh", 18)}</button></div></header>`;
+  top: (d) => {
+    const name = d && !(d instanceof Error) ? d.name : S.me.user.name.split(" ")[0], day = fmtDate(new Date().toISOString(), true);
+    return S.wide ? topbar(`${day} · raqamlar oy boshidan, o'tgan oyning shu kunlari bilan solishtiriladi`, `${greet()}, ${name}`) : topbar(`${greet()} · ${day}`, name);
   },
+  head: (d) => SCREENS.board.top(d),
   view(d) {
     const ch = d.charts || {};
     const parts = [];
@@ -3513,13 +3576,13 @@ SCREENS.overview = {
 
 SCREENS.verify = {
   load: () => api("admin/verify"),
+  prime: (d) => (d.lessons.length ? { act: "verify-all", label: "Hammasini tasdiqlash", ic: "check" } : null),
   view(d) {
     if (!d.lessons.length) return `<div class="card">${empty("shield", "Hamma darslar tasdiqlangan", "Zoom yozuvi kelmagan darslar shu yerda chiqadi")}</div>`;
-    return `<div class="banner brand"><span>${icon("shield", 20)}</span><div class="grow"><b>${d.lessons.length} ta dars yozuvsiz</b><div class="tiny">Tasdiqlansa o'qituvchi coini «kutilmoqda» dan chiqadi</div></div></div>
-      <button class="btn primary block" data-act="verify-all">${icon("check", 18)} Hammasini tasdiqlash</button>
-      <div class="card"><div class="list">${d.lessons.map((l) => `<div class="item">
-        <div class="grow"><div class="t">${esc(l.teacher)} ↔ ${esc(l.student)}</div><div class="s">${esc(fmtDate(l.starts_at, false))} ${fmtTime(l.starts_at)} · ${esc(l.status)}</div></div>
-        <button class="btn soft sm" data-act="verify-one" data-id="${l.id}">${icon("check", 16)}</button></div>`).join("")}</div></div>`;
+    return `<div class="note">${icon("shield", 17)}<span><b>${d.lessons.length} ta darsning yozuvi yo'q.</b> Tasdiqlansa, o'qituvchining coini «kutilmoqda» holatidan chiqadi.</span></div>
+      <div class="card"><div class="list">${d.lessons.map((l) => `<div class="item"><div class="avatar xs">${esc(initials(l.teacher))}</div>
+        <div class="grow"><div class="t">${esc(l.teacher)} <span class="muted">→ ${esc(l.student)}</span></div><div class="s">${esc(fmtDate(l.starts_at, false))} ${fmtTime(l.starts_at)}</div></div>
+        ${S.wide ? lessonPill(l.status) : ""}<button class="btn soft sm" data-act="verify-one" data-id="${l.id}">${icon("check", 16)} Tasdiqlash</button></div>`).join("")}</div></div>`;
   },
 };
 
@@ -3541,8 +3604,12 @@ function leadNext(x) {
   return ["lead-call", "phone", "Aloqa natijasi"];
 }
 // ================================================================== TO'LOVLAR (xodimlar)
+const PAY_M = { stripe: "Karta (Stripe)", zelle: "Zelle", uzs: "So'm" };
+const payM = (v) => PAY_M[v] || v || "—";
+const PAY_K = { none: "", first: "birinchi to'lov", loyalty: "sodiqlik", prepay: "oldindan", personal: "shaxsiy", referral: "tavsiya", ref: "tavsiya" };
+const payPct = (p) => `−${p.pct}% ${String(p.kind || "").split("+").map((k) => PAY_K[k] ?? k).filter(Boolean).join(" + ")}`.trim();
 const payList = (key, rows) => ltList(key, rows, { search: (p) => `${p.student} #${p.id}`, ph: "O'quvchi ismi yoki #ID…",
-  filters: [{ k: "m", label: "Usul", get: (p) => p.method, name: (v) => ({ stripe: "Karta (Stripe)", zelle: "Zelle", uzs: "So'm" }[v] || v) }, { k: "f", label: "O'quvchi", opts: [["1", "Yangi o'quvchi"], ["0", "Davom etayotgan"]], test: (p, v) => (v === "1") === !!p.first },
+  filters: [{ k: "m", label: "Usul", get: (p) => p.method, name: payM }, { k: "f", label: "O'quvchi", opts: [["1", "Yangi o'quvchi"], ["0", "Davom etayotgan"]], test: (p, v) => (v === "1") === !!p.first },
     { k: "d", label: "Chegirma", opts: [["1", "Chegirmali"], ["0", "Chegirmasiz"]], test: (p, v) => (v === "1") === !!p.pct }],
   sorts: [["at", "Sana: yangisi", (p) => p.at, -1], ["amt", "Summa: kattadan", (p) => p.amount, -1], ["les", "Darslar soni", (p) => p.lessons, -1], ["name", "O'quvchi: A–Z", (p) => p.student, 1], ["m", "Usul bo'yicha", (p) => p.method, 1], ["pct", "Chegirma", (p) => p.pct, -1], ["id", "Raqami (ID)", (p) => p.id, 1]] });
 SCREENS.payments = {
@@ -3550,62 +3617,60 @@ SCREENS.payments = {
   view(d) {
     const Lw = payList("pay-w", d.awaiting), Lu = payList("pay-u", d.unaudited);
     const row = (p, actions) => `<article class="card">
-      <div class="between"><div><b>${esc(p.student)}</b> <span class="tiny">#${p.id}</span><div class="tiny">${esc(p.method)} · ${p.lessons} dars${p.pct ? ` · −${p.pct}% ${esc(p.kind)}` : ""}${p.first ? " · yangi o'quvchi" : ""}</div></div>
+      <div class="between"><div><b>${esc(p.student)}</b> <span class="tiny">#${p.id}</span><div class="tiny">${esc(payM(p.method))} · ${p.lessons} dars${p.pct ? ` · ${esc(payPct(p))}` : ""}${p.first ? " · yangi o'quvchi" : ""}</div></div>
         <div style="text-align:right"><b class="num" style="font-size:1.15rem">${money(p.amount)}</b>${p.amount_uzs ? `<div class="tiny">${esc(uzs(p.amount_uzs))}</div>` : ""}</div></div>
       <div class="btns">${actions}</div></article>`;
     if (S.wide) {
       const cols = [["#", "", "id"], ["O'quvchi", "", "name"], ["Usul", "", "m"], ["Darslar", "r", "les"], ["Chegirma", "", "pct"], ["Summa", "r", "amt"], ["Sana", "", "at"], ""];
       const tr = (p, actions) => `<tr><td class="tiny">${p.id}</td><td><b>${esc(p.student)}</b>${p.first ? `<div class="tiny">yangi o'quvchi</div>` : ""}</td>
-        <td>${esc(p.method)}</td><td class="r num">${p.lessons}</td><td>${p.pct ? pill("gold", "−" + p.pct + "% " + p.kind) : "—"}</td>
+        <td>${esc(payM(p.method))}</td><td class="r num">${p.lessons}</td><td>${p.pct ? pill("gold", payPct(p)) : "—"}</td>
         <td class="r num"><b>${money(p.amount)}</b>${p.amount_uzs ? `<div class="tiny">${esc(uzs(p.amount_uzs))}</div>` : ""}</td>
         <td>${p.at ? esc(fmtDate(p.at, false)) + " " + fmtTime(p.at) : ""}</td><td class="r"><div class="btns nowrap">${actions}</div></td></tr>`;
-      return `<h2 class="sec">Tasdiq kutayotganlar<small>${d.awaiting.length}</small></h2>
+      return `<h2 class="sec">Tasdiq kutayotganlar<span class="cnt">${d.awaiting.length}</span></h2>
         ${d.awaiting.length ? L0(Lw, table(cols, Lw.rows.map((p) => tr(p, `${p.has_proof ? `<button class="btn plain sm" data-act="pay-proof" data-id="${p.id}" title="Chekni botga yuborish" aria-label="Chek">${icon("file", 15)}</button>` : ""}
           <button class="btn bad sm" data-act="pay-reject" data-id="${p.id}">Rad</button><button class="btn ok sm" data-act="pay-confirm" data-id="${p.id}">${icon("check", 16)} Tasdiqlash</button>`)), Lw))
           : `<div class="card">${empty("inbox", "Tasdiq kutayotgan to'lov yo'q")}</div>`}
-        ${d.can_audit ? `<h2 class="sec">Tekshirilmagan to'lovlar<small>${d.unaudited.length}</small></h2>
+        ${d.can_audit ? `<h2 class="sec">Tekshirilmagan to'lovlar<span class="cnt">${d.unaudited.length}</span></h2>
         ${d.unaudited.length ? L0(Lu, table(cols, Lu.rows.map((p) => tr(p, `<button class="btn bad sm" data-act="pay-audit-bad" data-id="${p.id}">${icon("alert", 15)} Muammo</button>
           <button class="btn soft sm" data-act="pay-audit-ok" data-id="${p.id}">${icon("check", 16)} Tekshirildi</button>`)), Lu)) : `<div class="card">${empty("shield", "Hammasi tekshirilgan")}</div>`}` : ""}`;
     }
-    return `<h2 class="sec">Tasdiq kutayotganlar<small>${d.awaiting.length}</small></h2>
+    return `<h2 class="sec">Tasdiq kutayotganlar<span class="cnt">${d.awaiting.length}</span></h2>
       ${d.awaiting.length ? L0(Lw, Lw.rows.map((p) => row(p, `${p.has_proof ? `<button class="btn plain sm" data-act="pay-proof" data-id="${p.id}">${icon("file", 15)} Chek</button>` : ""}
         <button class="btn bad sm" data-act="pay-reject" data-id="${p.id}">Rad etish</button>
         <button class="btn ok sm" data-act="pay-confirm" data-id="${p.id}">${icon("check", 16)} Tasdiqlash</button>`)).join("")) : `<div class="card">${empty("inbox", "Tasdiq kutayotgan to'lov yo'q")}</div>`}
-      ${d.can_audit ? `<h2 class="sec">Tekshirilmagan to'lovlar<small>${d.unaudited.length}</small></h2>
+      ${d.can_audit ? `<h2 class="sec">Tekshirilmagan to'lovlar<span class="cnt">${d.unaudited.length}</span></h2>
       ${d.unaudited.length ? L0(Lu, Lu.rows.map((p) => row(p, `<button class="btn bad sm" data-act="pay-audit-bad" data-id="${p.id}">${icon("alert", 15)} Muammo</button>
         <button class="btn soft sm" data-act="pay-audit-ok" data-id="${p.id}">${icon("check", 16)} Tekshirildi</button>`)).join("")) : `<div class="card">${empty("shield", "Hammasi tekshirilgan")}</div>`}` : ""}`;
   },
 };
 
 // ================================================================== MOLIYA
+// Katta raqam ostidagi tafsilotlar: [nomi, qiymati, izoh]
+const figs = (xs) => `<div class="figs">${xs.filter(Boolean).map(([k, v, n]) => `<div><span>${esc(k)}</span><b class="num">${v}</b>${n ? `<small>${esc(n)}</small>` : ""}</div>`).join("")}</div>`;
 function periodNav() {
   const p = S.period;
   const [y, m] = p.split("-").map(Number);
   const name = LOC.uz.months[m - 1];
-  return `<div class="between card flat" style="flex-direction:row;padding:8px">
-    <button class="icon-btn" data-act="period" data-d="-1" aria-label="Oldingi oy">${icon("chevL", 18)}</button>
-    <b style="text-transform:capitalize">${esc(name)} ${y}</b>
-    <button class="icon-btn" data-act="period" data-d="1" aria-label="Keyingi oy">${icon("chevR", 18)}</button></div>`;
+  return `<div class="month"><button data-act="period" data-d="-1" aria-label="Oldingi oy">${icon("chevL", 17)}</button>
+    <b>${esc(name)} ${y}</b><button data-act="period" data-d="1" aria-label="Keyingi oy">${icon("chevR", 17)}</button></div>`;
 }
 SCREENS.dash = {
   load: () => api("finance?period=" + S.period),
   view(d) {
-    const parts = [["Marketing " + d.marketing_pct + "%", d.marketing, "var(--violet)"], ["Tizim " + d.system_pct + "%", d.system, "var(--brand)"],
-      ["O'qituvchilar", d.teacher, "var(--ok)"], ["Bonuslar", d.bonuses, "var(--gold)"], ["Administrator", d.admin, "var(--warn)"],
-      ["Komissiya", d.fees, "var(--ink-3)"], ["Foyda", Math.max(d.profit, 0), "var(--teal)"]];
+    const parts = [["Foyda", Math.max(d.profit, 0), "var(--series-1)"], ["Marketing " + d.marketing_pct + "%", d.marketing, "var(--series-2)"], ["O'qituvchilar", d.teacher, "var(--series-3)"],
+      ["Tizim " + d.system_pct + "%", d.system, "var(--series-4)"], ["Administrator", d.admin, "var(--series-5)"], ["Bonuslar", d.bonuses, "var(--violet)"], ["Komissiya", d.fees, "var(--series-x)"]];
     const margin = d.gross ? Math.round((100 * d.profit) / d.gross) : 0;
     const R = d.risk, rt = R.high + R.medium + R.low || 1;
     const ret = d.retention;
     return `${periodNav()}
-    <div class="split"><section class="hero">
-      <div class="label">${icon("chart", 16)} Tushum · ${d.payments} to'lov</div>
-      <div class="when num" style="font-size:2.1rem">${money(d.gross)}</div>
-      <div class="meta"><span class="glass">Foyda ${money(d.profit)}</span><span class="glass">Marja ${margin}%</span>${d.unaudited ? `<span class="glass">${d.unaudited} tekshirilmagan</span>` : ""}</div>
-      ${d.held ? `<div class="meta"><span class="glass">Zelle/so'm ${money(d.held)} — Axmadali tekshirgach tushumga qo'shiladi</span></div>` : ""}
-      <div class="meta">${Object.entries(d.by_method).map(([k, v]) => `<span class="glass">${esc(k)}: ${money(v)}</span>`).join("")}</div>
-      ${d.prev_gross !== undefined ? `<div class="meta"><span class="glass">${esc(d.prev_label || "O'tgan oy")}: ${money(d.prev_gross)}</span>${d.prev_gross ? deltaChip(Math.round((1000 * (d.gross - d.prev_gross)) / d.prev_gross) / 10) : ""}</div>` : ""}
+    <div class="split"><section class="card fig">
+      <div class="fig-k">Tushum · ${d.payments} to'lov</div>
+      <div class="fig-v num">${money(d.gross)} ${d.prev_gross ? deltaChip(Math.round((1000 * (d.gross - d.prev_gross)) / d.prev_gross) / 10) : ""}</div>
+      ${d.prev_gross !== undefined ? `<div class="tiny">${esc(d.prev_label || "O'tgan oy")}: ${money(d.prev_gross)}</div>` : ""}
+      ${figs([["Foyda", money(d.profit), `marja ${margin}%`], ...Object.entries(d.by_method).map(([k, v]) => [payM(k), money(v)]), d.unaudited ? ["Tekshirilmagan", d.unaudited, "to'lov"] : null])}
+      ${d.held ? `<div class="note warn">${icon("clock", 16)}<span>Zelle va so'mdagi <b>${money(d.held)}</b> Axmadali tekshirgach tushumga qo'shiladi.</span></div>` : ""}
     </section>
-    <div class="card"><b>Cho'ntaklar</b>
+    <div class="card"><div class="card-h"><b>Cho'ntaklar</b><span class="tiny">tushum qayerga bo'linadi</span></div>
       <div class="stack">${d.gross ? parts.filter(([, v]) => v > 0).map(([, v, c]) => `<i style="flex:${v};background:${c}"></i>`).join("") : '<i style="flex:1;background:var(--surface-2)"></i>'}</div>
       <div class="legend">${parts.map(([n, v, c]) => `<span><em style="background:${c}"></em>${esc(n)}<b>${money(v)}</b></span>`).join("")}</div></div></div>
     ${d.daily ? (() => {
@@ -3634,10 +3699,10 @@ SCREENS.payroll = {
       filters: [{ k: "r", label: "Rol", get: (r) => r.role, name: (v) => ROLE_NAMES[v] || v }, { k: "s", label: "Holat", get: (r) => r.status, name: (v) => st[v]?.[0] || v }],
       sorts: [["amt", "To'lanadigan: kattadan", (r) => r.amount, -1], ["pend", "Kutilmoqda: kattadan", (r) => r.pending, -1], ["name", "Ism: A–Z", (r) => r.name, 1], ["role", "Rol bo'yicha", (r) => ROLE_NAMES[r.role] || r.role, 1], ["st", "Holat bo'yicha", (r) => st[r.status]?.[0] || r.status, 1]] });
     return `${periodNav()}
-    <div class="card"><div class="between"><div class="stat"><span class="k">Jami oylik · ${esc(d.period)}</span><span class="v">${money(total)}</span></div>${pill("gold", d.rows.length + " xodim")}</div>
-      ${d.can_manage ? `<div class="btns"><button class="btn plain sm" data-act="payroll" data-a="close">${icon("refresh", 16)} Hisoblash</button>
+    <div class="card fig row-w"><div class="grow"><div class="fig-k">Jami oylik · ${d.rows.length} xodim</div><div class="fig-v num">${money(total)}</div></div>
+      ${d.can_manage ? `<div class="btns tight"><button class="btn soft sm" data-act="payroll" data-a="close">${icon("refresh", 16)} Hisoblash</button>
         <button class="btn soft sm" data-act="payroll" data-a="approve">${icon("check", 16)} Tasdiqlash</button>
-        <button class="btn ok sm" data-act="payroll" data-a="paid">${icon("coin", 16)} To'landi</button></div>` : ""}</div>
+        <button class="btn primary sm" data-act="payroll" data-a="paid">${icon("coin", 16)} To'landi</button></div>` : ""}</div>
     ${L.bar}${!L.rows.length && L.active ? ltNone(L, "") : d.rows.length && S.wide ? table([["Xodim", "", "name"], ["Rol", "", "role"], ["Kutilmoqda", "r", "pend"], ["To'lanadi", "r", "amt"], ["Holat", "", "st"]], L.rows.map((r) => `<tr>
       <td><div class="row" style="gap:10px"><div class="avatar xs">${esc(initials(r.name))}</div><b>${esc(r.name)}</b></div></td><td>${esc(ROLE_NAMES[r.role] || r.role)}</td>
       <td class="r num">${r.pending ? `<span style="color:var(--warn)">${coins(r.pending)}</span>` : "—"}</td><td class="r num"><b>${money(r.amount)}</b></td>
@@ -3646,7 +3711,7 @@ SCREENS.payroll = {
       <div class="avatar sm">${esc(initials(r.name))}</div>
       <div class="grow"><div class="t">${esc(r.name)}</div><div class="s">${esc(ROLE_NAMES[r.role] || r.role)}${r.pending ? ` · kutilmoqda ${coins(r.pending)}` : ""}</div></div>
       <div style="text-align:right"><div class="amt">${money(r.amount)}</div>${pill(st[r.status]?.[1] || "grey", st[r.status]?.[0] || r.status)}</div></div>`).join("")}</div></div>`
-      : `<div class="card">${empty("coin", "Qoralama yo'q", d.can_manage ? "«Hisoblash» tugmasini bosing" : "")}</div>`}`;
+      : `<div class="card">${empty("coin", "Bu oy uchun oylik hali hisoblanmagan", d.can_manage ? "«Hisoblash» tugmasi hamma xodimga qoralama tuzadi" : "")}</div>`}`;
   },
 };
 
@@ -3737,12 +3802,12 @@ async function studentSheet(id) {
       <div id="asg-err"></div>
       ${d.teachers.length ? `<button class="btn primary block" data-act="asg-save">${icon("check", 18)} ${e?.teacher_id ? "Almashtirish" : "Biriktirish"}</button>` : ""}</div>`
       : e?.teacher_id ? "" : `<div class="tiny">O'qituvchini administrator, moliya yoki rahbar biriktiradi.</div>`}
-    <div class="btns" style="margin-top:10px">
+    <div class="act-grid">
       ${e?.teacher_id && d.can_schedule ? `<button class="btn soft" data-act="enr-schedule" data-id="${e.id}">${icon("calendar", 18)} ${e.schedule ? "Jadvalni o'zgartirish" : "Jadval tuzish"}</button>` : ""}
-      ${d.can_act ? `<button class="btn plain" data-act="act-pick" data-id="${d.id}">${icon("eye", 18)} Uning ko'zi bilan</button>` : ""}
+      ${d.can_act ? `<button class="btn soft" data-act="act-pick" data-id="${d.id}">${icon("eye", 18)} Uning ko'zi bilan</button>` : ""}
       ${["owner", "admin", "sales"].includes(S.me.user.role) ? `<button class="btn soft" data-act="st-edit" data-id="${d.id}">${icon("pen", 18)} Ma'lumotlarni tahrirlash</button>` : ""}
-      <button class="btn plain" data-act="person-open" data-id="${d.id}">${icon("cog", 18)} Boshqa amallar</button>
-      ${d.crm_lead_id && CRM_WORK.includes(S.me.user.role) ? `<button class="btn plain" data-act="crm-lead" data-id="${d.crm_lead_id}">${icon("kanban", 18)} CRM kartasi</button>` : ""}
+      <button class="btn soft" data-act="person-open" data-id="${d.id}">${icon("cog", 18)} Boshqa amallar</button>
+      ${d.crm_lead_id && CRM_WORK.includes(S.me.user.role) ? `<button class="btn soft" data-act="crm-lead" data-id="${d.crm_lead_id}">${icon("kanban", 18)} CRM kartasi</button>` : ""}
     </div>`);
 }
 
@@ -3756,6 +3821,7 @@ function ebSync() {
 
 const A = {
   cmdk: () => cmdOpen(),
+  "user-menu": (el) => userMenu(el),
   rail: () => { S.rail = !S.rail; LS.set("rail", S.rail); render(); },
   "side-fold": (el) => { const g = el.dataset.g; S.folded[g] = !S.folded[g]; if (!S.folded[g]) delete S.folded[g]; LS.set("folded", S.folded); render(); },
   theme: () => {
@@ -5109,13 +5175,14 @@ function crmCard(x, st) {
     <span class="t">${crmCh(x.channel)}<span class="nm">${esc(x.name || "Lid #" + x.id)}</span>${x.unread ? `<span class="ub" title="O'qilmagan xabar">${x.unread}</span>` : ""}${x.price ? `<span class="p">${usd(x.price)}</span>` : ""}</span>
     ${who.length ? `<span class="s">${esc(who.join(" · "))}</span>` : ""}
     ${x.badges?.length ? `<span class="tags">${x.badges.map((b) => `<span>${esc(b)}</span>`).join("")}</span>` : ""}
-    ${uns ? `<span class="f acc"><button class="btn ok sm" data-act="crm-accept" data-id="${x.id}">${icon("check", 14)} Qabul qilish</button><button class="btn ghost sm" data-act="crm-decline" data-id="${x.id}" title="Keraksiz murojaat">${icon("x", 14)}</button><span class="grow"></span><span class="tiny">${x.responsible ? esc(x.responsible.split(" ")[0]) + " · " : ""}${crmAgo(x.created_at)}</span></span>`
+    ${uns ? `<span class="f acc"><button class="btn ok sm" data-act="crm-accept" data-id="${x.id}">${icon("check", 14)} Qabul qilish</button><button class="btn ghost sm" data-act="crm-decline" data-id="${x.id}" title="Keraksiz murojaat">${icon("x", 14)}</button><span class="tiny ago"${x.responsible ? ` title="Mas'ul: ${esc(x.responsible)}"` : ""}>${x.responsible ? esc(x.responsible.split(" ")[0]) + " · " : ""}${crmAgo(x.created_at)}</span></span>`
       : `<span class="f">${due}<span class="grow"></span>${x.responsible ? `<span title="Mas'ul: ${esc(x.responsible)}">${esc(x.responsible.split(" ")[0])}</span>` : `<span class="c-warn" title="Mas'ul biriktirilmagan">—</span>`}</span>`}
   </article>`;
 }
 SCREENS.crm = {
   load: () => api("crm/board?" + crmQs()),
-  fab: () => (S.wide || S.data.crm?.code === "students" ? "" : `<button class="fab" data-act="crm-new" aria-label="Yangi lid">${icon("plus", 26)}</button>`),
+  full: true,
+  prime: (d) => { const w = CRM_WORD[d.code || ""] || CRM_WORD[""]; return w.add ? { act: "crm-new", label: w.add } : null; },
   view(d) {
     const f = S.filter;
     const cols = d.columns.filter((c) => c.kind !== "unsorted" || c.count || !d.code);  // sotuvda har bir yangi lid shu ustundan boshlanadi
@@ -5138,15 +5205,14 @@ SCREENS.crm = {
     const search = `<input class="input q" id="crm-q" type="search" placeholder="Ism, telefon, Telegram yoki #ID…" value="${esc(f.crmq || "")}" data-input="crm-search">`;
     const mine = `<button class="chip" data-act="crm-mine" aria-pressed="${f.crmmine === "1"}">${icon("user", 14)} Meniki</button>`;
     const sum = `<div class="crm-sum"><span><b class="num">${num(openN)}</b> ${word.open}</span>${openSum ? `<span><b class="num">${usd(openSum)}</b> byudjet</span>` : ""}
-      ${uns?.count ? `<span class="c-brand">${icon("inbox", 13)} ${uns.count} ta saralanmagan lid — qabul qiling</span>` : ""}
+      ${uns?.count ? `<span class="c-brand">${icon("inbox", 13)} ${uns.count} ta qabul kutmoqda</span>` : ""}
       ${late ? `<button class="lnk c-bad" data-act="tasks-late">${icon("clock", 13)} ${late} ta vazifa kechikdi</button>` : ""}
       ${noTask && !code ? `<span class="c-warn" title="Har bir ochiq lidda keyingi qadam (vazifa) bo'lishi kerak">${icon("alert", 13)} ${noTask} ta lidda vazifa yo'q</span>` : ""}
       ${code === "students" ? `<span class="tiny">Kartalar platformadan o'zi ochiladi va o'quvchi holatiga qarab o'zi suriladi</span>` : ""}
       <span class="grow"></span><span class="tiny">${d.own_only && S.me.user.role === "sales" ? "Sizning va biriktirilmagan lidlar" : ""}${filtered ? ` · <button class="lnk" data-act="crm-clear">filtrni tozalash</button>` : ""}</span></div>`;
     if (S.wide) {
-      return `<div class="crm-bar">${pipes}${search}${main}${mine}${sorter}${ltMore("crm", restN, rest, false)}
-          <span class="grow"></span>${word.add ? `<button class="btn primary sm" data-act="crm-new">${icon("plus", 16)} ${word.add}</button>` : ""}</div>
-        ${sum}
+      return `<div class="crm-top">${pipes}${sum}</div>
+        <div class="crm-bar">${search}${main}${sorter}${mine}${ltMore("crm", restN, rest, false)}</div>
         <div class="board">${cols.map((c) => `<section class="bcol${c.closed ? " closed" : ""}${c.kind === "unsorted" ? " uns" : ""}" data-st="${c.id}" data-pid="${d.pipeline_id}" ${c.kind === "unsorted" ? 'data-nodrop="1"' : ""} style="--stage:${crmColor(c.color)}">
           <div class="bcol-h"><div class="nm"><span>${esc(c.name)}</span><span class="n num">${c.count}</span></div>
             <div class="meta">${c.sum ? usd(c.sum) : "&nbsp;"}${c.closed ? `<span class="tiny"> · 30 kun</span>` : ""}</div></div>
@@ -5154,9 +5220,8 @@ SCREENS.crm = {
             ${c.more ? `<div class="tiny bempty">yana ${c.more} ta — qidiruv bilan toping</div>` : ""}</div></section>`).join("")}</div>`;
     }
     const cur = cols.find((c) => String(c.id) === String(f.crmst)) || (uns?.count ? uns : null) || open.find((c) => c.count) || cols[0];
-    return `${pipes ? `<div style="display:flex">${pipes}</div>` : ""}${search}
+    return `${pipes ? `<div class="hs">${pipes}</div>` : ""}<div class="filters lt">${search}${ltMore("crm", nf + (f.crmmine === "1" ? 1 : 0), mine + sorter + main + rest, false)}</div>
       <div class="chips">${cols.map((c) => `<button class="chip" data-act="filter" data-k="crmst" data-v="${c.id}" aria-pressed="${c.id === cur?.id}"><i class="sdot" style="--stage:${crmColor(c.color)}"></i>${esc(c.name)}<span class="n">${c.count}</span></button>`).join("")}</div>
-      <div class="filters lt">${mine}${sorter}${ltMore("crm", nf, main + rest, false)}</div>
       ${sum}
       <div class="cards">${cur?.leads.map((x) => crmCard(x, cur)).join("") || `<div class="card">${empty("kanban", word.none)}</div>`}</div>`;
   },
@@ -5283,7 +5348,7 @@ async function crmLeadSheet(id, scrollChat) {
       ${lost ? `<button class="btn sm bad" data-act="crm-stage" data-pid="${p.id}" data-st="${lost.id}" ${d.status.kind === "lost" ? "disabled" : ""}>${icon("x", 15)} ${esc(lost.name)}</button>` : ""}
       ${d.pipelines.filter((x) => x.id !== p.id && (x.code || "") === (d.code || "")).length ? `<select class="input sm" data-change="crm-pipemove" aria-label="Boshqa voronkaga"><option value="">Boshqa voronkaga…</option>${d.pipelines.filter((x) => x.id !== p.id && (x.code || "") === (d.code || "")).map((x) => `<optgroup label="${esc(x.name)}">${x.statuses.filter((s) => s.kind !== "unsorted").map((s) => `<option value="${x.id}:${s.id}">${esc(s.name)}</option>`).join("")}</optgroup>`).join("")}</select>` : ""}</div>`;
   const banners = [
-    unsorted ? `<div class="banner brand"><span>${icon("inbox", 18)}</span><div class="grow"><b>Yangi murojaat</b> · ${esc(d.channel_name || "")}<div class="tiny" style="color:var(--ink)">Qabul qiling — lid sizga biriktiriladi va voronkaga o'tadi. Keraksiz bo'lsa — rad eting.</div></div>
+    unsorted ? `<div class="banner brand acts"><span>${icon("inbox", 18)}</span><div class="grow"><b>Yangi murojaat</b> · ${esc(d.channel_name || "")}<div class="tiny" style="color:var(--ink)">Qabul qiling — lid sizga biriktiriladi va voronkaga o'tadi. Keraksiz bo'lsa — rad eting.</div></div>
       <select class="input sm" id="acc-st" aria-label="Bosqich"><option value="">Manbaga qarab</option>${steps.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select>
       <button class="btn ok sm" data-act="crm-accept" data-id="${d.id}" data-from="card">${icon("check", 15)} Qabul qilish</button><button class="btn ghost sm" data-act="crm-decline" data-id="${d.id}" data-from="card">Rad etish</button>${d.channel === "tg" || d.channel === "ig" || d.channel === "fb" ? `<button class="btn ghost sm" data-act="crm-decline" data-id="${d.id}" data-from="card" data-personal="1" title="Tanish yoki hamkasb — bundan keyin bu odamning xabarlari CRM'ga olinmaydi">${icon("user", 14)} Shaxsiy chat</button>` : ""}</div>` : "",
     closed ? `<div class="banner ${d.status.won ? "ok" : "bad"}"><span>${icon(d.status.won ? "check" : "x", 18)}</span><div class="grow">Lid yopilgan: <b>${esc(d.status.name)}</b>${d.closed_at ? ` · ${crmWhen(d.closed_at)}` : ""}</div></div>` : "",
@@ -6632,11 +6697,11 @@ setInterval(() => {
 // ------------------------------------------------------------------ xodimlar: kurslar ro'yxati
 SCREENS.lms = {
   load: () => api("lms/home"),
-  fab: (d) => (d.can_edit && !S.wide ? `<button class="fab" data-act="lms-new" aria-label="Yangi kurs">${icon("plus", 26)}</button>` : ""),
+  prime: (d) => (d.can_edit ? { act: "lms-new", label: "Yangi kurs" } : null),
   view(d) {
     const k = d.kpi;
-    const kp = !k ? `<div class="banner brand"><span>${icon("grad", 18)}</span><div class="grow tiny" style="color:var(--ink)"><b>Kurs eksperti</b> — sizga biriktirilgan kurslar.
-      Modul, dars, bloklar va amaliyot topshiriqlarini yaratasiz va tahrirlaysiz. Kurs sozlamalari, o'quvchilar va o'chirish — rahbariyatda.</div></div>` : `<div class="kpis lm-kpis">${kpi("O'qiyotganlar", k.learners, `${k.active_7d} ta 7 kunda faol`)}${kpi("Tugatilgan darslar", k.lessons_done, lmsDelta(k.lessons_delta), "Oxirgi 30 kun")}
+    const kp = !k ? `<div class="note">${icon("grad", 18)}<span><b>Kurs eksperti</b> — sizga biriktirilgan kurslar.
+      Modul, dars, bloklar va amaliyot topshiriqlarini yaratasiz va tahrirlaysiz. Kurs sozlamalari, o'quvchilar va o'chirish — rahbariyatda.</span></div>` : `<div class="kpis lm-kpis">${kpi("O'qiyotganlar", k.learners, `${k.active_7d} ta 7 kunda faol`)}${kpi("Tugatilgan darslar", k.lessons_done, lmsDelta(k.lessons_delta), "Oxirgi 30 kun")}
       ${kpi("Topshirilgan amaliyot", k.submitted, lmsDelta(k.submitted_delta))}${kpi("O'rtacha natija", k.avg_percent + "%")}
       <button class="kpi lm-kpi-btn" data-act="tab" data-tab="lms_review"><span class="k">Tekshiruv kutmoqda</span><span class="v${k.oldest_wait_h > 24 ? " c-bad" : ""}">${k.waiting}</span>
         <span class="d">${k.waiting ? `eng eskisi ${k.oldest_wait_h} soat` : "hammasi tekshirilgan"}</span></button>
@@ -6645,8 +6710,7 @@ SCREENS.lms = {
     const cnt = (s) => d.courses.filter((c) => s === "all" || c.status === s).length;
     const chips = `<div class="filters"><div class="chips">${[["all", "Hammasi"], ["published", "E'lon qilingan"], ["draft", "Qoralama"], ...(d.can_edit ? [["archived", "Arxiv"]] : [])]
       .map(([v, n]) => `<button class="chip" data-act="filter" data-k="lmsSt" data-v="${v}" aria-pressed="${f === v}">${n}<span class="n">${cnt(v)}</span></button>`).join("")}</div>
-      ${d.can_edit ? `<span class="grow"></span><button class="btn soft sm" data-act="lms-exode">${icon("download", 15)} Exode'dan ko'chirish</button><label class="btn plain sm">${icon("upload", 15)} JSON import<input type="file" hidden accept=".json,application/json" data-change="lms-import"></label>
-        ${S.wide ? `<button class="btn primary sm" data-act="lms-new">${icon("plus", 15)} Yangi kurs</button>` : ""}` : ""}</div>`;
+      ${d.can_edit ? `<span class="grow"></span><button class="btn soft sm" data-act="lms-exode">${icon("download", 15)} Exode'dan ko'chirish</button><label class="btn plain sm">${icon("upload", 15)} JSON import<input type="file" hidden accept=".json,application/json" data-change="lms-import"></label>` : ""}</div>`;
     const list = d.courses.filter((c) => f === "all" || c.status === f);
     const intro = !d.courses.length ? `<div class="card">${empty("grad", d.expert ? "Sizga hali kurs biriktirilmagan" : "Kurs yo'q", d.expert ? "Rahbariyat Xodimlar bo'limida sizga kurs biriktiradi" : d.can_edit ? "«Yangi kurs» bilan boshlang: modul → dars → bloklar va amaliyot" : "Rahbariyat kurs yaratganda shu yerda chiqadi")}</div>` : "";
     return `${kp}${chips}${intro}<div class="lm-grid">${list.map((c) => `<button class="lm-course" data-act="lms-course" data-id="${c.id}" style="--cc:${esc(c.color)}">
@@ -6720,8 +6784,8 @@ function lmsStructure(d) {
         ${ed ? `<button class="icon-btn sm" data-act="lms-mmenu" data-id="${m.id}" title="Modul amallari">${icon("dots", 16)}</button>` : ""}</div>
       <div class="lm-lessons">${m.lessons.map((l, i) => lrow(l, i, m, mi)).join("") || `<div class="tiny lm-empty">Bu modulda dars yo'q</div>`}</div>
       ${ed ? `<button class="btn ghost sm lm-add" data-act="lms-lnew" data-id="${m.id}">${icon("plus", 15)} Dars qo'shish</button>` : ""}</section>`;
-  const intro = ed ? `<div class="banner brand"><span>${icon("layers", 18)}</span><div class="grow tiny">Kurs → modul → dars. Darsni bosing — muharrir ochiladi (bloklar va amaliyot).
-      ${S.wide ? "Darslarni sichqoncha bilan sudrab boshqa joyga yoki modulga ko'chirish mumkin." : "Tartibni ↑ ↓ tugmalari bilan o'zgartiring."} Dars o'quvchiga «E'lon» holatida va modul yashirin bo'lmaganda ko'rinadi.</div></div>` : "";
+  const intro = ed ? `<div class="note">${icon("layers", 18)}<span>Kurs → modul → dars. Darsni bosing — muharrir ochiladi (bloklar va amaliyot).
+      ${S.wide ? "Darslarni sichqoncha bilan sudrab boshqa joyga yoki modulga ko'chirish mumkin." : "Tartibni ↑ ↓ tugmalari bilan o'zgartiring."} Dars o'quvchiga «E'lon» holatida va modul yashirin bo'lmaganda ko'rinadi.</span></div>` : "";
   return `${intro}${mods.map(mcard).join("")}${ed ? `<button class="btn soft block" data-act="lms-mnew">${icon("plus", 18)} Modul qo'shish</button>` : ""}`;
 }
 
@@ -6831,7 +6895,7 @@ function lmsFormData(form) {
 
 // ---- Guruhlar: kurator (tekshiruvchi o'qituvchi), Telegram chat, kirish muddati
 function lmsGroups(d) {
-  return `<div class="banner brand"><span>${icon("users", 18)}</span><div class="grow tiny">Guruh — o'quvchilar to'plami: kurator (shu guruh ishlarini tekshiradi va bildirishnoma oladi), Telegram chati va kirish muddati. O'quvchini guruhga «O'quvchilar» bo'limida qo'shasiz.</div></div>
+  return `<div class="note">${icon("users", 18)}<span>Guruh — o'quvchilar to'plami: kurator (shu guruh ishlarini tekshiradi va bildirishnoma oladi), Telegram chati va kirish muddati. O'quvchini guruhga «O'quvchilar» bo'limida qo'shasiz.</span></div>
     ${d.groups.length ? `<div class="card"><div class="list">${d.groups.map((g) => `<div class="item"><span class="ic lm-ic brand">${icon("users", 16)}</span>
       <div class="grow"><div class="t">${esc(g.title)}</div><div class="s">${esc([g.curator ? "kurator: " + g.curator : "kurator yo'q", `${g.members} o'quvchi`, g.access_days ? `${g.access_days} kun kirish` : "muddatsiz"].join(" · "))}</div>
       ${g.chat_url ? `<div class="s">${icon("send", 12)} ${esc(g.chat_url)}</div>` : ""}</div>
@@ -7483,7 +7547,7 @@ SCREENS.lms_review = {
     const tools = `<div class="filters"><div class="seg inline">${[["waiting", "Kutayotgan"], ["done", "Tekshirilgan"], ["all", "Hammasi"]].map(([k, n]) => `<button data-act="lms-rf" data-k="lrSt" data-v="${k}" aria-pressed="${st === k}">${n}</button>`).join("")}</div>
       <select class="input sm" data-change="lms-rc"><option value="">Barcha kurslar</option>${d.courses.map((c) => `<option value="${c.id}"${String(c.id) === String(f.lrC || "") ? " selected" : ""}>${esc(c.title)}</option>`).join("")}</select>
       ${d.teacher ? "" : `<button class="chip" data-act="lms-rf" data-k="lrMine" data-v="${f.lrMine ? "" : "1"}" aria-pressed="${!!f.lrMine}">Mening o'quvchilarim</button>`}
-      <input class="input sm grow" type="search" placeholder="O'quvchi ismi…" value="${esc(f.lrQ || "")}" data-lms-rq="1" id="lm-rq"></div>`;
+      <input class="input q" type="search" placeholder="O'quvchi ismi…" value="${esc(f.lrQ || "")}" data-lms-rq="1" id="lm-rq"></div>`;
     const info = d.teacher ? `<div class="tiny">Faqat sizning o'quvchilaringiz (guruh kuratori yoki biriktirilgan o'qituvchi) ishlari ko'rinadi.</div>` : "";
     const head = st === "waiting" && d.items.length ? `<div class="banner ${late ? "bad" : "brand"}"><span>${icon(late ? "alert" : "inbox", 18)}</span><div class="grow"><b>${d.items.length} ta ish tekshiruvni kutmoqda</b>
       <div class="tiny">${late ? `${late} tasi 24 soatdan ortiq kutmoqda` : "Hammasi 24 soat ichida"} · eng uzoq kutayotgani birinchi</div></div></div>` : "";
@@ -7535,16 +7599,14 @@ async function lmsReviewSheet(id) {
 // ------------------------------------------------------------------ Kutubxona: kurs fayllari bitta joyda (papkalar, ochiq/yopiq)
 SCREENS.lms_library = {
   load: () => api("lms/library"),
-  fab: (d) => (d.can_add && !S.wide ? `<button class="fab" data-act="lms-lib-new" aria-label="Yuklash">${icon("upload", 26)}</button>` : ""),
+  prime: (d) => (d.can_add ? { act: "lms-lib-new", label: "Fayl yuklash", ic: "upload" } : null),
   view(d) {
     if (d.locked) return `<div class="card">${empty("lock", "Materiallar yopiq", d.locked)}</div>`;
     const fo = S.filter.llF ?? "", q = (S.filter.llQ || "").toLowerCase();
     const list = d.items.filter((m) => (fo === "" || (m.folder || "") === fo) && (!q || (m.title || "").toLowerCase().includes(q)));
-    const chips = `<div class="filters"><div class="chips">${[["", "Hammasi", d.folders.reduce((n, f) => n + f.count, 0)], ...d.folders.filter((f) => f.name).map((f) => [f.name, f.name, f.count])].map(([v, n, c]) => `<button class="chip" data-act="filter" data-k="llF" data-v="${esc(v)}" aria-pressed="${fo === v}">${v ? icon("folder", 13) : ""} ${esc(n)}<span class="n">${c}</span></button>`).join("")}</div>
-      <input class="input sm grow" type="search" placeholder="Qidirish…" value="${esc(S.filter.llQ || "")}" data-lms-lq="1" id="lm-lq">
-      ${d.can_add && S.wide ? `<button class="btn primary sm" data-act="lms-lib-new">${icon("upload", 15)} Yuklash</button>` : ""}</div>`;
-    const intro = d.can_add ? `<div class="banner brand"><span>${icon("book", 18)}</span><div class="grow tiny">Kurslar uchun fayllar: video, audio, PDF, taqdimot, ish varaqlari. Darsdagi blokning o'zidan ham yuklash mumkin — fayl shu yerda ham saqlanadi; tayyorini «Kutubxonadan tanlash» orqali qo'yasiz.
-      «Ochiq» belgilanganlarini o'quvchilar ham Ta'lim → Kutubxona'da ko'radi. ${d.max_mb} MB gacha.</div></div>` : "";
+    const chips = `<div class="filters"><input class="input q" type="search" placeholder="Fayl nomi…" value="${esc(S.filter.llQ || "")}" data-lms-lq="1" id="lm-lq"></div><div class="chips">${[["", "Hammasi", d.folders.reduce((n, f) => n + f.count, 0)], ...d.folders.filter((f) => f.name).map((f) => [f.name, f.name, f.count])].map(([v, n, c]) => `<button class="chip" data-act="filter" data-k="llF" data-v="${esc(v)}" aria-pressed="${fo === v}">${v ? icon("folder", 13) : ""} ${esc(n)}<span class="n">${c}</span></button>`).join("")}</div>`;
+    const intro = d.can_add ? `<details class="note"><summary>${icon("book", 17)}<span><b>Kurslar uchun fayllar</b> — video, audio, PDF, taqdimot, ish varaqlari. ${d.max_mb} MB gacha.</span><span class="lnk">Batafsil</span></summary><div class="tiny">Darsdagi blokning o'zidan ham yuklash mumkin — fayl shu yerda ham saqlanadi; tayyorini «Kutubxonadan tanlash» orqali qo'yasiz.
+      «Ochiq» belgilanganlarini o'quvchilar ham Ta'lim → Kutubxona'da ko'radi.</div></details>` : "";
     if (!list.length) return `${intro}${chips}<div class="card">${empty("book", "Fayl yo'q", d.can_add ? "«Yuklash» bilan qo'shing" : "")}</div>`;
     return `${intro}${chips}<div class="lm-lib">${list.map((m) => {
       const T2 = matT(m);
@@ -8420,10 +8482,11 @@ function phoneSync() {  // kirgandan keyin: tugma chiqadi, avval ishlatgan bo'ls
     PH.box.id = "ph";
     PH.box.innerHTML = `<section class="ph-win" role="dialog" aria-label="Telefon — RingCentral"><div class="ph-top"><button class="btn ghost sm" data-act="ph-toggle" aria-label="Yig'ish">${icon("chevL", 20)}</button><b class="grow">Telefon</b>
         <button class="btn soft sm" data-act="ph-app">RingCentral ilovasida</button></div><div class="ph-who" hidden></div><div class="ph-body"><div class="ph-login" hidden></div></div></section>
-      <button class="ph-btn" data-act="ph-toggle" aria-expanded="false" title="Telefon — RingCentral">${icon("phone", 20)}<span>Telefon</span><i class="dot"></i></button>`;
+      <button class="ph-btn" data-act="ph-toggle" aria-expanded="false" title="Telefon — RingCentral">${icon("phone", 18)}<span>Suhbat davom etmoqda</span></button>`;
     document.body.append(PH.box);
   }
   if (phoneMem()) phoneMount();
+  if (S.data[S.tab] !== undefined && !S.sheet) render();  // sarlavhada telefon tugmasi chiqsin
 }
 function phoneMount() {
   if (PH.frame || !PH.box) return;
@@ -8438,7 +8501,7 @@ function phoneShow(on) {
   if (on) { phoneMount(); phoneMem(true); }
   PH.open = on;
   PH.box.classList.toggle("open", on);
-  if (!PANEL) try { if (on || S.sheet || LMS_SUB.has(S.tab)) tg?.BackButton?.show(); else tg?.BackButton?.hide(); } catch (_) { /* */ }
+  if (!PANEL) try { if (on || S.sheet) tg?.BackButton?.show(); else backSync(); } catch (_) { /* */ }
   PH.box.querySelector(".ph-btn").setAttribute("aria-expanded", String(on));
 }
 const phonePost = (m) => PH.frame?.contentWindow?.postMessage(m, S.me.phone.origin);
@@ -8506,7 +8569,7 @@ async function phoneWho(raw) {  // kim bilan gaplashilyapti: lid/o'quvchi ismi v
   el.innerHTML = `<div class="grow"><b>${esc(x.name || x.phone || n)}</b>${sub ? `<div class="tiny">${esc(sub)}</div>` : ""}</div>${x.lead_id || x.student_id ? `<button class="btn primary sm" data-act="ph-lead">Kartasi</button>` : ""}`;
   el.hidden = false;
 }
-function phoneState() { PH.box?.querySelector(".ph-btn")?.classList.toggle("on", PH.logged); PH.box?.querySelector(".ph-btn")?.classList.toggle("talk", PH.active); }
+function phoneState() { document.querySelectorAll(".ph-ic, .ph-btn").forEach((b) => { b.classList.toggle("on", PH.logged); b.classList.toggle("talk", PH.active); }); }
 window.addEventListener("message", (e) => {
   if (!PH.frame || e.origin !== S.me?.phone?.origin || e.source !== PH.frame.contentWindow || !e.data) return;
   const d = e.data, c = d.call || {};
@@ -8721,7 +8784,7 @@ async function boot() {
   try { tg?.ready(); tg?.expand(); if (tg?.isVersionAtLeast?.("7.7")) tg.disableVerticalSwipes(); } catch (_) { /* */ }
   applyTheme();
   tg?.onEvent?.("themeChanged", () => { applyTheme(); });
-  tg?.BackButton?.onClick(() => { if (vfsExit() || closeViewer()) return; if ($("#dial")) return $("#dial").remove(); if (PH.open) return phoneShow(false); if (S.sheet) return closeSheet(); if (LMS_SUB.has(S.tab)) lmsBack(); });
+  tg?.BackButton?.onClick(() => { if (vfsExit() || closeViewer()) return; if ($("#dial")) return $("#dial").remove(); if (PH.open) return phoneShow(false); if (S.sheet) return closeSheet(); if (LMS_SUB.has(S.tab)) return lmsBack(); if (underMore()) go("more"); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !vfsExit() && !closeViewer() && S.sheet) closeSheet(); });
   document.documentElement.classList.toggle("panel", PANEL);
   try {

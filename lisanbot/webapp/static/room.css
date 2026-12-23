@@ -1,12 +1,12 @@
 /* Lisan Academy — video dars xonasi (qorong'i, video uchun qulay) */
 :root{
-  --bg:#0b1020;--panel:#141a2e;--panel-2:#1c2440;--line:rgba(255,255,255,.09);--ink:#f2f4fb;--ink-2:#aab3cf;--ink-3:#7480a3;
-  --brand:#5b7cfa;--brand-2:#7b5cff;--ok:#22c55e;--bad:#ef4444;--gold:#f5b42a;--tile:#111733;
+  --bg:#0c0f14;--panel:#141920;--panel-2:#1f2630;--line:rgba(255,255,255,.1);--ink:#eef1f6;--ink-2:#b0b9c6;--ink-3:#8b95a4;
+  --brand:#8aa3ff;--brand-fill:#2b54e4;--ok:#3ecf8e;--bad:#d93b41;--gold:#f0b13c;--tile:#171d26;
   --r:18px;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);
   color-scheme:dark;
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 Onest,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 Geist,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 #room{height:100dvh;display:flex;flex-direction:column}
@@ -16,7 +16,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .muted{color:var(--ink-2)}.tiny{font-size:.8rem;color:var(--ink-3)}
 h1{font-size:1.35rem;margin:0}h2{font-size:1.05rem;margin:0}
 .btn{border:0;border-radius:14px;padding:12px 18px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--panel-2)}
-.btn.primary{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff}
+.btn.primary{background:var(--brand-fill);color:#fff}
 .btn.bad{background:var(--bad);color:#fff}.btn.ghost{background:transparent;border:1px solid var(--line)}
 .btn.block{width:100%}.btn.sm{padding:8px 12px;border-radius:11px;font-size:.86rem}
 .btn[disabled]{opacity:.5;pointer-events:none}
@@ -59,8 +59,8 @@ label{font-size:.8rem;color:var(--ink-2);display:block;margin:10px 0 4px}
 .tile video{width:100%;height:100%;object-fit:cover;background:#000;display:block}
 .tile.contain video{object-fit:contain}
 .tile.me video.mirror{transform:scaleX(-1)}
-.tile .avatar{position:absolute;inset:0;display:none;place-items:center;background:radial-gradient(circle at 50% 40%,#232c52,#111733)}
-.tile .avatar span{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;font-size:1.8rem;font-weight:700;background:linear-gradient(135deg,var(--brand),var(--brand-2))}
+.tile .avatar{position:absolute;inset:0;display:none;place-items:center;background:radial-gradient(circle at 50% 40%,#1f2836,#12171f)}
+.tile .avatar span{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;font-size:1.8rem;font-weight:700;background:var(--brand-fill)}
 .tile.camoff .avatar{display:grid}
 .tile .label{position:absolute;left:10px;bottom:10px;display:flex;gap:6px;align-items:center;padding:5px 9px;border-radius:10px;background:rgba(0,0,0,.55);font-size:.82rem;max-width:calc(100% - 20px)}
 .tile .label b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
@@ -79,6 +79,7 @@ label{font-size:.8rem;color:var(--ink-2);display:block;margin:10px 0 4px}
 @media (min-width:700px){.self-pip{aspect-ratio:16/10}}
 .filmstrip{display:flex;gap:10px;height:120px;flex:none;overflow-x:auto}
 .filmstrip .tile{width:180px;flex:none}
+.waiting b{background:rgba(12,15,20,.72);color:var(--ink);padding:7px 14px;border-radius:999px;font-weight:600}
 .waiting{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--ink-2);text-align:center;padding:20px}
 
 /* ---- boshqaruv paneli */
@@ -89,7 +90,7 @@ label{font-size:.8rem;color:var(--ink-2);display:block;margin:10px 0 4px}
 .ctl.on{background:rgba(91,124,250,.22)}.ctl.on svg{color:#9fb2ff}
 .ctl.end{background:var(--bad);color:#fff;min-width:74px}.ctl.end svg{color:#fff}
 .ctl .badge{position:absolute;top:4px;right:6px;min-width:18px;height:18px;border-radius:9px;background:var(--bad);color:#fff;font-size:.68rem;display:grid;place-items:center;padding:0 4px}
-@media (max-width:560px){.ctl{min-width:48px;height:50px}.ctl span{display:none}.controls{justify-content:flex-start}}
+@media (max-width:560px){.chip.ns:has(+ .btn){display:none}.topbar .tiny{white-space:nowrap}.ctl{min-width:48px;height:50px}.ctl span{display:none}.controls{justify-content:flex-start}}
 
 /* ---- yon panel / pastki oyna */
 .side{width:340px;flex:none;background:var(--panel);border-radius:var(--r);display:flex;flex-direction:column;min-height:0}
@@ -97,7 +98,7 @@ label{font-size:.8rem;color:var(--ink-2);display:block;margin:10px 0 4px}
 .side header h2{flex:1}
 .side .tabs{display:flex;gap:6px;padding:0 12px 8px}
 .side .tabs button{flex:1;border:0;border-radius:10px;padding:8px;background:var(--panel-2);font-weight:600;font-size:.85rem;color:var(--ink-2)}
-.side .tabs button[aria-pressed="true"]{background:var(--brand);color:#fff}
+.side .tabs button[aria-pressed="true"]{background:var(--brand-fill);color:#fff}
 .side .body{flex:1;overflow:auto;padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}
 .side form{display:flex;gap:8px;padding:10px 12px calc(12px + var(--safe-b));border-top:1px solid var(--line)}
 .msg{background:var(--panel-2);border-radius:14px;padding:8px 11px;max-width:88%;align-self:flex-start;word-wrap:break-word}
@@ -106,7 +107,7 @@ label{font-size:.8rem;color:var(--ink-2);display:block;margin:10px 0 4px}
 .msg a{color:#9fb2ff}
 .person{display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;background:var(--panel-2)}
 .person .grow{flex:1;min-width:0}.person b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.8rem;background:linear-gradient(135deg,var(--brand),var(--brand-2));flex:none}
+.av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.8rem;background:var(--brand-fill);flex:none}
 @media (max-width:900px){
   .side{position:fixed;left:0;right:0;bottom:0;width:auto;height:min(70dvh,560px);border-radius:22px 22px 0 0;z-index:40;box-shadow:0 -20px 50px rgba(0,0,0,.5)}
 }

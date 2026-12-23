@@ -30,6 +30,7 @@ from typing import Any
 
 import aiohttp
 from sqlalchemy import exists, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..domain.timeutil import UTC, utcnow
@@ -91,7 +92,11 @@ async def secret(session: AsyncSession, key: str, rotate: bool = False) -> str:
     v = await get_setting(session, key)
     if not v or rotate:
         v = secrets.token_urlsafe(18)
-        await put_setting(session, key, v)
+        try:
+            async with session.begin_nested():
+                await put_setting(session, key, v)
+        except IntegrityError:  # sahifa ikki oynada birdan ochildi — kalitni ikkinchisi yozib ulgurgan
+            v = await get_setting(session, key)
     return v
 
 
