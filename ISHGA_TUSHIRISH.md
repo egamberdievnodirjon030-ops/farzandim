@@ -1646,7 +1646,8 @@ Boshqa qulayliklar (kompyuter paneli):
 - **Chap menyu guruhlari yig'iladi** (Ta'lim, Jamoa, CRM, Moliya, Tizim — sarlavhasini bosing); yuqoridagi tugma
   menyuni **ixcham ikonlar qatoriga** aylantiradi. Tanlov shu kompyuterda eslab qolinadi.
 - **Shaxsiy menyu** — chap pastda o'z ismingiz (telefonda — yuqori o'ngdagi harfli belgi): mening profilim, rollar bo'yicha
-  kirish (rahbarda), **qorong'i / yorug' ko'rinish**, chiqish. Telegram ichida Telegram mavzusi ishlaydi.
+  kirish (rahbarda), chiqish. **Kun / tun rejimi** tugmasi har bir bo'limda
+  yuqori o'ng burchakda (panelda ham, botdagi ilovada ham). Tugma bosilmaguncha Telegram yoki kompyuter mavzusi ishlaydi.
 - **Asosiy tugma doim bir joyda**: «O'quvchi qo'shish», «Yangi lid», «Yangi vazifa», «Yangi kurs», «Fayl yuklash» — kompyuterda
   sahifaning yuqori o'ng burchagida (ko'k), telefonda pastdagi ko'k tugma.
 - **«Telefon»** (IP telefoniya) va **«Xodim qo'shish»** (ko'k «+») — kompyuterda ham, telefonda ham **pastki o'ng burchakda**.

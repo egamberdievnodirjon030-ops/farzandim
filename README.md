@@ -49,7 +49,7 @@ Pul ko'rsatkichlari — faqat rahbar va moliyaga, sotuvchi — faqat o'z lidlari
 | Targetolog | Marketing statistikasi (lidlar dinamikasi, manba/kampaniya kesimi, voronka, menejerlar) · Reklama kabineti (Meta Ads Manager'dan balans, kunlik xarajat, kampaniya → to'plam → reklama, Meta lidlari va bizga kelgan lidlar, CPL, CAC) · Xarajat va ROAS · Lid manbalari (reklama → bot havolalari, botdagi anketa, Google Sheets jadvallari). O'quvchi kontaktlari va moliyasiz |
 
 - Har so'rov Telegram `initData` imzosi bilan tekshiriladi (bot tokeni bilan HMAC, 24 soat). Huquqlar bot bilan bir xil.
-- Yorug'/qorong'i rejim Telegram mavzusidan olinadi; haptic, BackButton, tasdiqlash oynalari — Telegram'ning o'zidan.
+- Kun/tun rejimi yuqori o'ng burchakdagi tugmada, bosilmaguncha Telegram mavzusidan olinadi; haptic, BackButton, tasdiqlash oynalari — Telegram'ning o'zidan.
 - Telegram Mini App'ni faqat **https** bilan ochadi. Serverda — Caddy; kompyuterda — bot o'zi Cloudflare tunnelini ochadi
   (`TUNNEL=auto`, `lisanbot/tunnel.py`). Menyu tugmasi o'zi o'rnatiladi; BotFather'da qo'shimcha sozlash shart emas.
 - Telegram'siz ko'rish (demo ma'lumot bilan): `python scripts/webapp_preview.py` → har bir rol uchun havola chiqadi.

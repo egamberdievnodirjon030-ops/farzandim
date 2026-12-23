@@ -1032,6 +1032,13 @@ details.more[open] summary::before{content:"▾"}
 @media (max-width:599px){.lm-head{gap:10px}}
 .lm-head .grow{flex:1;min-width:0}
 .lm-head > .pill{flex:none}
+/* telefonda o'ngda matnli tugma yoki holat bo'lsa, nom pastki qatorga tushadi — kesilib qolmaydi */
+@media (max-width:959px){
+  .lm-head:has(> .pill,> .btn){flex-wrap:wrap}
+  .lm-head:has(> .pill,> .btn) > .icon-btn:first-child{margin-right:auto}
+  .lm-head:has(> .pill,> .btn) > .grow{order:9;flex:1 0 100%}
+  .lm-head:has(> .pill,> .btn) .lm-title{white-space:normal;overflow-wrap:anywhere}
+}
 .lm-title{margin:0;font-size:var(--t-lg);font-weight:600;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wide .lm-title{font-size:var(--t-2xl)}
 .lm-narrow{display:flex;flex-direction:column;gap:14px;width:100%;max-width:780px}

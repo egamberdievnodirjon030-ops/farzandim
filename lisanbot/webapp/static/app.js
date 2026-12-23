@@ -187,6 +187,7 @@ const icon = (name, size = 22) => `<svg width="${size}" height="${size}" viewBox
 // ------------------------------------------------------------------ tillar (o'quvchi)
 const T = {
   uz: {
+    theme_day: "Kun rejimiga o'tish", theme_night: "Tun rejimiga o'tish",
     hello: "Salom", next_lesson: "Keyingi dars", lesson_live: "Dars boshlandi", no_lessons: "Rejada dars yo'q",
     no_lessons_hint: "Jadval tuzilgach shu yerda ko'rinadi", join: "Darsga kirish", join_soon: "Havola dars oldidan ochiladi",
     teacher_absent: "O'qituvchi kelmadi", trial: "Sinov darsi", min: "daq", d: "kun", h: "soat", m: "daq", s: "son",
@@ -238,6 +239,7 @@ const T = {
     days_week: "Haftasiga {n} kun",
   },
   ru: {
+    theme_day: "Включить дневной режим", theme_night: "Включить ночной режим",
     hello: "Привет", next_lesson: "Следующий урок", lesson_live: "Урок идёт", no_lessons: "Уроков нет",
     no_lessons_hint: "Расписание появится здесь", join: "Войти на урок", join_soon: "Ссылка откроется перед уроком",
     teacher_absent: "Преподаватель не пришёл", trial: "Пробный урок", min: "мин", d: "дн", h: "ч", m: "мин", s: "сек",
@@ -289,6 +291,7 @@ const T = {
     days_week: "{n} дн. в неделю",
   },
   en: {
+    theme_day: "Switch to light mode", theme_night: "Switch to dark mode",
     hello: "Hi", next_lesson: "Next lesson", lesson_live: "Lesson in progress", no_lessons: "No lessons scheduled",
     no_lessons_hint: "Your schedule will appear here", join: "Join lesson", join_soon: "The link opens before the lesson",
     teacher_absent: "Teacher didn't show", trial: "Trial lesson", min: "min", d: "d", h: "h", m: "min", s: "sec",
@@ -613,12 +616,19 @@ function pageTitle() {
   const cur = curTab(), x = (S.wide ? null : tabsFor(S.me.user.role).find((n) => n.id === cur && n.id !== "board")) || navFor(S.me.user.role).find((n) => n.id === cur) || navNow().find((n) => n.id === cur);
   return x?.label || SCREENS[S.tab]?.title || "";
 }
+// Kun/tun — har bir bo'limda yuqori o'ng burchakdagi oxirgi tugma. Bosilganda ekran qayta chizilmaydi: yozilayotgan matn yo'qolmaydi.
+const themeLabel = () => t(isDark() ? "theme_day" : "theme_night");
+const themeIcon = () => icon(isDark() ? "sun" : "moon", 18);
+const themeBtn = () => `<button class="icon-btn" data-act="theme" aria-label="${esc(themeLabel())}" title="${esc(themeLabel())}">${themeIcon()}</button>`;
+function themeSync() {
+  document.querySelectorAll('[data-act="theme"]').forEach((b) => { b.innerHTML = themeIcon(); b.title = themeLabel(); b.setAttribute("aria-label", themeLabel()); });
+}
 function topActs(prime) {
   const u = S.me.user, staff = u.role !== "student", p = S.me.profile;
   const refresh = `<button class="icon-btn" data-act="refresh" aria-label="Yangilash" title="Yangilash">${icon("refresh", 18)}</button>`;
   if (S.wide) return `<div class="top-acts">${staff ? `<button class="find" data-act="cmdk" title="Bo'lim yoki o'quvchini topish">${icon("search", 16)}<span>Qidirish</span><kbd>${MOD} K</kbd></button>` : ""}${refresh}
-    ${prime && !prime.float ? `<button class="btn primary" data-act="${prime.act}">${icon(prime.ic || "plus", 17)} ${esc(prime.label)}</button>` : ""}</div>`;
-  return `<div class="top-acts">${refresh}${staff ? `<button class="avatar" data-act="user-menu" aria-haspopup="menu" aria-label="Profil va sozlamalar">${esc(initials(u.name))}${p && !p.complete && !S.me.acting ? `<i class="todo"></i>` : ""}</button>` : ""}</div>`;
+    ${prime && !prime.float ? `<button class="btn primary" data-act="${prime.act}">${icon(prime.ic || "plus", 17)} ${esc(prime.label)}</button>` : ""}${themeBtn()}</div>`;
+  return `<div class="top-acts">${refresh}${staff ? `<button class="avatar" data-act="user-menu" aria-haspopup="menu" aria-label="Profil va sozlamalar">${esc(initials(u.name))}${p && !p.complete && !S.me.acting ? `<i class="todo"></i>` : ""}</button>` : ""}${themeBtn()}</div>`;
 }
 function topbar(subtitle, title) {
   const d = S.data[S.tab], scr = SCREENS[S.tab], prime = d && !(d instanceof Error) ? scr.prime?.(d) : null;
@@ -654,20 +664,19 @@ function sidebar() {
     <div class="side-brand"><div class="boot-mark sm">L</div><div class="sb-t"><b>Lisan Academy</b></div>
       <button class="icon-btn sb-rail" data-act="rail" title="${S.rail ? "Menyuni yoyish" : "Menyuni yig'ish"}" aria-label="${S.rail ? "Menyuni yoyish" : "Menyuni yig'ish"}">${icon("rail", 17)}</button></div>
     <nav class="side-nav" aria-label="Menyu">${nav}</nav>
-    <div class="side-foot"><button class="side-user" data-act="user-menu" aria-haspopup="menu" title="Profil, mavzu va chiqish"><span class="avatar">${esc(initials(u.name))}${todo ? `<i class="todo"></i>` : ""}</span>
+    <div class="side-foot"><button class="side-user" data-act="user-menu" aria-haspopup="menu" title="Profil va chiqish"><span class="avatar">${esc(initials(u.name))}${todo ? `<i class="todo"></i>` : ""}</span>
       <span class="grow su-t"><b>${esc(u.name)}</b><span class="tiny">${esc(ROLE_NAMES[u.role] || u.role)}${todo ? ` · <span class="c-bad">profil ${pr.filled}/${pr.total}</span>` : ""}</span></span>${icon("sort", 15)}</button></div>
   </aside>`;
 }
 
-// Foydalanuvchi menyusi: profil, boshqa odam ko'rinishi, mavzu, chiqish. Kompyuterda — kichik oyna, telefonda — pastki oyna
+// Foydalanuvchi menyusi: profil, boshqa odam ko'rinishi, chiqish. Kompyuterda — kichik oyna, telefonda — pastki oyna
 function userMenuHtml() {
-  const u = S.me.user, p = S.me.profile, dark = isDark();
+  const u = S.me.user, p = S.me.profile;
   const b = (act, ic, label, extra = "", cls = "") => `<button class="${cls}" data-act="${act}" ${extra}>${icon(ic, 18)}<span class="grow">${esc(label)}</span></button>`;
   return `<div class="menu-u"><div class="avatar">${esc(initials(u.name))}</div><div class="grow"><b>${esc(u.name)}</b><div class="tiny">${esc(ROLE_NAMES[u.role] || u.role)}</div></div></div>
     <div class="menu-l"><hr>
     ${p ? `<button data-act="prof-open" data-id="me">${icon("user", 18)}<span class="grow">Mening profilim</span>${p.complete ? "" : pill("bad", `${p.filled}/${p.total}`)}</button>` : ""}
     ${S.me.can_switch ? b("act-open", "eye", actLabel()) : ""}
-    ${tg ? "" : b("theme", dark ? "sun" : "moon", dark ? "Yorug' ko'rinish" : "Qorong'i ko'rinish")}
     ${localPanel() ? b("local-open", "home", "Shu kompyuterda ochish", 'title="Bot ishlayotgan kompyuterda: internet almashsa ham panel uzilmaydi"') : ""}
     ${PANEL ? `<hr>${b("logout", "logout", "Chiqish", "", "danger")}` : ""}</div>`;
 }
@@ -2200,8 +2209,8 @@ function botFunnelHtml(B) {
   const L = ltList("mk-bot", B.links.filter((r) => r.clicks || r.started || r.contact), { sorts: [["leads", "Yangi lidlar", (r) => r.leads, -1], ...BOT_STEPS.map(([k, n]) => [k, n, (r) => r[k], -1]), ["dup", "Takror", (r) => r.dup, -1], ["src", "Manba: A–Z", (r) => r.source, 1], ["name", "Nomi: A–Z", (r) => r.title, 1]] });
   const links = L.rows;
   const tbl = links.length > 1 || (links.length === 1 && links[0].id === null) ? (S.wide
-    ? `<table class="tbl" style="margin-top:14px">${thead([["Havola", "", "name"], ["Manba", "", "src"], ...BOT_STEPS.map(([k, n]) => [n, "r", k]), ["Yangi lid", "r", "leads"], ["Takror", "r", "dup"]], L)}<tbody>
-      ${links.map((r) => `<tr><td><b>${esc(r.title)}</b></td><td>${esc(r.source || "—")}</td>${BOT_STEPS.map(([k]) => `<td class="r num">${num(r[k])}</td>`).join("")}<td class="r num"><b>${num(r.leads)}</b></td><td class="r num">${r.dup || "—"}</td></tr>`).join("")}</tbody></table>`
+    ? `<div class="table-wrap" style="margin-top:14px"><table class="tbl">${thead([["Havola", "", "name"], ["Manba", "", "src"], ...BOT_STEPS.map(([k, n]) => [n, "r", k]), ["Yangi lid", "r", "leads"], ["Takror", "r", "dup"]], L)}<tbody>
+      ${links.map((r) => `<tr><td><b>${esc(r.title)}</b></td><td>${esc(r.source || "—")}</td>${BOT_STEPS.map(([k]) => `<td class="r num">${num(r[k])}</td>`).join("")}<td class="r num"><b>${num(r.leads)}</b></td><td class="r num">${r.dup || "—"}</td></tr>`).join("")}</tbody></table></div>`
     : `<div style="margin-top:10px">${L.bar}</div><div class="list">${links.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(r.title)}</div><div class="s">${esc(r.source || "")} · bosdi ${r.clicks} · botga kirdi ${r.started} · anketa ${r.done}${r.dup ? ` · takror ${r.dup}` : ""}</div></div>
       <div style="text-align:right"><div class="amt num">${r.leads}</div><div class="tiny">yangi lid</div></div></div>`).join("")}</div>`) : "";
   const hint = base ? `<dl class="kv" style="margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line)">
@@ -2246,16 +2255,16 @@ SCREENS.marketing = {
     const Lg = ltList("mk-mgr", d.managers, { sorts: [["leads", "Lidlar soni", (m) => m.leads, -1], ["cont", "Bog'lanildi, %", (m) => rate(m.contacted, m.leads), -1], ["fast", "Tez javob, %", (m) => rate(m.fast, m.leads), -1], ["med", "Javob vaqti: tezdan", (m) => m.median_min, 1], ["trial", "Sinov", (m) => m.trial, -1], ["paid", "To'lov", (m) => m.paid, -1], ["conv", "Konversiya", (m) => m.conv, -1], ["name", "Ism: A–Z", (m) => m.name, 1]] });
     const dimName = MK_DIMS.find((x) => x[0] === dim)[1];
     const nm = (k) => (k === "—" ? (dim === "source" ? "Manba ko'rsatilmagan" : "Ko'rsatilmagan") : k);
-    const brk = rows.length ? (S.wide ? `<table class="tbl">${thead([[dimName, "", "name"], ["Lid", "r", "leads"], ["Takror", "r", "dup"], ["Bog'lanildi", "", "cont"], ["Sinov", "r", "trial"], ["To'lov", "r", "paid"], ["Konversiya", "r", "conv"]], Lb)}<tbody>
-        ${rows.map((r) => `<tr><td><b>${esc(nm(r.key))}</b></td><td class="r num">${r.leads}</td><td class="r num">${r.dup || "—"}</td><td>${rateCell(r.contacted, r.unique)}</td><td class="r num">${r.trial}</td><td class="r num">${r.paid}</td><td class="r num"><b>${pct(r.conv)}</b></td></tr>`).join("")}</tbody></table>`
+    const brk = rows.length ? (S.wide ? `<div class="table-wrap"><table class="tbl">${thead([[dimName, "", "name"], ["Lid", "r", "leads"], ["Takror", "r", "dup"], ["Bog'lanildi", "", "cont"], ["Sinov", "r", "trial"], ["To'lov", "r", "paid"], ["Konversiya", "r", "conv"]], Lb)}<tbody>
+        ${rows.map((r) => `<tr><td><b>${esc(nm(r.key))}</b></td><td class="r num">${r.leads}</td><td class="r num">${r.dup || "—"}</td><td>${rateCell(r.contacted, r.unique)}</td><td class="r num">${r.trial}</td><td class="r num">${r.paid}</td><td class="r num"><b>${pct(r.conv)}</b></td></tr>`).join("")}</tbody></table></div>`
       : `<div class="list">${rows.map((r) => `<div class="item"><div class="grow"><div class="t">${esc(nm(r.key))}</div><div class="s">bog'lanildi ${pct(share(r.contacted, r.unique))} · sinov ${r.trial} · to'lov ${r.paid}${r.dup ? ` · takror ${r.dup}` : ""}</div></div>
         <div style="text-align:right"><div class="amt num">${r.leads}</div><div class="tiny">konv. ${pct(r.conv)}</div></div></div>`).join("")}</div>`)
       : Lb.active ? ltNone(Lb, "") : `<div class="tiny" style="padding:12px 0">${dim === "source" || dim === "via" ? "Bu davrda lid yo'q" : `Jadvalda «${esc(dimName)}» ustuni yo'q yoki bo'sh`}</div>`;
     const cs = Object.fromEntries((d.calls?.by_staff || []).map((x) => [x.name, x]));
     const callCell = (m) => (cs[m.name] ? `${cs[m.name].calls} <span class="tiny">· ${fmtTalk(cs[m.name].talk_s)}</span>` : "—");
-    const mgr = d.managers.length ? (S.wide ? `<table class="tbl">${thead([["Menejer", "", "name"], ["Lid", "r", "leads"], ["Bog'lanildi", "", "cont"], [`${d.sla_min} daq ichida`, "", "fast"], ["Median javob", "r", "med"], ...(d.calls ? [["Qo'ng'iroq", "r"]] : []), ["Sinov", "r", "trial"], ["To'lov", "r", "paid"], ["Konversiya", "r", "conv"]], Lg)}<tbody>
+    const mgr = d.managers.length ? (S.wide ? `<div class="table-wrap"><table class="tbl">${thead([["Menejer", "", "name"], ["Lid", "r", "leads"], ["Bog'lanildi", "", "cont"], [`${d.sla_min} daq ichida`, "", "fast"], ["Median javob", "r", "med"], ...(d.calls ? [["Qo'ng'iroq", "r"]] : []), ["Sinov", "r", "trial"], ["To'lov", "r", "paid"], ["Konversiya", "r", "conv"]], Lg)}<tbody>
         ${Lg.rows.map((m) => `<tr><td><div class="row" style="gap:10px"><div class="avatar xs">${esc(initials(m.name))}</div><b>${esc(m.name)}</b></div></td><td class="r num">${m.leads}</td><td>${rateCell(m.contacted, m.leads)}</td><td>${rateCell(m.fast, m.leads)}</td>
-          <td class="r num">${fmtMin(m.median_min)}</td>${d.calls ? `<td class="r num">${callCell(m)}</td>` : ""}<td class="r num">${m.trial}</td><td class="r num">${m.paid}</td><td class="r num"><b>${pct(m.conv)}</b></td></tr>`).join("")}</tbody></table>`
+          <td class="r num">${fmtMin(m.median_min)}</td>${d.calls ? `<td class="r num">${callCell(m)}</td>` : ""}<td class="r num">${m.trial}</td><td class="r num">${m.paid}</td><td class="r num"><b>${pct(m.conv)}</b></td></tr>`).join("")}</tbody></table></div>`
       : `${Lg.bar}<div class="list">${Lg.rows.map((m) => `<div class="item"><div class="avatar xs">${esc(initials(m.name))}</div><div class="grow"><div class="t">${esc(m.name)}</div>
         <div class="s">bog'lanildi ${pct(share(m.contacted, m.leads))} · ${d.sla_min} daq ichida ${pct(share(m.fast, m.leads))} · median ${fmtMin(m.median_min)}</div>
         ${cs[m.name] ? `<div class="s">${cs[m.name].calls} qo'ng'iroq · ${fmtTalk(cs[m.name].talk_s)}</div>` : ""}</div>
@@ -3945,10 +3954,9 @@ const A = {
   rail: () => { S.rail = !S.rail; LS.set("rail", S.rail); render(); },
   "side-fold": (el) => { const g = el.dataset.g; S.folded[g] = !S.folded[g]; if (!S.folded[g]) delete S.folded[g]; LS.set("folded", S.folded); render(); },
   theme: () => {
-    const next = isDark() ? "light" : "dark", sys = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    const next = isDark() ? "light" : "dark", sys = tg?.colorScheme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     LS.set("theme", next === sys ? null : next);
     applyTheme();
-    render();
   },
   tab: (el) => { if (S.sheet) closeSheet(true); go(el.dataset.tab); },
   "act-open": () => actSheet(),
@@ -6301,7 +6309,7 @@ function lmsBack() {
 // Ichki sahifa sarlavhasi: orqaga tugmasi + nom + o'ng tomonda tugmalar
 function lmsHead(over, title, right = "") {
   return `<header class="lm-head"><button class="icon-btn" data-act="lms-back" aria-label="Orqaga" title="Orqaga">${icon("back", 20)}</button>
-    <div class="grow"><div class="hello">${esc(over || "")}</div><h1 class="lm-title">${esc(title || "…")}</h1></div>${right}</header>`;
+    <div class="grow"><div class="hello">${esc(over || "")}</div><h1 class="lm-title">${esc(title || "…")}</h1></div>${right}${themeBtn()}</header>`;
 }
 const lmsBar = (pct, color) => `<div class="lm-bar"${color ? ` style="--cc:${esc(color)}"` : ""}><i style="width:${Math.max(0, Math.min(100, pct || 0))}%"></i></div>`;
 const lmsModeLabel = (m) => t("lms_mode_" + (m || "learning"));
@@ -8587,7 +8595,7 @@ function cmdItems(q) {
   const nav = navFor(role).map((x) => ({ kind: "Bo'limlar", ic: x.ic, label: x.label, sub: x.g || "", run: () => go(x.id) }));
   const acts = [
     { kind: "Amallar", ic: "refresh", label: "Sahifani yangilash", run: () => load(S.tab) },
-    !tg && { kind: "Amallar", ic: isDark() ? "sun" : "moon", label: isDark() ? "Yorug' mavzuga o'tish" : "Qorong'i mavzuga o'tish", run: () => A.theme() },
+    { kind: "Amallar", ic: isDark() ? "sun" : "moon", label: themeLabel(), run: () => A.theme() },
     S.wide && { kind: "Amallar", ic: "rail", label: S.rail ? "Menyuni yoyish" : "Menyuni yig'ish", run: () => A.rail() },
     S.me.can_switch && { kind: "Amallar", ic: "eye", label: actLabel(), run: () => actSheet() },
     S.me.profile && { kind: "Amallar", ic: "user", label: "Mening profilim", run: () => profileSheet("me") },
@@ -8919,7 +8927,7 @@ document.addEventListener("input", (e) => {
 // ------------------------------------------------------------------ ishga tushirish
 const isDark = () => (document.documentElement.dataset.theme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
 function applyTheme() {
-  const scheme = tg?.colorScheme || LS.get("theme", null);  // Telegram mavzusi; panelda — tanlangani yoki tizimniki
+  const scheme = LS.get("theme", null) || tg?.colorScheme;  // tugmada tanlangani, bo'lmasa Telegram yoki tizim mavzusi
   if (scheme) document.documentElement.dataset.theme = scheme;
   else delete document.documentElement.dataset.theme;
   const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
@@ -8928,6 +8936,7 @@ function applyTheme() {
     tg?.setBackgroundColor?.(bg);
     if (tg?.isVersionAtLeast?.("7.10")) tg.setBottomBarColor(bg);
   } catch (_) { /* eski klient */ }
+  themeSync();
 }
 
 function gate(title, text) {
@@ -9003,6 +9012,7 @@ async function boot() {
   try { tg?.ready(); tg?.expand(); if (tg?.isVersionAtLeast?.("7.7")) tg.disableVerticalSwipes(); } catch (_) { /* */ }
   applyTheme();
   tg?.onEvent?.("themeChanged", () => { applyTheme(); });
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => applyTheme());
   tg?.BackButton?.onClick(() => { if (vfsExit() || closeViewer()) return; if ($("#dial")) return $("#dial").remove(); if (PH.open) return phoneShow(false); if (S.sheet) return closeSheet(); if (LMS_SUB.has(S.tab)) return lmsBack(); if (underMore()) go("more"); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !vfsExit() && !closeViewer() && S.sheet) closeSheet(); });
   document.documentElement.classList.toggle("panel", PANEL);

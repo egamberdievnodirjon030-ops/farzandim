@@ -8,8 +8,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
-<link rel="stylesheet" href="/app/static/app.css?v=64">
+<link rel="stylesheet" href="/app/static/app.css?v=65">
 <script src="https://telegram.org/js/telegram-web-app.js?57"></script>
+<script>
+// Tanlangan kun/tun rejimi sahifa chizilishidan oldin qo'yiladi — ochilishda rang miltillamaydi
+try { var th = JSON.parse(localStorage.getItem("lisan.theme")), wa = window.Telegram && Telegram.WebApp; th = th || (wa && wa.initData && wa.colorScheme); if (th) document.documentElement.dataset.theme = th; } catch (e) { /* */ }
+</script>
 </head>
 <body>
 <div id="app" aria-live="polite">
@@ -21,6 +25,6 @@
 </div>
 <div id="sheet-root"></div>
 <div id="toast" role="status" hidden></div>
-<script type="module" src="/app/static/app.js?v=82"></script>
+<script type="module" src="/app/static/app.js?v=83"></script>
 </body>
 </html>
