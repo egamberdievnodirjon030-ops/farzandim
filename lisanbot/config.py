@@ -171,6 +171,7 @@ class Config:
     elevenlabs_api_key: str | None = None
     elevenlabs_api_url: str = "https://api.elevenlabs.io"
     elevenlabs_model: str = "scribe_v3"
+    speech_url: str | None = None  # o'zimizdagi nutq xizmati (speech/): kalitsiz, docker compose o'zi beradi
     healthcheck_url: str | None = None  # healthchecks.io "dead man's switch"
     # Kompyuterda https: auto — PUBLIC_BASE_URL https bo'lmasa cloudflared tunnel o'zi ochiladi; off — o'chiq
     tunnel: str = "auto"
@@ -240,7 +241,11 @@ class Config:
 
     @property
     def callai_enabled(self) -> bool:
-        """Qo'ng'iroq suhbatlarini AI tahlil qilish: ikkala kalit ham kerak (matnga aylantirish va tahlil)."""
+        """Qo'ng'iroq suhbatlarini tahlil qilish: o'zimizning server (kalitsiz) yoki ElevenLabs + Claude kalitlari."""
+        return bool(self.speech_url) or self.callai_cloud
+
+    @property
+    def callai_cloud(self) -> bool:
         return bool(self.elevenlabs_api_key and self.anthropic_api_key)
 
     @classmethod
@@ -281,6 +286,7 @@ class Config:
             elevenlabs_api_key=g("ELEVENLABS_API_KEY"),
             elevenlabs_api_url=(g("ELEVENLABS_API_URL", default="https://api.elevenlabs.io") or "").rstrip("/"),
             elevenlabs_model=g("ELEVENLABS_MODEL", default="scribe_v3") or "scribe_v3",
+            speech_url=(g("SPEECH_URL") or "").rstrip("/") or None,
             quo_api_key=g("QUO_API_KEY", "OPENPHONE_API_KEY"),
             quo_webhook_secret=g("QUO_WEBHOOK_SECRET", "OPENPHONE_WEBHOOK_SECRET"),
             quo_api_url=(g("QUO_API_URL", default="https://api.openphone.com") or "").rstrip("/"),

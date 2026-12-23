@@ -950,7 +950,7 @@ Brauzerda «redirect_uri» haqida xato chiqsa — 2-ilovaga ikkinchi manzil qo's
 
 **Client Secret va JWT ni chatga, Telegram'ga yoki skrinshotga chiqarmang** — faqat `.env` ga.
 
-## 5q. AI suhbat tahlili — har qo'ng'iroqqa ball va tavsiya
+## 5t. Suhbat tahlili — har qo'ng'iroqqa ball va tavsiya (API kalitsiz)
 
 Menejer mijoz bilan gaplashib bo'lgach, bir necha daqiqada unga botda tahlil keladi: umumiy ball, davomiyligi, natija,
 muloqot balansi («siz 74%, mijoz 26%»), bosqichlar bahosi va bitta aniq tavsiya. Rahbar hamma menejerni bitta joyda ko'radi.
@@ -971,27 +971,48 @@ muloqot balansi («siz 74%, mijoz 26%»), bosqichlar bahosi va bitta aniq tavsiy
 **Kim ko'radi.** Sotuv menejeri — faqat o'zinikini; rahbar, moliya va dasturchi — hammasini. Boshqa xodimga rahbar
 «Qo'ng'iroqlar va suhbat tahlili» ruxsatini beradi.
 
-### Ulash (15 daqiqa)
+### Qanday ishlaydi — o'z serverimizda, kalitsiz va pulsiz
 
-1. **Yozib olish yoqilgan bo'lsin.** RingCentral Admin Portal → **Phone System** → **Company Call Handling** (eski ko'rinishda:
-   Auto-Receptionist → General Settings) → **Call Recording** → **Enable Automatic Call Recording** → menejerlar raqamlarini tanlang. Shu yerda
-   mijoz eshitadigan ogohlantirish (Announcement) ham sozlanadi. RingCentral yordam sahifasida avtomatik yozish **Advanced va Ultra**
-   tariflarida bor deyilgan: tugma ko'rinmasa, tarifni tekshiring. Yozuvlar RingCentral'da 90 kun turadi. Yozuv bo'lmasa, tahlil ham bo'lmaydi.
+Yozuv hech qayerga yuborilmaydi. Serverda `speech` degan alohida xizmat ishlaydi:
+
+1. **Ovoz → matn.** O'zbek tili uchun tayyor ochiq model (GigaAM Uzbek, 600 mln parametr, MIT litsenziyasi).
+2. **Kim gapirdi.** Ikki ovoz ajratiladi. Menejer avval gaplaridan topiladi, so'ng ovozi yodlab olinadi va keyingi suhbatlarda
+   ovozidan taniladi. Har suhbatda bu aniqlashib boradi.
+3. **Ball.** 8 mezon qoidalar bo'yicha hisoblanadi: qaysi savollar berildi, narx va kurs tushuntirildimi, e'tirozga javob bo'ldimi,
+   keyingi qadam kelishildimi, kim qancha gapirdi, gapni bo'lish, ovoz jonliligi.
+4. **Sizdan o'rganadi.** Suhbatni ochib, **«Mening bahom»** ga o'z balingizni yozing. 10 ta bahodan keyin tizim qaysi mezon siz uchun
+   muhimligini hisoblab, ballni sizning didingizga moslaydi (faqat haqiqatan aniqroq bo'lsa). Qancha ko'p baho — shuncha yaxshi.
+
+**Sinov natijasi** (internetdagi ochiq o'zbekcha yozuvlar telefon sifatiga tushirilib tekshirilgan, haqiqiy sotuv suhbatlari emas):
+
+| Nima | Natija |
+|---|---|
+| So'z xatosi | aniq o'qilgan gap 9%, erkin gap 12%, Telegram ovozli xabarlari 20% |
+| Ayol va erkak suhbati | ovozlar deyarli xatosiz ajraladi (adashish 0,4%) |
+| Ikki ayol yoki ikki erkak suhbati | o'rtacha 13% gap adashadi, ovozi juda o'xshash bo'lsa — 30% gacha |
+| Ovozi yodlangan menejerni topish | 15 suhbatdan 15 tasida |
+| Tezlik | 10 daqiqalik suhbat — 3–4 daqiqa (2 yadro), xotira 1,3 GB |
+
+### Yoqish
+
+1. **Yozib olish yoqilgan bo'lsin** — busiz tahlil ham bo'lmaydi. RingCentral Admin Portal → **Phone System** → **Company Call Handling**
+   (eski ko'rinishda: Auto-Receptionist → General Settings) → **Call Recording** → **Enable Automatic Call Recording** → menejerlar raqamlarini
+   tanlang. Shu yerda mijoz eshitadigan ogohlantirish (Announcement) ham sozlanadi. RingCentral yordam sahifasida avtomatik yozish
+   **Advanced va Ultra** tariflarida bor deyilgan: tugma ko'rinmasa, tarifni tekshiring. Yozuvlar RingCentral'da 90 kun turadi.
 2. **Xodimlar bog'langan bo'lsin.** Panel → Sozlamalar → «RingCentral foydalanuvchilari → xodimlar».
-3. **ElevenLabs kaliti** (yozuvni matnga aylantiradi): elevenlabs.io → hisob oching → **Developers → API Keys → Create Key** →
-   ruxsatlardan **Speech to Text** ni yoqing. Hisobda mablag' yoki tarif bo'lsin.
-4. **Claude kaliti** (tahlil qiladi): platform.claude.com → **API Keys → Create Key**, **Billing** da mablag'.
-5. Serverda: `nano /opt/lisan/.env`
+3. Serverda `bash deploy/update.sh`. Birinchi safar nutq modeli (taxminan 625 MB) o'zi yuklanadi — bir necha daqiqa. Holati:
+   Panel → Sozlamalar → **AI suhbat tahlili**.
 
-   ```
-   ELEVENLABS_API_KEY=...
-   ANTHROPIC_API_KEY=...
-   ```
+`.env` ga hech narsa yozilmaydi. Tahlil yoqilgan paytdan keyingi suhbatlardan boshlanadi. Eskisini tahlil qilish uchun qo'ng'iroqni ochib,
+«AI tahlil qilish» ni bosing.
 
-   so'ng `bash deploy/update.sh`. Oxiridagi tekshiruvda ikkala kalit ham «ishlayapti» bo'lib chiqishi kerak.
-6. Panel → Sozlamalar → **AI suhbat tahlili** → «Kalitlarni tekshirish».
+### Menejer kim?
 
-Tahlil ulangan paytdan keyingi suhbatlardan boshlanadi. Eskisini tahlil qilish uchun qo'ng'iroqni ochib, «AI tahlil qilish» ni bosing.
+Ba'zi suhbatda (menejer ismini aytmasa, ovozi hali yodlanmagan bo'lsa) tizim kim menejer ekanini bilmaydi va taxmin qilmaydi:
+ro'yxatda va botda **«Menejer kim?»** chiqadi. Suhbatni ochib, to'g'ri ovozni tanlang: ball shu zahoti hisoblanadi, ovoz esa yodlab olinadi.
+Noto'g'ri tanlangan bo'lsa — «Menejer va mijoz almashib qolgan».
+
+Birinchi haftada menejerlardan suhbatni «Assalomu alaykum, men …, Lisan Academy'dan» deb boshlashni so'rang: ovozlar shundan tez o'rganiladi.
 
 ### Sozlamalar
 
@@ -1000,26 +1021,47 @@ Tahlil ulangan paytdan keyingi suhbatlardan boshlanadi. Eskisini tahlil qilish u
 | Yangi suhbatlar | o'zi tahlil qilinadi (yoki faqat qo'lda bosilganda) |
 | Kimning suhbatlari | faqat sotuv menejerlari |
 | Eng qisqa suhbat | 45 soniya — bundan qisqasi tahlil qilinmaydi |
-| Oylik limit | 50 soat yozuv; tugasa to'xtaydi va rahbarga xabar keladi |
-
-Kalit yoki hisobda muammo bo'lsa, navbat to'xtaydi, rahbarga bir marta xabar keladi va har 30 daqiqada qayta urinib ko'riladi.
-Matnga aylantirilgan yozuv uchun ikkinchi marta pul olinmaydi: qayta baholashda faqat Claude ishlaydi.
+| Yodlangan ovozlar | xodimlar ro'yxati; keraksizini o'chirish mumkin |
 
 ### Ball qanday chiqadi
 
 Ehtiyojni aniqlash 20, kurs va narxni tushuntirish 15, e'tirozlar bilan ishlash 15, tanishuv 10, keyingi qadam 10, muloqot ohangi 10,
-nutq aniqligi 10, muloqot balansi 10. Suhbatda o'rni bo'lmagan mezon (masalan, e'tiroz bo'lmagan) hisobga kirmaydi.
-Balans, savollar soni va nutq tezligi yozuvdan o'lchanadi, qolganini Claude matn bo'yicha baholaydi.
+nutq aniqligi 10, muloqot balansi 10. Suhbatda o'rni bo'lmagan mezon (masalan, e'tiroz bo'lmagan) hisobga kirmaydi. Bahongizdan
+o'rganilgach, bu vaznlar o'zgaradi.
 
-- Ohang **ovozdan emas, so'zlardan** baholanadi.
-- Telefon yozuvida matn xato chiqishi mumkin. Sifat past bo'lsa, xabarda shu aytiladi. Birinchi haftada bir nechta suhbatni o'zingiz eshitib solishtiring.
+- Tizim **so'z va iboralarni taniydi, gapning ma'nosini odamdek tushunmaydi**. Kinoya, uzoq hikoya yoki noodatiy javobni noto'g'ri baholashi mumkin.
+- Tavsiya tayyor matnlardan tanlanadi, har suhbatga maxsus yozilmaydi.
+- Telefon yozuvida matn xato chiqishi mumkin. Birinchi haftada bir nechta suhbatni o'zingiz eshitib solishtiring.
 - Ball — murabbiylik uchun. Faqat shunga qarab jarima yoki oylik belgilamang.
+
+### Server yetadimi
+
+`speech` past ustuvorlikda, ko'pi bilan 2 yadro va 3 GB xotira bilan ishlaydi, shuning uchun bot va video darslarga xalaqit bermaydi. Suhbatlar
+navbat bilan ishlanadi. Kuniga 5–6 soatgacha suhbat 4 yadroli serverda bemalol tahlil bo'ladi. Butunlay o'chirish: `.env` ga `SPEECH_URL=` (bo'sh) yozing,
+`docker compose stop speech` va `docker compose up -d bot`.
+
+### Ixtiyoriy: Claude bilan tahlil (pullik, kalit kerak)
+
+Tavsiyalar har suhbatga maxsus yozilishini xohlasangiz, `.env` ga ikkita kalit qo'yiladi:
+
+```
+ELEVENLABS_API_KEY=...
+ANTHROPIC_API_KEY=...
+```
+
+- ElevenLabs (matnga aylantiradi): elevenlabs.io → **Developers → API Keys → Create Key** → ruxsat **Speech to Text**.
+- Claude (baholaydi): platform.claude.com → **API Keys → Create Key**, **Billing** da mablag'.
+
+So'ng `bash deploy/update.sh` va Panel → Sozlamalar → **AI suhbat tahlili** da usulni tanlang. Odatda oyiga 50 soat yozuvdan keyin to'xtaydi (limit
+o'sha yerda). Kalit yoki hisobda muammo bo'lsa, rahbarga bir marta xabar keladi va har 30 daqiqada qayta urinib ko'riladi.
 
 ### Qonun va maxfiylik
 
-AQShning ba'zi shtatlarida (masalan, Kaliforniya, Florida, Pensilvaniya) suhbatni yozish uchun **ikkala tomonning roziligi** kerak.
-RingCentral'dagi yozish ogohlantirishini yoqib qo'ying yoki suhbat boshida ayting. Yozuv ElevenLabs'ga, matn Anthropic'ka yuboriladi;
-bu `/privacy` sahifasida yozilgan.
+- AQShning ba'zi shtatlarida (masalan, Kaliforniya, Florida, Pensilvaniya) suhbatni yozish uchun **ikkala tomonning roziligi** kerak.
+  RingCentral'dagi yozish ogohlantirishini yoqib qo'ying yoki suhbat boshida ayting.
+- **Ovoz izi** (ovozni tanish uchun raqamlar qatori) faqat xodimlarniki saqlanadi, mijozniki hech qachon. Ba'zi shtatlarda
+  (masalan, Illinoys, Texas) ovoz izi uchun odamning yozma roziligi kerak: menejerlarga ayting va roziligini oling. Istalgan payt Sozlamalardan o'chiriladi.
+- O'z serverimizda ishlaganda yozuv tashqariga chiqmaydi. Claude usuli tanlansa, yozuv ElevenLabs'ga, matn Anthropic'ka yuboriladi. `/privacy` sahifasida yozilgan.
 
 ## 5k-1. IP telefoniya — Quo (RingCentral o'rniga, ixtiyoriy)
 
@@ -1795,7 +1837,7 @@ Rahbar — serverdagi `.env` faylidagi `OWNER_TG_IDS` qatori (Telegram ID, bir n
 - **Zoom:** Marketplace → Webhook ilova → Secret Token → `ZOOM_WEBHOOK_SECRET`; URL `https://<domen>/webhooks/zoom`;
   hodisalar `meeting.participant_joined`, `recording.completed`, `recording.transcript_completed`.
 - **Claude (sinov darsi tahlili):** `ANTHROPIC_API_KEY`.
-- **AI suhbat tahlili (qo'ng'iroqlar):** `ELEVENLABS_API_KEY` va `ANTHROPIC_API_KEY` — 5q-bo'lim.
+- **Suhbat tahlili (qo'ng'iroqlar):** kalit kerak emas, o'z serverimizda ishlaydi — 5t-bo'lim.
 - **RingCentral (IP telefoniya):** `RINGCENTRAL_CLIENT_ID`, `RINGCENTRAL_CLIENT_SECRET`, `RINGCENTRAL_JWT`, `RINGCENTRAL_WIDGET_CLIENT_ID` — 5k-bo'lim.
 - **Quo (IP telefoniya, ixtiyoriy):** `QUO_API_KEY`, `QUO_WEBHOOK_SECRET` — 5k-1-bo'lim.
 - **Meta reklama kabineti (balans va xarajat):** `META_ADS_TOKEN`, `META_AD_ACCOUNT_IDS` — 5o-bo'lim.

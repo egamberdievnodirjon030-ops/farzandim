@@ -54,7 +54,8 @@ def routes(monkeypatch) -> dict[str, tuple]:
 # ================================================================ eski huquqlar joyida
 def test_every_route_keeps_its_roles(routes):
     calls = {"GET calls": "calls.view", "GET calls/{id}": "calls.view", "POST calls/{id}/review": "calls.view",
-             "GET callai": "calls.settings", "POST callai": "calls.settings", "POST callai/check": "calls.settings"}
+             "GET callai": "calls.settings", "POST callai": "calls.settings", "POST callai/check": "calls.settings",
+             "POST calls/{id}/manager": "calls.view", "POST calls/{id}/rate": "calls.settings", "POST callai/forget": "calls.settings"}
     new = {"GET people/{id}/perms", "POST people/{id}/perms", "POST crm/settings/instagram"} | set(calls)
     assert set(routes) == set(BEFORE["routes"]) | new
     for path, old in BEFORE["routes"].items():

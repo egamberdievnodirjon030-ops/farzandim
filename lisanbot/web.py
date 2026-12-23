@@ -255,7 +255,7 @@ people who contact us or study with us.</p>
 the account ID given to us by the platform, and the messages you exchange with us.</li>
 <li><b>When you leave a request or sign up:</b> your name, phone number, email, state, English level and course.</li>
 <li><b>When you call us or we call you:</b> the phone number, time and length of the call. Calls may be recorded, turned into text
-and reviewed with automated (AI) tools so that we can improve how our staff help you.</li>
+and reviewed with automated (AI) tools so that we can improve how our staff help you. We do not keep a voiceprint of callers.</li>
 <li><b>When you study with us:</b> your schedule, attendance, homework, lesson recordings and payment history.
 Card details are processed by the payment provider; we do not store card numbers.</li></ul>
 <h2>How we use it</h2><p>Only to answer you, book a trial lesson, run your lessons and keep payment records. We do not sell this
@@ -270,7 +270,7 @@ yoki bizda o'qiydigan odamlar haqida nima saqlashimiz yozilgan.</p>
 <h2>Nimani olamiz</h2><ul><li><b>Instagram, Facebook Messenger yoki Telegram'da yozsangiz:</b> ismingiz, username, platforma bergan
 akkaunt raqami va yozishmalar.</li><li><b>So'rov qoldirsangiz yoki ro'yxatdan o'tsangiz:</b> ism, telefon, email, shtat, ingliz tili
 darajasi va kurs.</li><li><b>Telefonda gaplashsak:</b> telefon raqami, suhbat vaqti va davomiyligi. Suhbat yozib
-olinishi, matnga aylantirilishi va xizmatimizni yaxshilash uchun avtomatik (AI) vositalar bilan tahlil qilinishi mumkin.</li>
+olinishi, matnga aylantirilishi va xizmatimizni yaxshilash uchun avtomatik (AI) vositalar bilan tahlil qilinishi mumkin. Mijozning ovoz izini saqlamaymiz.</li>
 <li><b>Bizda o'qisangiz:</b> dars jadvali, davomat, vazifalar, dars yozuvlari va to'lovlar tarixi. Karta ma'lumotlarini to'lov
 xizmati qabul qiladi, biz karta raqamini saqlamaymiz.</li></ul>
 <h2>Nima uchun</h2><p>Faqat sizga javob berish, sinov darsini belgilash, darslarni olib borish va to'lov hisobini yuritish uchun.

@@ -1,16 +1,18 @@
 """Qo'ng'iroq suhbatlarining AI tahlili (RingCentral, Quo, Twilio).
 
 Sotuv menejeri mijoz bilan gaplashib bo'lgach (yozuv tayyor bo'lganda) o'zi ishlaydi:
-1. yozuv olinadi → ElevenLabs Scribe uni matnga aylantiradi (o'zbekcha, ruscha/inglizcha aralash bo'lsa ham) va
-   ikki so'zlovchini ajratadi;
+1. yozuv olinadi → matnga aylantiriladi va ikki so'zlovchi ajratiladi;
 2. kim qancha gapirgani, savollar soni, gapirish tezligi — shu yerda, so'zlarning vaqtidan o'lchanadi;
-3. Claude matnni o'qib, qaysi so'zlovchi menejer ekanini va har bosqichning bahosini qaytaradi;
-4. umumiy ball — shu yerda, ``WEIGHTS`` bo'yicha hisoblanadi (model o'zi qo'ygan «umumiy son» emas);
+3. har bosqich baholanadi;
+4. umumiy ball — shu yerda, ``CRITERIA`` vaznlari bo'yicha hisoblanadi;
 5. menejerga Telegram xabari, lid kartasi va «Qo'ng'iroqlar» bo'limiga natija.
 
-Claude yozuvni eshitmaydi — faqat matnni o'qiydi. Shuning uchun «ohang» so'zlardan baholanadi va shunday deb yoziladi.
+Ikki usul (sozlamadagi ``engine``):
+- local (odatda) — o'zimizning server, kalitsiz va bepul: matn speech/ xizmatida (ochiq o'zbekcha model), baho ``callscore``
+  qoidalari bilan. Menejerning ovozi yodlanadi, rahbar qo'ygan ballardan vaznlar o'rganiladi.
+- cloud — ElevenLabs Scribe va Claude (pullik kalitlar). Claude yozuvni eshitmaydi: «ohang» so'zlardan baholanadi.
 
-Pul sarfi nazorati: faqat funksiya yoqilgandan keyingi, belgilangan daqiqadan uzun suhbatlar; oylik soat limiti.
+Pulli usulda sarf nazorati: faqat funksiya yoqilgandan keyingi, belgilangan daqiqadan uzun suhbatlar; oylik soat limiti.
 Matnga aylantirish natijasi alohida saqlanadi: Claude javob bermasa, qayta urinishda yozuv uchun yana to'lanmaydi.
 """
 from __future__ import annotations
@@ -25,6 +27,7 @@ import wave
 from collections import defaultdict
 from collections.abc import Iterable
 from datetime import date, datetime, time, timedelta
+from time import monotonic
 from typing import Any
 
 import aiohttp
@@ -33,9 +36,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..domain.pricing import money
 from ..domain.timeutil import local, local_to_utc, utcnow, work_date
-from ..models import CallReview, Course, CrmContact, CrmLead, PhoneCall, Role, User
-from ..textutil import esc
-from . import phones
+from ..models import (
+    CallReview,
+    Course,
+    CrmContact,
+    CrmLead,
+    PhoneCall,
+    Role,
+    StudentStatus,
+    User,
+)
+from ..textutil import esc, norm
+from . import callscore, phones
 from .core import Ctx, audit, get_policy, get_setting, notify, notify_roles, put_setting
 from .perms import can, own_leads
 
@@ -43,7 +55,10 @@ log = logging.getLogger(__name__)
 
 CONF_KEY = "callai"  # rahbar sozlamasi
 STATE_KEY = "callai_state"  # ishlash holati: since, error, error_at, pause_until, ok_at
-CONF = {"on": True, "min_s": 45, "hours": 50, "who": "sales"}
+VOICE_KEY = "callai_voices"  # menejerlarning yodlangan ovozi: {user_id: {"v": [...], "n": nechta suhbat}}
+MODEL_KEY = "callai_model"  # rahbar baholaridan o'rganilgan vaznlar (callscore.fit)
+LEARN_KEY = "callai_learn"  # odam «menejer shu» deb ko'rsatgan suhbatlar: ovozi yozuvdan yodlab olinadi
+CONF = {"on": True, "min_s": 45, "hours": 50, "who": "sales", "engine": "local"}
 MIN_CHOICES = (30, 45, 60, 120, 180)
 BATCH = 4  # bir aylanishda nechta suhbat
 LOOKBACK = timedelta(days=7)  # yozuvi kech kelgan qo'ng'iroq shundan eski bo'lsa — o'zi tahlil qilinmaydi
@@ -105,7 +120,46 @@ def level(score: float | None) -> str:
     return "a'lo" if score >= 90 else "yaxshi" if score >= 75 else "o'rtacha" if score >= 60 else "past"
 
 
-# ================================================================ 1. matnga aylantirish (ElevenLabs)
+# ================================================================ 1. matnga aylantirish
+async def speech_health(ctx: Ctx) -> dict:
+    """O'zimizdagi nutq xizmati holati: {"ready", "state", "pct", "error", "model"}."""
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=4)) as http, \
+                http.get(f"{ctx.config.speech_url}/health") as r:
+            d = await r.json(content_type=None)
+            return d if isinstance(d, dict) else {"ready": False, "error": f"xato {r.status}"}
+    except (aiohttp.ClientError, TimeoutError, ValueError) as e:
+        return {"ready": False, "error": f"Nutq xizmati javob bermadi ({type(e).__name__})"}
+
+
+async def _speech(ctx: Ctx, path: str, audio: bytes, ctype: str) -> dict:
+    h = await speech_health(ctx)
+    if not h.get("ready"):  # model yuklanmoqda yoki xizmat o'chiq — suhbat navbatda kutadi, urinish hisoblanmaydi
+        raise CallAiError(f"Nutq xizmati hali tayyor emas: {h.get('error') or speech_text(h)}", pause=5)
+    try:  # protsessorda ishlaydi: uzun suhbat bir necha daqiqa oladi
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=5400, sock_connect=10)) as http, \
+                http.post(f"{ctx.config.speech_url}/{path}", data=audio, headers={"Content-Type": ctype}) as r:
+            try:
+                body = await r.json(content_type=None)
+            except ValueError:
+                body = {}
+            status = r.status
+    except (aiohttp.ClientError, TimeoutError) as e:
+        # shu yozuv ustida to'xtab qoldi: urinish hisoblanadi, aks holda bitta buzuq yozuv butun navbatni ushlab turadi
+        raise CallAiError(f"Nutq xizmati shu yozuvda uzilib qoldi ({type(e).__name__})") from e
+    if status == 200 and isinstance(body, dict):
+        return body
+    why = str((body.get("error") if isinstance(body, dict) else None) or status)[:200]
+    if status == 503:  # model hali yuklanmoqda yoki xizmat band
+        raise CallAiError(f"Nutq xizmati hali tayyor emas: {why}", pause=5)
+    raise CallAiError(f"Yozuvni matnga aylantirib bo'lmadi: {why}")
+
+
+async def transcribe_local(ctx: Ctx, audio: bytes, ctype: str = "audio/mpeg") -> dict:
+    """O'zimizdagi speech/ xizmati. Javobi ElevenLabs'niki bilan bir xil + "speakers": {id: {"emb", "lively", "cuts"}}."""
+    return await _speech(ctx, "transcribe", audio, ctype)
+
+
 def _detail(body: Any) -> str:
     d = body.get("detail") if isinstance(body, dict) else None
     if isinstance(d, dict):
@@ -231,8 +285,12 @@ def build(stt: dict) -> tuple[list[dict], dict]:
         a, b = m.values()
         b["pct"] = 100 - a["pct"]
     dur = stt.get("audio_duration_secs") or prev_end or 0
-    return lines, {"by": m, "dur": round(float(dur), 1), "conf": round(100 * sum(conf) / len(conf)) if conf else None,
-                   "lang": stt.get("language_code")}
+    out = {"by": m, "dur": round(float(dur), 1), "conf": round(100 * sum(conf) / len(conf)) if conf else None,
+           "lang": stt.get("language_code")}
+    if stt.get("speakers"):  # o'zimizdagi xizmat: ovoz jonliligi va gap bo'lishlar. Ovoz izi (emb) bu yerga yozilmaydi
+        out["voice"] = {names[k]: {x: v.get(x) for x in ("lively", "cuts")} for k, v in stt["speakers"].items() if k in names}
+        out["ids"] = names
+    return lines, out
 
 
 def stamp(s: float) -> str:
@@ -348,8 +406,14 @@ async def analyze(ctx: Ctx, user_text: str) -> dict:
     return res
 
 
-def evaluate(res: dict, metrics: dict) -> tuple[float | None, dict]:
-    """Claude javobi + o'lchovlar → (umumiy ball, to'ldirilgan natija). Ballar 0–100 ga keltiriladi."""
+def weights() -> dict[str, float]:
+    return {k: float(w) for k, (_, w) in CRITERIA.items()}
+
+
+def evaluate(res: dict, metrics: dict, model: dict | None = None) -> tuple[float | None, dict]:
+    """Tahlil + o'lchovlar → (umumiy ball, to'ldirilgan natija). Ballar 0–100 ga keltiriladi.
+
+    ``model`` — rahbar baholaridan o'rganilgan vaznlar (faqat o'zimizdagi baholash uchun)."""
     by = metrics.get("by") or {}
     mgr = res.get("manager") if res.get("manager") in by else None
     share = by[mgr]["pct"] if mgr and len(by) > 1 else None
@@ -363,14 +427,144 @@ def evaluate(res: dict, metrics: dict) -> tuple[float | None, dict]:
                    "why": str(c.get("why") or "")}
     crit["balance"] = {"score": balance_score(share), "why": ""}
     out = {**res, "manager": mgr, "share": share, "criteria": crit}
-    if res.get("kind") == "not_conversation":
+    if res.get("kind") == "not_conversation" or (res.get("engine") == "local" and mgr is None):
         return None, out
-    return total_score({k: c["score"] for k, c in crit.items()}), out
+    parts = {k: c["score"] for k, c in crit.items()}
+    if model and model.get("on") and len(model["w"]) == len(CRITERIA) and (x := callscore.vector(parts, weights())):
+        return round(callscore.predict(model, x), 1), out
+    return total_score(parts), out
+
+
+# ================================================================ 3b. o'zimizda baholash (kalitsiz)
+async def _find_manager(session: AsyncSession, call: PhoneCall, lines: list[dict], metrics: dict, speakers: dict) -> None:
+    """Qaysi ovoz menejerniki: yodlangan ovozidan, bo'lmasa gaplaridan. Aniq bo'lsa — ovozi yodlab qo'yiladi.
+
+    Faqat xodimning ovoz izi saqlanadi; mijozniki solishtiriladi va shu yerning o'zida tashlab yuboriladi.
+    """
+    ids = metrics.pop("ids", None) or {}
+    voices = {ids[k]: v["emb"] for k, v in speakers.items() if k in ids and v.get("emb")}
+    staff = await session.get(User, call.staff_id) if call.staff_id else None
+    who, sure = callscore.who_is_manager(lines, metrics, call.direction != "incoming", staff.full_name if staff else "")
+    how = "text"
+    all_voices = dict(await get_setting(session, VOICE_KEY, {}) or {})
+    prof = all_voices.get(str(call.staff_id)) if staff else None
+    if (v := callscore.same_voice(prof, voices)) and not (who and who != v and sure >= 0.7 and prof["n"] < 3):
+        who, how = v, "voice"
+    metrics["mgr"] = {"who": who, "how": how if who else None}
+    if staff and who in voices and (how == "voice" or sure >= 0.5):
+        all_voices[str(call.staff_id)] = callscore.learn_voice(prof, voices[who])
+        await put_setting(session, VOICE_KEY, all_voices)
+        metrics["mgr"]["learned"] = True
+
+
+async def _score_local(session: AsyncSession, call: PhoneCall, lines: list[dict], metrics: dict) -> dict:
+    staff = await session.get(User, call.staff_id) if call.staff_id else None
+    client = (await client_names(session, [call])).get(call.id, "")
+    student = await session.get(User, call.student_id) if call.student_id else None
+    if "mgr" not in metrics:  # matn oldin boshqa usulda olingan
+        who, _ = callscore.who_is_manager(lines, metrics, call.direction != "incoming", staff.full_name if staff else "")
+        metrics["mgr"] = {"who": who, "how": "text" if who else None}
+    return callscore.score(lines, metrics, (metrics.get("mgr") or {}).get("who"), outgoing=call.direction != "incoming",
+                           manager_name=staff.full_name if staff else "", client=client, studying=bool(student and student.status in StudentStatus.RETAINED))
+
+
+async def set_manager(session: AsyncSession, actor: User, call: PhoneCall, rv: CallReview, who: str) -> None:
+    """Menejer noto'g'ri aniqlangan (yoki aniqlanmagan): odam ko'rsatadi, ball shu zahoti qayta hisoblanadi."""
+    m = dict(rv.metrics or {})
+    if rv.status != "done" or (rv.result or {}).get("engine") != "local" or who not in (m.get("by") or {}):
+        raise ValueError("Bu suhbatda menejerni almashtirib bo'lmaydi")
+    was = m.get("mgr") or {}
+    if was.get("learned") and was.get("who") != who and call.staff_id:  # xato ovoz yodlangan bo'lishi mumkin
+        voices = dict(await get_setting(session, VOICE_KEY, {}) or {})
+        if (voices.get(str(call.staff_id)) or {}).get("n", 0) <= 5:
+            voices.pop(str(call.staff_id), None)
+            await put_setting(session, VOICE_KEY, voices)
+    m["mgr"] = {"who": who, "how": "hand"}
+    if call.staff_id and not (was.get("learned") and was.get("who") == who):
+        await put_setting(session, LEARN_KEY, [*[x for x in await get_setting(session, LEARN_KEY, []) or [] if x != rv.id], rv.id][-30:])
+    rv.metrics = m
+    old = (rv.result or {}).get("summary_uz")
+    rv.score, rv.result = evaluate(await _score_local(session, call, rv.lines, m), m, await get_setting(session, MODEL_KEY, None))
+    if call.summary == old or not call.summary:
+        call.summary = rv.result.get("summary_uz")
+    await audit(session, actor, "callai.manager", "call", call.id, {"was": was.get("who"), "now": who})
+
+
+async def relearn(session: AsyncSession) -> dict:
+    """Rahbar qo'ygan hamma ball bo'yicha vaznlarni qaytadan hisoblaydi."""
+    data = []
+    for rv in await session.scalars(select(CallReview).where(CallReview.human.is_not(None), CallReview.status == "done")):
+        crit = (rv.result or {}).get("criteria") or {}
+        if (rv.result or {}).get("engine") == "local":
+            data.append(({k: (crit.get(k) or {}).get("score") for k in CRITERIA}, float(rv.human)))
+    model = callscore.fit(data, weights())
+    await put_setting(session, MODEL_KEY, model)
+    return model
+
+
+async def rate(session: AsyncSession, actor: User, call: PhoneCall, rv: CallReview, score: Any) -> None:
+    """Rahbarning o'z bahosi (0–100) yoki None — bekor qilish. Tizim keyingi suhbatlarda shunga yaqinlashadi."""
+    if rv.status != "done" or rv.score is None:
+        raise ValueError("Baho faqat tahlil qilingan suhbatga qo'yiladi")
+    v = None if score is None else float(score)
+    if v is not None and not 0 <= v <= 100:
+        raise ValueError("Ball 0 dan 100 gacha bo'ladi")
+    rv.human, rv.human_by_id = v, actor.id if v is not None else None
+    await session.flush()
+    await relearn(session)
+    await audit(session, actor, "callai.rate", "call", call.id, {"score": v, "auto": rv.score})
+
+
+async def learn_marked(ctx: Ctx) -> int:
+    """Odam ko'rsatgan menejerning ovozini yodlaydi. Yozuvning faqat menejer gapirgan joylari olinadi — mijoz ovozi emas."""
+    n = 0
+    while True:
+        async with ctx.sessionmaker() as s:
+            todo = list(await get_setting(s, LEARN_KEY, []) or [])
+            if not todo or engine_of(ctx, await conf(s)) != "local":
+                return n
+            rv = await s.get(CallReview, todo[0])
+            call = await s.get(PhoneCall, rv.call_id) if rv else None
+            who = ((rv.metrics or {}).get("mgr") or {}).get("who") if rv else None
+            spans = ",".join(f"{x['t']}-{x['e']}" for x in (rv.lines or []) if x["s"] == who and x["e"] - x["t"] >= 0.6)[:6000] if rv else ""
+        emb = None
+        if call is not None and call.staff_id and call.recording_url and spans:
+            try:
+                emb = (await _speech(ctx, f"voice?spans={spans}", *await fetch_audio(ctx, call))).get("emb")
+            except CallAiError as e:
+                if e.pause:  # xizmat hali tayyor emas — keyingi safar
+                    return n
+                log.warning("callai ovoz %s: %s", todo[0], e)
+        async with ctx.sessionmaker() as s:
+            await put_setting(s, LEARN_KEY, [x for x in await get_setting(s, LEARN_KEY, []) or [] if x != todo[0]])
+            if emb:
+                voices = dict(await get_setting(s, VOICE_KEY, {}) or {})
+                voices[str(call.staff_id)] = callscore.learn_voice(voices.get(str(call.staff_id)), emb)
+                await put_setting(s, VOICE_KEY, voices)
+                rv = await s.get(CallReview, todo[0])
+                rv.metrics = {**rv.metrics, "mgr": {**rv.metrics["mgr"], "learned": True}}
+                n += 1
+            await s.commit()
+
+
+async def forget_voice(session: AsyncSession, actor: User, uid: int) -> None:
+    voices = dict(await get_setting(session, VOICE_KEY, {}) or {})
+    if voices.pop(str(uid), None) is None:
+        raise ValueError("Bu xodimning ovozi saqlanmagan")
+    await put_setting(session, VOICE_KEY, voices)
+    await audit(session, actor, "callai.voice_forget", "user", uid, None)
 
 
 # ================================================================ navbat
 async def conf(session: AsyncSession) -> dict:
     return CONF | (await get_setting(session, CONF_KEY, {}) or {})
+
+
+def engine_of(ctx: Ctx, c: dict) -> str | None:
+    """Tanlangan usul ulanmagan bo'lsa — ulangani. None — hech biri ulanmagan."""
+    if ctx.config.speech_url and (c["engine"] == "local" or not ctx.config.callai_cloud):
+        return "local"
+    return "cloud" if ctx.config.callai_cloud else None
 
 
 async def _state(session: AsyncSession) -> dict:
@@ -407,7 +601,7 @@ async def pick(session: AsyncSession, ctx: Ctx, now: datetime) -> list[int]:
         await put_setting(session, STATE_KEY, st)
     if (p := _dt(st.get("pause_until"))) and p > now:
         return []
-    over = await used_s(session, now, ctx.tz) >= c["hours"] * 3600
+    over = engine_of(ctx, c) == "cloud" and await used_s(session, now, ctx.tz) >= c["hours"] * 3600  # o'zimizda — bepul
     if c["on"] and not over:
         q = (select(PhoneCall).outerjoin(CallReview, CallReview.call_id == PhoneCall.id)
              .where(CallReview.id.is_(None), PhoneCall.recording_url.is_not(None), PhoneCall.status == "completed",
@@ -435,14 +629,15 @@ async def run(ctx: Ctx, now: datetime | None = None) -> int:
     """Fon ishi. Yozuvni olish va tahlil uzoq davom etadi — shu paytda baza ulanishi band qilinmaydi."""
     if not ctx.config.callai_enabled:
         return 0
-    now = now or utcnow()
+    now, t0 = now or utcnow(), monotonic()
+    await learn_marked(ctx)  # avval ovoz: navbatdagi suhbatlarda menejer shu bilan taniladi
     async with ctx.sessionmaker() as s:
         ids = await pick(s, ctx, now)
         await s.commit()
     n = 0
     for rid in ids:
         try:
-            n += await process(ctx, rid, now)
+            n += await process(ctx, rid, now + timedelta(seconds=monotonic() - t0))  # oldingisi uzoq ishlangan bo'lishi mumkin
         except CallAiError:  # xizmat to'xtagan (kalit, hisob) — qolganlari ham o'tmaydi
             break
         except Exception as e:
@@ -452,21 +647,26 @@ async def run(ctx: Ctx, now: datetime | None = None) -> int:
 
 
 async def process(ctx: Ctx, rid: int, now: datetime) -> bool:
+    start, t0 = now, monotonic()
     async with ctx.sessionmaker() as s:
         rv = await s.get(CallReview, rid)
         if rv is None or rv.status != "queued":
             return False
         call = await s.get(PhoneCall, rv.call_id)
+        local_engine = engine_of(ctx, await conf(s)) == "local"
         rv.attempts += 1  # oldindan: jarayon yarmida o'chib qolsa ham cheksiz takrorlanmaydi
         rv.next_at = now + timedelta(minutes=RETRY_MIN[min(rv.attempts, len(RETRY_MIN)) - 1])
         lines, metrics = rv.lines, rv.metrics
         await s.commit()
+    model = None
     try:
         if lines is None:
             audio, ctype = await fetch_audio(ctx, call)
-            stt = await transcribe(ctx, audio, ctype)
+            stt = await (transcribe_local if local_engine else transcribe)(ctx, audio, ctype)
             lines, metrics = build(stt)
             async with ctx.sessionmaker() as s:
+                if local_engine:
+                    await _find_manager(s, call, lines, metrics, stt.get("speakers") or {})
                 rv = await s.get(CallReview, rid)
                 rv.lines, rv.metrics = lines, metrics
                 rv.audio_s = math.ceil(metrics["dur"] or call.duration_s or 0)
@@ -474,26 +674,32 @@ async def process(ctx: Ctx, rid: int, now: datetime) -> bool:
         if sum(x["words"] for x in metrics["by"].values()) < 15:  # jimlik, gudok, bir-ikki so'z
             res = {"kind": "not_conversation", "manager": "unknown", "outcome": "none", "criteria": {}, "summary_uz":
                    "Yozuvda deyarli gap yo'q."}
+        elif local_engine:
+            async with ctx.sessionmaker() as s:
+                res = await _score_local(s, call, lines, metrics)
+                model = await get_setting(s, MODEL_KEY, None)
         else:
             async with ctx.sessionmaker() as s:
                 facts = await _facts(s)
                 mgr = await s.get(User, call.staff_id) if call.staff_id else None
                 client = (await client_names(s, [call])).get(call.id, "")
             res = await analyze(ctx, _prompt(call, lines, metrics, mgr.full_name if mgr else "", client, facts, ctx.tz))
-        score, res = evaluate(res, metrics)
+        score, res = evaluate(res, metrics, model)
     except CallAiError as e:
-        await _failed(ctx, rid, e, now)
+        await _failed(ctx, rid, e, start + timedelta(seconds=monotonic() - t0))
         if e.pause:
             raise
         return False
+    now = start + timedelta(seconds=monotonic() - t0)
     async with ctx.sessionmaker() as s:
         rv = await s.get(CallReview, rid)
         rv.status, rv.result, rv.score, rv.error, rv.done_at = "done", res, score, None, now
+        rv.metrics = metrics
         call = await s.get(PhoneCall, rv.call_id)
         if not call.summary and res.get("kind") != "not_conversation":
             call.summary = res.get("summary_uz")
         st = await _state(s)
-        st.update(ok_at=now.isoformat(timespec="seconds"), error=None, error_at=None, pause_until=None)
+        st.update(ok_at=now.isoformat(timespec="seconds"), error=None, error_at=None, pause_until=None, bad_since=None)
         await put_setting(s, STATE_KEY, st)
         await s.flush()
         await send_result(s, ctx, call, rv, now)
@@ -512,7 +718,9 @@ async def _failed(ctx: Ctx, rid: int, e: CallAiError, now: datetime) -> None:
             until = now + timedelta(minutes=e.pause)
             rv.attempts, rv.next_at = max(0, rv.attempts - 1), until
             st["pause_until"] = until.isoformat(timespec="seconds")
-            if e.pause >= 30:  # kalit yoki hisob — rahbar hal qiladi
+            st["bad_since"] = st.get("bad_since") or now.isoformat(timespec="seconds")
+            # kalit yoki hisob — rahbar hal qiladi; o'zimizdagi xizmat 2 soatda ham turmasa — demak, o'zi tiklanmaydi
+            if e.pause >= 30 or now - (_dt(st["bad_since"]) or now) >= timedelta(hours=2):
                 await notify_roles(s, [Role.OWNER], f"⚠️ Suhbatlarning AI tahlili to'xtadi: {esc(str(e))}\n"
                                    "Tuzatilgach o'zi davom etadi — suhbatlar navbatda turibdi.",
                                    dedup=f"callai:err:{local(now, ctx.tz).date()}")
@@ -525,13 +733,13 @@ async def _failed(ctx: Ctx, rid: int, e: CallAiError, now: datetime) -> None:
 async def request_review(session: AsyncSession, ctx: Ctx, actor: User, call: PhoneCall, redo: bool = False) -> CallReview:
     """Qo'lda: tahlil qilinmagan (eski, qisqa, xato bo'lgan) suhbatni navbatga qo'yish. redo — tayyorini qaytadan baholash."""
     if not ctx.config.callai_enabled:
-        raise ValueError("AI suhbat tahlili ulanmagan: serverdagi .env ga ELEVENLABS_API_KEY va ANTHROPIC_API_KEY yozing")
+        raise ValueError("Suhbat tahlili ulanmagan: serverda nutq xizmati (speech) ishga tushmagan. Qo'llanma — 5t-bo'lim")
     if not call.recording_url:
         raise ValueError("Bu qo'ng'iroq yozib olinmagan — tahlil qilib bo'lmaydi")
     now = utcnow()
     c = await conf(session)
     rv = await session.scalar(select(CallReview).where(CallReview.call_id == call.id))
-    if (rv is None or rv.lines is None) and await used_s(session, now, ctx.tz) >= c["hours"] * 3600:
+    if (rv is None or rv.lines is None) and engine_of(ctx, c) == "cloud" and await used_s(session, now, ctx.tz) >= c["hours"] * 3600:
         raise ValueError(f"Bu oygi limit tugagan ({c['hours']} soat). Limitni rahbar Sozlamalardan o'zgartiradi")
     if rv is None:
         rv = CallReview(call_id=call.id, created_at=now)
@@ -755,6 +963,9 @@ async def result_text(session: AsyncSession, ctx: Ctx, call: PhoneCall, rv: Call
     if r.get("kind") == "not_conversation":
         return (f"<b>{esc(client)}</b> — {when} qilingan qo'ng'iroqda suhbat bo'lmagan{who}: "
                 f"{esc(_cut(r.get('summary_uz', ''), 300))}")
+    if r.get("engine") == "local" and r.get("manager") is None:
+        return (f"<b>{esc(client)}</b> bilan {when} bo'lgan suhbat yozildi{who}, lekin ikki ovozdan qaysi biri menejerniki ekani "
+                "aniqlanmadi. Ilovada suhbatni ochib, «Menejer kim?» ni belgilang: ball shu zahoti chiqadi.")
     cr = r.get("criteria") or {}
     sc = lambda k: (cr.get(k) or {}).get("score")
     lines = [f"<b>{esc(client)}</b> bilan {when} bo'lgan {'suhbatingiz' if own else 'suhbat'} tahlili{who}.", "",
@@ -766,7 +977,7 @@ async def result_text(session: AsyncSession, ctx: Ctx, call: PhoneCall, rv: Call
         lines.append(f"Keyingi qadam: {esc(_cut(r['next_step'], 200))}")
     lines += ["", "🎙 <b>Nutq tahlili</b>"]
     if sc("tone") is not None:
-        lines.append(f"Muloqot ohangi (so'zlar bo'yicha): <b>{sc('tone')}</b>")
+        lines.append(f"Muloqot ohangi ({'so\'z va ovoz' if r.get('engine') == 'local' else "so'zlar"} bo'yicha): <b>{sc('tone')}</b>")
     if sc("clarity") is not None:
         lines.append(f"Nutq aniqligi: <b>{sc('clarity')}</b>")
     if r.get("share") is not None:
@@ -805,20 +1016,11 @@ async def send_result(session: AsyncSession, ctx: Ctx, call: PhoneCall, rv: Call
 
 
 # ================================================================ botda ism bilan so'rash: «Rizoiddin bilan suhbatim»
-_CYR = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳ",
-                ["a", "b", "v", "g", "d", "e", "yo", "j", "z", "i", "y", "k", "l", "m", "n", "o", "p", "r", "s", "t", "u", "f", "x",
-                 "s", "ch", "sh", "sh", "", "i", "", "e", "yu", "ya", "o", "q", "g", "h"], strict=True))
 _TALK = ("suhbat", "suhbt", "gaplash", "tahlil", "qongiroq", "zvonok", "razgovor", "analiz", "analis", "tel qil")
 _DAY = ("natija", "hisobot", "statistika", "korsatkich", "qongiroqlar", "suhbatlar", "yakun")
 _STOP_RAW = {"bilan", "bn", "blan", "bln", "bila", "men", "meni", "mening", "menga", "bu", "shu", "va", "bugun", "bugungi", "kecha",
          "kechagi", "oxirgi", "qanday", "qandey", "bolgan", "boldi", "qilgan", "qildim", "haqida", "korsat", "ber", "kerak",
          "aka", "opa", "mijoz", "klient", "salom", "iltimos", "s", "po", "c", "i", "moy", "mne"}
-
-
-def norm(text: str) -> str:
-    s = "".join(_CYR.get(ch, ch) for ch in (text or "").lower())
-    s = re.sub(r"[ʻʼ‘’`´']", "", s).replace("x", "h").replace("w", "v")
-    return re.sub(r"([a-z])\1+", r"\1", re.sub(r"[^a-z0-9]+", " ", s)).strip()
 
 
 _STOP = {norm(x) for x in _STOP_RAW}
@@ -922,9 +1124,19 @@ def _silence(sec: float = 1.0) -> bytes:
     return buf.getvalue()
 
 
-async def probe(ctx: Ctx) -> dict[str, str | None]:
-    """Ikkala xizmatga haqiqiy, eng kichik so'rov: {"stt": xato | None, "ai": xato | None}. Tanlangan kalitlar tekshiriladi."""
+async def probe(ctx: Ctx, engine: str | None = "cloud") -> dict[str, str | None]:
+    """Haqiqiy, eng kichik so'rov: {"stt": xato | None, "ai": xato | None}. local — o'zimizdagi nutq xizmati."""
     out: dict[str, str | None] = {"stt": None, "ai": None}
+    if engine == "local":
+        h = await speech_health(ctx)
+        if not h.get("ready"):
+            out["stt"] = h.get("error") or speech_text(h)
+            return out
+        try:
+            await transcribe_local(ctx, _silence(), "audio/wav")
+        except CallAiError as e:
+            out["stt"] = str(e)
+        return out
     if not ctx.config.elevenlabs_api_key:
         out["stt"] = "ELEVENLABS_API_KEY yozilmagan"
     else:
@@ -951,15 +1163,34 @@ async def probe(ctx: Ctx) -> dict[str, str | None]:
     return out
 
 
-async def status(session: AsyncSession, ctx: Ctx) -> dict:
+def speech_text(h: dict) -> str:
+    return {"download": f"model yuklanmoqda{f' ({h.get("pct")}%)' if h.get('pct') else ''}", "load": "model ishga tushmoqda"}.get(
+        str(h.get("state")), "nutq xizmati hali tayyor emas")
+
+
+async def status(session: AsyncSession, ctx: Ctx, full: bool = True) -> dict:
+    """``full`` — Sozlamalar uchun: nutq xizmati holati, yodlangan ovozlar va o'rganish natijasi ham."""
     now = utcnow()
     c, st = await conf(session), await _state(session)
+    c["engine"] = engine_of(ctx, c)
+    extra: dict = {}
+    if full:
+        extra["cloud"] = ctx.config.callai_cloud
+        if ctx.config.speech_url:
+            h = await speech_health(ctx)
+            extra["speech"] = {"ready": bool(h.get("ready")), "error": h.get("error"), "text": "" if h.get("ready") else speech_text(h),
+                               "model": h.get("model"), "speed": h.get("speed")}
+            voices = await get_setting(session, VOICE_KEY, {}) or {}
+            names = dict((await session.execute(select(User.id, User.full_name).where(User.id.in_([int(k) for k in voices] or [-1])))).all())
+            extra["voices"] = [{"id": int(k), "name": names[int(k)], "n": v["n"]} for k, v in voices.items() if int(k) in names]
+            m = await get_setting(session, MODEL_KEY, None) or {}
+            extra["learn"] = {"n": m.get("n", 0), "need": callscore.MIN_RATINGS, "on": bool(m.get("on")), "was": m.get("was"), "now": m.get("now")}
     first = local_to_utc(local(now, ctx.tz).date().replace(day=1), time(0), ctx.tz)
     cnt = dict((await session.execute(select(CallReview.status, func.count(CallReview.id)).where(CallReview.created_at >= first)
                                       .group_by(CallReview.status))).all())
     iso = lambda v: v + "Z" if v else None
     return {"stt": bool(ctx.config.elevenlabs_api_key), "ai": ctx.config.ai_enabled, "enabled": ctx.config.callai_enabled,
-            **c, "min_choices": list(MIN_CHOICES), "since": iso(st.get("since")), "ok_at": iso(st.get("ok_at")),
+            **c, **extra, "min_choices": list(MIN_CHOICES), "since": iso(st.get("since")), "ok_at": iso(st.get("ok_at")),
             "error": st.get("error"), "error_at": iso(st.get("error_at")),
             "used_h": round(await used_s(session, now, ctx.tz) / 3600, 1), "done": cnt.get("done", 0),
             "queued": cnt.get("queued", 0), "failed": cnt.get("failed", 0),
@@ -996,6 +1227,10 @@ async def save(session: AsyncSession, actor: User, body: dict) -> dict:
         if body["who"] not in ("sales", "all"):
             raise ValueError("Kimning suhbatlari — noto'g'ri tanlov")
         c["who"] = body["who"]
+    if "engine" in body:
+        if body["engine"] not in ("local", "cloud"):
+            raise ValueError("Tahlil usuli — noto'g'ri tanlov")
+        c["engine"] = body["engine"]
     await put_setting(session, CONF_KEY, c, actor)
     if c["on"] and not was:  # qayta yoqildi: o'chiq paytdagi suhbatlar birdaniga tahlilga tushib ketmaydi
         st = await _state(session)

@@ -28,6 +28,7 @@ services:
       MATERIALS_DIR: /app/materials
       RECORDINGS_DIR: /app/recordings
       TURN_SECRET: ${TURN_SECRET:-}  # pastdagi turn xizmati bilan bir xil sir (video darslar)
+      SPEECH_URL: ${SPEECH_URL-http://speech:8090}  # qo'ng'iroq yozuvini matnga aylantirish (pastdagi speech xizmati)
     depends_on:
       db:
         condition: service_healthy
@@ -63,6 +64,23 @@ services:
       - bot
     restart: unless-stopped
 
+  # Menejer suhbatlarini matnga aylantirish va ovozlarni ajratish — o'z serverimizda, kalitsiz (ISHGA_TUSHIRISH.md 5t).
+  # Bot va darslarga xalaqit bermasligi uchun: ko'pi bilan 2 yadro, past ustuvorlik, xotira chegarasi. Portlari
+  # tashqariga ochilmaydi. Modellar birinchi ishga tushishda bir marta yuklanadi va speech_models da qoladi.
+  speech:
+    build: ./speech
+    environment:
+      SPEECH_THREADS: "2"
+    volumes:
+      - speech_models:/models
+    cpus: 2.0
+    cpu_shares: 128
+    mem_limit: 3g
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "2" }
+
   # Video darslar uchun TURN: o'quvchi va o'qituvchi to'g'ridan-to'g'ri ulana olmasa (mobil internet, qattiq NAT),
   # video shu server orqali o'tadi. Portlar: 3478 (udp/tcp) va 49160-65535/udp — install.sh / update.sh ochadi.
   # Har bir TURN orqali ulangan ishtirokchi bitta port band qiladi: keng oraliq yuzlab foydalanuvchiga yetadi.
@@ -90,5 +108,6 @@ services:
 
 volumes:
   pgdata:
+  speech_models:
   caddy_data:
   caddy_config:

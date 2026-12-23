@@ -33,6 +33,7 @@ def brief(rv: CallReview | None) -> dict | None:
     r = rv.result or {}
     return {"status": rv.status, "score": rv.score, "level": callai.level(rv.score), "kind": r.get("kind"),
             "outcome": callai.OUTCOMES.get(r.get("outcome")) if rv.score is not None else None,
+            "ask": rv.status == "done" and r.get("engine") == "local" and r.get("manager") is None and r.get("kind") != "not_conversation",
             "error": rv.error if rv.status in ("failed", "skipped") else None}
 
 
@@ -81,7 +82,7 @@ async def calls_list(session, ctx, user, request, body):
         managers.append({"id": k, "name": names.get(k) or callai.UNMAPPED, **callai.numbers(xs, reviews),
                          "weak": {"name": w[0], "score": w[1]} if w else None})
     managers.sort(key=lambda m: -m["calls"])
-    st = await callai.status(session, ctx)
+    st = await callai.status(session, ctx, full=False)
     from ..services.crm_inbox import telephony_on
 
     return {"period": period, "telephony": telephony_on(ctx), "start": _iso(start), "end": _iso(end), "mine": mine, "total": len(calls),
@@ -133,6 +134,9 @@ async def _detail(session, ctx, user, c: PhoneCall) -> dict:
             "wrong_facts": r.get("wrong_facts") or [], "share": r.get("share"), "conf": m.get("conf"),
             "me": by.get(mgr) if mgr else None, "them": by.get(other) if mgr and other else None,
             "day_avg": await callai.day_average(session, ctx, c) if rv.score is not None else None,
+            "engine": r.get("engine") or "cloud", "human": rv.human if can(user, "calls.settings") else None,
+            "speakers": [{"id": k, "pct": v["pct"], "first": next((x["x"][:80] for x in rv.lines or [] if x["s"] == k), "")}
+                         for k, v in by.items()] if r.get("engine") == "local" else [], "mgr": mgr, "mgr_how": (m.get("mgr") or {}).get("how"),
             "lines": [{"who": "m" if x["s"] == mgr else "c" if mgr else x["s"], "t": x["t"], "x": x["x"]} for x in rv.lines or []]}
     return out
 
@@ -153,6 +157,41 @@ async def call_review(session, ctx, user, request, body):
     return await _detail(session, ctx, user, c)
 
 
+async def _done(session, user, request) -> tuple[PhoneCall, CallReview]:
+    c = await _call(session, user, request)
+    rv = await session.scalar(select(CallReview).where(CallReview.call_id == c.id))
+    if rv is None:
+        raise _err(400, "Bu suhbat hali tahlil qilinmagan")
+    return c, rv
+
+
+async def call_manager(session, ctx, user, request, body):
+    """Qaysi so'zlovchi menejer ekanini odam ko'rsatadi."""
+    c, rv = await _done(session, user, request)
+    try:
+        await callai.set_manager(session, user, c, rv, str(body.get("who") or ""))
+    except ValueError as e:
+        raise _err(400, str(e)) from None
+    return await _detail(session, ctx, user, c)
+
+
+async def call_rate(session, ctx, user, request, body):
+    c, rv = await _done(session, user, request)
+    try:
+        await callai.rate(session, user, c, rv, body.get("score"))
+    except (ValueError, TypeError) as e:
+        raise _err(400, str(e) if "Ball" in str(e) or "Baho" in str(e) else "Ballni son bilan yozing") from None
+    return await _detail(session, ctx, user, c)
+
+
+async def ai_forget(session, ctx, user, request, body):
+    try:
+        await callai.forget_voice(session, user, int(body.get("id") or 0))
+    except ValueError as e:
+        raise _err(400, str(e)) from None
+    return await callai.status(session, ctx)
+
+
 async def ai_status(session, ctx, user, request, body):
     return await callai.status(session, ctx)
 
@@ -166,8 +205,8 @@ async def ai_save(session, ctx, user, request, body):
 
 
 async def ai_check(session, ctx, user, request, body):
-    """Ikkala kalitni eng kichik haqiqiy so'rov bilan tekshirish."""
-    res = await callai.probe(ctx)
+    """Nutq xizmati yoki ikkala kalitni eng kichik haqiqiy so'rov bilan tekshirish."""
+    res = await callai.probe(ctx, callai.engine_of(ctx, await callai.conf(session)))
     if not any(res.values()):
         await callai.resume(session)
     await audit(session, user, "callai.check", "setting", None, res)
@@ -178,6 +217,9 @@ def register(add) -> None:
     add("GET", "calls", calls_list, "calls.view")
     add("GET", "calls/{id}", call_get, "calls.view")
     add("POST", "calls/{id}/review", call_review, "calls.view")
+    add("POST", "calls/{id}/manager", call_manager, "calls.view")
+    add("POST", "calls/{id}/rate", call_rate, "calls.settings")
+    add("POST", "callai/forget", ai_forget, "calls.settings")
     add("GET", "callai", ai_status, "calls.settings")
     add("POST", "callai", ai_save, "calls.settings")
     add("POST", "callai/check", ai_check, "calls.settings")

@@ -1868,6 +1868,14 @@ html.shot body::after{content:"Lisan Academy · himoyalangan material";position:
 .cl-adv div{color:var(--ink-2);margin-top:3px}
 .cl-sheet audio{width:100%;height:40px;display:block}
 .cl-lines{display:flex;flex-direction:column;gap:10px;margin-top:10px;font-size:var(--t-md)}
+.card.cl-rate{flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap}
+.cl-rate .grow{flex:1 1 220px}
+.cl-rate .input{width:92px}
+.cl-who{display:grid;gap:8px;margin-top:4px}
+@media (min-width:720px){.cl-who{grid-template-columns:1fr 1fr}}
+.cl-who button{display:flex;flex-direction:column;gap:3px;text-align:left;padding:12px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);color:var(--ink);font-size:var(--t-sm);overflow-wrap:anywhere}
+.cl-who button:hover{border-color:var(--brand)}
+.cl-voice{display:inline-flex;align-items:center;gap:6px;margin-right:8px}
 .cl-lines>div>div{overflow-wrap:anywhere}
 .cl-lines>div{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px}
 .cl-lines .lnk{align-self:start;text-align:left;font-size:var(--t-sm);line-height:1.7}

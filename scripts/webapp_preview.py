@@ -871,29 +871,34 @@ async def demo_calls(ctx: Ctx) -> None:
 
     from lisanbot.models import CallReview, CrmLead, CrmNote, PhoneCall, User
     from lisanbot.services import callai
+    from lisanbot.services.core import put_setting
 
     rnd = random.Random(5)
     now = utcnow()
-    talk = [("A", "Assalomu alaykum! Men Durdona, Lisan Academy'dan. Ariza qoldirgan ekansiz, hozir gaplashishga qulaymi?"),
-            ("B", "Va alaykum assalom. Ha, qulay, mashinada turibman."),
-            ("A", "Zo'r. Ingliz tilini nima maqsadda o'rganmoqchisiz?"),
-            ("B", "CDL olmoqchiman. Inspektor bilan gaplashganda qiynalib qolaman, belgilarni ham yaxshi o'qiyolmayman."),
-            ("A", ("Tushunarli. Bizda haydovchilar uchun alohida kurs bor: yo'l belgilari, inspektor bilan muloqot, imtihon savollari. "
-                   "Darslar yakkama-yakka, vaqtini o'zingiz tanlaysiz, ustoz ham o'zbekcha tushuntiradi. Haftasiga uch marta o'tilsa, "
-                   "uch oyda imtihonga tayyor bo'lasiz.")),
-            ("B", "Narxi qancha bo'ladi? Menga qimmatlik qilsa kerak."),
-            ("A", "Avval bepul sinov darsi bor, darajangizni ko'ramiz. Keyin dasturga qarab narxini aniq aytaman."),
-            ("B", "Mayli, sinab ko'rsak bo'ladi. Payshanba kechqurun bo'shman."),
-            ("A", "Yaxshi, payshanba soat yettiga yozdim. Botga havola yuboraman, o'sha yerdan kirasiz.")]
-    texts = [
-        ("trial_booked", ("Mijoz bilan samimiy aloqa o'rnatdingiz va suhbatni aniq vaqt bilan yakunladingiz. Endi ko'proq savol berib, "
-                          "mijozga gapirishga imkon bering: kursni u aytgan CDL maqsadiga bog'lasangiz, taklif ishonchliroq chiqadi."),
-         [{"text": "Qimmatlik qilsa kerak", "handled": True}], "Payshanba, soat 19:00 — bepul sinov darsi"),
-        ("thinking", "Kursni to'liq tushuntirdingiz, lekin mijozning maqsadini so'ramadingiz. U «o'ylab ko'raman» deganda sababi aniqlanmay qoldi.",
-         [{"text": "O'ylab ko'raman, erim bilan maslahatlashaman", "handled": False}], ""),
-        ("callback", "Mijoz ishda ekan, qayta qo'ng'iroqni kelishib oldingiz. Suhbat qisqa va aniq bo'ldi.", [], "Ertaga 20:00 da qayta qo'ng'iroq"),
-        ("payment_agreed", "Ehtiyojni aniqladingiz, narxni to'g'ri aytdingiz va to'lov tartibini tushuntirdingiz. Suhbat namunali o'tdi.", [],
-         "Bugun Zelle orqali to'lov, dars dushanbadan"),
+    intro = "Assalomu alaykum! Men Durdona, Lisan Academy'dan. Ariza qoldirgan ekansiz, hozir gaplashishga qulaymi?"
+    talks = [
+        [("A", intro), ("B", "Va alaykum assalom. Ha, qulay, mashinada turibman."), ("A", "Zo'r. Ingliz tilini nima maqsadda o'rganmoqchisiz?"),
+         ("B", "CDL olmoqchiman. Inspektor bilan gaplashganda qiynalib qolaman, belgilarni ham yaxshi o'qiyolmayman."),
+         ("A", ("Tushunarli. Bizda haydovchilar uchun alohida kurs bor: yo'l belgilari, inspektor bilan muloqot, imtihon savollari. "
+                "Darslar yakkama-yakka, vaqtini o'zingiz tanlaysiz, ustoz ham o'zbekcha tushuntiradi. Haftasiga uch marta o'tilsa, "
+                "uch oyda imtihonga tayyor bo'lasiz.")),
+         ("B", "Narxi qancha bo'ladi? Menga qimmatlik qilsa kerak."),
+         ("A", "Avval bepul sinov darsi bor, darajangizni ko'ramiz. Keyin dasturga qarab narxini aniq aytaman."),
+         ("B", "Mayli, sinab ko'rsak bo'ladi. Payshanba kechqurun bo'shman."),
+         ("A", "Yaxshi, payshanba soat yettiga yozdim. Botga havola yuboraman, o'sha yerdan kirasiz. Rahmat sizga!")],
+        [("A", "Alo, kurs bo'yicha yozgan ekansiz."), ("B", "Ha, qancha turadi?"),
+         ("A", ("Darsi yigirma dollar, haftada uch marta o'tamiz, hammasi onlayn, platformamiz bor, ustozlarimiz tajribali, ko'p odam "
+                "o'qiyapti, natijasi ham yaxshi, sizga ham albatta foydasi tegadi deb o'ylayman.")),
+         ("B", "Qimmat ekan. O'ylab ko'raman, erim bilan maslahatlashaman."), ("A", "Xo'p, mayli."), ("B", "Xayr.")],
+        [("A", intro), ("B", "Hozir ishdaman, gaplasholmayman. Kechqurun telefon qiling."),
+         ("A", "Tushunarli, uzr so'rayman. Ertaga soat sakkizda qo'ng'iroq qilsam bo'ladimi?"), ("B", "Ha, bo'ladi."), ("A", "Xo'p, rahmat, ertaga gaplashamiz.")],
+        [("A", intro), ("B", "Ha, eshitaman."), ("A", "Ingliz tili sizga birinchi navbatda nima uchun kerak?"),
+         ("B", "Ishxonada mijozlar bilan gaplashishim kerak, tushunaman, lekin gapirolmayman."),
+         ("A", "Hozir darajangiz qanday, oldin o'qiganmisiz?"), ("B", "Maktabda o'qiganman, keyin kursga borganman."),
+         ("A", "Qaysi kunlari vaqtingiz bo'sh?"), ("B", "Dushanba va chorshanba ishdan keyin."),
+         ("A", ("Unda sizga mos General English kursimiz bor, darslar onlayn, yakkama-yakka, aynan ish joyidagi suhbatlarni mashq qilasiz. "
+                "Bir dars o'n besh dollar, avval bepul sinov darsi bo'ladi.")),
+         ("B", "Yaxshi, bugun Zelle orqali to'layman."), ("A", "Zo'r! Dushanba soat yettidan boshlaymiz, to'lov havolasini botga yuboraman. Rahmat sizga!")],
     ]
     async with ctx.sessionmaker() as s:
         one = await s.scalar(select(User).where(User.role == Role.SALES))
@@ -912,33 +917,33 @@ async def demo_calls(ctx: Ctx) -> None:
         await s.flush()
         for n, c in enumerate(x for x in calls if x.status == "completed" and (x.duration_s or 0) >= 45 and x.staff_id):
             c.recording_url = "/demo-rec.wav"
-            hard = c.staff_id == two.id
-            out, summary, obj, step = texts[n % 4]
-            t, words = 0.0, []
-            for who, text in talk:
-                for w in text.split():
-                    words += [{"type": "word", "text": w, "start": t, "end": t + 0.36, "speaker_id": who, "logprob": -0.08}]
-                    t += 0.4
+            pick = (1, 2, 1, 0)[n % 4] if c.staff_id == two.id else (0, 3, 2, 0)[n % 4]
+            t, words, pace = 0.0, [], rnd.uniform(0.34, 0.46)
+            for who, text in talks[pick]:
+                for w in text.replace("Durdona", "Zarina" if c.staff_id == two.id else "Durdona").split():
+                    words += [{"type": "word", "text": w, "start": t, "end": t + pace * 0.9, "speaker_id": who, "logprob": -0.12}]
+                    t += pace
                 t += 0.8
-            lines, metrics = callai.build({"words": words, "audio_duration_secs": t, "language_code": "uzb"})
-            base = {"contact": 88, "needs": 58, "offer": 80, "objections": 72 if obj else None, "next_step": 92 if step else 45, "tone": 94, "clarity": 91}
-            why = {"contact": "O'zini tanitdi va gaplashishga qulaymi deb so'radi.", "needs": "Maqsadini so'radi, lekin darajasi va muddatini aniqlamadi.",
-                   "offer": "Haydovchilar kursini mijozning CDL maqsadiga bog'ladi.", "objections": "Narx e'tiroziga sinov darsi bilan javob berdi.",
-                   "next_step": "Kun va soat aniq kelishildi." if step else "Suhbat aniq qadamsiz tugadi.",
-                   "tone": "Muloyim, bosim qilmadi.", "clarity": "Gaplari qisqa va tushunarli."}
-            crit = {k: {"score": None if v is None else max(20, min(99, v + rnd.randint(-9, 6) - (16 if hard else 0))), "why": why[k] if v is not None else ""}
-                    for k, v in base.items()}
-            score, res = callai.evaluate({
-                "kind": "sales", "manager": "A", "outcome": out, "criteria": crit, "client_need": "CDL imtihoni va inspektor bilan gaplashish uchun ingliz tili",
-                "objections": obj, "next_step": step, "strengths": ["Suhbat boshida qulay vaqtni so'radi", "Bepul sinov darsini o'z vaqtida taklif qildi"],
-                "advice": [{"what": "Kursni tushuntirishdan oldin yana 2–3 ta savol bering", "phrase": "CDL imtihonini qachon topshirmoqchisiz? Hozir belgilarni o'qiy olasizmi?"},
-                           {"what": "Uzun tushuntirishni ikkiga bo'ling va mijozdan so'rang", "phrase": "Shu qismi sizga qanchalik kerak?"}],
-                "wrong_facts": [], "summary_uz": summary}, metrics)
+            lines, metrics = callai.build({"words": words, "audio_duration_secs": t, "language_code": "uz", "speakers": {
+                "A": {"lively": round(rnd.uniform(1.4, 3.4), 2), "cuts": rnd.randint(0, 2)}, "B": {"lively": 2.2, "cuts": 0}}})
+            metrics.pop("ids")
+            metrics["mgr"] = {"who": "A", "how": "voice" if n else "text", "learned": True}
+            score, res = callai.evaluate(await callai._score_local(s, c, lines, metrics), metrics)
             s.add(CallReview(call_id=c.id, status="done", attempts=0, lines=lines, metrics=metrics, result=res, score=score,
                              audio_s=c.duration_s, created_at=c.started_at, done_at=c.started_at + timedelta(minutes=15)))
         newest = next(c for c in sorted(calls, key=lambda x: x.started_at, reverse=True) if c.recording_url)
         rv = await s.scalar(select(CallReview).where(CallReview.call_id == newest.id))
         rv.status, rv.result, rv.score, rv.lines, rv.metrics = "queued", None, None, None, None
+        third = sorted((c for c in calls if c.recording_url and c is not newest), key=lambda x: x.started_at, reverse=True)[1]
+        rv = await s.scalar(select(CallReview).where(CallReview.call_id == third.id))  # ovozi ham, gapi ham yordam bermagan holat
+        rv.metrics = {**rv.metrics, "mgr": {"who": None, "how": None}}
+        rv.score, rv.result = callai.evaluate(await callai._score_local(s, third, rv.lines, rv.metrics), rv.metrics)
+        await put_setting(s, callai.VOICE_KEY, {str(one.id): {"v": [0.1] * 8, "n": 14}, str(two.id): {"v": [0.2] * 8, "n": 9}})
+        rated = [r for r in await s.scalars(select(CallReview).where(CallReview.score.is_not(None)).order_by(CallReview.id).limit(7))]
+        for r in rated:
+            r.human = max(0, min(100, round(r.score) + rnd.randint(-12, 8)))
+        await s.flush()
+        await callai.relearn(s)
         for c in calls:
             if c.lead_id:
                 s.add(CrmNote(lead_id=c.lead_id, kind="call_in" if c.direction == "incoming" else "call_out", author_id=c.staff_id,
@@ -966,8 +971,14 @@ async def main() -> None:
                  instagram_token=None if args.no_meta else "demo", instagram_app_secret=None if args.no_meta else "demo",
                  instagram_graph_url="http://127.0.0.1:9",  # preview tarmoqqa chiqmaydi
                  elevenlabs_api_key=None if args.no_meta else "demo", elevenlabs_api_url="http://127.0.0.1:9",
-                 anthropic_api_key=None if args.no_meta else "demo",
+                 anthropic_api_key=None if args.no_meta else "demo", speech_url=None if args.no_meta else "http://127.0.0.1:9",
                  materials_dir=str(Path(db).parent / "materials"))
+    from lisanbot.services import callai
+
+    async def demo_health(_):  # nutq xizmati preview'da ishga tushirilmaydi
+        return {"ready": True, "state": "ready", "model": "demo", "speed": 1.5}
+
+    callai.speech_health = demo_health
     os.environ["ANTHROPIC_BASE_URL"] = "http://127.0.0.1:9"  # demo kalit bilan ham tashqariga so'rov ketmaydi
     engine = make_engine(cfg.database_url)
     await create_all(engine)

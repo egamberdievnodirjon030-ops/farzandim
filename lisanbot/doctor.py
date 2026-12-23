@@ -197,7 +197,16 @@ def _err(d: dict) -> str:
 
 async def check_callai(r: Report, cfg: Config) -> None:
     """AI suhbat tahlili: ikkala kalit eng kichik haqiqiy so'rov bilan tekshiriladi (1 soniyalik jimlik — deyarli bepul)."""
-    if not cfg.callai_enabled:
+    if cfg.speech_url:
+        from .services import callai
+        from .services.core import Ctx
+
+        err = (await callai.probe(Ctx(config=cfg, sessionmaker=None), "local"))["stt"]  # type: ignore[arg-type]
+        r.line(WARN if err else OK, "Suhbat tahlili (o'z serverimizda, kalitsiz): " + (err or "ishlayapti"),
+               "Birinchi marta model yuklanadi (625 MB, bir necha daqiqa). Uzoq tursa: docker compose logs speech" if err else "")
+    if not cfg.callai_cloud:
+        if cfg.speech_url:
+            return
         if cfg.elevenlabs_api_key:
             r.line(WARN, "AI suhbat tahlili: ANTHROPIC_API_KEY yo'q — matn bo'ladi, tahlil bo'lmaydi, shuning uchun o'chiq")
         return

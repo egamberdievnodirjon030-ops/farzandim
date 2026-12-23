@@ -785,8 +785,10 @@ class CallReview(Base):
     error: Mapped[str | None] = mapped_column(String(300))
     lines: Mapped[list | None] = mapped_column(JSON)  # suhbat matni: [{"s": "A", "t": 12.4, "e": 15.0, "x": "..."}]
     metrics: Mapped[dict | None] = mapped_column(JSON)  # yozuvdan o'lchangani: kim qancha gapirgan, savollar, aniqlik
-    result: Mapped[dict | None] = mapped_column(JSON)  # Claude tahlili (callai.SCHEMA)
+    result: Mapped[dict | None] = mapped_column(JSON)  # tahlil (callai.SCHEMA ko'rinishida): Claude yoki callscore
     score: Mapped[float | None] = mapped_column(Float)  # umumiy ball, 0–100
+    human: Mapped[float | None] = mapped_column(Float)  # rahbar qo'ygan ball — baholash shundan o'rganadi (callscore.fit)
+    human_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     audio_s: Mapped[int] = mapped_column(Integer, default=0)  # matnga aylantirilgan soniyalar (oylik limit uchun)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     done_at: Mapped[datetime | None] = mapped_column(DateTime)

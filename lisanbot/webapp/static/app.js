@@ -2542,6 +2542,7 @@ function clBadge(r) {
   if (r.status === "queued") return pill("brand", "Tahlil qilinmoqda");
   if (r.status === "failed") return pill("bad", "Tahlil bo'lmadi");
   if (r.status !== "done") return "";
+  if (r.ask) return pill("warn", "Menejer kim?");
   if (r.score === null || r.score === undefined) return pill("grey", "Suhbat bo'lmagan");
   return `<span class="pill ${clCls(r.score)}" title="AI bahosi: ${esc(r.level)}">${r.score.toFixed(1)}</span>`;
 }
@@ -2608,10 +2609,16 @@ function callHtml(d) {
   else {
     const sc = rv.score, scored = r.criteria.filter((c) => c.score !== null), diff = r.day_avg === null || sc === null ? null : sc - r.day_avg;
     const stat = (k, v, h = "") => `<div><span class="tiny">${k}</span><b class="num">${v}</b>${h ? `<span class="tiny">${h}</span>` : ""}</div>`;
-    main = `${sc === null ? `<div class="card flat"><b>Suhbat bo'lmagan</b><div class="tiny" style="margin-top:2px">${esc(r.summary || "")}</div></div>` : `
+    const ask = sc === null && r.speakers.length > 1 && !r.mgr;  // ikki ovozdan qaysi biri menejer ekani aniqlanmagan
+    main = `${ask ? `<div class="card flat"><b>Menejer kim?</b><div class="tiny">Ikki ovozdan qaysi biri menejerniki ekani aniqlanmadi. Belgilang: ball shu zahoti chiqadi, menejerning ovozi esa yodlab olinadi.</div>
+        <div class="cl-who">${r.speakers.map((x) => `<button data-act="call-mgr" data-id="${d.id}" data-who="${x.id}"><b>${x.id} so'zlovchi <span class="tiny num">${x.pct}%</span></b><span>«${esc(x.first)}»</span></button>`).join("")}</div></div>`
+        : sc === null ? `<div class="card flat"><b>Suhbat bo'lmagan</b><div class="tiny" style="margin-top:2px">${esc(r.summary || "")}</div></div>` : `
       <div class="card flat cl-score">${clRing(sc)}<div class="grow"><b>${sc.toFixed(1)} ball — ${esc(rv.level)}</b><div>${esc(rv.outcome || "")}</div>
         ${diff === null ? "" : `<div class="tiny">Shu kungi boshqa suhbatlar o'rtachasi ${r.day_avg}: bunisi ${diff >= 1 ? "yuqori" : diff <= -1 ? "past" : "bir xil"}</div>`}</div></div>
-      <p class="cl-sum">${esc(r.summary || "")}</p>`}
+      <p class="cl-sum">${esc(r.summary || "")}</p>
+      ${d.can_redo && r.engine === "local" ? `<div class="card flat cl-rate"><div class="grow"><label for="cl-human"><b>Mening bahom</b></label>
+        <div class="tiny">${r.human === null ? "O'z balingizni qo'ying: baholash keyingi suhbatlarda shunga yaqinlashadi." : `Siz ${r.human} ball qo'ygansiz. Dastur shundan o'rganadi.`}</div></div>
+        <input class="input num" id="cl-human" name="score" type="number" min="0" max="100" inputmode="numeric" placeholder="0–100" value="${r.human ?? ""}"><button class="btn soft sm" data-act="call-rate" data-id="${d.id}">Saqlash</button></div>` : ""}`}
       ${r.wrong_facts.length ? `<div class="banner bad"><span>${icon("alert", 18)}</span><div class="grow"><b>Rasmiy ma'lumotga to'g'ri kelmadi</b>${li(r.wrong_facts.map(esc))}</div></div>` : ""}
       ${r.share === null || r.share === undefined ? "" : `<section><h4>Muloqot balansi</h4>
         <div class="cl-bal" role="img" aria-label="${you} ${r.share}%, mijoz ${100 - r.share}% gapirgan"><i class="s1" style="flex:${r.share}"></i><i class="s2" style="flex:${100 - r.share}"></i></div>
@@ -2629,8 +2636,9 @@ function callHtml(d) {
     ${main}
     ${d.recording ? `<section><h4>Yozuv</h4><audio id="cl-audio" controls preload="none" src="${esc(d.recording)}"></audio></section>` : ""}
     ${lines.length ? `<details class="more" ${rv.score === null ? "" : "open"}><summary>Suhbat matni</summary>${r.conf !== null && r.conf < 60 ? `<div class="tiny c-warn" style="margin-top:6px">Yozuv sifati past: matnda xato ko'p bo'lishi mumkin.</div>` : ""}
+      ${r.mgr && r.speakers.length > 1 ? `<button class="btn ghost sm" data-act="call-mgr" data-id="${d.id}" data-who="${r.speakers.find((x) => x.id !== r.mgr).id}">${icon("refresh", 15)} Menejer va mijoz almashib qolgan</button>` : ""}
       <div class="cl-lines">${lines.map((x) => `<div class="${x.who === "m" ? "m" : ""}"><button class="lnk num" data-act="call-seek" data-t="${x.t}" title="Shu joydan eshitish">${clTime(x.t)}</button><div><b>${x.who === "m" ? you : x.who === "c" ? "Mijoz" : x.who + " so'zlovchi"}</b> ${esc(x.x)}</div></div>`).join("")}</div></details>` : ""}
-    ${r ? `<div class="tiny">Baho AI tomonidan yozuv matni bo'yicha qo'yiladi va xato qilishi mumkin. Ohang ovozdan emas, so'zlardan baholanadi.</div>` : ""}
+    ${r ? `<div class="tiny">${r.engine === "local" ? "Baho o'z serverimizda qoidalar bo'yicha hisoblanadi: matn nutqdan avtomatik olingan, shuning uchun xato bo'lishi mumkin." : "Baho AI tomonidan yozuv matni bo'yicha qo'yiladi va xato qilishi mumkin. Ohang ovozdan emas, so'zlardan baholanadi."}</div>` : ""}
     <div class="btns">${d.lead_id ? `<button class="btn soft sm" data-act="crm-lead" data-id="${d.lead_id}">${icon("kanban", 15)} Lidni ochish</button>` : ""}
       ${d.number ? `<a class="btn soft sm" href="tel:${esc(d.number)}">${icon("phone", 15)} Qo'ng'iroq qilish</a>` : ""}
       ${r && d.can_redo && d.ai.enabled ? `<button class="btn ghost sm" data-act="call-review" data-id="${d.id}" data-redo="1">${icon("refresh", 15)} Qayta baholash</button>` : ""}</div>`;
@@ -2656,27 +2664,33 @@ async function callPoll(id) {
 function aiHtml(q) {
   const line = (cls, x) => `<div class="status-line"><span class="dot ${cls}"></span><div class="grow">${x}</div></div>`;
   const sel = (k, label, items, hint = "") => `<div class="field"><label for="ai-${k}">${label}</label><select class="input" id="ai-${k}" data-change="ai-set" data-k="${k}">${items.map(([v, n]) => `<option value="${v}" ${String(q[k]) === String(v) ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>${hint ? `<div class="tiny">${hint}</div>` : ""}</div>`;
-  const state = !q.enabled ? "ulanmagan" : q.error ? "to'xtab turibdi" : q.on ? "ishlayapti" : "o'chirilgan";
+  const own = q.engine === "local", sp = q.speech || {}, lr = q.learn;
+  const state = !q.enabled ? "ulanmagan" : own && !sp.ready ? "tayyorlanmoqda" : q.error ? "to'xtab turibdi" : q.on ? "ishlayapti" : "o'chirilgan";
+  const lead = own ? `
+      ${line(sp.ready ? "ok" : sp.error ? "bad" : "", sp.ready ? "Nutq modeli o'z serverimizda ishlayapti. Kalit kerak emas, yozuvlar tashqariga chiqmaydi" : sp.error ? `<span class="c-bad">${esc(sp.error)}</span>` : `Nutq xizmati: ${esc(sp.text)}. Birinchi marta model yuklanadi, bu bir necha daqiqa oladi`)}
+      ${line(q.voices.length ? "ok" : "", q.voices.length ? `Ovozi tanilgan menejerlar: ${q.voices.map((v) => `<span class="cl-voice">${esc(v.name)} <span class="tiny num">${v.n} suhbat</span><button class="lnk" data-act="ai-forget" data-id="${v.id}" aria-label="${esc(v.name)} ovozini o'chirish">${icon("x", 13)}</button></span>`).join(" ")}` : "Menejerlar ovozi hali tanilmagan. Birinchi suhbatlardan o'zi yodlab oladi")}
+      ${line(lr.on ? "ok" : "", lr.on ? `Baholash sizning ${lr.n} ta bahoingizdan o'rgandi: farq ${lr.was} balldan ${lr.now} ballga tushdi`
+        : lr.n >= lr.need ? `${lr.n} ta bahoingiz bor. Hozircha odatdagi qoidalar aniqroq (farq ${lr.was} ball), shuning uchun o'shalar ishlatilyapti` : `Sizning bahoingizdan o'rganish: ${lr.n} / ${lr.need}. Suhbatni ochib, «Mening bahom» ga ball qo'ying`)}` : `
+      ${line(q.stt ? "ok" : "bad", q.stt ? "ElevenLabs kaliti yozilgan (suhbatni matnga aylantiradi)" : "ElevenLabs kaliti yo'q: <code>ELEVENLABS_API_KEY</code>")}
+      ${line(q.ai ? "ok" : "bad", q.ai ? "Claude kaliti yozilgan (tahlil qiladi)" : "Claude kaliti yo'q: <code>ANTHROPIC_API_KEY</code>")}`;
   return `<h2 class="sec">AI suhbat tahlili<small>${state}</small></h2>
     <section class="card">
-      ${line(q.stt ? "ok" : "bad", q.stt ? "ElevenLabs kaliti yozilgan (suhbatni matnga aylantiradi)" : "ElevenLabs kaliti yo'q: <code>ELEVENLABS_API_KEY</code>")}
-      ${line(q.ai ? "ok" : "bad", q.ai ? "Claude kaliti yozilgan (tahlil qiladi)" : "Claude kaliti yo'q: <code>ANTHROPIC_API_KEY</code>")}
+      ${q.enabled ? lead : line("bad", "Nutq xizmati ishga tushmagan")}
       ${q.enabled ? line(q.error ? "bad" : q.ok_at ? "ok" : "", q.error ? `<span class="c-bad">${esc(q.error)}</span>` : q.ok_at ? `Oxirgi tahlil: ${esc(fmtDate(q.ok_at, false))} ${fmtTime(q.ok_at)}` : "Hali tahlil qilinmagan. Yangi suhbat yozuvi kelishi bilan boshlanadi") : ""}
       ${q.recordings ? "" : line("bad", "Oxirgi 30 kunda birorta suhbat yozuvi kelmagan. Telefoniyada avtomatik yozib olishni yoqing (RingCentral → Call Recording → Automatic)")}
-      <div class="tiny">Shu oyda ${q.done} ta suhbat tahlil qilindi${q.queued ? `, navbatda ${q.queued} ta` : ""}${q.failed ? `, ${q.failed} tasi bo'lmadi` : ""}. Matnga aylantirilgan vaqt: ${q.used_h} / ${q.hours} soat</div>
+      <div class="tiny">Shu oyda ${q.done} ta suhbat tahlil qilindi${q.queued ? `, navbatda ${q.queued} ta` : ""}${q.failed ? `, ${q.failed} tasi bo'lmadi` : ""}. Matnga aylantirilgan vaqt: ${own ? `${q.used_h} soat` : `${q.used_h} / ${q.hours} soat`}</div>
       <div class="map-grid" style="margin-top:12px">
+        ${q.speech && q.cloud ? sel("engine", "Tahlil usuli", [["local", "O'z serverimizda (bepul)"], ["cloud", "ElevenLabs va Claude (pullik)"]]) : ""}
         ${sel("on", "Yangi suhbatlar", [["true", "O'zi tahlil qilinsin"], ["false", "Faqat qo'lda bosilganda"]])}
         ${sel("who", "Kimning suhbatlari", [["sales", "Faqat sotuv menejerlari"], ["all", "Hamma xodimlar"]])}
         ${sel("min_s", "Eng qisqa suhbat", q.min_choices.map((s) => [s, s < 60 ? `${s} soniya` : s % 60 ? `${Math.floor(s / 60)} daqiqa ${s % 60} soniya` : `${s / 60} daqiqa`]))}
-        <div class="field"><label for="ai-hours">Oylik limit, soat</label><input class="input" id="ai-hours" type="number" min="1" max="2000" inputmode="numeric" value="${q.hours}" data-change="ai-set" data-k="hours"></div></div>
+        ${own ? "" : `<div class="field"><label for="ai-hours">Oylik limit, soat</label><input class="input" id="ai-hours" type="number" min="1" max="2000" inputmode="numeric" value="${q.hours}" data-change="ai-set" data-k="hours"></div>`}</div>
       ${q.enabled ? "" : `<details class="more" open><summary>Qanday ulanadi</summary><ol class="crm-steps">
         <li>Telefoniyada <b>avtomatik yozib olish</b> yoqilgan bo'lsin (RingCentral: Phone System → Call Recording). Yozuvsiz tahlil bo'lmaydi.</li>
-        <li>elevenlabs.io saytida hisob oching → <b>Developers → API Keys → Create Key</b>. Ruxsatlardan <b>Speech to Text</b> ni yoqing.</li>
-        <li>platform.claude.com saytida <b>API Keys → Create Key</b>. Hisobga mablag' soling (Billing).</li>
-        <li>Ikkalasini serverdagi <code>.env</code> fayliga yozing: <code>ELEVENLABS_API_KEY=…</code>, <code>ANTHROPIC_API_KEY=…</code>. Kalitni chatga yubormang.</li>
-        <li><code>bash deploy/update.sh</code>, so'ng shu yerda <b>«Kalitlarni tekshirish»</b>.</li></ol></details>`}
+        <li>Serverda <code>bash deploy/update.sh</code>. Nutq xizmati o'zi o'rnatiladi, kalit kerak emas. Birinchi marta nutq modeli (625 MB) yuklanadi, bu bir necha daqiqa.</li>
+        <li>Shu sahifani yangilang: holat «ishlayapti» bo'lsa, tayyor.</li></ol></details>`}
       <div class="tiny">AQSh mijozlari bilan suhbat yozib olinishi va tahlil qilinishi haqida suhbat boshida ogohlantiring: ba'zi shtatlarda ikkala tomonning roziligi shart.</div>
-      <div class="btns"><button class="btn soft sm" data-act="ai-check" ${q.stt || q.ai ? "" : "disabled"}>${icon("check", 15)} Kalitlarni tekshirish</button></div>
+      <div class="btns"><button class="btn soft sm" data-act="ai-check" ${q.enabled ? "" : "disabled"}>${icon("check", 15)} ${own ? "Ishlashini tekshirish" : "Kalitlarni tekshirish"}</button></div>
     </section>`;
 }
 
@@ -3437,7 +3451,7 @@ const ACT_PERM = {
   "policy-edit": "settings.policy", "ltv-target": "settings.policy", "price-edit": "settings.price", "course-new": "settings.courses", "cat-ed-save": "settings.courses", "cat-edit": "settings.courses admin finance",
   "fx-save": "settings.fx", export: "export", "tx-edit": "texts.edit", "tx-decide": "texts.approve", "ads-add": "marketing.spend", "ads-del": "marketing.spend",
   "feed-new": "marketing.feeds", "feed-edit": "marketing.feeds", "feed-sync": "marketing.feeds", "feed-delete": "marketing.feeds", "adl-new": "marketing.feeds", "adl-edit": "marketing.feeds", "bf-edit": "marketing.feeds",
-  "adc-sync": "marketing.ads", "adc-check": "marketing.ads", "rc-check": "calls.settings", "rc-sync": "calls.settings", "quo-check": "calls.settings", "ai-check": "calls.settings", "call-open": "calls.view", "call-review": "calls.view",
+  "adc-sync": "marketing.ads", "adc-check": "marketing.ads", "rc-check": "calls.settings", "rc-sync": "calls.settings", "quo-check": "calls.settings", "ai-check": "calls.settings", "call-open": "calls.view", "call-review": "calls.view", "call-mgr": "calls.view", "call-rate": "calls.settings", "ai-forget": "calls.settings",
   "lead-claim": "sales.attempt", "lead-call": "sales.attempt", "lead-trial": "sales.trial", "lead-invite": "sales.trial sales.enroll", "lead-enroll": "sales.enroll", "lead-transfer": "leads.transfer", "lead-back": "leads.transfer",
   "crm-lead": "crm.view", "crm-by-user": "crm.view", "crm-new": "crm.create", "crm-accept": "crm.move", "crm-decline": "crm.move", "crm-save": "crm.edit", "crm-note": "crm.edit", "crm-task-add": "crm.edit", "crm-task-done": "crm.edit",
   "crm-platform": "crm.edit", "crm-send": "crm.chats", "crm-del": "crm.delete", "crm-contact": "crm.contacts",
@@ -5146,8 +5160,22 @@ const A = {
     if (d) { callShow(d); if (S.tab === "calls") load("calls", true); } else el.disabled = false;
   },
   "call-seek": (el) => { const a = $("#cl-audio"); if (!a) return; const go = () => { a.currentTime = +el.dataset.t; a.play().catch(() => {}); }; if (a.readyState) go(); else { a.addEventListener("loadedmetadata", go, { once: true }); a.preload = "metadata"; a.load(); } a.scrollIntoView({ block: "nearest", behavior: "smooth" }); },
+  "call-mgr": async (el) => {
+    el.disabled = true;
+    const d = await run(() => api(`calls/${el.dataset.id}/manager`, { method: "POST", body: { who: el.dataset.who } }), "Ball qayta hisoblandi");
+    if (d) { callShow(d); if (S.tab === "calls") load("calls", true); } else el.disabled = false;
+  },
+  "call-rate": async (el) => {
+    const v = $("#cl-human").value.trim();
+    const d = await run(() => api(`calls/${el.dataset.id}/rate`, { method: "POST", body: { score: v === "" ? null : +v } }), v === "" ? "Baho olib tashlandi" : "Bahoingiz saqlandi");
+    if (d) callShow(d);
+  },
+  "ai-forget": async (el) => {
+    if (!(await confirmDialog("Bu menejerning yodlangan ovozi o'chirilsinmi? Keyingi suhbatlardan qaytadan o'rganiladi."))) return;
+    if (await run(() => api("callai/forget", { method: "POST", body: { id: +el.dataset.id } }), "Ovoz o'chirildi")) load("settings", true);
+  },
   "ai-set": async (el) => {
-    const k = el.dataset.k, v = k === "on" ? el.value === "true" : k === "who" ? el.value : +el.value;
+    const k = el.dataset.k, v = k === "on" ? el.value === "true" : k === "who" || k === "engine" ? el.value : +el.value;
     await run(() => api("callai", { method: "POST", body: { [k]: v } }), "Saqlandi");
     load("settings", true);
   },
@@ -5156,7 +5184,7 @@ const A = {
     const r = await run(() => api("callai/check", { method: "POST", body: {} }), "");
     el.disabled = false;
     if (!r) return;
-    toast(r.ok ? "Ikkala kalit ishlayapti" : [r.stt, r.ai].filter(Boolean).join(". "), r.ok ? "ok" : "bad");
+    toast(r.ok ? (r.state.engine === "local" ? "Nutq xizmati ishlayapti" : "Ikkala kalit ishlayapti") : [r.stt, r.ai].filter(Boolean).join(". "), r.ok ? "ok" : "bad");
     load("settings", true);
   },
   // ---- RingCentral

@@ -27,7 +27,7 @@ v1.1 hujjatdagi qarorlar asosida qurilgan. Hujjatdagi kamchiliklar va ularning y
 | Yozishma | O'quvchi ↔ o'qituvchi faqat bot orqali, kontakt (telefon, @username, havola) yashiriladi va qizil xabar; «pulni qaytaring» — qizil xabar |
 | Yordam | Murojaat bot ichida, administrator Reply qiladi, SLA soati birinchi javobda to'xtaydi |
 | Sinov AI | Zoom transkripti → gapirish ulushi + Claude tahlili (kontakt, 8 bosqich, narx/chegirma) → administratorga |
-| Suhbat AI | Menejerning telefon suhbati → ElevenLabs matnga aylantiradi → Claude 8 mezon bo'yicha baholaydi: ball, muloqot balansi, e'tirozlar, tavsiya. Botda suhbatdan keyin va ism bilan so'ralganda, panelda «Qo'ng'iroqlar» |
+| Suhbat AI | Menejerning telefon suhbati o'z serverimizda (kalitsiz) matnga aylanadi, menejer ovozidan taniladi va 8 mezon bo'yicha baholanadi: ball, muloqot balansi, e'tirozlar, tavsiya. Rahbarning o'z baholaridan o'rganadi. Botda suhbatdan keyin va ism bilan so'ralganda, panelda «Qo'ng'iroqlar» |
 | Moliya | Cho'ntaklar (marketing 20%, tizim 5%, o'qituvchi, Stripe komissiyasi), taxminiy foyda — faqat Axmadali va Umida |
 | CRM | O'zimizning voronka (amoCRM'siz): kanban, lid kartasi (maydonlar, chat, vazifa, izoh, qo'ng'iroqlar), Chatlar, kontaktlar, CRM vazifalari, sotuv hisoboti, CRM sozlamalari (bosqich, maydon, manbalar). Lidlar o'zi keladi: bot va reklama havolalari, Google jadval, platforma, Telegram biznes akkaunt, Instagram/Messenger va Meta lid formalari, sayt formasi (Tilda/Make), IP telefoniya (RingCentral) qo'ng'iroqlari, ilovadagi kurs so'rovlari — hammasi avval «Saralanmagan»ga. Menyu: Ta'lim → Jamoa → CRM → Moliya → Tizim |
 | Ta'lim (kurslar) | Exode o'rniga, platformaning o'zida: kurs → modul → dars (sudrab tashlash, nusxa), 13 xil blok (matn, rasm, video, audio, fayl, o'qituvchi xabari, tezkor savol, chek-list, so'rovnoma, tugma, embed…), amaliyot — 9 xil topshiriq (ovozli ham), O'rganish / Test / Imtihon rejimlari, o'tish bali, urinish, vaqt, muddat, variantlar, matndan import, savollar bazasi. **Exode'dan ko'chirish** — kurslar, darslar, bloklar, mashqlar va fayllar xuddi o'shanday (ISHGA_TUSHIRISH.md, 5n). Tekshirish markazi (24 soatdan oshgani qizil, kurator faqat o'z o'quvchilarini ko'radi), statistika (qayerda to'xtashadi, eng qiyin savollar), yulduz, streak, reyting, sertifikat, kutubxona, guruh va Telegram chat |
@@ -109,7 +109,7 @@ URL: `https://<PUBLIC_BASE_URL>/webhooks/zoom`. Hodisalar: `meeting.participant_
 
 **Claude (sinov tahlili).** `ANTHROPIC_API_KEY`. Model: `claude-opus-5-5` (`ANTHROPIC_MODEL` bilan o'zgartiriladi).
 
-**AI suhbat tahlili (qo'ng'iroqlar).** `ELEVENLABS_API_KEY` (Speech to Text; model `ELEVENLABS_MODEL`, odatda `scribe_v3`) va `ANTHROPIC_API_KEY` — ISHGA_TUSHIRISH.md 5q.
+**Suhbat tahlili (qo'ng'iroqlar).** Kalit kerak emas: `speech/` xizmati (docker compose ichida, `SPEECH_URL`) ochiq o'zbekcha nutq modeli bilan ishlaydi. Ixtiyoriy ikkinchi usul — `ELEVENLABS_API_KEY` va `ANTHROPIC_API_KEY` (pullik) — ISHGA_TUSHIRISH.md 5t.
 
 **RingCentral (IP telefoniya).** `RINGCENTRAL_CLIENT_ID`, `RINGCENTRAL_CLIENT_SECRET`, `RINGCENTRAL_JWT` (qo'ng'iroqlar jurnali va yozuvlar, har 3 daqiqada), `RINGCENTRAL_WIDGET_CLIENT_ID` (panel va botdagi ilovadagi telefon oynasi) — ISHGA_TUSHIRISH.md 5k.
 
