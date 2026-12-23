@@ -161,6 +161,17 @@ const Moslik = (() => {
   const BZ = { type: "array", maxItems: 3, items: { type: "object", properties: { q: { type: "string", maxLength: 120 }, f: { type: "integer" }, v: { type: "string", minLength: 3, maxLength: 120 } }, required: ["q", "f", "v"], additionalProperties: false } };
   // "(Bohr, 2004)" kabi manba havolasi videodagi ma'lumot emas, solishtirishga berilmaydi
   const havolasiz = t => t.replace(/\s*\(\p{Lu}[^()\d]*,\s*(19|20)\d\d[^()]*\)/gu, "");
+  // "Zid" og'ir gap: har biri alohida qayta so'raladi. Ikkalasi birga to'g'ri bo'la olsa, u zid emas
+  async function zidmi(ai, javob, fikr) {
+    const J = await ai.json(`A (dars videosi): ${fikr}
+B (talaba javobi): ${JSON.stringify(javob)}
+
+B ichida A ga qarama-qarshi ma'lumot bormi? Qarama-qarshi: bitta narsa haqida A va B boshqa yil, joy, ism, son, fasl yoki teskari holatni aytadi, shuning uchun ikkalasi birga to'g'ri bo'la olmaydi.
+Quyidagilar qarama-qarshi emas: B da A da yo'q qo'shimcha ma'lumot bor; B boshqa narsa haqida; B ayni gapni boshqa so'z bilan yoki kamroq tafsilot bilan aytgan.
+Avval sababini bitta qisqa gapda yoz. Faqat JSON: {"sabab":"...","zid":true yoki false}`, { schema: { type: "object", properties: { sabab: { type: "string", minLength: 15, maxLength: 200 }, zid: { type: "boolean" } }, required: ["sabab", "zid"], additionalProperties: false } });
+    if (!J || typeof J.zid !== "boolean") throw { code: "invalid_json" };
+    return J;
+  }
   async function solishtir(ai, javob, fikr) {
     const G = gaplar(javob).map(havolasiz), F = fikrlar(fikr), R = [];
     for (let i = 0; i < G.length; i += 5) R.push(...await bolak(ai, G.slice(i, i + 5), F));
@@ -186,18 +197,19 @@ Har bir gap uchun bittadan, jami ${G.length} ta element. Faqat JSON massiv: [{"n
         type: "array", minItems: G.length, maxItems: G.length, items: { type: "object", properties: { n: { type: "integer" }, bor: BF(4), zid: BZ, yoq: { type: "array", maxItems: 4, items: { type: "string", maxLength: 120 } }, umumiy: { type: "boolean" } }, required: ["n", "bor", "zid", "yoq", "umumiy"], additionalProperties: false } } });
     const M = new Map((Array.isArray(J) ? J : []).map(x => [Number(x && x.n), x]));
     const L = x => (Array.isArray(x) ? x : []).filter(y => y && Number(y.f) >= 1 && Number(y.f) <= F.length);   // asosi ko'rsatilmagani qabul qilinmaydi
-    const R = G.map((m, i) => {
+    const R = [];
+    for (const [i, m] of G.entries()) {
       const x = M.get(i + 1);
-      if (!x) return null;
-      const bor = L(x.bor), zid = L(x.zid).filter(y => String(y.v || "").trim()), yoq = (Array.isArray(x.yoq) ? x.yoq : []).map(String).filter(Boolean);
+      if (!x) throw { code: "invalid_json" };             // chala natijadan foiz chiqarilmaydi
+      const bor = L(x.bor), zid = [], Z = L(x.zid).filter(y => String(y.v || "").trim()), yoq = (Array.isArray(x.yoq) ? x.yoq : []).map(String).filter(Boolean);
+      for (const y of Z) (await zidmi(ai, m, F[Number(y.f) - 1].m)).zid ? zid.push(y) : yoq.push(String(y.q));
       const h = zid.length ? "zid" : bor.length ? (yoq.length ? "qisman" : "mos") : yoq.length || !x.umumiy ? "boshqa" : "umumiy";
-      return {
+      R.push({
         h, f: [...new Set((zid.length ? zid : bor).map(y => Number(y.f)))],
         i: (zid.length ? zid.map(y => `javobda: ${y.q}, videoda: ${y.v}`).join("; ") : h === "qisman" ? "videoda yo'q: " + yoq.join("; ") : "").slice(0, 300)
-      };
-    });
-    if (R.includes(null)) throw { code: "invalid_json" };    // chala natijadan foiz chiqarilmaydi
+      });
+    }
     return R;
   }
-  return { ulan, gaplar, fikrlar, kalit, hisob, videoFikr, solishtir };
+  return { zidmi, ulan, gaplar, fikrlar, kalit, hisob, videoFikr, solishtir };
 })();

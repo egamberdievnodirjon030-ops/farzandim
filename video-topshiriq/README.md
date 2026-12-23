@@ -23,6 +23,8 @@
 
 ## Chegaralar
 
+Moslik foizi taxminiy. Sinovda (8 javob, 40 gap, bitta odam qo'ygan baho bilan) foiz o'rtacha 17 punkt farq qildi; aniq xato faktlar topildi, umumiy yozilgan gaplarda model qattiqroq baholadi. Bahoni foizga emas, ostidagi gapma-gap ro'yxatga qarab qo'ying.
+
 Brauzerga yuborilgan kodni butunlay yashirib bo'lmaydi: breakpoint'larni o'chirib qo'yish yoki internet trafigini boshqa dasturda ko'rish mumkin. Shuning uchun baho va muddatni server tekshirishi kerak.
 
 Sahifa boshqa dasturlarni yopa olmaydi, ikkinchi telefonni ko'rmaydi. Tugmani odamdek bosib turadigan dasturni aniqlay olmaydi: bunda biometrik moslik va yozish tarixi faqat signal beradi.
