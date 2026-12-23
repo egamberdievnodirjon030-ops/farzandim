@@ -25885,7 +25885,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       if (down) B.dev.t++;
       return
     }
-    const k = (e.key || '').toLowerCase(),
+    const k = (e.key || '').toLowerCase().replace(/[’‘ʻʼ`´]/, "'"),
       ch = k.length === 1 && /[\p{L}' ]/u.test(k);
     if (down) {
       if (e.repeat) return;
@@ -26106,7 +26106,23 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     bioUI();
     toast("Rozilik bekor qilindi, biometrik ma'lumotlar o'chirildi")
   };
-  const calW = s => s.toLowerCase().replace(/[^\p{L}\p{N}' ]/gu, ' ').split(/\s+/).filter(Boolean);
+  // Apostrofning turi (' ’ ‘ ʻ ʼ `) ahamiyatsiz
+  const calW = s => s.toLowerCase().replace(/['’‘ʻʼ`´]/g, '').replace(/[^\p{L}\p{N}' ]/gu, ' ').split(/\s+/).filter(Boolean);
+  // Bir so'zda bitta-ikkita harf xatosi kechiriladi: bu yerda imlo emas, bosish ritmi kerak
+  function yaqin(a, b) {
+    if (a === b) return true;
+    const k = a.length > 6 ? 2 : a.length > 3 ? 1 : 0;
+    if (!k || Math.abs(a.length - b.length) > k) return false;
+    let q = Array.from({
+      length: b.length + 1
+    }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const n = [i];
+      for (let j = 1; j <= b.length; j++) n[j] = Math.min(q[j] + 1, n[j - 1] + 1, q[j - 1] + (a[i - 1] !== b[j - 1]));
+      q = n
+    }
+    return q[b.length] <= k
+  }
   $('#calib').addEventListener('keydown', e => {
     if (!CAL.rec) CAL.rec = newBio();
     bioKey(CAL.rec, e, true)
@@ -26115,11 +26131,17 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     if (CAL.rec) bioKey(CAL.rec, e, false)
   });
   $('#calib').addEventListener('input', () => {
-    const t = calW(CAL_TEXT),
-      u = new Set(calW($('#calib').value));
-    const hit = t.filter(w => u.has(w)).length / t.length,
-      ok = hit >= .85 && $('#calib').value.length >= CAL_TEXT.length * .85;
-    $('#cal-prog').textContent = `${Math.round(Math.min(1,$('#calib').value.length/CAL_TEXT.length)*100)}% yozildi`;
+    const val = $('#calib').value,
+      t = calW(CAL_TEXT),
+      u = calW(val),
+      p = CAL.rec,
+      tel = val.length > 20 && (!p || p.dev.t > p.dev.k || p.n < val.length / 2);
+    const yoq = t.filter(w => !u.some(x => yaqin(w, x))),
+      foiz = Math.round((1 - yoq.length / t.length) * 100),
+      ok = !tel && foiz >= 80;
+    $('#cal-prog').textContent = tel ? "Telefon klaviaturasi tugma bosish vaqtini bermaydi. Profilni kompyuterda yarating yoki “Keyinroq”ni bosib, profilsiz davom eting." :
+      ok ? "Tayyor: “Profilni saqlash”ni bosing" :
+      val.length < CAL_TEXT.length * .8 ? `${foiz}% yozildi` : `Bu so'zlarni tekshiring: ${yoq.slice(0,5).join(', ')}`;
     $('#cal-done').disabled = !ok
   });
   $('#cal-done').onclick = () => {
