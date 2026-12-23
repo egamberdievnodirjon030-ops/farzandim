@@ -176,6 +176,7 @@ class Config:
     recordings_local_days: int = 3  # yozuv serverda necha kun turadi, keyin Storage Box'ga ko'chadi
     disk_min_free_gb: int = 10  # serverda kamida shuncha joy qoladi (kamaysa eski yozuvlar ko'chadi/o'chadi)
     upload_max_mb: int = 500  # material, mashq javobi va chatdagi fayl hajmi chegarasi (MB)
+    course_upload_max_mb: int = 2000  # kurs videosi/fayli (rahbariyat va kurs eksperti yuklaydi), MB; eng ko'pi 2000
     # Video dars uchun TURN (mobil internet/qattiq NAT orqasida ham ulanish uchun). Bittasini sozlang:
     turn_urls: list[str] = field(default_factory=list)  # turn:bot.lisan.uz:3478?transport=udp, ...
     turn_username: str | None = None  # doimiy login/parol (masalan metered.ca)
@@ -297,6 +298,7 @@ class Config:
             recordings_local_days=_int(g("RECORDINGS_LOCAL_DAYS")) or 3,
             disk_min_free_gb=_int(g("DISK_MIN_FREE_GB")) or 10,
             upload_max_mb=_int(g("UPLOAD_MAX_MB")) or 500,
+            course_upload_max_mb=_int(g("COURSE_UPLOAD_MAX_MB")) or 2000,
             turn_urls=[u.strip() for u in re.split(r"[,\s]+", g("TURN_URLS") or "") if u.strip()],
             turn_username=g("TURN_USERNAME"),
             turn_password=g("TURN_PASSWORD"),

@@ -6,6 +6,7 @@ Hammasi platformaning o'z akkauntlari bilan: alohida login yo'q. Rollar — ``se
 from __future__ import annotations
 
 import json
+import mimetypes
 import re
 from html import escape
 from pathlib import Path
@@ -296,7 +297,7 @@ async def lesson_edit(session, ctx, user, request, body):
             "blocks": [await _block_view(session, ctx, b, True) for b in await L.lesson_blocks(session, x.id)],
             "tasks": out_tasks, "pinned": [m for m in [await media(session, ctx, i) for i in x.pinned or []] if m],
             "variants": sorted({t.variant for t in tasks}) or [1], "can_edit": await L.can_edit_course(session, user, c.id),
-            "meta": await _meta(session)}
+            "meta": dict(await _meta(session), max_mb=MS.course_max_mb(ctx))}
 
 
 @wrap
@@ -332,8 +333,18 @@ async def block_create(session, ctx, user, request, body):
 @wrap
 async def block_save(session, ctx, user, request, body):
     b = await L.get_block(session, _id(request))
-    await L.update_block(session, user, b, body.get("data") if isinstance(body.get("data"), dict) else None,
-                         body.get("visible"))
+    data = body.get("data") if isinstance(body.get("data"), dict) else None
+    if data is None and body.get("material_id") and b.type in ("video", "audio", "image", "files"):
+        # fonda yuklangan fayl tayyor bo'ldi — blokning qolgan maydonlariga (sarlavha, tavsif) tegilmaydi
+        m = await session.get(Material, G.clamp_int(body["material_id"], 1, None, 0))
+        if m is None or not m.library or m.deleted_at:
+            raise _err(404, "Fayl topilmadi")
+        data = dict(b.data or {})
+        if b.type == "files":
+            data["material_ids"] = [i for i in data.get("material_ids") or [] if i != m.id] + [m.id]
+        else:
+            data["material_id"] = m.id
+    await L.update_block(session, user, b, data, body.get("visible"))
     return {"ok": True, "block": await _block_view(session, ctx, b, True)}
 
 
@@ -818,15 +829,23 @@ async def library_list(session, ctx, user, request, body):
     student = user.role == Role.STUDENT
     if await protect.teacher_locked(session, REAL_ACTOR.get() or user, user):
         return {"items": [], "folders": [], "locked": protect.LOCKED_TEXT, "can_upload": False, "can_add": False,
-                "max_mb": ctx.config.upload_max_mb, "chunk_mb": MS.CHUNK_MAX // 1048576}
+                "max_mb": MS.course_max_mb(ctx), "chunk_mb": MS.CHUNK_MAX // 1048576}
     rows = await L.library(session, request.query.get("folder") or None, request.query.get("q", ""), public_only=student)
     return {"items": [lib_json(ctx, m) for m in rows], "folders": await L.library_folders(session, public_only=student),
-            "can_upload": L.is_editor(user), "can_add": user.role in CT, "max_mb": ctx.config.upload_max_mb, "chunk_mb": MS.CHUNK_MAX // 1048576}
+            "can_upload": L.is_editor(user), "can_add": user.role in CT, "max_mb": MS.course_max_mb(ctx), "chunk_mb": MS.CHUNK_MAX // 1048576}
+
+
+async def library_chunk(session, ctx, user, request, body):
+    """Kurs fayli (video dars) bo'laklab: chegarasi kattaroq, diskdagi zaxira tekshiriladi."""
+    from .api import material_chunk
+
+    L.need_content(user)
+    return await material_chunk(session, ctx, user, request, body, limit_mb=MS.course_max_mb(ctx), guard_disk=True)
 
 
 @wrap
 async def library_add(session, ctx, user, request, body):
-    """JSON: upload={uid,name,mime} (bo'laklab yuklangan fayl) yoki url, yoki text; + title, folder, public."""
+    """JSON: upload={uid,name,mime,size} (bo'laklab yuklangan fayl) yoki url, yoki text; + title, folder, public."""
     from .api import _part_path
 
     L.need_content(user)  # ekspert ham dars uchun fayl yuklaydi
@@ -840,8 +859,11 @@ async def library_add(session, ctx, user, request, body):
         part = _part_path(ctx, user, str(up.get("uid", "")))
         if not part.exists() or part.stat().st_size == 0:
             raise _err(400, "Fayl yuklanmagan — qaytadan urinib ko'ring")
+        want = G.clamp_int(up.get("size"), 0, None, 0)
+        if want and want != part.stat().st_size:
+            raise _err(400, "Fayl to'liq yuklanmadi — qaytadan yuklang")
         name = G.clean_str(up.get("name"), 200) or "fayl"
-        mime = G.clean_str(up.get("mime"), 100)
+        mime = G.clean_str(up.get("mime"), 100) or mimetypes.guess_type(name)[0] or ""  # ayrim telefonlar turini aytmaydi
         rel = MS.new_disk_name(name)
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         part.replace(root / rel)
@@ -991,8 +1013,6 @@ async def exode_status(session, ctx, user, request, body):
 
 # =================================================================================== yo'nalishlar
 def register(add) -> None:
-    from .api import material_chunk
-
     add("GET", "lms/home", home, ALLX)
     add("POST", "lms/courses", course_create, ED)
     add("GET", "lms/courses/{id}", course_get, ALLX)
@@ -1052,7 +1072,7 @@ def register(add) -> None:
     add("GET", "lms/certificates", my_certificates, (Role.STUDENT,))
     add("GET", "lms/library", library_list, ALLX)
     add("POST", "lms/library", library_add, CT)
-    add("POST", "lms/library/chunk", material_chunk, CT)
+    add("POST", "lms/library/chunk", library_chunk, CT)
     add("POST", "lms/library/{id}", library_save, ED)
     add("POST", "lms/library/{id}/delete", library_delete, ED)
     add("POST", "lms/exode/preview", exode_preview, ED)

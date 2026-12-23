@@ -26,10 +26,51 @@ MAX_BYTES = 500 * 1024 * 1024  # standart chegara; haqiqiysi — max_bytes(ctx) 
 BOT_SEND_LIMIT = 50 * 1024 * 1024  # bot Telegram'ga shundan katta faylni yubora olmaydi — ilova havolasi boradi
 BOT_DOWNLOAD_LIMIT = 20 * 1024 * 1024  # botga yuborilgan faylni server shu hajmgacha yuklab ola oladi
 CHUNK_MAX = 16 * 1024 * 1024  # bo'laklab yuklashda bitta bo'lak
+GUARD_FROM = 20 * 1024 * 1024  # shundan katta fayl uchun diskdagi zaxira tekshiriladi
 
 
 def max_bytes(ctx: Ctx) -> int:
     return max(1, int(ctx.config.upload_max_mb or 500)) * 1024 * 1024
+
+
+def course_max_mb(ctx: Ctx) -> int:
+    """Kurs kutubxonasi fayli (video dars) chegarasi. 2000 MB dan oshmaydi: hajm bazada 32 bitli son."""
+    return min(2000, max(1, int(ctx.config.course_upload_max_mb or 2000)))
+
+
+# ---- Bo'laklab yuklash. Bo'lak faqat to'liq kelgach yoziladi: telefon tarmog'i o'rtada uzilsa, yarim bo'lak faylga tushmaydi.
+def part_state(part: Path) -> tuple[int, int]:
+    """(qabul qilingan bo'laklar soni, ularning jami hajmi)."""
+    marker = part.with_suffix(".seq")
+    raw = marker.read_text().split() if marker.exists() else []
+    if not raw:
+        return 0, 0
+    return int(raw[0]), int(raw[1]) if len(raw) > 1 else (part.stat().st_size if part.exists() else 0)
+
+
+def append_part(part: Path, seq: int, data: bytes) -> int:
+    """Navbatdagi bo'lakni qo'shadi; oldingi muvaffaqiyatsiz yozuvdan qolgan ortiqcha bayt kesib tashlanadi."""
+    _, have = part_state(part)
+    with part.open("ab") as fh:
+        if fh.tell() > have:
+            fh.truncate(have)
+        fh.write(data)
+    part.with_suffix(".seq").write_text(f"{seq} {have + len(data)}")
+    return have + len(data)
+
+
+def low_space(ctx: Ctx, incoming: int) -> str | None:
+    """Katta fayl disk zaxirasini (DISK_MIN_FREE_GB) yeb qo'ysa — rad etiladi: aks holda joy bo'shatish uchun
+    eng eski dars yozuvlari o'chib ketardi (storage.py)."""
+    from .storage import GB, free_bytes
+
+    if incoming <= GUARD_FROM:
+        return None
+    free = free_bytes(Path(ctx.config.materials_dir))
+    if free - incoming >= ctx.config.disk_min_free_gb * GB:
+        return None
+    return (f"Serverda joy yetmaydi: {free / GB:.1f} GB bo'sh, {ctx.config.disk_min_free_gb} GB zaxira turishi kerak. "
+            "Rahbarga ayting yoki videoni havola (YouTube) bilan qo'ying")
 ACTIVE_ENR = ("active", "frozen", "pending_schedule", "suspended")
 KINDS = ("document", "photo", "audio", "video", "voice", "link", "text")
 ICON = {"document": "📄", "photo": "🖼", "audio": "🎧", "voice": "🎙", "video": "🎬", "link": "🔗", "text": "📝"}
@@ -245,6 +286,15 @@ def file_link(ctx: Ctx, m: Material, ttl: int = 6 * 3600) -> str | None:
     # «:v» — faqat ko'rish: server yuklab olishga (dl) va to'g'ridan-to'g'ri ochishga ruxsat bermaydi
     payload = f"{m.id}:v" if view else str(m.id)
     return f"/app/m/{m.id}?k=" + sign(ctx.config.bot_token, "mat", payload, ttl + 3600, now=hour)
+
+
+def serve_mime(m: Material) -> str | None:
+    """Brauzerga beriladigan tur. iPhone'ning .mov fayli tuzilishi MP4 bilan bir xil, lekin «video/quicktime» deb
+    berilsa ayrim brauzerlar o'ynatmaydi."""
+    ext = (m.file_name or "").rsplit(".", 1)[-1].lower()
+    if (m.mime or "").lower() in ("video/quicktime", "video/x-m4v") or (not m.mime and ext in ("mov", "m4v")):
+        return "video/mp4"
+    return m.mime
 
 
 def file_type(m: Material) -> str:

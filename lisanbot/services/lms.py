@@ -53,7 +53,7 @@ COLORS = ("#2563eb", "#7c3aed", "#0891b2", "#059669", "#d97706", "#dc2626", "#db
 BLOCK_TYPES = {
     "text": ("Matn", "Sarlavha va formatlangan matn, ro'yxat, jadval"),
     "image": ("Rasm", "Rasm, sxema yoki jadval surati (izoh bilan)"),
-    "video": ("Video", "YouTube, Vimeo, Kinescope havolasi yoki yuklangan fayl"),
+    "video": ("Video", "Videoni yuklash yoki YouTube, Vimeo, Kinescope havolasi"),
     "audio": ("Audio", "Dialog, talaffuz, tinglab tushunish"),
     "files": ("Fayllar", "PDF, taqdimot, ish varag'i"),
     "message": ("O'qituvchi xabari", "Chat ko'rinishidagi maslahat yoki eslatma"),

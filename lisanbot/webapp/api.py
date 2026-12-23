@@ -1089,30 +1089,42 @@ def _part_path(ctx, user, uid: str):
     return Path(ctx.config.materials_dir) / "tmp" / f"{user.id}-{uid}.part"
 
 
-async def material_chunk(session, ctx, user, request, body):
+async def material_chunk(session, ctx, user, request, body, limit_mb: int | None = None, guard_disk: bool = False):
     """Katta fayl bo'laklab yuklanadi (har biri 16 MB gacha): tunnel/proksi cheklovi va uzilishlarga chidamli."""
+    from aiohttp import ClientPayloadError
+
     from ..services import materials
 
     part = _part_path(ctx, user, request.query.get("uid", ""))
     seq = _int(request.query.get("seq"), "seq")
     part.parent.mkdir(parents=True, exist_ok=True)
-    marker = part.with_suffix(".seq")
-    done = int(marker.read_text() or 0) if marker.exists() else 0
+    done, have = materials.part_state(part)
     if seq <= done:
-        return {"ok": True, "dup": True, "size": part.stat().st_size if part.exists() else 0}
+        return {"ok": True, "dup": True, "size": have}
     if seq != done + 1:
         raise ApiError(409, f"Bo'laklar tartibi buzildi (kutilgan {done + 1})")
-    have = part.stat().st_size if part.exists() else 0
-    limit, size = materials.max_bytes(ctx), 0
-    with part.open("ab") as fh:
+    limit_mb = limit_mb or max(1, int(ctx.config.upload_max_mb or 500))
+    total = request.query.get("total", "")
+    total = int(total) if total.isdigit() else 0
+    if max(total, have) > limit_mb * 1048576:
+        raise ApiError(413, f"Fayl {limit_mb} MB dan katta")
+    if guard_disk:
+        why = materials.low_space(ctx, max(total - have, request.content_length or 0) if total else have)
+        if why:
+            raise ApiError(413, why, "disk")
+    data = bytearray()
+    try:
         async for chunk in request.content.iter_chunked(256 * 1024):
-            size += len(chunk)
-            if size > materials.CHUNK_MAX or have + size > limit:
-                fh.truncate(have)
-                raise ApiError(413, f"Fayl {ctx.config.upload_max_mb} MB dan katta")
-            fh.write(chunk)
-    marker.write_text(str(seq))
-    return {"ok": True, "size": have + size}
+            data += chunk
+            if len(data) > materials.CHUNK_MAX or have + len(data) > limit_mb * 1048576:
+                raise ApiError(413, f"Fayl {limit_mb} MB dan katta")
+    except (ClientPayloadError, ConnectionError) as e:
+        raise ApiError(503, "Internet uzildi — bo'lak to'liq kelmadi") from e
+    if request.content_length is not None and len(data) != request.content_length:
+        raise ApiError(503, "Internet uzildi — bo'lak to'liq kelmadi")
+    if materials.part_state(part)[0] != done:  # shu bo'lakning qayta yuborilgan nusxasi oldinroq yozilib bo'ldi
+        return {"ok": True, "dup": True, "size": materials.part_state(part)[1]}
+    return {"ok": True, "size": materials.append_part(part, seq, bytes(data))}
 
 
 async def material_upload(session, ctx, user, request, body):
@@ -1694,8 +1706,8 @@ def setup(app: web.Application, ctx: Ctx) -> None:
         if path is not None:
             resp = web.FileResponse(path, headers={"Cache-Control": cache, **extra})
             resp.headers["Content-Disposition"] = disp
-            if m.mime:
-                resp.content_type = m.mime
+            if m.mime or materials.serve_mime(m):
+                resp.content_type = materials.serve_mime(m)
             return resp
         got_bytes = await materials.file_bytes(ctx, m)
         if got_bytes is None:

@@ -1100,6 +1100,14 @@ button.lm-stat:hover{border-color:var(--line-2)}
 .lm-orow{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .lm-orow .input{flex:1;min-width:0}
 .lm-orow input[type="radio"],.lm-orow input[type="checkbox"]{width:18px;height:18px;accent-color:var(--ok);flex:none;margin:0}
+.lm-upbtns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 6px}
+.lm-upbtns .btn{flex:1 1 180px;cursor:pointer;font-size:.92rem}
+.lm-upbtns label.btn.primary{color:var(--brand-ink)}
+#lm-media .lm-files+.tiny{margin-top:8px}
+.lm-up .lm-file{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.lm-up .bar{border-radius:0 0 var(--r-md) var(--r-md)}
+.lm-up.bad .lm-file{border-color:var(--bad);border-radius:var(--r-md)}
+.lm-up.bad .lm-file .tiny{color:var(--bad)}
 .lm-mpick{max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}
 .lm-mrow{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--line);border-radius:var(--r-sm);padding:6px 10px;background:var(--surface);text-align:left}
 .lm-mrow:hover{border-color:var(--brand)}

@@ -3138,32 +3138,47 @@ function hydrate(root) {
 }
 
 // Katta fayl: bo'laklab (8 MB) yuklash — uzilsa shu bo'lakni qayta yuboradi, foiz ko'rsatiladi
-async function uploadChunked(file, onProgress, path = "materials/chunk") {
-  const uid = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, "0")).join("");
-  const CH = 8 * 1048576;
-  const auth = PANEL ? { "X-Lisan-Panel": "1" } : { Authorization: "tma " + INIT_DATA };
-  let seq = 0;
-  for (let off = 0; off < file.size; off += CH) {
-    seq += 1;
-    const part = file.slice(off, off + CH);
+// job — yuklash holati {uid, seq}: xatodan keyin shu obyekt bilan qayta chaqirilsa, uzilgan joyidan davom etadi.
+// job.stop = true va job.xhr.abort() — to'xtatish.
+const UP_CHUNK = 4 * 1048576;
+function uploadPart(url, blob, job, onBytes) {
+  return new Promise((resolve) => {
+    const x = new XMLHttpRequest();
+    let timer = null;
+    const end = (res) => { clearTimeout(timer); job.xhr = null; resolve(res); };
+    const alive = () => { clearTimeout(timer); timer = setTimeout(() => x.abort(), 90000); };  // tarmoq «qotib» qolsa — qayta urinamiz
+    x.open("POST", url);
+    if (PANEL) x.setRequestHeader("X-Lisan-Panel", "1"); else x.setRequestHeader("Authorization", "tma " + INIT_DATA);
+    x.setRequestHeader("Content-Type", "application/octet-stream");
+    x.upload.onprogress = (e) => { alive(); onBytes(e.loaded); };
+    x.onload = () => { let d = {}; try { d = JSON.parse(x.responseText); } catch (_) { /* */ } end({ status: x.status, error: d.error }); };
+    x.onerror = x.onabort = () => end({ status: 0 });
+    job.xhr = x;
+    alive();
+    x.send(blob);
+  });
+}
+async function uploadChunked(file, onProgress, path = "materials/chunk", job = {}) {
+  job.uid = job.uid || [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  job.seq = job.seq || 0;
+  while (job.seq * UP_CHUNK < file.size) {
+    const off = job.seq * UP_CHUNK, part = file.slice(off, off + UP_CHUNK);
     for (let attempt = 0; ; attempt++) {
-      let res;
-      try {
-        res = await fetch(`/app/api/${path}?uid=${uid}&seq=${seq}`, { method: "POST", credentials: "same-origin",
-          headers: { ...auth, "Content-Type": "application/octet-stream" }, body: part });
-      } catch (e) { res = null; }
-      if (res && res.ok) break;
-      if (res && res.status < 500 && res.status !== 409) {
-        const d = await res.json().catch(() => ({}));
-        throw new Error(d.error || "Yuklab bo'lmadi");
-      }
-      if (attempt >= 4) throw new Error("Internet uzildi — qayta urinib ko'ring");
-      await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+      if (job.stop) throw new Error("To'xtatildi");
+      const res = await uploadPart(`/app/api/${path}?uid=${job.uid}&seq=${job.seq + 1}&total=${file.size}`, part, job,
+        (n) => onProgress(Math.min(1, (off + Math.min(n, part.size)) / file.size)));
+      if (job.stop) throw new Error("To'xtatildi");
+      if (res.status >= 200 && res.status < 300) break;
+      if (res.status >= 400 && res.status < 500 && res.status !== 409) throw new Error(res.error || "Yuklab bo'lmadi");
+      if (attempt >= 7) throw new Error("Internet uzildi — qayta urinib ko'ring");
+      await new Promise((r) => setTimeout(r, Math.min(10000, 1500 * (attempt + 1))));
     }
+    job.seq += 1;
     onProgress(Math.min(1, (off + part.size) / file.size));
   }
-  return uid;
+  return job.uid;
 }
+const mbText = (mb) => (mb >= 1000 ? `${+(mb / 1000).toFixed(1)} GB` : `${mb} MB`);
 const fmtSize = (n) => (!n ? "" : n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
 SCREENS.materials = {
   load: () => api("materials"),
@@ -6080,6 +6095,8 @@ const LMS_TONE = { tip: "brand", info: "grey", warning: "gold" };
 function lmsBlockHtml(b, opts = {}) {
   const d = b.data || {}, ed = !!opts.editor;
   const title = (x) => (x ? `<h3 class="lb-t">${esc(x)}</h3>` : "");
+  const jobs = ed ? upOf("b" + b.id) : [];
+  if (jobs.length) return `${title(d.title)}${jobs.map(upRow).join("")}`;
   switch (b.type) {
     case "text": return `${title(d.title)}<div class="lms-html">${d.html || (ed ? '<p class="tiny">Matn hali yozilmagan</p>' : "")}</div>`;
     case "image": {
@@ -6943,12 +6960,16 @@ function lmsContentEditor(d) {
         <button class="icon-btn sm" data-act="lms-bcopy" data-id="${b.id}" title="Nusxa">${icon("copy", 15)}</button>
         <button class="icon-btn sm" data-act="lms-bdel" data-id="${b.id}" title="O'chirish">${icon("trash", 15)}</button>` : ""}</div>
       <div class="lm-ebb lb lb-${b.type}" ${ed ? `data-act="lms-bedit" data-id="${b.id}" role="button" tabindex="0" title="Tahrirlash uchun bosing"` : ""}>${lmsBlockHtml(b, { editor: true })}</div></section>${ins(b.id)}`).join("");
-  const pinned = `<section class="card"><div class="card-h"><b>${icon("file", 16)} Darsga biriktirilgan fayllar</b>${ed ? `<button class="btn soft sm" data-act="lms-pin">${icon("plus", 15)} Kutubxonadan</button>` : ""}</div>
-      ${d.pinned.length ? `<div class="lm-files">${d.pinned.map((f) => `<div class="lm-file"><span class="lm-ext">${esc(f.ext || "FAYL")}</span><div class="grow"><b>${esc(f.title)}</b><div class="tiny">${esc(fmtSize(f.size))}</div></div>
-        ${ed ? `<button class="icon-btn sm" data-act="lms-unpin" data-id="${f.id}" title="Olib tashlash">${icon("x", 15)}</button>` : ""}</div>`).join("")}</div>`
-        : `<div class="tiny">Dars oxirida «Dars materiallari» bo'lib chiqadi (PDF, ish varag'i, audio)</div>`}</section>`;
+  const pinned = `<section class="card"><div class="card-h"><b>${icon("file", 16)} Darsga biriktirilgan fayllar</b>${ed ? `<button class="btn soft sm" data-act="lms-pin">${icon("plus", 15)} Fayl qo'shish</button>` : ""}</div>
+      <div id="lm-pinned">${lmsPinnedHtml(d)}</div></section>`;
   return `${d.blocks.length ? "" : `<div class="card">${empty("book", "Dars bo'sh", "Bloklar qo'shing: matn, video, audio, fayllar, savol, chek-list…")}</div>`}
     ${ins("")}${blocks}${ed ? `<button class="btn soft block" data-act="lms-badd">${icon("plus", 18)} Blok qo'shish</button>` : ""}${pinned}`;
+}
+function lmsPinnedHtml(d) {
+  const jobs = upOf("p" + d.lesson.id);
+  return d.pinned.length || jobs.length ? `<div class="lm-files">${d.pinned.map((f) => `<div class="lm-file"><span class="lm-ext">${esc(f.ext || "FAYL")}</span><div class="grow"><b>${esc(f.title)}</b><div class="tiny">${esc(fmtSize(f.size))}</div></div>
+        ${d.can_edit ? `<button class="icon-btn sm" data-act="lms-unpin" data-id="${f.id}" title="Olib tashlash">${icon("x", 15)}</button>` : ""}</div>`).join("")}${jobs.map(upRow).join("")}</div>`
+    : `<div class="tiny">Dars oxirida «Dars materiallari» bo'lib chiqadi (PDF, ish varag'i, audio)</div>`;
 }
 const lmsBlockLabel = (d, type) => d.meta.block_types.find((x) => x.id === type)?.label || type;
 
@@ -7029,15 +7050,16 @@ function lmsBlockEditor(id) {
   const area = (k, label, val, ph = "", rows = 4) => `<div class="field"><label>${label}</label><textarea class="input" name="${k}" rows="${rows}" placeholder="${esc(ph)}">${esc(val ?? "")}</textarea></div>`;
   let f = "";
   S.sel.lmsMedia = null;
+  S.sel.lmsT = "b" + b.id;  // yuklanayotgan fayl qaysi oynaga tegishli
   switch (b.type) {
     case "text": f = inp("title", "Sarlavha (ixtiyoriy)", v.title) + `<div class="field"><label>Matn</label>${lmsRte("lm-rte", v.html)}</div>`; break;
     case "video": case "audio":
       S.sel.lmsMedia = b.media ? [b.media] : [];
-      f = inp("title", "Sarlavha", v.title) + inp("url", b.type === "video" ? "Havola (YouTube, Vimeo, Kinescope, Rutube yoki .mp4)" : "Havola (.mp3 va h.k.)", v.url, "https://…")
-        + `<div class="field"><label>yoki kutubxonadagi fayl</label><div id="lm-media"></div></div>` + area("description", "Tavsif", v.description, "", 3); break;
+      f = inp("title", "Sarlavha", v.title) + `<div class="field"><label>${b.type === "video" ? "Video" : "Audio"}</label><div id="lm-media"></div></div>`
+        + inp("url", b.type === "video" ? "yoki havola (YouTube, Vimeo, Kinescope, Rutube)" : "yoki havola (.mp3 va h.k.)", v.url, "https://…") + area("description", "Tavsif", v.description, "", 3); break;
     case "image":
       S.sel.lmsMedia = b.media ? [b.media] : [];
-      f = inp("title", "Sarlavha (ixtiyoriy)", v.title) + `<div class="field"><label>Kutubxonadagi rasm</label><div id="lm-media"></div></div>`
+      f = inp("title", "Sarlavha (ixtiyoriy)", v.title) + `<div class="field"><label>Rasm</label><div id="lm-media"></div></div>`
         + inp("url", "yoki rasm havolasi", v.url, "https://….jpg") + area("caption", "Izoh (rasm ostida)", v.caption, "", 2); break;
     case "files":
       S.sel.lmsMedia = (b.files || []).slice();
@@ -7069,6 +7091,7 @@ function lmsBlockEditor(id) {
     if ($("#lm-rte")) data.html = $("#lm-rte").innerHTML;
     if (b.type === "checklist") data.items = (data.items || "").split("\n").map((x) => x.trim()).filter(Boolean);
     if (b.type === "poll") data.options = (data.options || "").split("\n").map((x) => x.trim()).filter(Boolean);
+    await Promise.allSettled(upOf("b" + b.id).map((j) => j.attach));  // fayl aynan shu payt blokka qo'yilayotgan bo'lsa
     if (b.type === "video" || b.type === "audio" || b.type === "image") data.material_id = S.sel.lmsMedia?.[0]?.id || null;
     if (b.type === "files") data.material_ids = (S.sel.lmsMedia || []).map((m) => m.id);
     if (b.type === "quiz") { lmsTaskCollect(); const tk = S.sel.lmsTask; data.task = { type: tk.type, title: tk.title, data: tk.data, explanation: tk.explanation }; }
@@ -7080,15 +7103,155 @@ function lmsBlockEditor(id) {
   };
 }
 
-// Blokdagi media: tanlangan fayllar + kutubxonadan tanlash/yuklash (shu oynaning ichida)
+// ---- Faylni to'g'ridan-to'g'ri yuklash. Yuklash fonda ketadi: oynani yopib, darsni tahrirlashda davom etsa bo'ladi —
+// tugagach fayl o'zi blokka qo'yiladi. UPL: kalit → {key, t: "b12" (blok) | "p5" (dars fayllari) | "t7" (topshiriq), file, p, err}
+const UPL = new Map();
+let upChain = Promise.resolve(), upSeq = 0, upWake = null;
+const upLive = () => [...UPL.values()].some((j) => !j.err);
+const upOf = (t) => [...UPL.values()].filter((j) => j.t === t);
+async function upGuard() {  // yuklash paytida ilova tasodifan yopilmasin, telefon ekrani o'chmasin
+  const live = upLive();
+  try { if (live) tg?.enableClosingConfirmation?.(); else if (!PH.active) tg?.disableClosingConfirmation?.(); } catch (_) { /* */ }
+  try {
+    if (live && !upWake) { upWake = await navigator.wakeLock?.request("screen"); upWake?.addEventListener("release", () => { upWake = null; }); }
+    else if (!live && upWake) { const w = upWake; upWake = null; await w.release(); }
+  } catch (_) { upWake = null; }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && UPL.size) upGuard(); });
+const upText = (j) => (j.err ? j.err : j.wait ? "Navbatda…" : j.p >= 1 ? "Saqlanmoqda…" : `Yuklanmoqda… ${Math.floor(j.p * 100)}% · ${fmtSize(Math.round(j.file.size * j.p)) || "0 MB"} / ${fmtSize(j.file.size)}`);
+const upRow = (j) => `<div class="lm-up${j.err ? " bad" : ""}" data-up="${j.key}"><div class="lm-file"><span class="lm-ext">${esc((j.file.name.match(/\.([a-z0-9]{1,5})$/i)?.[1] || "fayl").toUpperCase())}</span>
+    <div class="grow"><b>${esc(j.file.name)}</b><div class="tiny num" data-up-t>${esc(upText(j))}</div></div>
+    ${j.err ? `<button type="button" class="btn soft sm" data-act="lms-upretry" data-k="${j.key}">Qayta urinish</button>` : ""}
+    <button type="button" class="icon-btn sm" data-act="lms-upstop" data-k="${j.key}" title="To'xtatish" aria-label="To'xtatish">${icon("x", 15)}</button></div>
+    ${j.err ? "" : `<div class="bar"><i style="width:${j.p * 100}%"></i></div>`}</div>`;
+function upTick(j) {
+  document.querySelectorAll(`[data-up="${j.key}"]`).forEach((el) => {
+    el.querySelector("[data-up-t]").textContent = upText(j);
+    const i = el.querySelector(".bar>i");
+    if (i) i.style.width = j.p * 100 + "%";
+  });
+}
+// Yuklash boshlandi/tugadi/xato: ochiq oyna va dars sahifasidagi blokni yangilash (boshqa joyga tegilmaydi)
+function upRedraw(j) {
+  if (S.sel.lmsT === j.t && $("#lm-media")) lmsMediaDraw(j.btype);
+  const pin = j.t[0] === "p" && $("#lm-pinned");
+  if (pin) pin.innerHTML = lmsPinnedHtml(S.data.lms_edit);
+  const id = +j.t.slice(1), b = j.t[0] === "b" && S.data.lms_edit?.blocks?.find((x) => x.id === id);
+  const box = b && document.querySelector(`.lm-ebb[data-id="${id}"]`);
+  if (box) { box.innerHTML = lmsBlockHtml(b, { editor: true }); hydrate(box); }
+}
+function upStart(j) {
+  j.err = ""; j.stop = false; j.wait = true;
+  UPL.set(j.key, j);
+  upRedraw(j);
+  upGuard();
+  upChain = upChain.then(() => upRun(j));  // bittalab: telefon internetida parallel yuklash sekinroq
+}
+async function upRun(j) {
+  if (j.stop) return;
+  j.wait = false;
+  upTick(j);
+  try {
+    if (!j.item) j.item = await lmsLibUpload(j.file, { title: j.title, folder: j.folder, job: j, onProgress: (p) => { j.p = p; upTick(j); } });
+    if (j.stop) return;
+    j.attach = upAttach(j);
+    const msg = await j.attach;
+    UPL.delete(j.key);
+    upRedraw(j);
+    haptic("success");
+    toast(msg, "ok");
+  } catch (e) {
+    if (j.stop) return;
+    j.err = e.message || "Yuklab bo'lmadi";
+    upRedraw(j);
+    haptic("error");
+    toast(j.err, "bad");
+  } finally { j.attach = null; upGuard(); }
+}
+function upStop(j) {
+  j.stop = true;
+  UPL.delete(j.key);
+  j.xhr?.abort();
+  upRedraw(j);
+  upGuard();
+}
+// Yuklangan faylni joyiga qo'yish
+async function upAttach(j) {
+  const d = S.data.lms_edit, id = +j.t.slice(1), open = S.sel.lmsT === j.t && $("#lm-media");
+  if (j.t[0] === "b") {
+    const r = await api(`lms/blocks/${id}`, { method: "POST", body: { material_id: j.item.id } });
+    const b = S.data.lms_edit?.blocks?.find((x) => x.id === id);
+    if (b) Object.assign(b, r.block);
+    if (open) S.sel.lmsMedia = j.btype === "files" ? [...(S.sel.lmsMedia || []).filter((m) => m.id !== j.item.id), lmsLibAsMedia(j.item)] : [r.block.media];
+    return `✅ ${LMS_UP[j.btype]?.done || "Fayl yuklandi"} va darsga qo'yildi`;
+  }
+  if (j.t[0] === "p" && d?.lesson?.id === id) {
+    const list = [...d.pinned.filter((m) => m.id !== j.item.id), lmsLibAsMedia(j.item)];
+    const r = await api(`lms/lessons/${id}`, { method: "POST", body: { pinned: list.map((m) => m.id) } });
+    d.pinned = list;
+    d.lesson = r.lesson;
+    if (open) S.sel.lmsMedia = list.slice();
+    return "✅ Fayl yuklandi va darsga biriktirildi";
+  }
+  if (j.t[0] === "t" && open) { S.sel.lmsMedia = [lmsLibAsMedia(j.item)]; return "✅ Yuklandi — endi «Saqlash»ni bosing"; }
+  return "✅ Fayl kutubxonaga yuklandi — «Kutubxonadan tanlash» orqali qo'ying";
+}
+const LMS_UP = {
+  video: { btn: "Videoni yuklash", accept: "video/*", types: ["video"], done: "Video yuklandi", hint: "MP4 yoki MOV", ext: /\.(mp4|mov|m4v|webm|3gp)$/i },
+  audio: { btn: "Audioni yuklash", accept: "audio/*", types: ["audio"], done: "Audio yuklandi", hint: "MP3, M4A yoki WAV", ext: /\.(mp3|m4a|aac|wav|ogg|oga|opus)$/i },
+  image: { btn: "Rasmni yuklash", accept: "image/*", types: ["image"], done: "Rasm yuklandi", hint: "JPG yoki PNG", ext: /\.(jpe?g|png|webp|gif)$/i },
+  task: { btn: "Fayl yuklash", accept: "image/*,audio/*,video/*", types: ["image", "audio", "video"], hint: "Rasm, audio yoki video", ext: /\.(jpe?g|png|webp|gif|mp3|m4a|aac|wav|ogg|oga|opus|mp4|mov|m4v|webm|3gp)$/i },
+};
+// iPhone «HEVC» videosi hamma qurilmada ochilmaydi — MP4/MOV ichidagi kodek nomini o'qiymiz (faylning o'zi yuklanmaydi)
+async function videoIsHevc(file) {
+  try {
+    for (let off = 0, i = 0; i < 64 && off + 8 <= file.size; i++) {
+      const h = new DataView(await file.slice(off, off + 16).arrayBuffer());
+      const type = String.fromCharCode(...[4, 5, 6, 7].map((k) => h.getUint8(k)));
+      let size = h.getUint32(0);
+      if (size === 1) size = Number(h.getBigUint64(8)); else if (size === 0) size = file.size - off;
+      if (type === "moov") {
+        const moov = await file.slice(off, off + Math.min(size, 32 * 1048576)).arrayBuffer();
+        return /stsd[\s\S]{12}(hvc1|hev1|dvh1|dvhe)/.test(new TextDecoder("latin1").decode(moov));
+      }
+      if (size < 8) return false;
+      off += size;
+    }
+  } catch (_) { /* o'qib bo'lmadi — server va brauzer o'zi hal qiladi */ }
+  return false;
+}
+// Tanlangan fayl yaroqlimi: xato matni yoki ""
+function lmsUpCheck(file, btype) {
+  const spec = LMS_UP[btype], max = S.data.lms_edit?.meta?.max_mb || 500;
+  const ext = file.name.match(/\.([a-z0-9]{1,5})$/i)?.[1] || "";
+  if (!file.size) return "Fayl bo'sh";
+  if (file.size > max * 1048576) return `Fayl ${fmtSize(file.size)} — ${mbText(max)} dan oshmasin`;
+  if (spec && /^(avi|wmv|flv|mpe?g|vob|mts|m2ts|mkv)$/i.test(ext)) return `${ext.toUpperCase()} formati telefon va brauzerda ochilmaydi — videoni MP4 qilib saqlang`;
+  if (spec && !spec.types.some((x) => (file.type || "").startsWith(x + "/")) && !spec.ext.test(file.name)) return `Bu fayl mos emas. ${spec.hint} tanlang`;
+  return "";
+}
+// Kutubxonadagi nomi: sarlavha → faylning o'z nomi → (telefon bergan IMG_1234 kabi nom bo'lsa) dars nomi
+function lmsUpTitle(file) {
+  const own = file.name.replace(/\.[^.]+$/, "").trim();
+  const raw = !own || /^[0-9a-f-]{16,}$/i.test(own)
+    || /^(img|vid|mov|video|dji|pxl|trim|image|photo|screen ?recording|rpreplay_final|record|telegram|whatsapp video)?[\s_\-().,:\d]*(at)?[\s_\-().,:\d]*$/i.test(own);
+  return $('#lm-bform [name="title"]')?.value.trim() || (raw ? S.data.lms_edit?.lesson?.title : own) || own;
+}
+
+// Oynadagi media: tanlangan/yuklanayotgan fayllar + yuklash va kutubxonadan tanlash
 function lmsMediaDraw(btype) {
   const box = $("#lm-media");
   if (!box) return;
   const multi = btype === "files" || btype === "pin";
-  const list = S.sel.lmsMedia || [];
-  box.innerHTML = `${list.length ? `<div class="lm-files">${list.map((m, i) => `<div class="lm-file"><span class="lm-ext">${esc(m.ext || (m.type || "").toUpperCase().slice(0, 4) || "FAYL")}</span>
-      <div class="grow"><b>${esc(m.title)}</b><div class="tiny">${esc(fmtSize(m.size))}</div></div><button type="button" class="icon-btn sm" data-act="lms-munpick" data-i="${i}" data-t="${btype}">${icon("x", 15)}</button></div>`).join("")}</div>` : ""}
-    ${multi || !list.length ? `<button type="button" class="btn soft sm" data-act="lms-mpick" data-t="${btype}">${icon("book", 15)} Kutubxonadan tanlash</button>` : ""}<div id="lm-mp"></div>`;
+  const list = S.sel.lmsMedia || [], jobs = upOf(S.sel.lmsT), spec = LMS_UP[btype];
+  const rows = list.map((m, i) => `<div class="lm-file"><span class="lm-ext">${esc(m.ext || (m.type || "").toUpperCase().slice(0, 4) || "FAYL")}</span>
+      <div class="grow"><b>${esc(m.title)}</b><div class="tiny">${esc(fmtSize(m.size))}</div></div><button type="button" class="icon-btn sm" data-act="lms-munpick" data-i="${i}" data-t="${btype}" title="Olib tashlash" aria-label="Olib tashlash">${icon("x", 15)}</button></div>`).join("") + jobs.map(upRow).join("");
+  const add = multi || (!list.length && !jobs.length);
+  box.innerHTML = `${rows ? `<div class="lm-files">${rows}</div>` : ""}
+    ${jobs.some((j) => !j.err) && S.sel.lmsT[0] === "b" ? `<div class="tiny">Kutib turish shart emas: «Saqlash»ni bosib, ishda davom eting. Fayl yuklanib bo'lgach darsga o'zi qo'yiladi. Faqat ilovani yopmang.</div>` : ""}
+    ${add ? `<div class="lm-upbtns"><label class="btn primary">${icon("upload", 18)} ${spec?.btn || "Fayl yuklash"}<input type="file" hidden ${spec ? `accept="${spec.accept}"` : ""}${multi ? " multiple" : ""} data-change="lms-mupload" data-t="${btype}"></label>
+      <button type="button" class="btn soft" data-act="lms-mpick" data-t="${btype}">${icon("book", 16)} Kutubxonadan tanlash</button></div>
+      <div class="tiny">${esc([spec?.hint || "PDF, Word, rasm, audio, video", `${mbText(S.data.lms_edit?.meta?.max_mb || 500)} gacha`].join(", "))}</div>` : ""}<div id="lm-mp"></div>`;
 }
 async function lmsMediaPicker(btype) {
   const box = $("#lm-mp");
@@ -7098,18 +7261,16 @@ async function lmsMediaPicker(btype) {
   let r;
   try { r = await api("lms/library"); } catch (e) { box.innerHTML = ""; return toast(e.message, "bad"); }
   const items = r.items.filter((m) => !want || want.includes(m.type));
-  const accept = want ? want.map((x) => x + "/*").join(",") : "";
   box.innerHTML = `<div class="lm-mpick">${items.length ? items.map((m) => `<button type="button" class="lm-mrow" data-act="lms-mchoose" data-id="${m.id}" data-t="${btype}">
       <span class="lm-ext">${esc(lmsLibAsMedia(m).ext || (m.type || "").toUpperCase().slice(0, 4))}</span><span class="grow"><b>${esc(m.title)}</b><span class="tiny">${esc([m.folder, fmtSize(m.size)].filter(Boolean).join(" · "))}</span></span>${icon("plus", 15)}</button>`).join("")
-      : `<div class="tiny">Kutubxonada mos fayl yo'q — yangisini yuklang</div>`}</div>
-    <label class="btn plain sm">${icon("upload", 15)} Yangi fayl yuklash<input type="file" hidden ${accept ? `accept="${accept}"` : ""} data-change="lms-mupload" data-t="${btype}"></label><div class="tiny" id="lm-mup"></div>`;
+      : `<div class="tiny">Kutubxonada mos fayl yo'q — yangisini yuklang</div>`}</div>`;
   S.sel.lmsLib = Object.fromEntries(r.items.map((m) => [m.id, lmsLibAsMedia(m)]));
 }
 
 // Kutubxonaga yuklash (bo'laklab) — keyin material sifatida saqlanadi
-async function lmsLibUpload(file, { title = "", folder = "", isPublic = false, onProgress } = {}) {
-  const uid = await uploadChunked(file, onProgress || (() => {}), "lms/library/chunk");
-  const r = await api("lms/library", { method: "POST", body: { upload: { uid, name: file.name, mime: file.type || "" }, title: title || file.name.replace(/\.[^.]+$/, ""), folder, public: isPublic } });
+async function lmsLibUpload(file, { title = "", folder = "", isPublic = false, onProgress, job = {} } = {}) {
+  const uid = await uploadChunked(file, onProgress || (() => {}), "lms/library/chunk", job);
+  const r = await api("lms/library", { method: "POST", body: { upload: { uid, name: file.name, mime: file.type || "", size: file.size }, title: title || file.name.replace(/\.[^.]+$/, ""), folder, public: isPublic } });
   return r.item;
 }
 
@@ -7261,9 +7422,11 @@ function lmsTaskEditor(id) {
   S.sel.lmsTask = JSON.parse(JSON.stringify({ id: x.id, type: x.type, title: x.title, data: x.data, points: x.points, explanation: x.explanation, tags: x.tags }));
   S.sel.lmsTaskQuiz = false;
   S.sel.lmsMedia = x.media ? [x.media] : [];
+  S.sel.lmsT = "t" + x.id;
   openSheet(`<h3>${icon("pen", 20)} ${esc(x.label)}</h3><div id="lm-tform" class="lm-form">${lmsTaskForm(S.sel.lmsTask)}</div>
     <button class="btn primary block" data-act="sheet-submit">${icon("check", 18)} Saqlash</button>`, () => lmsMediaDraw("task"));
   S.sheetSubmit = async () => {
+    if (upOf("t" + x.id).some((j) => !j.err)) return toast("Fayl yuklanmoqda — tugashini kuting", "bad");
     const tk = lmsTaskCollect();
     const body = { title: tk.title, data: tk.data, points: tk.points, explanation: tk.explanation, tags: tk.tags, media_id: S.sel.lmsMedia?.[0]?.id || null };
     const r = await run(() => api(`lms/tasks/${x.id}`, { method: "POST", body }), "✅ Saqlandi");
@@ -7372,7 +7535,7 @@ SCREENS.lms_library = {
     const chips = `<div class="filters"><div class="chips">${[["", "Hammasi", d.folders.reduce((n, f) => n + f.count, 0)], ...d.folders.filter((f) => f.name).map((f) => [f.name, f.name, f.count])].map(([v, n, c]) => `<button class="chip" data-act="filter" data-k="llF" data-v="${esc(v)}" aria-pressed="${fo === v}">${v ? icon("folder", 13) : ""} ${esc(n)}<span class="n">${c}</span></button>`).join("")}</div>
       <input class="input sm grow" type="search" placeholder="Qidirish…" value="${esc(S.filter.llQ || "")}" data-lms-lq="1" id="lm-lq">
       ${d.can_add && S.wide ? `<button class="btn primary sm" data-act="lms-lib-new">${icon("upload", 15)} Yuklash</button>` : ""}</div>`;
-    const intro = d.can_add ? `<div class="banner brand"><span>${icon("book", 18)}</span><div class="grow tiny">Kurslar uchun fayllar: video, audio, PDF, taqdimot, ish varaqlari. Darsdagi blokda «Kutubxonadan tanlash» orqali ishlatiladi.
+    const intro = d.can_add ? `<div class="banner brand"><span>${icon("book", 18)}</span><div class="grow tiny">Kurslar uchun fayllar: video, audio, PDF, taqdimot, ish varaqlari. Darsdagi blokning o'zidan ham yuklash mumkin — fayl shu yerda ham saqlanadi; tayyorini «Kutubxonadan tanlash» orqali qo'yasiz.
       «Ochiq» belgilanganlarini o'quvchilar ham Ta'lim → Kutubxona'da ko'radi. ${d.max_mb} MB gacha.</div></div>` : "";
     if (!list.length) return `${intro}${chips}<div class="card">${empty("book", "Fayl yo'q", d.can_add ? "«Yuklash» bilan qo'shing" : "")}</div>`;
     return `${intro}${chips}<div class="lm-lib">${list.map((m) => {
@@ -7769,6 +7932,7 @@ Object.assign(A, {
     if (!(await confirmDialog("Blok o'chirilsinmi?"))) return;
     if (await run(() => api(`lms/blocks/${el.dataset.id}/delete`, { method: "POST", body: {} }), "🗑 O'chirildi")) {
       const d = S.data.lms_edit;
+      upOf("b" + el.dataset.id).forEach(upStop);
       d.blocks = d.blocks.filter((b) => b.id !== +el.dataset.id);
       render();
     }
@@ -7795,22 +7959,25 @@ Object.assign(A, {
   },
   "lms-munpick": (el) => { S.sel.lmsMedia.splice(+el.dataset.i, 1); lmsMediaDraw(el.dataset.t); if (el.dataset.t === "pin") lmsPinSave(); },
   "lms-mupload": async (el) => {
-    const f = el.files?.[0];
-    if (!f) return;
-    const prog = $("#lm-mup");
-    try {
-      const item = await lmsLibUpload(f, { onProgress: (p) => { if (prog) prog.textContent = `Yuklanmoqda… ${Math.round(p * 100)}%`; } });
-      const m = lmsLibAsMedia(item);
-      const multi = el.dataset.t === "files" || el.dataset.t === "pin";
-      S.sel.lmsMedia = multi ? [...(S.sel.lmsMedia || []), m] : [m];
-      lmsMediaDraw(el.dataset.t);
-      if (el.dataset.t === "pin") lmsPinSave();
-      toast("✅ Kutubxonaga yuklandi", "ok");
-    } catch (e) { toast(e.message, "bad"); if (prog) prog.textContent = ""; }
+    const btype = el.dataset.t, t = S.sel.lmsT, d = S.data.lms_edit;
+    for (const file of [...(el.files || [])]) {
+      const bad = lmsUpCheck(file, btype);
+      if (bad) { el.value = ""; haptic("error"); toast(bad, "bad"); continue; }
+      if ((btype === "video" || btype === "task") && (await videoIsHevc(file))
+        && !(await confirmDialog("Bu video HEVC (iPhone) formatida — ayrim kompyuter va telefonlarda ochilmasligi mumkin. MP4 (H.264) ishonchliroq. Baribir yuklaymizmi?"))) { el.value = ""; continue; }
+      upStart({ key: "u" + ++upSeq, t, btype, file, p: 0, title: btype === "files" || btype === "pin" ? "" : lmsUpTitle(file), folder: d?.course?.title || "" });
+    }
+  },
+  "lms-upretry": (el) => { const j = UPL.get(el.dataset.k); if (j) upStart(j); },
+  "lms-upstop": async (el) => {
+    const j = UPL.get(el.dataset.k);
+    if (!j || (!j.err && !(await confirmDialog("Yuklash to'xtatilsinmi?"))) || !UPL.has(j.key)) return;
+    upStop(j);
   },
   "lms-pin": () => {
     const d = S.data.lms_edit;
     S.sel.lmsMedia = d.pinned.slice();
+    S.sel.lmsT = "p" + d.lesson.id;
     openSheet(`<h3>${icon("file", 20)} Darsga biriktirilgan fayllar</h3><div class="tiny">O'quvchi dars oxirida «Dars materiallari» bo'limida ko'radi va yuklab oladi.</div><div id="lm-media"></div>
       <button class="btn primary block" data-act="close-sheet">Tayyor</button>`, () => { lmsMediaDraw("pin"); lmsMediaPicker("pin"); });
   },
@@ -7960,6 +8127,8 @@ Object.assign(A, {
       if (mode === "file") {
         const files = [...($("#lm-ln-file").files || [])];
         if (!files.length) throw new Error("Fayl tanlang");
+        const max = S.data.lms_library?.max_mb || 500, big = files.find((x) => x.size > max * 1048576);
+        if (big) throw new Error(`${big.name} — ${mbText(max)} dan oshmasin`);
         for (const [i, file] of files.entries()) {
           await lmsLibUpload(file, { title: files.length === 1 ? f.title : "", folder: f.folder, isPublic: f.public,
             onProgress: (p) => { prog.textContent = `${files.length > 1 ? `${i + 1}/${files.length} · ` : ""}${file.name}: ${Math.round(p * 100)}%`; } });
@@ -8339,7 +8508,7 @@ window.addEventListener("message", (e) => {
     default:
   }
 });
-window.addEventListener("beforeunload", (e) => { if (PH.active) e.preventDefault(); });  // suhbat paytida sahifa tasodifan yopilmasin
+window.addEventListener("beforeunload", (e) => { if (PH.active || upLive()) e.preventDefault(); });  // suhbat yoki yuklash paytida sahifa tasodifan yopilmasin
 document.addEventListener("click", (e) => {  // telefon raqami bosildi: RingCentral oynasi; u ishlamaydigan joyda — tanlov
   const a = S.me?.phone && e.target.closest('a[href^="tel:"]:not([data-sim])');
   if (!a) return;

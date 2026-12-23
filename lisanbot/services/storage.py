@@ -266,6 +266,19 @@ def _sync_backups(cfg, root: Path) -> int:
     return n
 
 
+def _drop_stale_parts(cfg, max_age_s: float = 48 * 3600) -> int:
+    """Oxiriga yetmagan yuklashlar (ilova yopilgan, bekor qilingan): 2 kundan keyin diskdan o'chadi."""
+    n = 0
+    for p in (Path(cfg.materials_dir) / "tmp").glob("*"):
+        try:
+            if p.suffix in (".part", ".seq") and time.time() - p.stat().st_mtime > max_age_s:
+                p.unlink(missing_ok=True)
+                n += p.suffix == ".part"
+        except OSError:
+            continue
+    return n
+
+
 async def maintain(ctx: Ctx, now: datetime | None = None, budget_s: float = 300) -> dict:
     """Har 10 daqiqada (scheduler): muddati o'tganini o'chirish, arxivga ko'chirish, joyni nazorat qilish."""
     now = now or utcnow()
@@ -277,6 +290,7 @@ async def maintain(ctx: Ctx, now: datetime | None = None, budget_s: float = 300)
         keep = (await get_policy(s)).video_keep_days
     if keep and keep > 0:
         stats["expired"] = await _expire(ctx, now - timedelta(days=keep), now)
+    await asyncio.to_thread(_drop_stale_parts, cfg)
     root = archive_root(cfg)
     if root is not None:
         stats["archived"] = await _archive_older(ctx, root, now - timedelta(days=max(cfg.recordings_local_days, 1)),

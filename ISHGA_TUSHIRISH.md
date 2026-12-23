@@ -1152,7 +1152,7 @@ Darsni bosing → muharrir. Bloklar orasidagi «+» yoki «Blok qo'shish»:
 | Blok | Nima uchun |
 |---|---|
 | Matn | sarlavha, qalin/kursiv, ro'yxat, havola, iqtibos |
-| Video | YouTube, Vimeo, Kinescope, Rutube havolasi yoki yuklangan fayl (kutubxonadan) |
+| Video | **«Videoni yuklash»** — telefon yoki kompyuterdan to'g'ridan-to'g'ri (2 GB gacha), kutubxonadagi fayl yoki YouTube, Vimeo, Kinescope, Rutube havolasi |
 | Audio | dialog, talaffuz, tinglab tushunish |
 | Fayllar | PDF, taqdimot, ish varag'i (kutubxonadan) |
 | O'qituvchi xabari | chat ko'rinishidagi maslahat yoki ogohlantirish |
@@ -1238,8 +1238,9 @@ ilovada izoh ko'rinadi. Yangi ish kelganda kuratorga bildirishnoma boradi.
 
 ### Kutubxona
 
-Kurslar uchun umumiy fayllar (video, audio, PDF, taqdimot) — 500 MB gacha, papkalar bilan. Darsdagi
-Video/Audio/Fayllar bloklari shu yerdan tanlaydi. «Ochiq» belgilangan fayllarni o'quvchilar ham
+Kurslar uchun umumiy fayllar (video, audio, PDF, taqdimot) — 2 GB gacha, papkalar bilan. Darsdagi
+Video/Audio/Rasm/Fayllar bloklari shu yerdan tanlaydi; blokning o'zidan yuklangan fayl ham shu yerda (kurs
+nomidagi papkada) saqlanadi. «Ochiq» belgilangan fayllarni o'quvchilar ham
 Ta'lim → Kutubxona'da ko'radi.
 
 ### Eski «Mashqlar» va «Materiallar»
@@ -1259,6 +1260,22 @@ Boshqa kurslar unga umuman ko'rinmaydi.
 2. Shu oynadagi **«Endi kurslarni biriktiring»** (yoki keyin: Xodimlar → odam → **«Biriktirilgan kurslar»**) →
    kurslarni belgilang → Saqlash. Belgini olib tashlasangiz — o'sha kursga kirishi darhol yopiladi.
 3. Ekspert panelida faqat **Kurslar** va **Kutubxona** bo'ladi.
+
+**Darsga videoni to'g'ridan-to'g'ri yuklash** (ilovada ham, panelda ham; ekspert, administrator, rahbariyat):
+
+1. Kurs → dars → **«Blok qo'shish» → Video** (yoki tayyor video blokni bosing).
+2. **«Videoni yuklash»** → telefon galereyasidan yoki kompyuterdan faylni tanlang (MP4 yoki MOV).
+3. Kutib turish shart emas: «Saqlash»ni bosib, darsni tahrirlashda davom etsa bo'ladi. Foiz blokning o'zida
+   ko'rinadi, tugagach video darsga o'zi qo'yiladi. **Faqat ilovani yopmang** — yopilsa, yuklash to'xtaydi.
+
+- Internet uzilsa, ilova o'zi qayta urinadi va uzilgan joyidan davom etadi; bo'lmasa — «Qayta urinish» tugmasi.
+- Chegara `.env` dagi `COURSE_UPLOAD_MAX_MB` (2000 MB — eng ko'pi). Video serverda siqilmaydi: 1 soatlik dars
+  odatda 0.5–2 GB joy oladi. Serverdagi bo'sh joy `DISK_MIN_FREE_GB` zaxirasidan kamayib ketadigan bo'lsa,
+  yuklash rad etiladi (aks holda eski dars yozuvlari o'chirilib ketardi). Juda uzun videoni YouTube'ga
+  («havola orqali» rejimida) qo'yib, havolasini kiritish ham mumkin.
+- AVI, WMV, MKV formatlari brauzerda ochilmaydi — MP4 qilib saqlang. iPhone'ning HEVC videosi ham ayrim
+  qurilmalarda ochilmasligi mumkin: ilova ogohlantiradi (iPhone: Настройки → Камера → Форматы → «Наиболее
+  совместимые»).
 
 **JSON import/eksport**: Kurslar → «JSON import» va kurs menyusidan «Eksport» — kursni boshqa serverga yoki
 nusxaga ko'chirish uchun.

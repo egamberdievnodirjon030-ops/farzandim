@@ -508,6 +508,8 @@ def setup(app: web.Application, ctx: Ctx) -> None:
                 return web.json_response({"error": "tartib", "expect": parts + 1}, status=409)
             size = 0
             with dest.open("ab") as fh:
+                if fh.tell() > (rec.size or 0):  # o'rtada uzilgan bo'lakning qoldig'i videoni buzmasin
+                    fh.truncate(rec.size or 0)
                 async for chunk in request.content.iter_chunked(64 * 1024):
                     size += len(chunk)
                     if size > MAX_CHUNK or rec.size + size > MAX_RECORDING:
