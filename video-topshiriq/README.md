@@ -6,6 +6,10 @@
 - Sahifa: http://localhost:8080. Birinchi safar modellar yuklanadi (jami 8 GB atrofida), keyin internet kerak emas.
 - `index.html` ni serversiz ochsa ham simulyator ishlaydi, faqat yangi video va javoblar tahlil qilinmaydi.
 
+## Bitta faylli nusxa
+
+`video-topshiriq.html`: hammasi (skriptlar, muharrir, namuna video) bitta faylda, serversiz va internetsiz ochiladi. `index.html` yoki skriptlar o'zgarsa, `python yig.py` uni qayta yig'adi. Nutq va javob tahlili modellari unga kirmaydi: tahlil faqat `server.py` orqali ishlaydi.
+
 ## Modellar (hammasi ochiq, kalit va tokensiz, shu serverda ishlaydi)
 
 | Vazifa | Model |

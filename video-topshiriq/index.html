@@ -21,7 +21,7 @@
 <meta name="claude:search" content="Video dars va yozma topshiriq simulyatori. Talaba videoni to'liq ko'radi, keyin himoyali to'liq ekran rejimida Word kabi muharrirda javob yozadi: nusxalash va paste yopiq, boshqa oynaga o'tilsa maydon yopiladi. O'qituvchi video joylab vazifa qo'yadi, yozish tarixini, shubhali signallarni va videoning qaysi daqiqalariga qaytilganini ko'radi. Javob videodagi fikrlarga necha foiz mosligi gapma-gap ko'rsatiladi. Ko'k sarlavha, oq A4 sahifa, kulrang fon.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* VOICE: calm, institutional work tool that a student and a teacher can both trust
    IDEA: a word processor's document window: grey canvas, white A4 page, a ribbon of tools
@@ -58,6 +58,11 @@
   --insbg: light-dark(#fde2e2, #4a1d24);
   --ui: "Golos Text", system-ui, -apple-system, "Segoe UI", sans-serif;
   --doc: "Times New Roman", Times, "Liberation Serif", serif
+}
+@supports not (color: light-dark(#fff, #000)) {
+  :root { --bg: #ffffff; --ink: #151a2b; --mute: #5b6275; --line: #dfe3ea; --soft: #f4f6f9; --canvas: #e7e9ee; --band: #1d4f91; --acc: #1d4f91; --accink: #ffffff; --red: #c42d2d; --redbg: #fdeaea; --amb: #995200; --ambbg: #fff1dc; --ok: #17774a; --okbg: #e5f5ec; --s1: #2a78d6; --s1w: rgba(42, 120, 214, .10); --crit: #e34948; --neu: #c9ccd4; --neuink: #0b0b0b; --miss: #2f3445; --missink: #ffffff; --grid: #e6e8ee; --axis: #c3c7d1; --insbg: #fde2e2; }
+  :root[data-theme=dark] { --bg: #0f131c; --ink: #e8ebf3; --mute: #9aa2b8; --line: #283044; --soft: #161c2a; --canvas: #121722; --band: #17305a; --acc: #8db4ff; --accink: #0f131c; --red: #ff8a8a; --redbg: #3b1820; --amb: #ffc066; --ambbg: #33260f; --ok: #66d89e; --okbg: #11291e; --s1: #3987e5; --s1w: rgba(57, 135, 229, .16); --crit: #e66767; --neu: #4a5063; --neuink: #ffffff; --miss: #d9dce5; --missink: #0b0b0b; --grid: #252c3d; --axis: #3a4257; --insbg: #4a1d24; }
+  @media(prefers-color-scheme: dark) { :root:not([data-theme=light]) { --bg: #0f131c; --ink: #e8ebf3; --mute: #9aa2b8; --line: #283044; --soft: #161c2a; --canvas: #121722; --band: #17305a; --acc: #8db4ff; --accink: #0f131c; --red: #ff8a8a; --redbg: #3b1820; --amb: #ffc066; --ambbg: #33260f; --ok: #66d89e; --okbg: #11291e; --s1: #3987e5; --s1w: rgba(57, 135, 229, .16); --crit: #e66767; --neu: #4a5063; --neuink: #ffffff; --miss: #d9dce5; --missink: #0b0b0b; --grid: #252c3d; --axis: #3a4257; --insbg: #4a1d24; } }
 }
 
 :root[data-theme=light] {
@@ -1272,7 +1277,7 @@ td.n {
 
 .evn.blk {
   background: var(--amb);
-  color: light-dark(#fff, #0f131c)
+  color: var(--accink)
 }
 
 .evn.tam {
@@ -1654,6 +1659,7 @@ td.n {
 .aform .vjoy label { display: inline-flex; align-items: center; min-height: 44px; font-size: 16px; color: var(--accink); cursor: pointer }
 .aform .vjoy label { position: relative } .aform #a-vid { width: 1px; height: 1px; min-height: 0; padding: 0; border: 0 }
 .vjoy label:focus-within { outline: 3px solid var(--acc); outline-offset: 2px }
+.xotira { margin-block: 16px }
 .savol ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px }
 .savol li.red b { color: var(--red) } .savol li.amb b { color: var(--amb) }
 .savol .linkbtn { margin-top: 8px; padding: 6px 0 }
@@ -1724,6 +1730,7 @@ td.n {
   </div>
 </header>
 
+<p class="wrap note xotira" id="xotira" role="alert" hidden>Bu oynada saqlash yopiq: sahifa yopilsa, vazifa va matn o'chib ketadi. Chrome, Edge yoki Firefox'ning oddiy oynasida oching.</p>
 <main>
   <section id="v-st" role="tabpanel" aria-labelledby="tab-st">
     <div class="kod" id="kod" role="alert" hidden><div><h2 id="kod-h"></h2><b id="kod-n"></b><p id="kod-t"></p><button id="kod-b" class="btn pri">Qayta kirish</button></div></div>
@@ -24294,6 +24301,24 @@ var __async = (__this, __arguments, generator) => {
     grades: {}
   });
   let S;
+  const yopiqOyna = (() => {
+    const f = document.createElement('iframe');
+    f.style.display = 'none';
+    document.body.appendChild(f);
+    let d = null;
+    try {
+      d = f.contentDocument
+    } catch (e) {}
+    f.remove();
+    return !d
+  })();
+  if (yopiqOyna) $('#xotira').textContent = "Bu oldindan ko'rish oynasi: bu yerda yozish va saqlash ishlamaydi. Faylni yuklab olib, Chrome, Edge yoki Firefox'da oching.";
+  try {
+    localStorage.setItem(KEY + '-t', '1');
+    localStorage.removeItem(KEY + '-t')
+  } catch (e) {
+    $('#xotira').hidden = false
+  }
   try {
     S = JSON.parse(localStorage.getItem(KEY))
   } catch (e) {
@@ -24511,7 +24536,10 @@ var __async = (__this, __arguments, generator) => {
     vSave()
   });
   // Blob: server videoni bo'laklab bermasa ham o'tkazish ishlaydi. file:// da to'g'ridan-to'g'ri ochiladi
-  const namuna = fetch('namuna.mp4').then(r => r.ok ? r.blob() : Promise.reject()).catch(() => null);
+  const ichki = $('#namuna-b64');
+  const namuna = ichki ? Promise.resolve(new Blob([Uint8Array.from(atob(ichki.textContent.trim()), c => c.charCodeAt(0))], {
+    type: 'video/mp4'
+  })) : fetch('namuna.mp4').then(r => r.ok ? r.blob() : Promise.reject()).catch(() => null);
   // O'qituvchi joylagan videolar shu brauzerning IndexedDB xotirasida turadi
   const vXotira = new Map();
   let dbP = null;
@@ -24691,7 +24719,7 @@ var __async = (__this, __arguments, generator) => {
   /* ---------- himoyali rejim ---------- */
   let yopilyapti = false;
   const H = Himoya({
-    mumkin: () => !K.ochiq && !me.kod.chiqdi && vg.state.done && !me.sub && !otdi(),
+    mumkin: () => window.tinymce && !yopiqOyna && !K.ochiq && !me.kod.chiqdi && vg.state.done && !me.sub && !otdi(),
     onXabar: toast,
     onOpen() {
       me.him.n++;
@@ -24754,6 +24782,11 @@ var __async = (__this, __arguments, generator) => {
       $('#pr-t').textContent = (H.auto ? 'Brauzer dastur orqali boshqarilyapti.' : tugadi ? `Muddat ${A.due} da tugagan, endi yozib bo'lmaydi.` :
         (sabab === 'oyna' || sabab === 'ekran' ? "Himoyali rejimdan chiqdingiz, bu qayd etildi. " : '') + "Tugmani bossangiz, to'liq ekranli himoyali rejim ochiladi. Charchasangiz saqlab chiqasiz va keyin shu joydan davom etasiz.") +
         (w && me.act ? ` Saqlangan qoralama: ${w} so'z.` : '') + (!tugadi && A.dueAt ? ` Muddatgacha ${Math.floor(q/864e5)} kun ${Math.floor(q%864e5/36e5)} soat qoldi.` : '')
+    }
+    if (yoq && (!window.tinymce || yopiqOyna)) {
+      $('#h-och').hidden = true;
+      $('#pr-h').textContent = "Bu oynada yozib bo'lmaydi";
+      $('#pr-t').textContent = yopiqOyna ? "Faylni yuklab olib, Chrome, Edge yoki Firefox'da oching." : "Muharrir yuklanmadi. Sahifani yangilab ko'ring."
     }
     bioUI();
     vazRoyxat()
@@ -25480,8 +25513,9 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
 @media(max-width:760px){html{padding:0}body{padding:22px 16px;min-height:100vh;box-shadow:none}}`;
 
   function initEditor() {
-    if (!window.tinymce) {
-      $('#edbox').innerHTML = '<div class="edfail">Muharrir yuklanmadi. Sahifani yangilab ko\'ring.</div>';
+    if (!window.tinymce || yopiqOyna) {
+      $('#ed').hidden = true;
+      holat();
       return
     }
     tinymce.addI18n('uz', {
@@ -25780,7 +25814,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
 
   function vazOch(id) {
     if (id === S.joriy || !S.tartib.includes(id)) return true;
-    if (window.tinymce && !(edr && ready)) {
+    if (window.tinymce && !yopiqOyna && !(edr && ready)) {
       toast('Muharrir ochilmoqda, bir soniyadan keyin qayta bosing');
       return false
     }
@@ -29376,7 +29410,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       if (eski) vOchir(eski.key)
     } else if (eski) v.video = eski;
     if (F.yangi) {
-      if (window.tinymce && !(edr && ready)) {
+      if (window.tinymce && !yopiqOyna && !(edr && ready)) {
         vOchir(v.video.key);
         $('#a-ok').textContent = "Vazifani qo'yish";
         return toast('Muharrir ochilmoqda, bir soniyadan keyin qayta bosing')
