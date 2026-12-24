@@ -1660,6 +1660,14 @@ td.n {
 .aform .vjoy label { position: relative } .aform #a-vid { width: 1px; height: 1px; min-height: 0; padding: 0; border: 0 }
 .vjoy label:focus-within { outline: 3px solid var(--acc); outline-offset: 2px }
 .xotira { margin-block: 16px }
+.aform .belgi { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; font-size: 16px; color: var(--ink); cursor: pointer }
+.aform .belgi input { width: 22px; height: 22px; min-height: 0; flex: none; margin: 1px 0 0; accent-color: var(--acc) }
+.belgi i { display: block; margin-top: 4px; font-size: 14px; color: var(--mute) }
+.hbk { margin-block: 20px 28px; padding: 22px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 12px; justify-items: start; max-width: 720px }
+.edgrid.hbyop { height: 0; overflow: hidden; opacity: 0 }
+.hbk h3 { margin: 0; font-size: 22px; line-height: 1.2 } .hbk p, .hbk ol { margin: 0 } .hbk ol { padding-left: 20px; display: grid; gap: 6px }
+.xona { margin: 32px 0 48px; padding: 18px; background: var(--soft); border-radius: 8px } .xona summary { cursor: pointer; font-weight: 600 }
+.xona p { margin: 10px 0; max-width: 720px }
 .savol ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px }
 .savol li.red b { color: var(--red) } .savol li.amb b { color: var(--amb) }
 .savol .linkbtn { margin-top: 8px; padding: 6px 0 }
@@ -1767,6 +1775,7 @@ td.n {
             <div class="row"><span id="cal-prog" class="small mute"></span><button id="cal-done" class="btn pri" disabled>Profilni saqlash</button><button id="cal-later" class="btn">Keyinroq</button></div>
           </div>
         </div>
+        <section class="hbk" id="hbk" hidden><h3>Bu vazifa himoyali brauzerda bajariladi</h3><p>U kengaytmalarsiz alohida oyna ochadi. Kompyuteringizdagi oddiy brauzer va uning kengaytmalari o'zgarmaydi.</p><ol><li>Faylni yuklab oling va ustiga ikki marta bosing (Windows, Chrome yoki Edge kerak).</li><li>Vazifa yangi oynada ochiladi. Videoni ham o'sha yerda ko'rasiz.</li></ol><button id="hb-yuk" class="btn pri">Himoyali brauzerni yuklab olish</button></section>
         <div class="edgrid" id="edgrid">
           <div class="edbox" id="edbox"><textarea id="ed" aria-label="Javob hujjati"></textarea>
             <div class="parda" id="parda" hidden><div><h3 id="pr-h"></h3><p id="pr-t"></p><p class="small mute">Javobni faqat talabaning o'zi yozadi. AI yordamchilar (Claude, ChatGPT, Gemini va boshqalar) bu maydonni ochmasligi va unga yozmasligi kerak.</p><button id="h-och" class="btn pri">Yozish maydonini ochish</button></div></div></div>
@@ -1833,6 +1842,7 @@ td.n {
         <details class="full"><summary>Baholash mezonlari va hujjat shabloni</summary>
           <label>Baholash mezonlari (har qatorda bitta)<textarea id="a-rubric" rows="4" maxlength="2000"></textarea></label>
           <label>Shablon bo'limlari (har qatorda bitta sarlavha, yangi boshlagan talabaning hujjatiga qo'yiladi)<textarea id="a-tpl" rows="3" maxlength="1000"></textarea></label></details>
+        <label class="full belgi"><input id="a-hb" type="checkbox"><span>Faqat himoyali brauzerda bajarilsin<i>Vazifa Windows kompyuterda, kengaytmalarsiz alohida Chrome yoki Edge oynasida ochiladi. Oddiy brauzerda video ham, yozish ham yopiq bo'ladi.</i></span></label>
         <h4 class="full">Javobni videoga solishtirish</h4>
         <div class="full row" style="justify-content:flex-start"><button type="button" class="btn" id="a-ai">Fikrlarni videodan olish</button><span id="a-ais" class="small mute" role="status"></span></div>
         <label class="full">Videodagi asosiy fikrlar (har qatorda bittadan: vaqt | fikr)<textarea id="a-fakt" rows="7" maxlength="20000"></textarea><i>Talaba javobi shu fikrlar bilan solishtiriladi. Hozir bo'sh qoldirib, keyin qo'shsangiz ham bo'ladi.</i></label>
@@ -1850,6 +1860,10 @@ td.n {
         <tbody id="rows"></tbody>
       </table>
       <article id="detail" class="detail"></article>
+      <details class="xona" id="xona"><summary>Universitet kompyuterlari: kengaytmalarni butunlay taqiqlash</summary>
+        <p>Fayl kompyuterda bir marta ishga tushiriladi va administrator ruxsatini so'raydi. Chrome va Edge'dagi barcha kengaytmalar o'chadi, yangisi ham o'rnatilmaydi. Shu faylning o'zi taqiqni qaytarib oladi.</p>
+        <p class="small mute">Bu butun kompyuterga, hamma foydalanuvchi va saytlarga ta'sir qiladi. Talabalarning shaxsiy kompyuteri uchun emas.</p>
+        <button id="xona-yuk" class="btn">Taqiq faylini yuklab olish</button></details>
     </div>
   </section>
 </main>
@@ -25074,7 +25088,7 @@ Har bir gap uchun bittadan, jami ${G.length} ta element. Faqat JSON massiv: [{"n
     $('#ref-min').textContent = A.minSrc;
     $('#br-title').textContent = A.title;
     $('#br-instr').innerHTML = lines(A.instr).map(l => `<p>${esc(l)}</p>`).join('');
-    $('#br-req').innerHTML = [`Kamida ${A.min} so'z`, ...(A.minSrc ? [`Kamida ${A.minSrc} ta manba, matnda iqtibos bilan`] : []), `Muddat: ${A.due}`].map(l => `<li>${esc(l)}</li>`).join('');
+    $('#br-req').innerHTML = [`Kamida ${A.min} so'z`, ...(A.minSrc ? [`Kamida ${A.minSrc} ta manba, matnda iqtibos bilan`] : []), `Muddat: ${A.due}`, ...(A.hb ? ['Faqat himoyali brauzerda'] : [])].map(l => `<li>${esc(l)}</li>`).join('');
     $('#br-rub').innerHTML = lines(A.rubric).map(l => `<li>${esc(l)}</li>`).join('') || '<li>—</li>'
   }
   const tplHtml = t => lines(t).map(l => `<h2>${esc(l)}</h2><p><br></p>`).join('');
@@ -25356,11 +25370,14 @@ Har bir gap uchun bittadan, jami ${G.length} ta element. Faqat JSON massiv: [{"n
 
   /* ---------- himoyali rejim ---------- */
   let yopilyapti = false;
+  const HB = /YozmaTopshiriq\/1\b/.test(navigator.userAgent), // himoyali brauzer oynasi
+    hbKerak = () => !!A.hb && !HB && !me.sub;
   const H = Himoya({
-    mumkin: () => window.tinymce && !yopiqOyna && !K.ochiq && !me.kod.chiqdi && vg.state.done && !me.sub && !otdi(),
+    mumkin: () => !hbKerak() && window.tinymce && !yopiqOyna && !K.ochiq && !me.kod.chiqdi && vg.state.done && !me.sub && !otdi(),
     onXabar: toast,
     onOpen() {
       me.him.n++;
+      if (HB) me.him.hb = (me.him.hb || 0) + 1;
       persist();
       holat();
       scrollTo(0, 0);
@@ -25415,9 +25432,16 @@ Har bir gap uchun bittadan, jami ${G.length} ta element. Faqat JSON massiv: [{"n
       yoq = done && !me.sub && !H.ochiq,
       b = $('#edbox');
     $('#edgrid').classList.toggle('kor', !done && !me.sub);
+    const hk = hbKerak(),
+      kir = MODE === 'server' && !TOKEN;
+    $('#hbk').hidden = !hk || kir;
+    // display:none muharrirni buzadi, shuning uchun balandligi yopiladi
+    $('#edgrid').classList.toggle('hbyop', hk);
+    $('#edgrid').inert = hk;
+    if (hk) dv.pause();
     document.body.classList.toggle('himoya', H.ochiq);
-    $('#refs').hidden = !done || (MODE === 'server' && !TOKEN);
-    $('#v-skip').hidden = done;
+    $('#refs').hidden = hk || !done || kir;
+    $('#v-skip').hidden = done || hk;
     b.classList.toggle('yopiq', yoq);
     b.inert = !done && !me.sub;
     const T = b.querySelector('.tox');
@@ -26431,6 +26455,72 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     lockUI();
     toast('Topshiriq topshirildi')
   };
+  /* ---------- himoyali brauzer ---------- */
+  // Fayl brauzerni shu belgi bilan ochadi. Belgini bilgan odam uni qo'lda ham qo'ya oladi, shuning uchun bu to'siq, isbot emas
+  const bat = (nom, L) => {
+    if (window.claude) return toast("Bu fayl o'z serveringizda yoki yuklab olingan HTML nusxada ishlaydi");
+    saveFile(nom, new Blob([L.join('\r\n') + '\r\n'], {
+      type: 'application/octet-stream'
+    }))
+  };
+  $('#hb-yuk').onclick = () => {
+    const ua = /Chrome\//.test(navigator.userAgent) && /Windows/.test(navigator.userAgent) ? navigator.userAgent : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36';
+    // bat faylda % belgisi ikkilanadi, qo'shtirnoq esa manzilda bo'lmaydi
+    const url = location.href.replace(/#.*/, '').replace(/"/g, '%22').replace(/%/g, '%%');
+    bat('himoyali-brauzer.bat', [
+      '@echo off',
+      'rem Vazifani kengaytmalarsiz alohida brauzer oynasida ochadi. Oddiy brauzeringiz o\'zgarmaydi.',
+      'setlocal',
+      'title Himoyali brauzer',
+      'set "PROFIL=%LOCALAPPDATA%\\YozmaTopshiriq"',
+      'set "B="',
+      ...['%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe', '%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe', '%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe', '%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe', '%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe'].map(p => `if not defined B if exist "${p}" set "B=${p}"`),
+      'if not defined B goto yoq',
+      `start "" "%B%" --user-data-dir="%PROFIL%" --disable-extensions --disable-sync --no-first-run --no-default-browser-check --start-maximized --user-agent="${ua.replace(/["%]/g, '')} YozmaTopshiriq/1" --app="${url}#talaba"`,
+      'exit /b 0',
+      ':yoq',
+      'echo Chrome yoki Edge topilmadi. Birini o\'rnatib, faylni qayta oching.',
+      'pause',
+      'exit /b 1'
+    ])
+  };
+  $('#xona-yuk').onclick = () => {
+    const K = ['Google\\Chrome', 'Microsoft\\Edge'].map(x => `HKLM\\SOFTWARE\\Policies\\${x}\\ExtensionInstallBlocklist`);
+    bat('kengaytma-taqiq.bat', [
+      '@echo off',
+      'rem Universitet kompyuterlari uchun: Chrome va Edge kengaytmalarini taqiqlaydi yoki taqiqni oladi.',
+      'rem Savolsiz: kengaytma-taqiq.bat 1 (taqiqlash) yoki kengaytma-taqiq.bat 2 (olish), administrator nomidan.',
+      'setlocal',
+      'title Kengaytmalarni taqiqlash',
+      'reg query "HKU\\S-1-5-19" >nul 2>&1',
+      'if not errorlevel 1 goto menyu',
+      'set "FAYL=%~f0"',
+      'powershell -NoProfile -Command "Start-Process -FilePath $env:FAYL -Verb RunAs"',
+      'exit /b',
+      ':menyu',
+      'echo Bu kompyuterdagi Chrome va Edge kengaytmalari:',
+      'echo   1 - taqiqlash (hammasi o\'chadi, yangisi o\'rnatilmaydi)',
+      'echo   2 - taqiqni olib tashlash',
+      'set "T=%~1"',
+      'if not defined T set /p T=Raqamni yozing: ',
+      'if "%T%"=="1" goto taqiq',
+      'if "%T%"=="2" goto olish',
+      'goto oxir',
+      ':taqiq',
+      ...K.flatMap(k => [`reg add "${k}" /v 7701 /t REG_SZ /d "*" /f >nul`, 'if errorlevel 1 goto xato']),
+      'echo Tayyor. Chrome va Edge oynalarini yopib, qayta oching.',
+      'goto oxir',
+      ':olish',
+      ...K.map(k => `reg delete "${k}" /v 7701 /f >nul 2>&1`),
+      'echo Taqiq olindi. Chrome va Edge oynalarini yopib, qayta oching.',
+      'goto oxir',
+      ':xato',
+      'echo Sozlama yozilmadi. Faylni administrator nomidan oching.',
+      ':oxir',
+      'pause'
+    ])
+  };
+
   /* ---------- vazifalar ---------- */
   const vaz = id => id === S.joriy ? {
     a: A,
@@ -28528,7 +28618,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
           ok: 'Ha'
         } [dr(F3)],
         m: F3.length ? F3[0].t : '',
-        f: [F3.length ? '' : "Taqiqlangan harakat bo'lmagan.", r.blurs && !F3.some(f => /oynaga/.test(f.t)) ? `Boshqa oynaga ${r.blurs} marta o'tgan${r.blurMs?` (${fdur(r.blurMs)})`:''}.` : '', him.n ? `Himoyali rejimni ${him.n} marta ochgan.` : '']
+        f: [F3.length ? '' : "Taqiqlangan harakat bo'lmagan.", r.blurs && !F3.some(f => /oynaga/.test(f.t)) ? `Boshqa oynaga ${r.blurs} marta o'tgan${r.blurMs?` (${fdur(r.blurMs)})`:''}.` : '', him.n ? `Himoyali rejimni ${him.n} marta ochgan.` : '', him.n && r.id === 'me' ? (him.hb >= him.n ? 'Himoyali brauzerda, kengaytmalarsiz yozgan.' : 'Oddiy brauzerda yozgan, kengaytmalar ishlashi mumkin edi.') : '']
       })
     }, {
       h: 'Topshiriq talabini bajarganmi?',
@@ -29999,6 +30089,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       $('#' + id).value = v[k] ?? ''
     });
     $('#a-due').value = `${z.getFullYear()}-${pad(z.getMonth()+1)}-${pad(z.getDate())}T${pad(z.getHours())}:${pad(z.getMinutes())}`;
+    $('#a-hb').checked = !yangi && !!A.hb;
     $('#a-h').textContent = yangi ? 'Yangi vazifa' : 'Vazifani tahrirlash';
     $('#a-ok').textContent = yangi ? "Vazifani qo'yish" : 'Saqlash';
     $('#a-ok').disabled = false;
@@ -30042,6 +30133,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     v.minSrc = Math.max(0, parseInt(v.minSrc, 10) || 0);
     v.dueAt = new Date($('#a-due').value).getTime() || A.dueAt || Date.now() + KUN3;
     v.due = fdt(v.dueAt);
+    v.hb = $('#a-hb').checked;
     const xato = F.tek ? ['Video tekshirilmoqda, bir soniya kuting', '#a-vid'] : F.yangi && !F.file ? ['Avval dars videosini tanlang', '#a-vid'] : !v.title ? ['Vazifa sarlavhasini kiriting', '#a-title'] : F.yangi && v.dueAt <= Date.now() ? ["Muddat o'tib ketgan, keyingi kunni tanlang", '#a-due'] : null;
     if (xato) {
       toast(xato[0]);

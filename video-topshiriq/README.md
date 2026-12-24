@@ -29,6 +29,11 @@
 
 O'qituvchi oynasi → "Yangi vazifa qo'yish": video tanlanadi (MP4 yoki WebM), sarlavha, muddat va talablar yoziladi. Har bir vazifaning videosi, talaba matni, bahosi va tahlili alohida turadi. "Fikrlarni videodan olish" tugamasdan vazifa qo'yilsa ham, natija o'sha vazifaga yoziladi (sahifa ochiq tursa).
 
+## Kengaytmalarsiz ishlash (Windows)
+
+- **Himoyali brauzer**: vazifa formasida "Faqat himoyali brauzerda bajarilsin" belgilansa, oddiy brauzerda video ham, yozish ham yopiq turadi. Talaba sahifadan `himoyali-brauzer.bat` ni yuklab ochadi: Chrome yoki Edge alohida profil bilan, `--disable-extensions` rejimida ochiladi. Oddiy brauzeri o'zgarmaydi. Sahifa bu oynani brauzer nomidagi `YozmaTopshiriq/1` belgisidan taniydi: texnikani biladigan odam uni qo'lda qo'ya oladi.
+- **Universitet kompyuterlari**: o'qituvchi oynasi pastidagi fayl (`kengaytma-taqiq.bat`) Chrome va Edge uchun `ExtensionInstallBlocklist` = `*` siyosatini qo'yadi (1) yoki olib tashlaydi (2). Administrator ruxsati kerak, butun kompyuterga ta'sir qiladi. Tekshirish: `chrome://policy`.
+
 ## Chegaralar
 
 Vazifalar, videolar va javoblar hozircha shu brauzerning o'zida saqlanadi (IndexedDB va localStorage). Boshqa kompyuterdagi talaba ularni ko'rmaydi: buning uchun kirish (login), video va javoblarni serverda saqlash kerak.
@@ -37,7 +42,7 @@ Moslik foizi taxminiy. Sinovda (8 javob, 40 gap, bitta odam qo'ygan baho bilan) 
 
 Brauzerga yuborilgan kodni butunlay yashirib bo'lmaydi: breakpoint'larni o'chirib qo'yish yoki internet trafigini boshqa dasturda ko'rish mumkin. Shuning uchun baho va muddatni server tekshirishi kerak.
 
-AI yordamchi tugmalarni odamdek har xil vaqtda bossa, sahifa buni sezmaydi (sinovda shunday yozilgan matn o'tdi). Kengaytmani butunlay to'xtatish faqat sahifadan tashqarida mumkin: universitet kompyuterlarida Chrome va Edge siyosati `ExtensionInstallBlocklist` = `*` (kengaytmalar o'rnatilmaydi) yoki muhim ishlar uchun Safe Exam Browser.
+AI yordamchi tugmalarni odamdek har xil vaqtda bossa, sahifa buni sezmaydi (sinovda shunday yozilgan matn o'tdi). Kengaytmalar pastdagi "Kengaytmalarsiz ishlash" bilan yopiladi; muhim ishlar uchun Safe Exam Browser ishonchliroq.
 
 Sahifa boshqa dasturlarni yopa olmaydi, ikkinchi telefonni ko'rmaydi. Tugmani odamdek bosib turadigan dasturni aniqlay olmaydi: bunda biometrik moslik va yozish tarixi faqat signal beradi.
 
