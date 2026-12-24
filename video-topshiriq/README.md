@@ -37,8 +37,9 @@ Yordamchiga buyruq oldindan berilib, maydon keyin ochilsa ham ishlaydi. `himoya.
 - **"Claude brauzerni boshqaryapti" chizig'i** sahifani pasaytiradi. Kengaytma yozish uchun ulanganda Chrome uni o'zi chiqaradi. Maydon 0,3 soniyada yopiladi, oxirgi 1,5 soniyada kiritilgan matn o'chiriladi, o'qituvchi hisobotida qizil belgi chiqadi. Talaba chiziqni × yoki "Отмена" bilan yopsa, Chrome kengaytmani ham uzadi.
 - **Skript qo'shgan matn** (tugma bosilmagan) bir harf bo'lsa ham qaytariladi, 6 belgidan keyin maydon yopiladi.
 - **Sakrab bosilgan sichqoncha** maydonni yopadi.
+- **Butun kompyuterni boshqaradigan AI** (OpenAI Skydive kabi) panel ham, chiziq ham chiqarmaydi, faqat yozishidan bilinadi: juda tez yoki bir tekis bosish, tugma kodi yo'q harflar (Windows), hamma harfda bir xil tugma (Mac), buferdan qo'yish, sakrab bosish. Odamdek notekis va to'g'ri tugmalar bilan yozsa, o'tib ketadi. Skydive'ning o'zi bilan sinalmagan. Ishonchli yo'l: universitet kompyuterida Safe Exam Browser.
 
-Telefonda va Safari'da o'lcham tekshirilmaydi. Boshqa xabar chizig'i (masalan, "asosiy brauzer qiling") turgan bo'lsa ham maydon ochilmaydi, uni × bilan yopish kerak. To'xtatmaydi: Chrome'ni chiziqni yashiradigan maxsus sozlama bilan ochgan va odamdek notekis yozadigan dastur, butun kompyuterni boshqaradigan AI, alohida qurilmadan ko'chirib yozish.
+Telefonda va Safari'da o'lcham tekshirilmaydi. Boshqa xabar chizig'i (masalan, "asosiy brauzer qiling") turgan bo'lsa ham maydon ochilmaydi, uni × bilan yopish kerak. To'xtatmaydi: Chrome'ni chiziqni yashiradigan maxsus sozlama bilan ochgan va odamdek notekis yozadigan dastur, alohida qurilmadan ko'chirib yozish.
 
 ## Kengaytmalarsiz ishlash (Windows)
 

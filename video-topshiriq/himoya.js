@@ -15,8 +15,8 @@
 
    const H = Himoya({ mumkin, kuzat, onOpen, onClose(majburiy, sabab, qachondan), onRobot(sabab), onRad(sabab), onXabar });
    H.och() H.yop() H.ulash(oyna) H.kut() H.odam(click) H.kalitsiz(belgilar) H.ochiq H.mobil
-   sabab: oyna, ekran, yon, tepa, sakrash, begona | tez, bir, kalitsiz, ai (onRobot bilan)
-   qachondan: shu vaqtdan keyin yozilgan matnni dastur yozgan bo'lishi mumkin (tepa, tez, bir) */
+   sabab: oyna, ekran, yon, tepa, sakrash, begona | tez, bir, kodsiz, kalitsiz, ai (onRobot bilan)
+   qachondan: shu vaqtdan keyin yozilgan matnni dastur yozgan bo'lishi mumkin (tepa, tez, bir, kodsiz) */
 function Himoya(o) {
   const cb = (n, ...a) => o[n] && o[n](...a);
   const AUTO = navigator.webdriver === true;
@@ -114,17 +114,29 @@ function Himoya(o) {
   // Odam tugmani odatda 50-150 ms, har safar har xil bosib turadi. Klaviaturani boshqaradigan dastur 0-10 ms da
   // yoki doim bir xil vaqtda qo'yib yuboradi, yoki tugmani umuman bosmasdan matnni o'zini yuboradi.
   const TEZ = 12, OYNA = 12, CHEK = 10, NAMUNA = 24;
-  let tez = [], bosish = [], oraliq = [], paytlar = [], oxirgi = 0, aniq = false;   // aniq: brauzer vaqtni yaxlitlamaydi
+  let tez = [], bosish = [], oraliq = [], paytlar = [], kodlar = [], oxirgi = 0, aniq = false;   // aniq: brauzer vaqtni yaxlitlamaydi
   let kredit = 0, kreditAt = 0, soxta = 0;
   const bosilgan = new Map();
-  function tozala() { tez = []; bosish = []; oraliq = []; paytlar = []; oxirgi = 0; kredit = soxta = 0; bosilgan.clear(); }
+  let tur = "mouse";               // oxirgi bosish: sichqoncha, barmoq yoki qalam
+  function tozala() { tez = []; bosish = []; oraliq = []; paytlar = []; kodlar = []; oxirgi = 0; kredit = soxta = 0; bosilgan.clear(); }
   const orta = a => a.reduce((x, y) => x + y, 0) / a.length;
   const farq = a => { const m = orta(a); return Math.sqrt(orta(a.map(x => (x - m) ** 2))); };   // ms
   const nisbat = a => farq(a) / (orta(a) || 1);
   const qosh = (a, x, n) => { a.push(x); if (a.length > n) a.shift(); };
   function robot(sabab) {
-    const t = sabab === "tez" ? paytlar[Math.max(0, paytlar.length - OYNA)] : sabab === "bir" ? paytlar[0] : 0;
+    const t = sabab === "tez" ? paytlar[Math.max(0, paytlar.length - OYNA)] : ["bir", "kodsiz"].includes(sabab) ? paytlar[0] : 0;
     tozala(); cb("onRobot", sabab); H.yop(true, sabab, t || 0);
+  }
+  // Haqiqiy klaviaturada har bir harfning o'z tugmasi bor. Kompyuterni boshqaradigan dastur (Skydive va boshqalar)
+  // harfni tugmasiz yuborsa, Windows'da tugma kodi bo'sh, Mac'da esa hamma harfda bir xil bo'ladi.
+  // Windows'ning ekrandagi klaviaturasi ham shunday, shuning uchun barmoq bilan ishlayotganda tekshirilmaydi
+  function kodsizmi(e) {
+    if (MOBIL || tur === "touch") return false;
+    qosh(kodlar, [e.code, e.key.toLowerCase()], NAMUNA);
+    if (kodlar.filter(x => !x[0]).length >= 10) return true;
+    const h = new Map();
+    for (const [c, k] of kodlar) if (c) h.set(c, (h.get(c) || new Set()).add(k));
+    return [...h.values()].some(s => s.size >= 6);
   }
   // Muharrirda tugmasiz paydo bo'lgan matn (kengaytma skripti): bekor qilgan tomon necha belgi ekanini aytadi
   H.kalitsiz = n => {
@@ -162,10 +174,12 @@ function Himoya(o) {
       const harf = e.key.length === 1 && !m, ime = e.isComposing || e.keyCode === 229;
       if (harf || ime || e.key === "Dead") { kredit = Math.min(4, kredit + (harf ? 1 : 2)); kreditAt = e.timeStamp; }
       // Telefon klaviaturasi va IME bosish vaqtini bermaydi, ular tekshirilmaydi
-      if (!harf || ime || e.repeat || !e.code) return;
+      if (!harf || ime || e.repeat) return;
+      qosh(paytlar, Date.now(), NAMUNA);
+      if (kodsizmi(e)) { e.preventDefault(); e.stopImmediatePropagation(); return robot("kodsiz"); }
+      if (!e.code) return;
       if (oxirgi && e.timeStamp - oxirgi < 1000) qosh(oraliq, e.timeStamp - oxirgi, NAMUNA);
       oxirgi = e.timeStamp;
-      qosh(paytlar, Date.now(), NAMUNA);
       bosilgan.set(e.code, e.timeStamp);
       if (bosilgan.size >= 8) robot("tez");      // tugmalar bosilgan, lekin birortasi qo'yib yuborilmagan
     }, true);
@@ -192,7 +206,6 @@ function Himoya(o) {
   // Odam sichqonchani bosadigan joyigacha olib boradi. Dastur bir nuqtadan ikkinchisiga sakraydi.
   // Ekrandagi o'rni olinadi: sahifa bilan muharrir oynasida bir xil
   const yol = new Map();
-  let tur = "mouse";
   const iz = e => {
     if (!e.isTrusted) return;
     const L = e.getCoalescedEvents ? e.getCoalescedEvents() : [];

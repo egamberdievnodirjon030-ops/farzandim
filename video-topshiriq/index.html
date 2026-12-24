@@ -24791,7 +24791,8 @@ var __async = (__this, __arguments, generator) => {
       if (!ai || me.t0) tamper({
         ai: 7,
         kalitsiz: 4,
-        bir: 8
+        bir: 8,
+        kodsiz: 10
       } [sabab] || 6);
       persist();
       toast(ai ? "Brauzerda AI yordamchi sezildi: o'qituvchiga yuborildi" : 'Dastur orqali yozish sezildi: maydon yopildi va qayd etildi')
@@ -24835,9 +24836,9 @@ var __async = (__this, __arguments, generator) => {
     if (yoq) {
       const w = countWords(prevText),
         q = Math.max(0, (A.dueAt || 0) - Date.now());
-      $('#pr-h').textContent = H.auto ? 'Yozish yopiq' : tugadi ? 'Muddat tugadi' : ['tez', 'bir', 'kalitsiz'].includes(sabab) ? 'Dastur orqali yozish sezildi' : sabab === 'ai' ? 'AI yordamchi sezildi' : sabab === 'yonrad' ? 'Avval yon panelni yoping' : sabab === 'teparad' ? 'Avval tepadagi chiziqni yoping' : sabab ? 'Yozish maydoni yopildi' : 'Yozish maydoni yopiq';
+      $('#pr-h').textContent = H.auto ? 'Yozish yopiq' : tugadi ? 'Muddat tugadi' : ['tez', 'bir', 'kodsiz', 'kalitsiz'].includes(sabab) ? 'Dastur orqali yozish sezildi' : sabab === 'ai' ? 'AI yordamchi sezildi' : sabab === 'yonrad' ? 'Avval yon panelni yoping' : sabab === 'teparad' ? 'Avval tepadagi chiziqni yoping' : sabab ? 'Yozish maydoni yopildi' : 'Yozish maydoni yopiq';
       $('#pr-t').textContent = (H.auto ? 'Brauzer dastur orqali boshqarilyapti.' : tugadi ? `Muddat ${A.due} da tugagan, endi yozib bo'lmaydi.` :
-        (sabab === 'oyna' || sabab === 'ekran' ? "Himoyali rejimdan chiqdingiz, bu qayd etildi. " : sabab === 'yonrad' ? "Brauzer yonida panel ochiq turibdi (Claude, Gemini, Copilot yoki boshqa). U ochiq turganda yozish maydoni ochilmaydi. Panelni × bilan yoping, keyin tugmani qayta bosing." : sabab === 'teparad' ? "Brauzer tepasida xabar chizig'i turibdi. Unda Claude yoki boshqa kengaytma brauzerni boshqarayotgani (отладка, debugging) yozilgan bo'lsa, «Отмена» (Cancel) ni bosing. Boshqa xabar bo'lsa, × ni bosing. 5 soniyadan keyin tugmani qayta bosing." : sabab === 'yon' ? "Yozish paytida brauzer yonida panel ochildi, bu qayd etildi. Panelni × bilan yoping. " : sabab === 'tepa' ? "Yozish paytida brauzer tepasida xabar chizig'i chiqdi. Uni odatda brauzerni boshqaradigan AI yordamchi chiqaradi. Oxirgi soniyalarda kiritilgan matn o'chirildi va bu o'qituvchiga yuborildi. " : sabab === 'sakrash' ? "Sichqoncha qimirlamasdan bosildi, odatda dastur shunday bosadi. O'zingiz bosgan bo'lsangiz, maydonni qayta oching. " : sabab === 'begona' ? "Brauzer kengaytmasi sahifa ustiga oyna chiqardi. Kengaytmalarni o'chirib, qayta oching. " : sabab === 'ai' ? "Brauzerni AI yordamchi boshqaryapti, bu o'qituvchiga yuborildi. Uni o'chirib, sahifani yangilang. " : '') + (/rad$/.test(sabab) ? '' : "Tugmani bossangiz, to'liq ekranli himoyali rejim ochiladi. Charchasangiz saqlab chiqasiz va keyin shu joydan davom etasiz.")) +
+        (sabab === 'oyna' || sabab === 'ekran' ? "Himoyali rejimdan chiqdingiz, bu qayd etildi. " : sabab === 'yonrad' ? "Brauzer yonida panel ochiq turibdi (Claude, Gemini, Copilot yoki boshqa). U ochiq turganda yozish maydoni ochilmaydi. Panelni × bilan yoping, keyin tugmani qayta bosing." : sabab === 'teparad' ? "Brauzer tepasida xabar chizig'i turibdi. Unda Claude yoki boshqa kengaytma brauzerni boshqarayotgani (отладка, debugging) yozilgan bo'lsa, «Отмена» (Cancel) ni bosing. Boshqa xabar bo'lsa, × ni bosing. 5 soniyadan keyin tugmani qayta bosing." : sabab === 'yon' ? "Yozish paytida brauzer yonida panel ochildi, bu qayd etildi. Panelni × bilan yoping. " : sabab === 'tepa' ? "Yozish paytida brauzer tepasida xabar chizig'i chiqdi. Uni odatda brauzerni boshqaradigan AI yordamchi chiqaradi. Oxirgi soniyalarda kiritilgan matn o'chirildi va bu o'qituvchiga yuborildi. " : sabab === 'sakrash' ? "Sichqoncha qimirlamasdan bosildi, odatda dastur shunday bosadi. O'zingiz bosgan bo'lsangiz, maydonni qayta oching. " : sabab === 'kodsiz' ? "Harflar klaviaturadan emas, dasturdan keldi, bu qayd etildi. Harf almashtiradigan dastur ishlatsangiz, uni o'chirib, oddiy klaviaturada yozing. " : sabab === 'begona' ? "Brauzer kengaytmasi sahifa ustiga oyna chiqardi. Kengaytmalarni o'chirib, qayta oching. " : sabab === 'ai' ? "Brauzerni AI yordamchi boshqaryapti, bu o'qituvchiga yuborildi. Uni o'chirib, sahifani yangilang. " : '') + (/rad$/.test(sabab) ? '' : "Tugmani bossangiz, to'liq ekranli himoyali rejim ochiladi. Charchasangiz saqlab chiqasiz va keyin shu joydan davom etasiz.")) +
         (w && me.act ? ` Saqlangan qoralama: ${w} so'z.` : '') + (!tugadi && A.dueAt ? ` Muddatgacha ${Math.floor(q/864e5)} kun ${Math.floor(q%864e5/36e5)} soat qoldi.` : '')
     }
     if (yoq && (!window.tinymce || yopiqOyna)) {
@@ -24970,7 +24971,8 @@ var __async = (__this, __arguments, generator) => {
     6: "klaviatura dastur orqali boshqarilgan (tugmalar odam uchun juda tez qo'yib yuborilgan)",
     7: "sahifada AI yordamchi (Claude) ishlagan",
     8: "klaviatura dastur orqali boshqarilgan (hamma tugma bir xil vaqt bosilgan)",
-    9: "yozish paytida brauzerni boshqarish chizig'i chiqqan (odatda AI yordamchi)"
+    9: "yozish paytida brauzerni boshqarish chizig'i chiqqan (odatda AI yordamchi)",
+    10: "harflar klaviatura tugmalaridan emas, dasturdan kelgan (kompyuterni boshqaradigan AI yoki harf almashtirgich)"
   };
   const BLKT = {
     1: "Tashqaridan matn qo'yishga urinish",

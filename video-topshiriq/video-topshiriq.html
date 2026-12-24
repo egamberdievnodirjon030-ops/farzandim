@@ -24368,8 +24368,8 @@ function VideoGate(v, o) {
 
    const H = Himoya({ mumkin, kuzat, onOpen, onClose(majburiy, sabab, qachondan), onRobot(sabab), onRad(sabab), onXabar });
    H.och() H.yop() H.ulash(oyna) H.kut() H.odam(click) H.kalitsiz(belgilar) H.ochiq H.mobil
-   sabab: oyna, ekran, yon, tepa, sakrash, begona | tez, bir, kalitsiz, ai (onRobot bilan)
-   qachondan: shu vaqtdan keyin yozilgan matnni dastur yozgan bo'lishi mumkin (tepa, tez, bir) */
+   sabab: oyna, ekran, yon, tepa, sakrash, begona | tez, bir, kodsiz, kalitsiz, ai (onRobot bilan)
+   qachondan: shu vaqtdan keyin yozilgan matnni dastur yozgan bo'lishi mumkin (tepa, tez, bir, kodsiz) */
 function Himoya(o) {
   const cb = (n, ...a) => o[n] && o[n](...a);
   const AUTO = navigator.webdriver === true;
@@ -24467,17 +24467,29 @@ function Himoya(o) {
   // Odam tugmani odatda 50-150 ms, har safar har xil bosib turadi. Klaviaturani boshqaradigan dastur 0-10 ms da
   // yoki doim bir xil vaqtda qo'yib yuboradi, yoki tugmani umuman bosmasdan matnni o'zini yuboradi.
   const TEZ = 12, OYNA = 12, CHEK = 10, NAMUNA = 24;
-  let tez = [], bosish = [], oraliq = [], paytlar = [], oxirgi = 0, aniq = false;   // aniq: brauzer vaqtni yaxlitlamaydi
+  let tez = [], bosish = [], oraliq = [], paytlar = [], kodlar = [], oxirgi = 0, aniq = false;   // aniq: brauzer vaqtni yaxlitlamaydi
   let kredit = 0, kreditAt = 0, soxta = 0;
   const bosilgan = new Map();
-  function tozala() { tez = []; bosish = []; oraliq = []; paytlar = []; oxirgi = 0; kredit = soxta = 0; bosilgan.clear(); }
+  let tur = "mouse";               // oxirgi bosish: sichqoncha, barmoq yoki qalam
+  function tozala() { tez = []; bosish = []; oraliq = []; paytlar = []; kodlar = []; oxirgi = 0; kredit = soxta = 0; bosilgan.clear(); }
   const orta = a => a.reduce((x, y) => x + y, 0) / a.length;
   const farq = a => { const m = orta(a); return Math.sqrt(orta(a.map(x => (x - m) ** 2))); };   // ms
   const nisbat = a => farq(a) / (orta(a) || 1);
   const qosh = (a, x, n) => { a.push(x); if (a.length > n) a.shift(); };
   function robot(sabab) {
-    const t = sabab === "tez" ? paytlar[Math.max(0, paytlar.length - OYNA)] : sabab === "bir" ? paytlar[0] : 0;
+    const t = sabab === "tez" ? paytlar[Math.max(0, paytlar.length - OYNA)] : ["bir", "kodsiz"].includes(sabab) ? paytlar[0] : 0;
     tozala(); cb("onRobot", sabab); H.yop(true, sabab, t || 0);
+  }
+  // Haqiqiy klaviaturada har bir harfning o'z tugmasi bor. Kompyuterni boshqaradigan dastur (Skydive va boshqalar)
+  // harfni tugmasiz yuborsa, Windows'da tugma kodi bo'sh, Mac'da esa hamma harfda bir xil bo'ladi.
+  // Windows'ning ekrandagi klaviaturasi ham shunday, shuning uchun barmoq bilan ishlayotganda tekshirilmaydi
+  function kodsizmi(e) {
+    if (MOBIL || tur === "touch") return false;
+    qosh(kodlar, [e.code, e.key.toLowerCase()], NAMUNA);
+    if (kodlar.filter(x => !x[0]).length >= 10) return true;
+    const h = new Map();
+    for (const [c, k] of kodlar) if (c) h.set(c, (h.get(c) || new Set()).add(k));
+    return [...h.values()].some(s => s.size >= 6);
   }
   // Muharrirda tugmasiz paydo bo'lgan matn (kengaytma skripti): bekor qilgan tomon necha belgi ekanini aytadi
   H.kalitsiz = n => {
@@ -24515,10 +24527,12 @@ function Himoya(o) {
       const harf = e.key.length === 1 && !m, ime = e.isComposing || e.keyCode === 229;
       if (harf || ime || e.key === "Dead") { kredit = Math.min(4, kredit + (harf ? 1 : 2)); kreditAt = e.timeStamp; }
       // Telefon klaviaturasi va IME bosish vaqtini bermaydi, ular tekshirilmaydi
-      if (!harf || ime || e.repeat || !e.code) return;
+      if (!harf || ime || e.repeat) return;
+      qosh(paytlar, Date.now(), NAMUNA);
+      if (kodsizmi(e)) { e.preventDefault(); e.stopImmediatePropagation(); return robot("kodsiz"); }
+      if (!e.code) return;
       if (oxirgi && e.timeStamp - oxirgi < 1000) qosh(oraliq, e.timeStamp - oxirgi, NAMUNA);
       oxirgi = e.timeStamp;
-      qosh(paytlar, Date.now(), NAMUNA);
       bosilgan.set(e.code, e.timeStamp);
       if (bosilgan.size >= 8) robot("tez");      // tugmalar bosilgan, lekin birortasi qo'yib yuborilmagan
     }, true);
@@ -24545,7 +24559,6 @@ function Himoya(o) {
   // Odam sichqonchani bosadigan joyigacha olib boradi. Dastur bir nuqtadan ikkinchisiga sakraydi.
   // Ekrandagi o'rni olinadi: sahifa bilan muharrir oynasida bir xil
   const yol = new Map();
-  let tur = "mouse";
   const iz = e => {
     if (!e.isTrusted) return;
     const L = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
@@ -25493,7 +25506,8 @@ Har bir gap uchun bittadan, jami ${G.length} ta element. Faqat JSON massiv: [{"n
       if (!ai || me.t0) tamper({
         ai: 7,
         kalitsiz: 4,
-        bir: 8
+        bir: 8,
+        kodsiz: 10
       } [sabab] || 6);
       persist();
       toast(ai ? "Brauzerda AI yordamchi sezildi: o'qituvchiga yuborildi" : 'Dastur orqali yozish sezildi: maydon yopildi va qayd etildi')
@@ -25537,9 +25551,9 @@ Har bir gap uchun bittadan, jami ${G.length} ta element. Faqat JSON massiv: [{"n
     if (yoq) {
       const w = countWords(prevText),
         q = Math.max(0, (A.dueAt || 0) - Date.now());
-      $('#pr-h').textContent = H.auto ? 'Yozish yopiq' : tugadi ? 'Muddat tugadi' : ['tez', 'bir', 'kalitsiz'].includes(sabab) ? 'Dastur orqali yozish sezildi' : sabab === 'ai' ? 'AI yordamchi sezildi' : sabab === 'yonrad' ? 'Avval yon panelni yoping' : sabab === 'teparad' ? 'Avval tepadagi chiziqni yoping' : sabab ? 'Yozish maydoni yopildi' : 'Yozish maydoni yopiq';
+      $('#pr-h').textContent = H.auto ? 'Yozish yopiq' : tugadi ? 'Muddat tugadi' : ['tez', 'bir', 'kodsiz', 'kalitsiz'].includes(sabab) ? 'Dastur orqali yozish sezildi' : sabab === 'ai' ? 'AI yordamchi sezildi' : sabab === 'yonrad' ? 'Avval yon panelni yoping' : sabab === 'teparad' ? 'Avval tepadagi chiziqni yoping' : sabab ? 'Yozish maydoni yopildi' : 'Yozish maydoni yopiq';
       $('#pr-t').textContent = (H.auto ? 'Brauzer dastur orqali boshqarilyapti.' : tugadi ? `Muddat ${A.due} da tugagan, endi yozib bo'lmaydi.` :
-        (sabab === 'oyna' || sabab === 'ekran' ? "Himoyali rejimdan chiqdingiz, bu qayd etildi. " : sabab === 'yonrad' ? "Brauzer yonida panel ochiq turibdi (Claude, Gemini, Copilot yoki boshqa). U ochiq turganda yozish maydoni ochilmaydi. Panelni × bilan yoping, keyin tugmani qayta bosing." : sabab === 'teparad' ? "Brauzer tepasida xabar chizig'i turibdi. Unda Claude yoki boshqa kengaytma brauzerni boshqarayotgani (отладка, debugging) yozilgan bo'lsa, «Отмена» (Cancel) ni bosing. Boshqa xabar bo'lsa, × ni bosing. 5 soniyadan keyin tugmani qayta bosing." : sabab === 'yon' ? "Yozish paytida brauzer yonida panel ochildi, bu qayd etildi. Panelni × bilan yoping. " : sabab === 'tepa' ? "Yozish paytida brauzer tepasida xabar chizig'i chiqdi. Uni odatda brauzerni boshqaradigan AI yordamchi chiqaradi. Oxirgi soniyalarda kiritilgan matn o'chirildi va bu o'qituvchiga yuborildi. " : sabab === 'sakrash' ? "Sichqoncha qimirlamasdan bosildi, odatda dastur shunday bosadi. O'zingiz bosgan bo'lsangiz, maydonni qayta oching. " : sabab === 'begona' ? "Brauzer kengaytmasi sahifa ustiga oyna chiqardi. Kengaytmalarni o'chirib, qayta oching. " : sabab === 'ai' ? "Brauzerni AI yordamchi boshqaryapti, bu o'qituvchiga yuborildi. Uni o'chirib, sahifani yangilang. " : '') + (/rad$/.test(sabab) ? '' : "Tugmani bossangiz, to'liq ekranli himoyali rejim ochiladi. Charchasangiz saqlab chiqasiz va keyin shu joydan davom etasiz.")) +
+        (sabab === 'oyna' || sabab === 'ekran' ? "Himoyali rejimdan chiqdingiz, bu qayd etildi. " : sabab === 'yonrad' ? "Brauzer yonida panel ochiq turibdi (Claude, Gemini, Copilot yoki boshqa). U ochiq turganda yozish maydoni ochilmaydi. Panelni × bilan yoping, keyin tugmani qayta bosing." : sabab === 'teparad' ? "Brauzer tepasida xabar chizig'i turibdi. Unda Claude yoki boshqa kengaytma brauzerni boshqarayotgani (отладка, debugging) yozilgan bo'lsa, «Отмена» (Cancel) ni bosing. Boshqa xabar bo'lsa, × ni bosing. 5 soniyadan keyin tugmani qayta bosing." : sabab === 'yon' ? "Yozish paytida brauzer yonida panel ochildi, bu qayd etildi. Panelni × bilan yoping. " : sabab === 'tepa' ? "Yozish paytida brauzer tepasida xabar chizig'i chiqdi. Uni odatda brauzerni boshqaradigan AI yordamchi chiqaradi. Oxirgi soniyalarda kiritilgan matn o'chirildi va bu o'qituvchiga yuborildi. " : sabab === 'sakrash' ? "Sichqoncha qimirlamasdan bosildi, odatda dastur shunday bosadi. O'zingiz bosgan bo'lsangiz, maydonni qayta oching. " : sabab === 'kodsiz' ? "Harflar klaviaturadan emas, dasturdan keldi, bu qayd etildi. Harf almashtiradigan dastur ishlatsangiz, uni o'chirib, oddiy klaviaturada yozing. " : sabab === 'begona' ? "Brauzer kengaytmasi sahifa ustiga oyna chiqardi. Kengaytmalarni o'chirib, qayta oching. " : sabab === 'ai' ? "Brauzerni AI yordamchi boshqaryapti, bu o'qituvchiga yuborildi. Uni o'chirib, sahifani yangilang. " : '') + (/rad$/.test(sabab) ? '' : "Tugmani bossangiz, to'liq ekranli himoyali rejim ochiladi. Charchasangiz saqlab chiqasiz va keyin shu joydan davom etasiz.")) +
         (w && me.act ? ` Saqlangan qoralama: ${w} so'z.` : '') + (!tugadi && A.dueAt ? ` Muddatgacha ${Math.floor(q/864e5)} kun ${Math.floor(q%864e5/36e5)} soat qoldi.` : '')
     }
     if (yoq && (!window.tinymce || yopiqOyna)) {
@@ -25672,7 +25686,8 @@ Har bir gap uchun bittadan, jami ${G.length} ta element. Faqat JSON massiv: [{"n
     6: "klaviatura dastur orqali boshqarilgan (tugmalar odam uchun juda tez qo'yib yuborilgan)",
     7: "sahifada AI yordamchi (Claude) ishlagan",
     8: "klaviatura dastur orqali boshqarilgan (hamma tugma bir xil vaqt bosilgan)",
-    9: "yozish paytida brauzerni boshqarish chizig'i chiqqan (odatda AI yordamchi)"
+    9: "yozish paytida brauzerni boshqarish chizig'i chiqqan (odatda AI yordamchi)",
+    10: "harflar klaviatura tugmalaridan emas, dasturdan kelgan (kompyuterni boshqaradigan AI yoki harf almashtirgich)"
   };
   const BLKT = {
     1: "Tashqaridan matn qo'yishga urinish",
