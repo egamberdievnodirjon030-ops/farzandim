@@ -1620,14 +1620,18 @@ td.n {
 .vct span { margin-left: auto; font-size: 14px; font-variant-numeric: tabular-nums }
 .vst { padding: 0 14px 12px; font-size: 14px; color: #c9d6ea }
 .himoya .app, .himoya .refs, .himoya .rules, .himoya #bio-card { display: none }
-.himoya .side2 { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto }
-.himoya.ekk .side2 { top: 64px; max-height: calc(100vh - 76px) }
+.himoya .side2 { position: sticky; top: 72px; max-height: calc(100vh - 84px); overflow: auto }
 .hbar { display: none; background: var(--band); color: var(--bandink); font-size: 15px }
-.himoya .hbar { display: block }
+.himoya .hbar { display: block; position: sticky; top: 0; z-index: 1350 }
+.himoya .hbar .wrap { flex-wrap: nowrap; padding-block: 4px; min-height: 52px }
+.hbt { display: flex; gap: 10px; flex: none }
+.hbar .btn { background: none; color: inherit; border: 1px solid #9db8e0 } .hbar .btn:hover { background: #ffffff24 }
+.hbar .btn.pri { background: #fff; color: #1d4f91; border-color: #fff } .hbar .btn.pri:hover { background: #e3ecfa }
+.edbox.tugagan .tox-editor-header { display: none }
+.tugat { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between }
+.tugat[hidden] { display: none }
 .hb2 { display: none }
 .ekk .hb1 { display: none } .ekk .hb2 { display: block }
-.himoya.ekk .hbar { position: sticky; top: 0; z-index: 1350; min-height: 52px }
-.himoya.ekk .hbar .wrap { flex-wrap: nowrap; padding-block: 4px }
 .ekp { position: fixed; inset: 0; z-index: 3000; background: var(--band); color: var(--bandink); display: grid; place-items: center; font-size: 22px }
 .ekp[hidden] { display: none }
 .ekp i { position: absolute; inset: 0 0 auto; display: flex } .ekp i[hidden] { display: none } .ekp u { flex: 1 }
@@ -1705,7 +1709,8 @@ td.n {
   .edgrid:not(.kor) .vst { display: none }
   .himoya .side2 { position: static; max-height: none; overflow: visible }
   .himoya .side2 { display: contents }
-  .himoya .vid { order: -2; position: sticky; top: 0; z-index: 6 }
+  .himoya .vid { order: -2; position: sticky; top: 52px; z-index: 6 }
+  .hbq { display: none }
   .himoya .brief { order: 1 }
 }
 @media(max-width:600px) {
@@ -1732,7 +1737,7 @@ td.n {
 </head>
 <body>
 <div class="ekp" id="ek-parda" role="status" hidden><i hidden></i><p>Ekran tekshirilmoqda…</p></div>
-<div class="hbar" id="hbar"><div class="wrap"><span class="hb2" data-oz>Himoyali rejim. Ekran tekshirib turiladi, tepasida boshqa narsa turmasin.</span><span class="hb1">Himoyali rejim. Boshqa oynaga o'tsangiz, yozish maydoni yopiladi. Faqat talabaning o'zi yozadi, AI yordamchilarga ruxsat yo'q.</span><button id="h-chiq" class="btn" data-oz>Saqlab chiqish</button></div></div>
+<div class="hbar" id="hbar"><div class="wrap"><span class="hb2" data-oz>Himoyali rejim. Ekran tekshirib turiladi, tepasida boshqa narsa turmasin.</span><span class="hb1">Himoyali rejim. <span class="hbq">Boshqa oynaga o'tsangiz, yozish maydoni yopiladi.</span> <span class="hbq">Faqat talabaning o'zi yozadi, AI yordamchilarga ruxsat yo'q.</span></span><div class="hbt" id="hb-t" data-oz><button id="h-chiq" class="btn">Saqlab chiqish</button></div></div></div>
 <header class="app">
   <div class="wrap approw">
     <div>
@@ -1766,7 +1771,7 @@ td.n {
     <div class="canvas">
       <div class="wrap">
         <p id="restored" class="note" hidden></p>
-        <p id="done" class="note ok" hidden></p>
+        <div id="done" class="note ok tugat" hidden><span id="done-t"></span><button id="qayta" class="btn">Qaytadan sinash</button></div>
         <form id="login" class="login" hidden><h3>Topshiriqqa kirish</h3><p class="small mute">Haqiqiy tizimda bu qadam universitet tizimidagi (LMS) kirish bilan almashtiriladi.</p>
           <label>Familiya va ism<input id="lg-name" required maxlength="80" autocomplete="name"></label><label>Guruh<input id="lg-group" required maxlength="20" placeholder="2-1a-26"></label>
           <button class="btn pri">Kirish</button></form>
@@ -24880,6 +24885,9 @@ var __async = (__this, __arguments, generator) => {
     $('#refs').hidden = hk || !done || kir;
     $('#v-skip').hidden = done || hk;
     b.classList.toggle('yopiq', yoq);
+    b.classList.toggle('tugagan', !!me.sub);
+    const tj = H.ochiq ? $('#hb-t') : $('.acts');
+    if ($('#submit').parentElement !== tj) tj.append($('#submit'));
     b.inert = !done && !me.sub;
     const T = b.querySelector('.tox');
     if (T) T.inert = yoq;
@@ -24991,7 +24999,8 @@ var __async = (__this, __arguments, generator) => {
     $('#submit').textContent = on ? 'Topshirilgan' : 'Topshirish';
     if (on) {
       $('#restored').hidden = true;
-      $('#done').textContent = `Topshirildi · ${fdt(me.sub)}. Hujjat o'qituvchiga yuborildi, endi faqat o'qish mumkin.`
+      $('#qayta').hidden = MODE === 'server';
+      $('#done-t').textContent = `Topshirildi · ${fdt(me.sub)}. Hujjat o'qituvchiga yuborildi, endi faqat o'qish mumkin.`
     }
     if (edr && ready) edr.mode.set(on ? 'readonly' : 'design');
     if (on) $('#refform').hidden = true;
@@ -25735,7 +25744,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       toolbar: 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | alignleft aligncenter alignright alignjustify | lineheight firstindent | numlist bullist outdent indent | table image link cite charmap pagebreak | superscript subscript removeformat | searchreplace wordcount fullscreen',
       toolbar_mode: innerWidth > 900 ? 'wrap' : 'sliding',
       toolbar_sticky: true,
-      toolbar_sticky_offset: ekKerak() ? 52 : 0,
+      toolbar_sticky_offset: 58,
       statusbar: false,
       block_formats: 'Oddiy matn=p; Sarlavha 1=h1; Sarlavha 2=h2; Sarlavha 3=h3; Iqtibos=blockquote',
       font_family_formats: "Times New Roman='Times New Roman',times,serif; Arial=arial,helvetica,sans-serif; Calibri=calibri,carlito,sans-serif; Cambria=cambria,caladea,serif; Georgia=georgia,serif; Verdana=verdana,geneva,sans-serif; Courier New='courier new',courier,monospace",
@@ -26117,13 +26126,13 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     toast("Vazifa o'chirildi")
   };
   let armed = 0;
-  $('#reset').onclick = () => {
-    const b = $('#reset');
+  $('#reset').onclick = $('#qayta').onclick = e => {
+    const b = e.currentTarget, nom = b.dataset.nom = b.dataset.nom || b.textContent;
     if (Date.now() - armed > 4000) {
       armed = Date.now();
       b.textContent = "Yana bir marta bosing: shu vazifadagi qoralama o'chadi";
       setTimeout(() => {
-        b.textContent = 'Demoni qaytadan boshlash'
+        b.textContent = nom
       }, 4000);
       return
     }
@@ -26158,8 +26167,8 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     lockUI();
     stats();
     setStatus('');
-    b.textContent = 'Demoni qaytadan boshlash';
-    toast('Demo qaytadan boshlandi')
+    b.textContent = nom;
+    toast("Qaytadan boshlandi. Avval videoni ko'ring")
   };
   stats();
   setStatus(me.saved ? 'ok' : '');
