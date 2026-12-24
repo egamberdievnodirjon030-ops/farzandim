@@ -1819,6 +1819,9 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     from .mgmt_api import register as register_mgmt
 
     register_mgmt(add)
+    from .exec_api import register as register_exec
+
+    register_exec(add)
     from .growth_api import register as register_growth
 
     register_growth(add)

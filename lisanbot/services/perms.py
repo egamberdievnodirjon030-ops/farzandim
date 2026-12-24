@@ -168,6 +168,8 @@ CATALOG: list[tuple[str, str, list[Perm]]] = [
     ("system", "Tizim", [
         Perm("dashboard.view", "Bosh sahifa", "Ko'rsatkichlar boshqa ruxsatlariga qarab to'ladi", OFFICE),
         Perm("dashboard.school", "Bosh sahifada o'quv bo'limi sonlari", "Faol o'quvchi, davomat, qarzdor, xavf", (O, F, A, D), ("dashboard.view",)),
+        Perm("exec.view", "Rahbar dashboardi", "Sotuv, Marketing, KPI, Moliya va Ta'lim — hamma pul va oyliklar bilan", (O,), sensitive=True),
+        Perm("exec.edit", "Dashboardda reja va KPI shartini kiritish", "", (O,), ("exec.view",), True),
         Perm("report.view", "Kunlik hisobot", "", (O, F, D)),
         Perm("texts.edit", "Bot xabarlari matnini o'zgartirish", "Rahbar tasdiqlagach kuchga kiradi", LEAD),
         Perm("texts.approve", "Matnlarni tasdiqlash", "Narx va chegirma matnlari ham, o'zgartirsa darhol kuchga kiradi", (O,), ("texts.edit",), True),

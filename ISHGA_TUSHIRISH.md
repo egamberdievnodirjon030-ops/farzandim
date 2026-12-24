@@ -566,8 +566,8 @@ Telefonda bo'limlar pastdagi **«Yana»** ichida, kompyuter panelida — chap me
 | Sotuv menejeri oylik maqsadi, administrator coin vaznlari | Xodimlar → odam → «Maqsad»; Sozlamalar |
 | LTV maqsadi | **LTV va reklama** → «LTV maqsadini belgilash» (bot o'lchagan kunlar soni ko'rinadi) |
 | Moliya, cho'ntaklar, LTV, reklama hisoboti | Moliya; **LTV va reklama** (tushum va foyda bo'yicha; manba, kurs, sotuv menejeri, o'qituvchi kesimida; CPL, CAC, ROAS) |
-| Shikoyatlar | **Shikoyatlar** (faqat siz va Umida) |
-| Barcha yozishmalar | **Yozishmalar** — har bir ochish jurnalga yoziladi |
+| Shikoyatlar | Tekshiruv → **Shikoyatlar** (faqat siz va Umida) |
+| Barcha yozishmalar | Tekshiruv → **Yozishmalar** — har bir ochish jurnalga yoziladi |
 | «To'xtataman / pulni qaytaring» | Qizil vazifa → «Freeze / o'qituvchi» va «Yozishmalar» tugmalari |
 
 **Umida (asosiy menejer)**
@@ -577,12 +577,12 @@ Telefonda bo'limlar pastdagi **«Yana»** ichida, kompyuter panelida — chap me
 | O'qituvchilar oyligi (10-sanagacha) | Oyliklar → Hisoblash → Tasdiqlash → To'landi |
 | Qaytarish xabarlarini tasdiqlash (6 oy) | Ish jarayonlari → «Yo'qotilgan o'quvchilarga oylik xabar» |
 | Kunlik hisobot, CRM, sotuv muddati buzilishlari | Hisobot; Vazifalar (qizil) |
-| Shikoyatlar | **Shikoyatlar** → «Hal qilindi» (qanday hal qilinganini yozasiz) |
+| Shikoyatlar | Tekshiruv → **Shikoyatlar** → «Hal qilindi» (qanday hal qilinganini yozasiz) |
 | O'qituvchi almashtirish, lidni boshqa menejerga berish, bosqichni orqaga qaytarish | O'quvchi kartasi; Voronka → lid kartasi → «Platforma» → «Boshqa menejerga» / «Orqaga qaytarish» (sabab majburiy) |
 | Xabar matnlarini tahrirlash | **Xabar matnlari** → Tahrirlash → Axmadali tasdiqlagach kuchga kiradi (narx va chegirma matnlari — yo'q; tugma matnlari — o'zgarmaydi) |
 | O'qituvchi kunlik maksimum dars soni | Xodimlar → o'qituvchi → «Kunlik maksimum» |
 | Moliya, LTV, reklama hisoboti, reklama xarajatini kiritish | Moliya; **LTV va reklama** → «Xarajat qo'shish» |
-| Barcha yozishmalar | **Yozishmalar** (jurnalga yoziladi) |
+| Barcha yozishmalar | Tekshiruv → **Yozishmalar** (jurnalga yoziladi) |
 | Administrator ishlamasa | «Administrator o'rnida ishlash» |
 | ~100 o'quvchini ko'chirishni tekshirish | Vazifalar → «Ko'chirilgan o'quvchilarni tekshirish» (4c-bo'lim) |
 
@@ -1414,7 +1414,7 @@ platformadagidek qoladi). O'quvchi kurslarni ilovada **Ta'lim → Kurslar**da ko
 
 | Kim | Qayerda | Nima qila oladi |
 |---|---|---|
-| Rahbar, moliya, admin, dasturchi | Panel → Ta'lim → **Kurslar**, **Amaliyot tekshiruvi**, **Kutubxona** | kurs yaratish va tahrirlash, o'quvchi qo'shish, guruh, statistika, tekshirish |
+| Rahbar, moliya, admin, dasturchi | Panel → Ta'lim → **Kurslar**; tepadagi varaqlar: **Kurslar**, **Amaliyot tekshiruvi**, **Kutubxona** | kurs yaratish va tahrirlash, o'quvchi qo'shish, guruh, statistika, tekshirish |
 | O'qituvchi | Ilova → **Tekshirish** (pastki menyu), Ta'lim → Kurslar | faqat o'z o'quvchilari / o'z guruhi ishlarini tekshiradi, kurslarni ko'radi (tahrirlamaydi) |
 | O'quvchi | Ilova → **Ta'lim** → Kurslar · Mashqlar · Materiallar | darslarni o'qiydi, amaliyot bajaradi, yulduz, reyting, sertifikat |
 
@@ -1546,7 +1546,7 @@ Boshqa kurslar unga umuman ko'rinmaydi.
 1. **Jamoa → Xodimlar → «+»** → Rol: **Kurs eksperti** → FIO → havolani unga yuboring (botga kirib, panelga kiradi).
 2. Shu oynadagi **«Endi kurslarni biriktiring»** (yoki keyin: Xodimlar → odam → **«Biriktirilgan kurslar»**) →
    kurslarni belgilang → Saqlash. Belgini olib tashlasangiz — o'sha kursga kirishi darhol yopiladi.
-3. Ekspert panelida faqat **Kurslar** va **Kutubxona** bo'ladi.
+3. Ekspert panelida faqat **Kurslar** bo'ladi (tepasida **Kutubxona** varag'i).
 
 **Darsga videoni to'g'ridan-to'g'ri yuklash** (ilovada ham, panelda ham; ekspert, administrator, rahbariyat):
 
@@ -1809,6 +1809,43 @@ yoki ruxsat olib tashlansa, sahifada qizil xabar chiqadi va targetolog bilan das
 | «Generate token» / «Assign assets» ishlamaydigan (eski) raqamga SMS so'raydi | Raqam biznesning o'ziga bog'langan — kim bossa ham shu raqamga ketadi. Doimiy yechim: SIM-kartani operator ofisida tiklash. **Vaqtincha (60 kun):** ilova admini developers.facebook.com/tools/explorer → Meta App: `Lisan platforma`, User Token, ruxsat `ads_read` → «Generate Access Token» → token'ni developers.facebook.com/tools/debug/accesstoken da **«Extend Access Token»** bilan 60 kunlikka uzaytiradi → `META_ADS_TOKEN`. 60 kundan keyin «Meta tokeni eskirgan» chiqadi — shu qadamlar qaytariladi |
 | Ads Manager'da bo'sh, sozlanmagan hisob ochiladi | Bu boshqa (shaxsiy) hisob — tegmang. Kerakli hisoblar: Settings → Accounts → **Ad accounts** (biznesga tegishli, kampaniyalari bor); ID'lari `META_AD_ACCOUNT_IDS` ga vergul bilan |
 
+## 5v. Rahbar bosh sahifasi — 5 ta ko'rsatkich
+
+Rahbar kirganda **Bosh sahifa**da faqat beshta karta turadi: **Sotuv, Marketing, KPI, Moliya, Ta'lim**. Kartani bossangiz,
+pastida o'sha ko'rsatkichning to'liq jadvallari ochiladi. Tepadagi strelka bilan oy almashadi. Boshqa xodimga ham ochish mumkin:
+Xodimlar → odam → «Qo'shimcha ruxsatlar» → **«Rahbar dashboardi»** (unda oyliklar va foyda ham ko'rinadi).
+
+| Karta | Nima hisoblanadi |
+|---|---|
+| **Sotuv** | Shu oyda kelgan lidlar voronkasi (har bosqich foizi lid sonidan). Reja / Fakt / Prognoz: menejerlar va kanallar (Lid, Eski baza, Tavsiya, Boshqa) bo'yicha. Yangi sotuv, o'rtacha chek |
+| **Marketing** | Kunlik jadval: byudjet 4 qismda (tanilish, qiymat tanilishi, sotuv, qayta sotuv), lid, CPL, sotuv, CAC. 15 haftalik ROI rejasi. Kontentlar |
+| **KPI** | Oylik + KPI bonusi + shaxsiy savdo foizi, har xodim bo'yicha |
+| **Moliya** | Foyda-zarar: tushum → yalpi foyda → sof foyda (reja, fakt, prognoz, o'tgan oy). Qarz yoshi, qarzdorlar, kurslar daromadliligi, choralar va oy yakuni uchun uchta prognoz |
+| **Ta'lim** | Faol o'quvchilar, kelgan va ketgan, darslar, davomat, saqlab qolish, o'qituvchilar va kurslar |
+
+**Asosiy formulalar**
+
+- Prognoz = fakt ÷ o'tgan kun × oydagi kun. Holat (Yaxshi / Ehtiyot / Xavf) prognozni reja bilan solishtiradi — yarim oylik faktni
+  to'liq oy rejasi bilan emas.
+- CPL = byudjet ÷ lid, CAC = byudjet ÷ yangi sotuv, ROI = (yangi sotuv tushumi − byudjet) ÷ byudjet.
+- KPI bonusi = mukofot × ulush × indeks (fakt ÷ reja) × koeffitsient. Koeffitsient va shaxsiy savdo foizlari «KPI → Hisob qoidalari»da;
+  chegaralar «shu foizgacha» deb o'qiladi (masalan 80% → 70–80 oralig'i).
+- Oy yakuni: *Pessimist* — hech narsa qilinmasa; *Baza* — choralar ehtimoliga qarab; *Optimist* — hammasi bajarilsa. Ehtimollar
+  «Moliya → Qoidalar»da o'zgaradi.
+- Tushumga faqat tasdiqlangan pul kiradi: Stripe darhol, Zelle va so'm — siz tekshirgach.
+
+**Bir marta kiritib qo'yiladi** (oy boshida; har bo'limdagi «Reja kiritish» tugmasi)
+
+1. **Sotuv → Reja kiritish** — har menejerga kanal bo'yicha summa. «O'tgan oydan ko'chirish» tugmasi bor.
+2. **Moliya → Reja kiritish** — kamida «O'qituvchilar» summasi (shundan keyin foyda rejasi chiqadi) va «Oy boshidagi kassa» (kassa
+   qoldig'i uchun). Bo'sh qolgani o'zi hisoblanadi.
+3. **KPI** — xodimning yonidagi «KPI belgilash»: oylik, mukofot, 3 tagacha ko'rsatkich. Ulushlar jami 100% bo'lishi kerak.
+4. **Marketing → Haftalik ROI rejasi** — «Excel'dagi rejani qo'yish» tugmasi tayyor rejani yozadi.
+5. **Ta'lim → Reja kiritish** — faol o'quvchi, davomat va boshqalar.
+
+Facebook va Instagram xarajati Meta'dan o'zi keladi. Boshqa reklama xarajatini «Marketing → Xarajat qo'shish»da sana bilan yozing.
+Platformada yozilmaydigan pullar (ijara, soliq va hokazo) Moliya kartasida yo'q.
+
 ## 6. Ilova va panel
 
 - **Telefonda:** bot chatining pastida **«Ilova»** tugmasi (yoki `/app`). Har kim o'z roliga mos ekranni ko'radi.
@@ -1819,8 +1856,7 @@ yoki ruxsat olib tashlansa, sahifada qizil xabar chiqadi va targetolog bilan das
 ### Bosh sahifa va yangi interfeys
 
 Xodim (rahbar, moliya, administrator, sotuvchi, dasturchi) ilovani ochganda birinchi **«Bosh sahifa»** chiqadi
-(kurs ekspertida — «Kurslar») —
-bitta qarashda hammasi:
+(kurs ekspertida — «Kurslar»). **Rahbarda** u faqat 5 ta ko'rsatkichdan iborat (5v-bo'lim). Qolgan xodimlarda:
 
 | Blok | Nima ko'rsatadi | Kim ko'radi |
 |---|---|---|
@@ -1835,8 +1871,10 @@ Boshqa qulayliklar (kompyuter paneli):
 
 - **Tezkor qidiruv — `Ctrl + K`** (Mac'da `⌘ K`) yoki `/`: bo'lim nomi yoki o'quvchi ismini yozing → `Enter`.
   O'quvchi kartasi shu yerning o'zida ochiladi.
-- **Chap menyu guruhlari yig'iladi** (Ta'lim, Jamoa, CRM, Moliya, Tizim — sarlavhasini bosing); yuqoridagi tugma
+- **Chap menyu guruhlari yig'iladi** (Ta'lim, Jamoa, CRM, Marketing, Moliya, Tizim — sarlavhasini bosing); yuqoridagi tugma
   menyuni **ixcham ikonlar qatoriga** aylantiradi. Tanlov shu kompyuterda eslab qolinadi.
+- **Bitta bandda bir nechta sahifa** — tepadagi varaqlar bilan almashadi: **Kurslar** ichida Amaliyot tekshiruvi va Kutubxona,
+  **Tekshiruv** ichida Darslar, Yozishmalar va Shikoyatlar. Marketing (hisobot, reklama kabineti, lid manbalari) — CRM'dan alohida guruh.
 - **Shaxsiy menyu** — chap pastda o'z ismingiz (telefonda — yuqori o'ngdagi harfli belgi): mening profilim, rollar bo'yicha
   kirish (rahbarda), chiqish. **Kun / tun rejimi** tugmasi har bir bo'limda
   yuqori o'ng burchakda (panelda ham, botdagi ilovada ham). Tugma bosilmaguncha Telegram yoki kompyuter mavzusi ishlaydi.

@@ -39,6 +39,7 @@ v1.1 hujjatdagi qarorlar asosida qurilgan. Hujjatdagi kamchiliklar va ularning y
 Bot ichida to'liq ilova: chat pastidagi «Ilova» tugmasi yoki `/app`. Har kim o'z roliga mos ekranni ko'radi.
 Xodimlar **«Bosh sahifa»** dan boshlaydi: asosiy ko'rsatkichlar (o'tgan oyning shu kunlari bilan solishtirish va
 12 haftalik trend), «Diqqat talab qiladi» ro'yxati, tushum / darslar / lidlar grafiklari, bugungi darslar va vazifalar.
+Rahbarda esa faqat 5 ta ko'rsatkich: Sotuv, Marketing, KPI, Moliya, Ta'lim (reja, fakt, prognoz; `ISHGA_TUSHIRISH.md` 5v).
 Pul ko'rsatkichlari — faqat rahbar va moliyaga, sotuvchi — faqat o'z lidlarini ko'radi.
 
 | Rol | Ekranlar |
@@ -163,7 +164,8 @@ lisanbot/
   services/    bazaga yozadigan logika (darslar, to'lovlar, coinlar, vazifalar, hisobotlar, integratsiyalar;
                crm.py — voronka, crm_inbox.py — CRM lid manbalari;
                lms.py, lms_grading.py, lms_stats.py — Ta'lim: kurslar, amaliyot, tekshiruv, statistika;
-               dashboard.py — «Bosh sahifa»: rollar bo'yicha ko'rsatkichlar, trendlar, diqqat talab qiladigan ishlar)
+               dashboard.py — «Bosh sahifa»: rollar bo'yicha ko'rsatkichlar, trendlar, diqqat talab qiladigan ishlar;
+               exec_dash.py, exec_finance.py — rahbarning 5 ta ko'rsatkichi; formulalar domain/kpi.py va domain/finance.py da)
   bot/         Telegram handlerlar (rollar bo'yicha), klaviaturalar, middleware
   scheduler.py fon ishlari (eslatmalar, nazorat, kunlik reja/hisobot, backup)
   web.py       Stripe/Zoom/Quo/Meta/sayt formasi webhooklari, /health

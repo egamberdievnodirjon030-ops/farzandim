@@ -625,6 +625,8 @@ class AdSpend(Base):
     note: Mapped[str | None] = mapped_column(String(200))
     # Meta reklama kabinetidan avtomatik yozilgan qator: "meta:act_123:Instagram" (qo'lda o'chirilmaydi, har soatda yangilanadi)
     auto_key: Mapped[str | None] = mapped_column(String(80), index=True)
+    day: Mapped[str | None] = mapped_column(String(10))  # YYYY-MM-DD — kunlik jadval uchun (eski yozuvlarda bo'sh)
+    part: Mapped[str | None] = mapped_column(String(10))  # byudjet qismi: aware | value | sales | resale
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 

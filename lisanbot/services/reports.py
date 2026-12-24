@@ -130,8 +130,8 @@ async def retention(session: AsyncSession, ctx: Ctx, period: str) -> float | Non
 
 
 # ================================================================ moliya
-async def finance_numbers(session: AsyncSession, ctx: Ctx, period: str) -> dict:
-    """Moliya ko'rsatkichlari (sentda) — bot matni ham, Mini App ham shundan foydalanadi."""
+async def finance_core(session: AsyncSession, ctx: Ctx, period: str) -> dict:
+    """Oyning puli (sentda): tushum, xarajat moddalari, foyda. Bitta hisob — hamma ekran shundan foydalanadi."""
     policy = await get_policy(session)
     start, end = period_bounds(period, ctx.tz)
     all_pays = list(await session.scalars(select(Payment).where(Payment.status == "confirmed",
@@ -155,23 +155,31 @@ async def finance_numbers(session: AsyncSession, ctx: Ctx, period: str) -> dict:
     bonuses = sum(int(rows.get(k, 0)) for k in ("renewal", "result", "sales"))
     admins = await users_with_role(session, Role.ADMIN)
     admin_cost = int(rows.get("admin_kpi", 0)) + int(rows.get("retention", 0)) or policy.admin_fixed_cents * len(admins)
-    profit = gross - fees - marketing - system - teacher - bonuses - admin_cost
+    return {
+        "period": period, "payments": len(pays), "gross": gross, "by_method": dict(by_method), "fees": fees,
+        "marketing": marketing, "system": system, "teacher": teacher, "bonuses": bonuses, "admin": admin_cost,
+        "profit": gross - fees - marketing - system - teacher - bonuses - admin_cost,
+        "marketing_pct": policy.marketing_pct, "system_pct": policy.system_pct,
+        "unaudited": sum(1 for p in all_pays if p.audited_at is None),
+        "held": sum(p.amount_cents for p in held), "held_count": len(held),
+    }
+
+
+async def finance_numbers(session: AsyncSession, ctx: Ctx, period: str) -> dict:
+    """Moliya ko'rsatkichlari (sentda) — bot matni ham, Mini App ham shundan foydalanadi."""
+    policy = await get_policy(session)
     counts = dict((await session.execute(select(User.status, func.count(User.id)).where(
         User.role == Role.STUDENT, User.is_active.is_(True)).group_by(User.status))).all())
     risk = dict((await session.execute(select(User.risk_level, func.count(User.id)).where(
         User.role == Role.STUDENT, User.is_active.is_(True), User.status.in_(StudentStatus.RETAINED + (StudentStatus.SUSPENDED,)))
         .group_by(User.risk_level))).all())
     return {
-        "period": period, "payments": len(pays), "gross": gross, "by_method": dict(by_method), "fees": fees,
-        "marketing": marketing, "system": system, "teacher": teacher, "bonuses": bonuses, "admin": admin_cost,
-        "profit": profit, "marketing_pct": policy.marketing_pct, "system_pct": policy.system_pct,
+        **await finance_core(session, ctx, period),
         "students": {"active": counts.get("active", 0), "frozen": counts.get("frozen", 0),
                      "suspended": counts.get("suspended", 0),
                      "leads": sum(counts.get(x, 0) for x in StudentStatus.PIPELINE)},
         "risk": {"high": risk.get("high", 0), "medium": risk.get("medium", 0), "low": risk.get("low", 0)},
         "retention": await retention(session, ctx, period), "retention_threshold": policy.retention_threshold_pct,
-        "unaudited": sum(1 for p in all_pays if p.audited_at is None),
-        "held": sum(p.amount_cents for p in held), "held_count": len(held),
     }
 
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import string
 from collections import defaultdict
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -233,7 +233,8 @@ async def ad_report(session: AsyncSession, ctx: Ctx, period: str) -> dict:
     items = []
     for a in await session.scalars(select(AdSpend).where(AdSpend.period == period).order_by(AdSpend.id)):
         spend[a.source] += a.amount_cents
-        items.append({"id": a.id, "source": a.source, "amount": a.amount_cents, "note": a.note, "auto": bool(a.auto_key)})
+        items.append({"id": a.id, "source": a.source, "amount": a.amount_cents, "note": a.note, "auto": bool(a.auto_key),
+                      "day": a.day, "part": a.part})
     leads: dict[str, int] = defaultdict(int)
     for u in await session.scalars(select(User).where(User.role == Role.STUDENT, User.is_active.is_(True), User.created_at >= start,
                                                       User.created_at < end)):
@@ -266,14 +267,23 @@ async def ad_report(session: AsyncSession, ctx: Ctx, period: str) -> dict:
 
 
 async def ad_spend_add(session: AsyncSession, actor: User, period: str, source: str, amount_cents: int,
-                       note: str | None) -> AdSpend:
+                       note: str | None, day: str | None = None, part: str | None = None) -> AdSpend:
+    from .exec_dash import PART_KEYS
+
+    if day:  # kunlik jadval uchun sana bilan — oyi ham o'sha sanadan
+        try:
+            period = f"{date.fromisoformat(day):%Y-%m}"
+        except ValueError:
+            raise ValueError("Sana noto'g'ri") from None
+    if part and part not in PART_KEYS:
+        raise ValueError("Byudjet qismi noto'g'ri")
     if not can(actor, "marketing.spend"):
         raise PermissionError("Ruxsat yo'q")
     period_bounds(period, "UTC")  # format tekshiruvi
     if not source.strip() or amount_cents <= 0:
         raise ValueError("Manba va summa kerak")
     a = AdSpend(period=period, source=source.strip()[:40], amount_cents=amount_cents, note=(note or "").strip()[:200] or None,
-                created_by_id=actor.id)
+                created_by_id=actor.id, day=day or None, part=part or None)
     session.add(a)
     await session.flush()
     await audit(session, actor, "adspend.add", "adspend", a.id, {"period": period, "amount": amount_cents})

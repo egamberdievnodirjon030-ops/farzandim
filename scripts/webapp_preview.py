@@ -978,6 +978,80 @@ async def demo_voice(ctx: Ctx) -> None:
         await s.commit()
 
 
+async def demo_exec(ctx: Ctx) -> None:
+    """Rahbar dashboardi: rejalar, KPI shartlari, haftalik ROI rejasi, qarzdor va kutilayotgan to'lovlar (hammasi o'ylab topilgan)."""
+    from lisanbot.domain.timeutil import local, month_key
+    from lisanbot.models import (
+        CoinEntry,
+        CrmLead,
+        Enrollment,
+        Payment,
+        Payout,
+        StatusChange,
+        User,
+    )
+    from lisanbot.services import exec_dash, reports
+
+    now = utcnow()
+    period = month_key(now, ctx.tz)
+    prev = reports.prev_period(period)
+    async with ctx.sessionmaker() as s:
+        by = lambda role: select(User).where(User.role == role, User.is_active.is_(True)).order_by(User.id)
+        owner = await s.scalar(by(Role.OWNER))
+        sellers, teachers = list(await s.scalars(by(Role.SALES))), list(await s.scalars(by(Role.TEACHER)))
+        for p, k in ((prev, 0.9), (period, 1)):
+            await exec_dash.save_plan(s, owner, "sales", p, {"values": {
+                str(u.id): {"lead": 3000 * k, "old": 4000 * k, "ref": 900 * k, "other": 300 * k} for u in sellers}})
+            await exec_dash.save_plan(s, owner, "finance", p, {"values": {
+                "teacher": 1200, "bonuses": 150, "payments": 24, "collect": 90, "debt": 1000, "owed": 800, "cash_open": 5200, "cash": 9000}})
+            await exec_dash.save_plan(s, owner, "study", p, {"values": {"students": 30, "new": 8, "attendance": 90, "retention": 85, "practice": 80}})
+        today = local(now, ctx.tz).date()
+        await exec_dash.save_weeks(s, owner, {"start": (today - timedelta(weeks=9)).isoformat(),
+                                              "plan": [0, 0, 500, 600, 750, 900, 1000, 1200, 1200, 1100, 1000, 900, 750, 600, 500]})
+        for u in sellers:
+            await exec_dash.save_kpi(s, owner, period, {"user_id": u.id, "fixed": 2_000_000, "reward": 10_000_000, "sales": True, "items": [
+                {"metric": "conv", "plan": 25, "share": 50}, {"metric": "avg_check", "plan": 350, "share": 30},
+                {"metric": "manual", "name": "9:00 da ishga kelish", "plan": 24, "share": 20}], "facts": {"2": 19}})
+        for u in teachers[:2]:
+            await exec_dash.save_kpi(s, owner, period, {"user_id": u.id, "fixed": 3_000_000, "reward": 4_000_000, "items": [
+                {"metric": "ontime_lessons", "plan": 95, "share": 50}, {"metric": "attendance", "plan": 90, "share": 30},
+                {"metric": "rating", "plan": 4.7, "share": 20}]})
+        # muddati o'tgan va boshlangan to'lovlar
+        enrs = list(await s.scalars(select(Enrollment).where(Enrollment.status == "active").order_by(Enrollment.id.desc()).limit(6)))
+        for e, d in zip(enrs, (2, 5, 12, 26, 41, 75), strict=False):
+            e.next_due_at = now - timedelta(days=d)
+        s.add(Payment(student_id=enrs[1].student_id, enrollment_id=enrs[1].id, months=1, lessons=12, list_cents=36000, amount_cents=36000,
+                      method="zelle", status="awaiting"))
+        # o'quvchi qachon faol bo'lgani: birinchi to'lovidan
+        for u in await s.scalars(select(User).where(User.role == Role.STUDENT, User.status == StudentStatus.ACTIVE)):
+            at = await s.scalar(select(Payment.confirmed_at).where(Payment.student_id == u.id, Payment.status == "confirmed").order_by(Payment.confirmed_at))
+            if not await s.scalar(select(StatusChange.id).where(StatusChange.student_id == u.id)):
+                s.add(StatusChange(student_id=u.id, old="lead", new="active", at=at or now - timedelta(days=60)))
+        # shu oydagi yangi mijozlar: «To'lov qildi» bosqichidagi lidlar
+        fresh = await s.scalars(select(CrmLead).where(CrmLead.user_id.is_(None), CrmLead.deleted.is_(False),
+                                                      CrmLead.created_at >= now - timedelta(days=22)).order_by(CrmLead.id).limit(5))
+        course = await s.scalar(select(Course).where(Course.code == "general"))
+        for i, lead in enumerate(list(fresh)):
+            u, _ = await people.create_person(s, Role.STUDENT, lead.name, None, sales_id=lead.responsible_id or sellers[0].id,
+                                              source="Tavsiya" if i == 3 else "Instagram")
+            u.status, u.created_at, lead.user_id = StudentStatus.ACTIVE, lead.created_at, u.id
+            s.add(StatusChange(student_id=u.id, old="lead", new="active", at=lead.created_at + timedelta(hours=5)))
+            enr = await payments.create_enrollment(s, ctx, u, course, 3, teachers[0], sellers[0])
+            enr.status, enr.next_due_at = "active", now + timedelta(days=20)
+            amt, at = (36000, 48000, 24000)[i % 3], lead.created_at + timedelta(hours=5)
+            s.add(Payment(student_id=u.id, enrollment_id=enr.id, months=1, lessons=12, list_cents=amt, amount_cents=amt, method="stripe",
+                          status="confirmed", is_first=True, confirmed_at=at, created_at=at))
+        # o'qituvchi haqi: o'tilgan darslardan
+        for les in await s.scalars(select(Lesson).where(Lesson.status == "done", Lesson.starts_at >= now - timedelta(days=16))):
+            ref, p = f"lesson:{les.id}", month_key(les.starts_at, ctx.tz)
+            if les.teacher_id and not await s.scalar(select(CoinEntry.id).where(CoinEntry.user_id == les.teacher_id, CoinEntry.ref == ref)):
+                s.add(CoinEntry(user_id=les.teacher_id, amount_cents=1000, kind="lesson", status="confirmed", period=p, ref=ref))
+        for u, st in ((teachers[0], "paid"), (teachers[1], "approved")):
+            if not await s.scalar(select(Payout.id).where(Payout.user_id == u.id, Payout.period == prev)):
+                s.add(Payout(user_id=u.id, period=prev, amount_cents=42000, status=st, paid_at=now - timedelta(days=10) if st == "paid" else None))
+        await s.commit()
+
+
 async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8090)
@@ -1028,6 +1102,7 @@ async def main() -> None:
         await demo_calls(ctx)
         if not args.no_meta:
             await demo_voice(ctx)
+    await demo_exec(ctx)
     runner = web.AppRunner(build_app(ctx))
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", args.port).start()

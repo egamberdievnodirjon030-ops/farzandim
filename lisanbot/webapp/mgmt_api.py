@@ -89,7 +89,7 @@ async def ads_post(session, ctx, user, request, body):
 
     period = _period(body.get("period") or month_key(utcnow(), ctx.tz), ctx.tz)
     a = await _call(mgmt.ad_spend_add, session, user, period, str(body.get("source") or ""),
-                    _cents(body.get("usd"), "Xarajat"), body.get("note"))
+                    _cents(body.get("usd"), "Xarajat"), body.get("note"), body.get("day"), body.get("part"))
     return {"ok": True, "id": a.id}
 
 
