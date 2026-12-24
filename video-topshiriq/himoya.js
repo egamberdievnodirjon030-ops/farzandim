@@ -13,10 +13,48 @@
 
    Sahifa kompyuterdagi boshqa dasturlarni yopa olmaydi va ikkinchi qurilmani ko'rmaydi.
 
-   const H = Himoya({ mumkin, tekshir, ekranShart, fokus, kuzat, onOpen, onClose(majburiy, sabab, qachondan), onRobot(sabab), onRad(sabab), onXabar });
-   H.tayyor() H.och() H.yop() H.ulash(oyna) H.kut() H.odam(click) H.kalitsiz(belgilar) H.ochiq H.mobil
-   sabab: oyna, ekran, yon, tepa, sakrash, begona, belgi va uzildi (ekran-kuzat.js) | tez, bir, kodsiz, kalitsiz, ai (onRobot bilan)
-   qachondan: shu vaqtdan keyin yozilgan matnni dastur yozgan bo'lishi mumkin (tepa, tez, bir, kodsiz) */
+   Telefonda: matn faqat ekran klaviaturasi ochiq turganda qabul qilinadi (H.telMatn). Klaviatura ochilganda sahifaning
+   ko'rinadigan qismi qisqaradi. To'liq ekranda ba'zi brauzerlar buni bildirmaydi, shuning uchun telefonda u ishlatilmaydi.
+   Klaviatura ochiq turganda yozadigan dasturni bu ushlamaydi.
+
+   const H = Himoya({ mumkin, tekshir, ekranShart, fokus, kuzat, telKuzat, onOpen, onClose(majburiy, sabab, qachondan), onRobot(sabab), onRad(sabab), onQurilma, onKalit, onXabar });
+   H.tayyor() H.och() H.yop() H.ulash(oyna) H.kut() H.odam(click) H.kalitsiz(belgilar) H.telMatn(belgilar) H.shubhali() H.ochiq H.mobil
+   sabab: oyna, ekran, yon, tepa, sakrash, begona, klavsiz, belgi va uzildi (ekran-kuzat.js) | tez, bir, kodsiz, kalitsiz, ai (onRobot bilan)
+   qachondan: shu vaqtdan keyin yozilgan matnni dastur yozgan bo'lishi mumkin (tepa, tez, bir, kodsiz, klavsiz) */
+
+/* Haqiqiy telefonmi. Brauzer nomini kengaytma yoki sozlama bilan "telefon" qilib qo'yish oson, shuning uchun nomiga
+   ishonilmaydi: tizimi va videokartasi ham olinadi, sahifada va fon ishchisida (kengaytma ishchiga yetib bormaydi).
+   Qurilma.telefon | Qurilma.soxta: telefon deydi, lekin kompyuter | Qurilma.tayyor: ishchi ham tekshirilgach
+   Hammasini birdan almashtiradigan maxsus brauzer bundan o'tadi, uni ekran klaviaturasi tekshiruvi to'xtatadi. */
+const Qurilma = (() => {
+  const n = navigator, ios = /iPhone|iPad|iPod|Macintosh/.test(n.userAgent);
+  const da = /Android|iPhone|iPad|iPod|Mobile/i.test(n.userAgent) || (n.maxTouchPoints > 1 && /Mac/.test(n.platform));
+  const belgi = () => {
+    const n = navigator, u = n.userAgentData, j = { a: n.userAgent, p: n.platform || "", d: u && u.platform || "", g: "" };
+    try {
+      const c = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(1, 1) : document.createElement("canvas");
+      const x = c.getContext("webgl"), e = x.getExtension("WEBGL_debug_renderer_info"), l = x.getExtension("WEBGL_lose_context");
+      j.g = String(x.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : x.RENDERER));
+      if (l) l.loseContext();
+    } catch (e) {}
+    return j;
+  };
+  const kompyuter = j => /^Win|CrOS|x86_64/.test(j.p) || /Direct3D|GeForce|Quadro|Radeon|NVIDIA (?!Tegra)|Intel|Apple M\d/.test(j.g)
+    || (ios ? !!j.d : /^Mac/.test(j.p) || (!!j.d && j.d !== "Android") || (/Android/.test(n.userAgent) && !/Android/.test(j.a)));
+  const Q = { soxta: false, get telefon() { return da && !Q.soxta; } };
+  Q.tayyor = !da ? Promise.resolve() : new Promise(r => {
+    Q.soxta = kompyuter(belgi()) || (ios && n.maxTouchPoints === 0);
+    if (Q.soxta) return r();
+    setTimeout(r, 4000);
+    try {
+      const u = URL.createObjectURL(new Blob([`postMessage((${belgi})())`], { type: "text/javascript" })), w = new Worker(u);
+      const tugadi = () => { w.terminate(); URL.revokeObjectURL(u); r(); };
+      w.onmessage = e => { if (kompyuter(e.data)) Q.soxta = true; tugadi(); };
+      w.onerror = tugadi;
+    } catch (e) { r(); }
+  });
+  return Q;
+})();
 function Himoya(o) {
   const cb = (n, ...a) => o[n] && o[n](...a);
   const AUTO = navigator.webdriver === true;
@@ -25,12 +63,12 @@ function Himoya(o) {
 
   /* --- sahifa butun ekrandami --- */
   const UA = navigator.userAgent;
-  const MOBIL = /Android|iPhone|iPad|Mobile/i.test(UA) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
-  const OLCHOVSIZ = MOBIL || !/Chrome|Firefox/.test(UA);       // Safari oyna o'lchamini boshqacha beradi
+  const MOBIL = () => Qurilma.telefon;
+  const SAFARI = !/Chrome|Firefox/.test(UA) && !navigator.userAgentData;       // oyna o'lchamini boshqacha beradi
   // Yon panel sahifani toraytiradi, tepadagi chiziq pasaytiradi. Eni va bo'yi nisbati olinadi: sahifa
   // kattalashtirilsa (Ctrl +) ikkalasi birga o'zgaradi. Oyna yoki ekran nisbatiga to'g'ri kelsa bo'ldi (Mac kamera o'yig'i)
   const ekran = () => {
-    if (OLCHOVSIZ || !document.fullscreenElement) return "";
+    if (MOBIL() || SAFARI || !document.fullscreenElement) return "";
     const n = innerWidth / innerHeight, a = [n / (outerWidth / outerHeight), n / (screen.width / screen.height)];
     if (a.some(x => Math.abs(x - 1) < 0.012)) return "";
     return Math.min(...a) < 1 ? "yon" : "tepa";
@@ -64,7 +102,7 @@ function Himoya(o) {
     try {
       const el = document.documentElement;
       // Avval to'liq ekran: brauzer uni faqat bosish paytida ruxsat beradi
-      if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+      if (el.requestFullscreen && !MOBIL()) await el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
       // Ekran ulashilgach, brauzer ba'zan to'liq ekranga o'tkazmaydi (ulashish chizig'i fokusni oladi): yana bitta bosish kerak
       if (o.ekranShart && o.ekranShart() && !document.fullscreenElement) return cb("onRad", "davom");
       const xalal = await tekisla();
@@ -92,7 +130,7 @@ function Himoya(o) {
       }
       tekisFs = !!document.fullscreenElement;
       if (tekisFs && navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock().catch(() => {});
-      H.ochiq = true; vaqt = Date.now(); tor = yoqF = 0; tozala();
+      H.ochiq = true; vaqt = Date.now(); tor = yoqF = shubha = 0; tozala();
       cb("onOpen");
     } finally { jarayon = false; }
   };
@@ -104,6 +142,9 @@ function Himoya(o) {
   H.yop = (majbur = false, sabab = "", qachondan = 0) => {
     if (!H.ochiq) return;
     H.ochiq = false;
+    // Klaviaturasiz kiritilgan matn tekshirilib ulgurmasdan saqlab chiqilsa yoki topshirilsa
+    if (H.shubhali()) { majbur = true; sabab = "klavsiz"; qachondan = shubha; }
+    shubha = 0;
     if (bosh) { bosh(); bosh = null; }
     chiq();
     if (majbur && Date.now() - kutT < 120000) { majbur = false; kutT = 0; }
@@ -151,7 +192,7 @@ function Himoya(o) {
   // harfni tugmasiz yuborsa, Windows'da tugma kodi bo'sh, Mac'da esa hamma harfda bir xil bo'ladi.
   // Windows'ning ekrandagi klaviaturasi ham shunday, shuning uchun barmoq bilan ishlayotganda tekshirilmaydi
   function kodsizmi(e) {
-    if (MOBIL || tur === "touch") return false;
+    if (MOBIL() || (tur === "touch" && !Qurilma.soxta)) return false;
     qosh(kodlar, [e.code, e.key.toLowerCase()], NAMUNA);
     if (kodlar.filter(x => !x[0]).length >= 10) return true;
     const h = new Map();
@@ -164,7 +205,50 @@ function Himoya(o) {
     soxta += n;
     if (soxta >= 6) robot("kalitsiz");
   };
-  H.mobil = MOBIL;
+  Object.defineProperty(H, "mobil", { get: MOBIL });
+
+  /* --- telefonning ekran klaviaturasi --- */
+  const vv = window.visualViewport, asos = new Map();      // asos: sahifaning klaviaturasiz bo'yi, telefon tik va yotiq turganda
+  let klavAt = 0, shubha = 0, kalit = 0, kalitAt = 0, sichqon = false;
+  function klav() {
+    const e = Math.round(vv ? vv.width * vv.scale : innerWidth), b = vv ? vv.height * vv.scale : innerHeight;
+    if (!asos.has(e)) {
+      // Klaviatura ochiq turganda aylantirilgan bo'lishi mumkin: yangi holatning bo'yi ekran o'lchamidan olinadi
+      const u = Math.max(screen.width, screen.height), q = Math.min(screen.width, screen.height);
+      asos.set(e, asos.size ? 0.8 * (Math.abs(e - q) < Math.abs(e - u) ? u : q) : b);
+    }
+    const a = Math.max(asos.get(e), b);
+    asos.set(e, a);
+    if (a - b < 0.2 * a) return false;                     // manzil qatori 15% gacha oladi, klaviatura 25% dan ko'p
+    klavAt = Date.now();
+    return true;
+  }
+  klav();
+  if (vv) vv.addEventListener("resize", klav);
+  setInterval(() => { if (H.ochiq && MOBIL()) klav(); }, 400);
+  H.shubhali = () => !!shubha && !klav() && klavAt < shubha;
+  // Matnga n ta belgi qo'shildi. Klaviatura ochilishi biroz kechikib bilinadi, shuning uchun darhol emas, keyinroq hukm qilinadi
+  H.telMatn = n => {
+    if (!H.ochiq || !MOBIL() || (o.telKuzat && !o.telKuzat())) return;
+    const now = Date.now(), k = now - kalitAt < 1500 && kalit > 0;
+    if (k) kalit = Math.max(0, kalit - n);
+    // Telefonga ulangan klaviatura qabul qilinadi. Yonida sichqoncha ham bo'lsa, bu o'zini telefon qilib ko'rsatgan kompyuter
+    if (k && !sichqon && !klav()) return cb("onKalit");
+    if (!(k && sichqon) && (klav() || now - klavAt < 1500)) return;
+    if (shubha) return;
+    const t = shubha = now - 50;
+    if (k) klavAt = 0;
+    setTimeout(() => {
+      if (!H.ochiq || shubha !== t) return;
+      if (!klav() && klavAt < t) return H.yop(true, "klavsiz", t);
+      shubha = 0;
+    }, 1200);
+  };
+  Qurilma.tayyor.then(() => {
+    if (!Qurilma.soxta) return;
+    H.yop();
+    cb("onQurilma");
+  });
   function bosildi(e, t) {
     const d = e.timeStamp - t;
     qosh(tez, d < TEZ ? 1 : 0, OYNA);
@@ -192,6 +276,7 @@ function Himoya(o) {
       }
       if (e.timeStamp % 50) aniq = true;
       const harf = e.key.length === 1 && !m, ime = e.isComposing || e.keyCode === 229;
+      if (harf && !ime && e.code && MOBIL()) { kalit = Math.min(8, (Date.now() - kalitAt < 1500 ? kalit : 0) + 1); kalitAt = Date.now(); }
       if (harf || ime || e.key === "Dead") { kredit = Math.min(4, kredit + (harf ? 1 : 2)); kreditAt = e.timeStamp; }
       // Telefon klaviaturasi va IME bosish vaqtini bermaydi, ular tekshirilmaydi
       if (!harf || ime || e.repeat) return;
@@ -209,10 +294,10 @@ function Himoya(o) {
       bosilgan.delete(e.code);
       if (H.ochiq && e.isTrusted) bosildi(e, t);
     }, true);
-    if (!ichida || MOBIL) return;
+    if (!ichida) return;
     // Kompyuterda har bir harf oldidan tugma bosiladi. Tugmasiz kelgan matn qabul qilinmaydi
     w.addEventListener("beforeinput", e => {
-      if (!H.ochiq || !e.isTrusted || e.isComposing || e.inputType !== "insertText" || !e.data) return;
+      if (!H.ochiq || MOBIL() || !e.isTrusted || e.isComposing || e.inputType !== "insertText" || !e.data) return;
       const n = [...e.data].length;
       if (n <= kredit && e.timeStamp - kreditAt < 1500) { kredit -= n; return; }
       e.preventDefault(); e.stopImmediatePropagation();
@@ -228,6 +313,7 @@ function Himoya(o) {
   const yol = new Map();
   const iz = e => {
     if (!e.isTrusted) return;
+    if (e.pointerType === "mouse") sichqon = true;
     const L = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
     for (const p of L.length ? L : [e]) {
       const k = p.screenX + "," + p.screenY;
@@ -241,7 +327,7 @@ function Himoya(o) {
     w.addEventListener("pointermove", iz, true);
     w.addEventListener("pointerdown", e => {
       tur = e.pointerType;
-      if (!H.ochiq || !e.isTrusted || tur !== "mouse" || MOBIL || yaqin(e, 200, 4) >= 2) return;
+      if (!H.ochiq || !e.isTrusted || tur !== "mouse" || MOBIL() || yaqin(e, 200, 4) >= 2) return;
       e.preventDefault(); e.stopImmediatePropagation();
       H.yop(true, "sakrash");
     }, true);

@@ -252,4 +252,3 @@ function EkranKuzat(o) {
     .observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true });
   return E;
 }
-EkranKuzat.telefon = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));

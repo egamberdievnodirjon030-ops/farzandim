@@ -57,6 +57,18 @@ Yordamchiga buyruq oldindan berilib, maydon keyin ochilsa ham ishlaydi. `himoya.
 
 Telefonda va Safari'da o'lcham tekshirilmaydi. Boshqa xabar chizig'i (masalan, "asosiy brauzer qiling") turgan bo'lsa ham maydon ochilmaydi, uni × bilan yopish kerak. To'xtatmaydi: Chrome'ni chiziqni yashiradigan maxsus sozlama bilan ochgan va odamdek notekis yozadigan dastur, alohida qurilmadan ko'chirib yozish.
 
+## Telefon
+
+**O'zini telefon qilib ko'rsatgan kompyuter.** Brauzer nomiga ishonilmaydi: tizimi va videokartasi sahifada va fon ishchisida (worker) tekshiriladi. Kompyuter belgisi topilsa, hamma tekshiruv kompyuterdagidek ishlaydi, ekran ulashish ham so'raladi. O'qituvchiga "Kompyuter o'zini telefon qilib ko'rsatgan" deb chiqadi.
+
+**Ekran klaviaturasi.** Telefonda matn faqat ekran klaviaturasi ochiq turganda qabul qilinadi (sahifaning ko'rinadigan qismi kamida 20% qisqaradi). Klaviaturasiz kelgan matn o'chiriladi, maydon yopiladi va hisobotga yoziladi. Ulangan klaviatura qabul qilinadi va belgilanadi, yonida sichqoncha ham bo'lsa qabul qilinmaydi.
+
+- Suzib yuradigan (kichraytirilgan) klaviatura sezilmaydi, uni oddiy holatga qaytarish kerak.
+- Klaviatura ochiq turganda yozadigan dasturni bu ushlamaydi.
+- To'liq ekran telefonda ishlatilmaydi: ba'zi brauzerlar unda klaviatura ochilganini bildirmaydi.
+- claude.ai havolasida klaviatura tekshirilmaydi.
+- Haqiqiy telefonda hali sinalmagan.
+
 ## Kengaytmalarsiz ishlash (Windows)
 
 - **Himoyali brauzer**: vazifa formasida "Faqat himoyali brauzerda bajarilsin" belgilansa, oddiy brauzerda video ham, yozish ham yopiq turadi. Talaba sahifadan `himoyali-brauzer.bat` ni yuklab ochadi: Chrome yoki Edge alohida profil bilan, `--disable-extensions` rejimida ochiladi. Oddiy brauzeri o'zgarmaydi. Sahifa bu oynani brauzer nomidagi `YozmaTopshiriq/1` belgisidan taniydi: texnikani biladigan odam uni qo'lda qo'ya oladi.

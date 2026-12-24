@@ -24383,10 +24383,48 @@ function VideoGate(v, o) {
 
    Sahifa kompyuterdagi boshqa dasturlarni yopa olmaydi va ikkinchi qurilmani ko'rmaydi.
 
-   const H = Himoya({ mumkin, tekshir, ekranShart, fokus, kuzat, onOpen, onClose(majburiy, sabab, qachondan), onRobot(sabab), onRad(sabab), onXabar });
-   H.tayyor() H.och() H.yop() H.ulash(oyna) H.kut() H.odam(click) H.kalitsiz(belgilar) H.ochiq H.mobil
-   sabab: oyna, ekran, yon, tepa, sakrash, begona, belgi va uzildi (ekran-kuzat.js) | tez, bir, kodsiz, kalitsiz, ai (onRobot bilan)
-   qachondan: shu vaqtdan keyin yozilgan matnni dastur yozgan bo'lishi mumkin (tepa, tez, bir, kodsiz) */
+   Telefonda: matn faqat ekran klaviaturasi ochiq turganda qabul qilinadi (H.telMatn). Klaviatura ochilganda sahifaning
+   ko'rinadigan qismi qisqaradi. To'liq ekranda ba'zi brauzerlar buni bildirmaydi, shuning uchun telefonda u ishlatilmaydi.
+   Klaviatura ochiq turganda yozadigan dasturni bu ushlamaydi.
+
+   const H = Himoya({ mumkin, tekshir, ekranShart, fokus, kuzat, telKuzat, onOpen, onClose(majburiy, sabab, qachondan), onRobot(sabab), onRad(sabab), onQurilma, onKalit, onXabar });
+   H.tayyor() H.och() H.yop() H.ulash(oyna) H.kut() H.odam(click) H.kalitsiz(belgilar) H.telMatn(belgilar) H.shubhali() H.ochiq H.mobil
+   sabab: oyna, ekran, yon, tepa, sakrash, begona, klavsiz, belgi va uzildi (ekran-kuzat.js) | tez, bir, kodsiz, kalitsiz, ai (onRobot bilan)
+   qachondan: shu vaqtdan keyin yozilgan matnni dastur yozgan bo'lishi mumkin (tepa, tez, bir, kodsiz, klavsiz) */
+
+/* Haqiqiy telefonmi. Brauzer nomini kengaytma yoki sozlama bilan "telefon" qilib qo'yish oson, shuning uchun nomiga
+   ishonilmaydi: tizimi va videokartasi ham olinadi, sahifada va fon ishchisida (kengaytma ishchiga yetib bormaydi).
+   Qurilma.telefon | Qurilma.soxta: telefon deydi, lekin kompyuter | Qurilma.tayyor: ishchi ham tekshirilgach
+   Hammasini birdan almashtiradigan maxsus brauzer bundan o'tadi, uni ekran klaviaturasi tekshiruvi to'xtatadi. */
+const Qurilma = (() => {
+  const n = navigator, ios = /iPhone|iPad|iPod|Macintosh/.test(n.userAgent);
+  const da = /Android|iPhone|iPad|iPod|Mobile/i.test(n.userAgent) || (n.maxTouchPoints > 1 && /Mac/.test(n.platform));
+  const belgi = () => {
+    const n = navigator, u = n.userAgentData, j = { a: n.userAgent, p: n.platform || "", d: u && u.platform || "", g: "" };
+    try {
+      const c = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(1, 1) : document.createElement("canvas");
+      const x = c.getContext("webgl"), e = x.getExtension("WEBGL_debug_renderer_info"), l = x.getExtension("WEBGL_lose_context");
+      j.g = String(x.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : x.RENDERER));
+      if (l) l.loseContext();
+    } catch (e) {}
+    return j;
+  };
+  const kompyuter = j => /^Win|CrOS|x86_64/.test(j.p) || /Direct3D|GeForce|Quadro|Radeon|NVIDIA (?!Tegra)|Intel|Apple M\d/.test(j.g)
+    || (ios ? !!j.d : /^Mac/.test(j.p) || (!!j.d && j.d !== "Android") || (/Android/.test(n.userAgent) && !/Android/.test(j.a)));
+  const Q = { soxta: false, get telefon() { return da && !Q.soxta; } };
+  Q.tayyor = !da ? Promise.resolve() : new Promise(r => {
+    Q.soxta = kompyuter(belgi()) || (ios && n.maxTouchPoints === 0);
+    if (Q.soxta) return r();
+    setTimeout(r, 4000);
+    try {
+      const u = URL.createObjectURL(new Blob([`postMessage((${belgi})())`], { type: "text/javascript" })), w = new Worker(u);
+      const tugadi = () => { w.terminate(); URL.revokeObjectURL(u); r(); };
+      w.onmessage = e => { if (kompyuter(e.data)) Q.soxta = true; tugadi(); };
+      w.onerror = tugadi;
+    } catch (e) { r(); }
+  });
+  return Q;
+})();
 function Himoya(o) {
   const cb = (n, ...a) => o[n] && o[n](...a);
   const AUTO = navigator.webdriver === true;
@@ -24395,12 +24433,12 @@ function Himoya(o) {
 
   /* --- sahifa butun ekrandami --- */
   const UA = navigator.userAgent;
-  const MOBIL = /Android|iPhone|iPad|Mobile/i.test(UA) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
-  const OLCHOVSIZ = MOBIL || !/Chrome|Firefox/.test(UA);       // Safari oyna o'lchamini boshqacha beradi
+  const MOBIL = () => Qurilma.telefon;
+  const SAFARI = !/Chrome|Firefox/.test(UA) && !navigator.userAgentData;       // oyna o'lchamini boshqacha beradi
   // Yon panel sahifani toraytiradi, tepadagi chiziq pasaytiradi. Eni va bo'yi nisbati olinadi: sahifa
   // kattalashtirilsa (Ctrl +) ikkalasi birga o'zgaradi. Oyna yoki ekran nisbatiga to'g'ri kelsa bo'ldi (Mac kamera o'yig'i)
   const ekran = () => {
-    if (OLCHOVSIZ || !document.fullscreenElement) return "";
+    if (MOBIL() || SAFARI || !document.fullscreenElement) return "";
     const n = innerWidth / innerHeight, a = [n / (outerWidth / outerHeight), n / (screen.width / screen.height)];
     if (a.some(x => Math.abs(x - 1) < 0.012)) return "";
     return Math.min(...a) < 1 ? "yon" : "tepa";
@@ -24434,7 +24472,7 @@ function Himoya(o) {
     try {
       const el = document.documentElement;
       // Avval to'liq ekran: brauzer uni faqat bosish paytida ruxsat beradi
-      if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+      if (el.requestFullscreen && !MOBIL()) await el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
       // Ekran ulashilgach, brauzer ba'zan to'liq ekranga o'tkazmaydi (ulashish chizig'i fokusni oladi): yana bitta bosish kerak
       if (o.ekranShart && o.ekranShart() && !document.fullscreenElement) return cb("onRad", "davom");
       const xalal = await tekisla();
@@ -24462,7 +24500,7 @@ function Himoya(o) {
       }
       tekisFs = !!document.fullscreenElement;
       if (tekisFs && navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock().catch(() => {});
-      H.ochiq = true; vaqt = Date.now(); tor = yoqF = 0; tozala();
+      H.ochiq = true; vaqt = Date.now(); tor = yoqF = shubha = 0; tozala();
       cb("onOpen");
     } finally { jarayon = false; }
   };
@@ -24474,6 +24512,9 @@ function Himoya(o) {
   H.yop = (majbur = false, sabab = "", qachondan = 0) => {
     if (!H.ochiq) return;
     H.ochiq = false;
+    // Klaviaturasiz kiritilgan matn tekshirilib ulgurmasdan saqlab chiqilsa yoki topshirilsa
+    if (H.shubhali()) { majbur = true; sabab = "klavsiz"; qachondan = shubha; }
+    shubha = 0;
     if (bosh) { bosh(); bosh = null; }
     chiq();
     if (majbur && Date.now() - kutT < 120000) { majbur = false; kutT = 0; }
@@ -24521,7 +24562,7 @@ function Himoya(o) {
   // harfni tugmasiz yuborsa, Windows'da tugma kodi bo'sh, Mac'da esa hamma harfda bir xil bo'ladi.
   // Windows'ning ekrandagi klaviaturasi ham shunday, shuning uchun barmoq bilan ishlayotganda tekshirilmaydi
   function kodsizmi(e) {
-    if (MOBIL || tur === "touch") return false;
+    if (MOBIL() || (tur === "touch" && !Qurilma.soxta)) return false;
     qosh(kodlar, [e.code, e.key.toLowerCase()], NAMUNA);
     if (kodlar.filter(x => !x[0]).length >= 10) return true;
     const h = new Map();
@@ -24534,7 +24575,50 @@ function Himoya(o) {
     soxta += n;
     if (soxta >= 6) robot("kalitsiz");
   };
-  H.mobil = MOBIL;
+  Object.defineProperty(H, "mobil", { get: MOBIL });
+
+  /* --- telefonning ekran klaviaturasi --- */
+  const vv = window.visualViewport, asos = new Map();      // asos: sahifaning klaviaturasiz bo'yi, telefon tik va yotiq turganda
+  let klavAt = 0, shubha = 0, kalit = 0, kalitAt = 0, sichqon = false;
+  function klav() {
+    const e = Math.round(vv ? vv.width * vv.scale : innerWidth), b = vv ? vv.height * vv.scale : innerHeight;
+    if (!asos.has(e)) {
+      // Klaviatura ochiq turganda aylantirilgan bo'lishi mumkin: yangi holatning bo'yi ekran o'lchamidan olinadi
+      const u = Math.max(screen.width, screen.height), q = Math.min(screen.width, screen.height);
+      asos.set(e, asos.size ? 0.8 * (Math.abs(e - q) < Math.abs(e - u) ? u : q) : b);
+    }
+    const a = Math.max(asos.get(e), b);
+    asos.set(e, a);
+    if (a - b < 0.2 * a) return false;                     // manzil qatori 15% gacha oladi, klaviatura 25% dan ko'p
+    klavAt = Date.now();
+    return true;
+  }
+  klav();
+  if (vv) vv.addEventListener("resize", klav);
+  setInterval(() => { if (H.ochiq && MOBIL()) klav(); }, 400);
+  H.shubhali = () => !!shubha && !klav() && klavAt < shubha;
+  // Matnga n ta belgi qo'shildi. Klaviatura ochilishi biroz kechikib bilinadi, shuning uchun darhol emas, keyinroq hukm qilinadi
+  H.telMatn = n => {
+    if (!H.ochiq || !MOBIL() || (o.telKuzat && !o.telKuzat())) return;
+    const now = Date.now(), k = now - kalitAt < 1500 && kalit > 0;
+    if (k) kalit = Math.max(0, kalit - n);
+    // Telefonga ulangan klaviatura qabul qilinadi. Yonida sichqoncha ham bo'lsa, bu o'zini telefon qilib ko'rsatgan kompyuter
+    if (k && !sichqon && !klav()) return cb("onKalit");
+    if (!(k && sichqon) && (klav() || now - klavAt < 1500)) return;
+    if (shubha) return;
+    const t = shubha = now - 50;
+    if (k) klavAt = 0;
+    setTimeout(() => {
+      if (!H.ochiq || shubha !== t) return;
+      if (!klav() && klavAt < t) return H.yop(true, "klavsiz", t);
+      shubha = 0;
+    }, 1200);
+  };
+  Qurilma.tayyor.then(() => {
+    if (!Qurilma.soxta) return;
+    H.yop();
+    cb("onQurilma");
+  });
   function bosildi(e, t) {
     const d = e.timeStamp - t;
     qosh(tez, d < TEZ ? 1 : 0, OYNA);
@@ -24562,6 +24646,7 @@ function Himoya(o) {
       }
       if (e.timeStamp % 50) aniq = true;
       const harf = e.key.length === 1 && !m, ime = e.isComposing || e.keyCode === 229;
+      if (harf && !ime && e.code && MOBIL()) { kalit = Math.min(8, (Date.now() - kalitAt < 1500 ? kalit : 0) + 1); kalitAt = Date.now(); }
       if (harf || ime || e.key === "Dead") { kredit = Math.min(4, kredit + (harf ? 1 : 2)); kreditAt = e.timeStamp; }
       // Telefon klaviaturasi va IME bosish vaqtini bermaydi, ular tekshirilmaydi
       if (!harf || ime || e.repeat) return;
@@ -24579,10 +24664,10 @@ function Himoya(o) {
       bosilgan.delete(e.code);
       if (H.ochiq && e.isTrusted) bosildi(e, t);
     }, true);
-    if (!ichida || MOBIL) return;
+    if (!ichida) return;
     // Kompyuterda har bir harf oldidan tugma bosiladi. Tugmasiz kelgan matn qabul qilinmaydi
     w.addEventListener("beforeinput", e => {
-      if (!H.ochiq || !e.isTrusted || e.isComposing || e.inputType !== "insertText" || !e.data) return;
+      if (!H.ochiq || MOBIL() || !e.isTrusted || e.isComposing || e.inputType !== "insertText" || !e.data) return;
       const n = [...e.data].length;
       if (n <= kredit && e.timeStamp - kreditAt < 1500) { kredit -= n; return; }
       e.preventDefault(); e.stopImmediatePropagation();
@@ -24598,6 +24683,7 @@ function Himoya(o) {
   const yol = new Map();
   const iz = e => {
     if (!e.isTrusted) return;
+    if (e.pointerType === "mouse") sichqon = true;
     const L = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
     for (const p of L.length ? L : [e]) {
       const k = p.screenX + "," + p.screenY;
@@ -24611,7 +24697,7 @@ function Himoya(o) {
     w.addEventListener("pointermove", iz, true);
     w.addEventListener("pointerdown", e => {
       tur = e.pointerType;
-      if (!H.ochiq || !e.isTrusted || tur !== "mouse" || MOBIL || yaqin(e, 200, 4) >= 2) return;
+      if (!H.ochiq || !e.isTrusted || tur !== "mouse" || MOBIL() || yaqin(e, 200, 4) >= 2) return;
       e.preventDefault(); e.stopImmediatePropagation();
       H.yop(true, "sakrash");
     }, true);
@@ -25029,7 +25115,6 @@ function EkranKuzat(o) {
     .observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true });
   return E;
 }
-EkranKuzat.telefon = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
 </script>
 <script>
 /* moslik.js */
@@ -25776,7 +25861,7 @@ Har bir gap uchun bittadan, jami ${G.length} ta element. Faqat JSON massiv: [{"n
     hbKerak = () => !!A.hb && !HB && !me.sub;
   // claude.ai havolasi ichida ekran ulashishga ruxsat yo'q: u yerda faqat shu tekshiruv ishlamaydi
   function ekKerak() {
-    return A.ek !== false && !EkranKuzat.telefon && !me.sub && !(window.claude && self !== top)
+    return A.ek !== false && !Qurilma.telefon && !me.sub && !(window.claude && self !== top)
   }
   const EK = EkranKuzat({
     yolak: $('#hbar'),
@@ -25795,14 +25880,16 @@ Har bir gap uchun bittadan, jami ${G.length} ta element. Faqat JSON massiv: [{"n
     radek: ['Ekran ulashilmadi', "Ekran ulashilmasa, bu vazifani yozib bo'lmaydi. Tugmani bosib, «Butun ekran» (Entire screen, Весь экран) ni tanlang."],
     oynaek: ['Butun ekranni tanlang', "Bitta oyna yoki tab ulashildi, bu yetmaydi. Qayta bosib, «Butun ekran» (Entire screen, Весь экран) bo'limini tanlang."],
     tizimek: ['Kompyuter ruxsat bermadi', "Mac'da System Settings, Privacy & Security, Screen Recording bo'limida brauzerni yoqing, keyin brauzerni qayta oching."],
-    yoqek: ["Bu yerda ekranni ulashib bo'lmaydi", 'Vazifani kompyuterda, Chrome yoki Edge brauzerida oching.'],
+    yoqek: ["Bu yerda ekranni ulashib bo'lmaydi", 'Vazifani kompyuterda, Chrome yoki Edge brauzerida oching. Telefonda bo\'lsangiz, brauzer menyusidagi «Kompyuter uchun sayt» (Версия для ПК, Desktop site) belgisini olib tashlang.'],
     belgirad: ['Ekranda boshqa dastur turibdi', "Ekran tepasida yoki sahifa ustida boshqa dasturning belgisi bor. Skydive yoki boshqa AI yordamchi bo'lsa, uni butunlay yoping. Xabarnoma bo'lsa, ketishini kuting. Keyin qayta oching."],
     boshqarad: ['Ulashilgan ekran mos kelmadi', "Shu sahifa turgan ekranni ulashing. To'liq ekrandan chiqib ketgan bo'lsangiz ham shunday bo'ladi."],
     belgi: ['Ekranda boshqa dastur sezildi', "Yozish paytida ekranda boshqa dasturning belgisi chiqdi. Maydon yopildi, bu o'qituvchiga yuborildi. Skydive yoki boshqa AI yordamchi bo'lsa, uni butunlay yoping, keyin davom eting."],
+    klavsiz: ["Ekran klaviaturasi ko'rinmadi", "Matn telefonning ekran klaviaturasi ochilmasdan kiritildi. U o'chirildi va o'qituvchiga yuborildi. Matnga bosib, pastdan chiqqan klaviaturada yozing. Klaviatura kichraytirilgan (suzib yuradigan) bo'lsa, oddiy holatga qaytaring. Sichqoncha ulangan bo'lsa, uzing."],
     uzildi: ["Ekran ulashish to'xtadi", 'Yozishni davom ettirish uchun ekranni qayta ulashing.']
   };
   // Brauzer ulashishdan keyin to'liq ekranga o'tkazmasa, bitta bosish so'raladi
-  let davomR = null;
+  let davomR = null,
+    kalitN = 0;
   $('#ek-davom').onclick = e => {
     if (!e.isTrusted) return;
     const ha = e.target.id !== 'ekd-yoq', f = davomR;
@@ -25836,6 +25923,9 @@ Har bir gap uchun bittadan, jami ${G.length} ta element. Faqat JSON massiv: [{"n
       }];
       if (HB) me.him.hb = (me.him.hb || 0) + 1;
       if (ekKerak()) me.him.ek = (me.him.ek || 0) + 1;
+      if (Qurilma.soxta) me.him.soxta = (me.him.soxta || 0) + 1;
+      if (H.mobil && !(window.claude && self !== top)) me.him.tel = (me.him.tel || 0) + 1;
+      kalitN = 0;
       persist();
       holat();
       scrollTo(0, 0);
@@ -25852,9 +25942,10 @@ Har bir gap uchun bittadan, jami ${G.length} ta element. Faqat JSON massiv: [{"n
       vg.flush();
       if (sabab === 'begona') me.him.begona = (me.him.begona || 0) + 1;
       me.him.qayt = (me.him.qayt || 0) + qaytar(qachondan);
-      if (majbur && ['yon', 'tepa', 'sakrash', 'belgi', 'uzildi'].includes(sabab)) me.him[sabab] = (me.him[sabab] || 0) + 1;
+      if (majbur && ['yon', 'tepa', 'sakrash', 'belgi', 'uzildi', 'klavsiz'].includes(sabab)) me.him[sabab] = (me.him[sabab] || 0) + 1;
       if (sabab === 'tepa') tamper(9);
       if (sabab === 'belgi') tamper(11);
+      if (sabab === 'klavsiz' && me.him.klavsiz > 1) tamper(12); // birinchisi suzib yuradigan klaviatura bo'lishi mumkin
       if (majbur && ['oyna', 'ekran', 'yon'].includes(sabab)) {
         me.him.majbur++;
         me.blurs++;
@@ -25865,6 +25956,15 @@ Har bir gap uchun bittadan, jami ${G.length} ta element. Faqat JSON massiv: [{"n
       stats();
       flush();
       vSave()
+    },
+    telKuzat: () => !(window.claude && self !== top), // ichki oynada klaviatura ochilgani bilinmaydi
+    onQurilma() {
+      if (A && me) applyA();
+      holat()
+    },
+    onKalit() {
+      if (!kalitN) me.him.kalit = (me.him.kalit || 0) + 1;
+      kalitN = 1
     },
     onRad(x) {
       if (x === 'davom') $('#ek-davom').hidden = false;
@@ -25936,11 +26036,11 @@ Har bir gap uchun bittadan, jami ${G.length} ta element. Faqat JSON massiv: [{"n
       const w = countWords(prevText),
         q = Math.max(0, (A.dueAt || 0) - Date.now());
       $('#pr-h').textContent = H.auto ? 'Yozish yopiq' : tugadi ? 'Muddat tugadi' : em ? em[0] : ['tez', 'bir', 'kodsiz', 'kalitsiz'].includes(sabab) ? 'Dastur orqali yozish sezildi' : sabab === 'ai' ? 'AI yordamchi sezildi' : sabab === 'yonrad' ? 'Avval yon panelni yoping' : sabab === 'teparad' ? 'Avval tepadagi chiziqni yoping' : sabab ? 'Yozish maydoni yopildi' : 'Yozish maydoni yopiq';
-      $('#pr-t').textContent = (H.auto ? 'Brauzer dastur orqali boshqarilyapti.' : tugadi ? `Muddat ${A.due} da tugagan, endi yozib bo'lmaydi.` : em ? em[1] + (sabab === 'belgi' && me.him.qayt ? ' Shu paytda kiritilgan matn o\'chirildi.' : '') :
+      $('#pr-t').textContent = (H.auto ? 'Brauzer dastur orqali boshqarilyapti.' : tugadi ? `Muddat ${A.due} da tugagan, endi yozib bo'lmaydi.` : em ? (Qurilma.soxta && ekKerak() ? "Bu kompyuter, lekin brauzer o'zini telefon qilib ko'rsatyapti. " : '') + em[1] + (sabab === 'belgi' && me.him.qayt ? ' Shu paytda kiritilgan matn o\'chirildi.' : '') :
         (sabab === 'oyna' || sabab === 'ekran' ? "Himoyali rejimdan chiqdingiz, bu qayd etildi. " : sabab === 'yonrad' ? "Brauzer yonida panel ochiq turibdi (Claude, Gemini, Copilot yoki boshqa). U ochiq turganda yozish maydoni ochilmaydi. Panelni × bilan yoping, keyin tugmani qayta bosing." : sabab === 'teparad' ? "Brauzer tepasida xabar chizig'i turibdi. Unda Claude yoki boshqa kengaytma brauzerni boshqarayotgani (отладка, debugging) yozilgan bo'lsa, «Отмена» (Cancel) ni bosing. Boshqa xabar bo'lsa, × ni bosing. 5 soniyadan keyin tugmani qayta bosing." : sabab === 'yon' ? "Yozish paytida brauzer yonida panel ochildi, bu qayd etildi. Panelni × bilan yoping. " : sabab === 'tepa' ? "Yozish paytida brauzer tepasida xabar chizig'i chiqdi. Uni odatda brauzerni boshqaradigan AI yordamchi chiqaradi. Oxirgi soniyalarda kiritilgan matn o'chirildi va bu o'qituvchiga yuborildi. " : sabab === 'sakrash' ? "Sichqoncha qimirlamasdan bosildi, odatda dastur shunday bosadi. O'zingiz bosgan bo'lsangiz, maydonni qayta oching. " : sabab === 'kodsiz' ? "Harflar klaviaturadan emas, dasturdan keldi, bu qayd etildi. Harf almashtiradigan dastur ishlatsangiz, uni o'chirib, oddiy klaviaturada yozing. " : sabab === 'begona' ? "Brauzer kengaytmasi sahifa ustiga oyna chiqardi. Kengaytmalarni o'chirib, qayta oching. " : sabab === 'ai' ? "Brauzerni AI yordamchi boshqaryapti, bu o'qituvchiga yuborildi. Uni o'chirib, sahifani yangilang. " : '') + (/rad$/.test(sabab) ? '' : "Tugmani bossangiz, to'liq ekranli himoyali rejim ochiladi. Charchasangiz saqlab chiqasiz va keyin shu joydan davom etasiz.")) +
         (w && me.act ? ` Saqlangan qoralama: ${w} so'z.` : '') + (!tugadi && A.dueAt ? ` Muddatgacha ${Math.floor(q/864e5)} kun ${Math.floor(q%864e5/36e5)} soat qoldi.` : '')
     }
-    if (yoq && !tugadi && A.ek !== false && !EkranKuzat.telefon && window.claude && self !== top) $('#pr-t').textContent += " Bu havolada ekran kuzatuvi ishlamaydi, uni yuklab olingan faylda sinang.";
+    if (yoq && !tugadi && A.ek !== false && !Qurilma.telefon && window.claude && self !== top) $('#pr-t').textContent += " Bu havolada ekran kuzatuvi ishlamaydi, uni yuklab olingan faylda sinang.";
     if (yoq && (!window.tinymce || yopiqOyna)) {
       $('#h-och').hidden = true;
       $('#pr-h').textContent = "Bu oynada yozib bo'lmaydi";
@@ -26074,7 +26174,8 @@ Har bir gap uchun bittadan, jami ${G.length} ta element. Faqat JSON massiv: [{"n
     8: "klaviatura dastur orqali boshqarilgan (hamma tugma bir xil vaqt bosilgan)",
     9: "yozish paytida brauzerni boshqarish chizig'i chiqqan (odatda AI yordamchi)",
     10: "harflar klaviatura tugmalaridan emas, dasturdan kelgan (kompyuterni boshqaradigan AI yoki harf almashtirgich)",
-    11: "yozish paytida ekranda boshqa dastur belgisi chiqqan"
+    11: "yozish paytida ekranda boshqa dastur belgisi chiqqan",
+    12: "telefonda ekran klaviaturasi ochilmasdan matn kiritilgan"
   };
   const BLKT = {
     1: "Tashqaridan matn qo'yishga urinish",
@@ -26174,6 +26275,7 @@ Har bir gap uchun bittadan, jami ${G.length} ta element. Faqat JSON massiv: [{"n
       toast("Klaviaturasiz kiritilgan matn bekor qilindi va qayd etildi");
       return
     }
+    if (!sys && origin === 0 && yangi) H.telMatn(yangi.length);
     const ev = [0, p, d, ins];
     if (origin || u) ev.push(origin);
     if (u) ev.push(u);
@@ -26924,6 +27026,11 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
   });
   $('#m-yes').onclick = async () => {
     modal.hidden = true;
+    if (H.shubhali()) {
+      H.yop();
+      toast("Topshirilmadi: oxirgi matn ekran klaviaturasisiz kiritilgan");
+      return
+    }
     if (MODE === 'server') {
       toast('Yuborilmoqda…');
       flush();
@@ -28567,6 +28674,24 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       t: `Yozish paytida brauzerni dastur boshqara boshlagan: ${hm.tepa} marta`,
       x: `Brauzer tepasida xabar chizig'i chiqqan. Uni odatda Claude kabi AI yordamchi sahifada o'zi yoza boshlaganda chiqaradi. Maydon darhol yopilgan${hm.qayt ? `, shu paytda kiritilgan ${hm.qayt} ta belgi o'chirilgan` : ''}. Talabadan nima ochganini so'rang.`
     });
+    if (hm.soxta) flags.push({
+      l: 'red',
+      q: 2,
+      t: `Kompyuter o'zini telefon qilib ko'rsatgan: ${hm.soxta} marta`,
+      x: "Brauzer telefon deb ko'rsatgan, lekin qurilmaning o'zi kompyuter. Odatda bu ekran kuzatuvidan qochish uchun qilinadi. Tizim uni kompyuter deb hisoblagan, hamma tekshiruv kompyuterdagidek ishlagan."
+    });
+    if (hm.klavsiz) flags.push({
+      l: hm.klavsiz > 1 ? 'red' : 'amb',
+      q: 2,
+      t: `Telefonda ekran klaviaturasi ochilmasdan matn kiritilgan: ${hm.klavsiz} marta`,
+      x: "Odam telefonda yozganda ekran klaviaturasi ochiq turadi. Bu yerda u ochilmagan: matnni dastur yozgan bo'lishi mumkin. Kichraytirilgan (suzib yuradigan) klaviatura ham shunday ko'rinadi. Maydon yopilgan, shu matn o'chirilgan."
+    });
+    if (hm.kalit) flags.push({
+      l: 'amb',
+      q: 3,
+      t: `Telefonga ulangan alohida klaviatura bilan yozgan: ${hm.kalit} marta`,
+      x: "Bu taqiqlanmagan. Lekin o'zini telefon qilib ko'rsatgan kompyuter ham shunday ko'rinishi mumkin. Talabadan qaysi qurilmada yozganini so'rang."
+    });
     if (hm.belgi) flags.push({
       l: hm.belgi > 1 ? 'red' : 'amb',
       q: 2,
@@ -29146,7 +29271,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
           ok: 'Ha'
         } [dr(F3)],
         m: F3.length ? F3[0].t : '',
-        f: [F3.length ? '' : "Taqiqlangan harakat bo'lmagan.", r.blurs && !F3.some(f => /oynaga/.test(f.t)) ? `Boshqa oynaga ${r.blurs} marta o'tgan${r.blurMs?` (${fdur(r.blurMs)})`:''}.` : '', him.n ? `Himoyali rejimni ${him.n} marta ochgan.` : '', him.n && r.id === 'me' ? (him.hb >= him.n ? 'Himoyali brauzerda, kengaytmalarsiz yozgan.' : 'Oddiy brauzerda yozgan, kengaytmalar ishlashi mumkin edi.') : '', him.n && r.id === 'me' && A.ek !== false ? (him.ek >= him.n ? 'Yozish paytida ekran kuzatilgan.' : `Ekran kuzatilmasdan ${him.n - (him.ek || 0)} marta yozgan (telefon yoki claude.ai havolasi).`) : '']
+        f: [F3.length ? '' : "Taqiqlangan harakat bo'lmagan.", r.blurs && !F3.some(f => /oynaga/.test(f.t)) ? `Boshqa oynaga ${r.blurs} marta o'tgan${r.blurMs?` (${fdur(r.blurMs)})`:''}.` : '', him.n ? `Himoyali rejimni ${him.n} marta ochgan.` : '', him.n && r.id === 'me' ? (him.hb >= him.n ? 'Himoyali brauzerda, kengaytmalarsiz yozgan.' : 'Oddiy brauzerda yozgan, kengaytmalar ishlashi mumkin edi.') : '', him.n && r.id === 'me' && A.ek !== false ? (him.ek >= him.n ? 'Yozish paytida ekran kuzatilgan.' : `Ekran kuzatilmasdan ${him.n - (him.ek || 0)} marta yozgan (telefon yoki claude.ai havolasi).`) : '', him.tel && r.id === 'me' ? `Telefonda ${him.tel} marta yozgan, ekran klaviaturasi tekshirilgan.` : '']
       })
     }, {
       h: 'Topshiriq talabini bajarganmi?',
