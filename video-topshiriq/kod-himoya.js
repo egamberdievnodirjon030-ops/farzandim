@@ -32,6 +32,20 @@ function KodHimoya(o) {
 
   /* --- dasturchi oynasi ochiqmi --- */
   let oddiy, tuzoq, kut = null, toza = 0, n = 0;
+  // "Deactivate breakpoints" bosilsa, tuzoq to'xtamay qoladi. Oyna haqiqatan yopilganini konsol tezligi tasdiqlaydi:
+  // oyna ochiqligida katta jadval 30-50 ms, yopiqligida 0,2-2 ms oladi (Chrome, Edge)
+  const konsolOchiq = () => {
+    if (!/Chrome\//.test(navigator.userAgent)) return false;
+    const q = Array.from({ length: 60 }, () => Object.fromEntries(Array.from({ length: 60 }, (_, i) => [i, i])));
+    let m = Infinity;
+    for (let k = 0; k < 3; k++) {
+      const a = performance.now();
+      for (let i = 0; i < 8; i++) console.table(q);
+      m = Math.min(m, performance.now() - a);
+    }
+    console.clear();
+    return m > 12;
+  };
   const belgi = v => { if (v !== K.ochiq) { K.ochiq = v; o.onHolat(v); } };
   try {
     const oqim = s => new Worker(URL.createObjectURL(new Blob([s], { type: "text/javascript" })));
@@ -44,7 +58,7 @@ function KodHimoya(o) {
       const sekin = kut && kut.oddiy >= 3;
       kut = null;
       toza = sekin ? 0 : toza + 1;
-      if (toza >= 2) belgi(false);     // to'xtovsiz ikki javob: oyna yopilgan
+      if (toza >= 2 && K.ochiq && !konsolOchiq()) belgi(false);     // to'xtovsiz ikki javob: oyna yopilgan
     };
     setInterval(() => {
       if (tayyor < 2 || document.hidden || !(K.ochiq || o.faol())) return;

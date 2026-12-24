@@ -29,6 +29,10 @@
 
 O'qituvchi oynasi → "Yangi vazifa qo'yish": video tanlanadi (MP4 yoki WebM), sarlavha, muddat va talablar yoziladi. Har bir vazifaning videosi, talaba matni, bahosi va tahlili alohida turadi. "Fikrlarni videodan olish" tugamasdan vazifa qo'yilsa ham, natija o'sha vazifaga yoziladi (sahifa ochiq tursa).
 
+## Sahifa kodini ochish (F12)
+
+Talaba oynasida doim ishlaydi: yozishdan oldin, yozish paytida va **topshirilgandan keyin ham**. F12 tugmasi yopiq; oyna brauzer menyusidan ochilsa, 5 soniyada yopilmasa talaba tizimdan chiqariladi, kiritilgan o'zgarishlar qaytariladi. To'xtash nuqtalari o'chirilsa ham oyna ochiqligi konsol tezligidan bilinadi. O'qituvchi oynasida ishlamaydi.
+
 ## Brauzer yordamchisi (Claude, Gemini, Copilot) yozib qo'yishidan himoya
 
 Yordamchiga buyruq oldindan berilib, maydon keyin ochilsa ham ishlaydi. `himoya.js` buni sahifa butun ekranni egallamaganidan biladi:

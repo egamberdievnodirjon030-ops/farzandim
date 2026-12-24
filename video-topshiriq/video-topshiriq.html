@@ -24648,6 +24648,20 @@ function KodHimoya(o) {
 
   /* --- dasturchi oynasi ochiqmi --- */
   let oddiy, tuzoq, kut = null, toza = 0, n = 0;
+  // "Deactivate breakpoints" bosilsa, tuzoq to'xtamay qoladi. Oyna haqiqatan yopilganini konsol tezligi tasdiqlaydi:
+  // oyna ochiqligida katta jadval 30-50 ms, yopiqligida 0,2-2 ms oladi (Chrome, Edge)
+  const konsolOchiq = () => {
+    if (!/Chrome\//.test(navigator.userAgent)) return false;
+    const q = Array.from({ length: 60 }, () => Object.fromEntries(Array.from({ length: 60 }, (_, i) => [i, i])));
+    let m = Infinity;
+    for (let k = 0; k < 3; k++) {
+      const a = performance.now();
+      for (let i = 0; i < 8; i++) console.table(q);
+      m = Math.min(m, performance.now() - a);
+    }
+    console.clear();
+    return m > 12;
+  };
   const belgi = v => { if (v !== K.ochiq) { K.ochiq = v; o.onHolat(v); } };
   try {
     const oqim = s => new Worker(URL.createObjectURL(new Blob([s], { type: "text/javascript" })));
@@ -24660,7 +24674,7 @@ function KodHimoya(o) {
       const sekin = kut && kut.oddiy >= 3;
       kut = null;
       toza = sekin ? 0 : toza + 1;
-      if (toza >= 2) belgi(false);     // to'xtovsiz ikki javob: oyna yopilgan
+      if (toza >= 2 && K.ochiq && !konsolOchiq()) belgi(false);     // to'xtovsiz ikki javob: oyna yopilgan
     };
     setInterval(() => {
       if (tayyor < 2 || document.hidden || !(K.ochiq || o.faol())) return;
@@ -25335,11 +25349,11 @@ Har bir gap uchun bittadan, jami ${G.length} ta element. Faqat JSON massiv: [{"n
     kodHtml = '',
     kodBody = '';
   const K = KodHimoya({
-    faol: () => view === 'st' && !me.sub,
+    faol: () => view === 'st',
     onUrinish() {
       me.kod.urin++;
       me.kod.oxirgi = Date.now();
-      if (me.t0) blk(7);
+      if (me.t0 && !me.sub) blk(7);
       persist();
       toast("Sahifa kodini ochish taqiqlangan. Urinish o'qituvchiga yuborildi")
     },
@@ -25372,7 +25386,8 @@ Har bir gap uchun bittadan, jami ${G.length} ta element. Faqat JSON massiv: [{"n
       if (!me.kod.chiqdi) {
         me.kod.och++;
         me.kod.oxirgi = Date.now();
-        if (me.t0) blk(8)
+        if (me.sub) me.kod.keyin = (me.kod.keyin || 0) + 1;
+        else if (me.t0) blk(8)
       }
       flush();
       persist();
@@ -25391,7 +25406,7 @@ Har bir gap uchun bittadan, jami ${G.length} ta element. Faqat JSON massiv: [{"n
     $('#kod-h').textContent = c ? 'Siz tizimdan chiqarildingiz' : 'Dasturchi oynasini yoping';
     $('#kod-n').hidden = c;
     $('#kod-n').textContent = Math.max(0, Math.ceil((kodV - Date.now()) / 1000));
-    $('#kod-t').textContent = c ? "Sahifa kodi oynasi o'z vaqtida yopilmadi. Bu o'qituvchiga yuborildi. Yozganingiz saqlangan, u yerda kiritilgan o'zgarishlar esa bekor qilingan." + (K.ochiq ? ' Qayta kirish uchun avval oynani yoping.' : '') : "Yopilmasa, tizimdan chiqarilasiz. Bu holat o'qituvchiga yuborildi.";
+    $('#kod-t').textContent = c ? "Sahifa kodi oynasi o'z vaqtida yopilmadi. Bu o'qituvchiga yuborildi. Ishingiz saqlangan, u yerda kiritilgan o'zgarishlar esa bekor qilingan." + (K.ochiq ? ' Qayta kirish uchun avval oynani yoping.' : '') : "Yopilmasa, tizimdan chiqarilasiz. Bu holat o'qituvchiga yuborildi.";
     $('#kod-b').hidden = !c || K.ochiq
   }
   $('#kod-b').onclick = e => {
@@ -25410,7 +25425,7 @@ Har bir gap uchun bittadan, jami ${G.length} ta element. Faqat JSON massiv: [{"n
     dv.pause();
     K.uslub();
     // Muharrir ichida va brauzer xotirasida qo'lda qilingan o'zgarishlar
-    if (edr && ready && !me.sub && edr.getContent() !== kodHtml) {
+    if (edr && ready && edr.getContent() !== kodHtml) {
       edr.getBody().innerHTML = lastHtml = kodBody;
       me.kod.edit++;
       prevText = getText();
@@ -25620,7 +25635,7 @@ Har bir gap uchun bittadan, jami ${G.length} ta element. Faqat JSON massiv: [{"n
       return
     }
     if (!me.t0 && !me.paste && !me.copy && !me.blocked && !me.refs.length) return;
-    if (edr && ready) me.html = edr.getContent();
+    if (edr && ready && !(me.sub && me.html)) me.html = edr.getContent(); // topshirilgan matn qayta o'qilmaydi
     me.saved = Date.now();
     setStatus(persist() ? 'ok' : 'err');
     if (view === 'st') renderRefs()
@@ -28279,7 +28294,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       l: 'red',
       q: 3,
       t: `Sahifa kodini ochgan: ${kd.och} marta`,
-      x: `Dasturchi oynasini (F12) ${kd.och} marta ochgan${kd.chiq?`, ${kd.chiq} marta 5 soniyada yopmagani uchun tizimdan chiqarilgan`:', 5 soniya ichida yopgan'}.${kd.edit?` Shu paytda sahifaga kiritilgan ${kd.edit} ta o'zgarish bekor qilingan (ba'zan brauzer kengaytmasi ham sabab bo'ladi).`:''} Oxirgisi: ${fdt(kd.oxirgi)}.`
+      x: `Dasturchi oynasini (F12) ${kd.och} marta ochgan${kd.chiq?`, ${kd.chiq} marta 5 soniyada yopmagani uchun tizimdan chiqarilgan`:', 5 soniya ichida yopgan'}.${kd.edit?` Shu paytda sahifaga kiritilgan ${kd.edit} ta o'zgarish bekor qilingan (ba'zan brauzer kengaytmasi ham sabab bo'ladi).`:''}${kd.keyin?` ${kd.keyin===kd.och?'Bu':`Shundan ${kd.keyin} martasi`} ish topshirilgandan keyin bo'lgan.`:''} Oxirgisi: ${fdt(kd.oxirgi)}.`
     });
     if (kd.urin) flags.push({
       l: 'amb',
