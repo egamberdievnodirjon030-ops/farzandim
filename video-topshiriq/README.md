@@ -21,7 +21,13 @@
 - **`himoya.js`**: himoyali rejim. To'liq ekran, bitta tab, ikkinchi monitor taqiqi, xizmat tugmalari yopiq. Boshqa oynaga o'tilsa yoki klaviaturani dastur boshqarayotgani sezilsa, maydon yopiladi.
 - **`kod-himoya.js`**: sahifa kodini ochish (F12, Inspect, Ctrl+U) yopiq. Dasturchi oynasi ochilsa, o'qituvchiga signal ketadi, 5 soniyada yopilmasa talaba chiqariladi. Oyna ochiq paytda sahifa, muharrir va brauzer xotirasiga kiritilgan o'zgarishlar darhol qaytariladi.
 
+## Vazifa qo'yish
+
+O'qituvchi oynasi → "Yangi vazifa qo'yish": video tanlanadi (MP4 yoki WebM), sarlavha, muddat va talablar yoziladi. Har bir vazifaning videosi, talaba matni, bahosi va tahlili alohida turadi. "Fikrlarni videodan olish" tugamasdan vazifa qo'yilsa ham, natija o'sha vazifaga yoziladi (sahifa ochiq tursa).
+
 ## Chegaralar
+
+Vazifalar, videolar va javoblar hozircha shu brauzerning o'zida saqlanadi (IndexedDB va localStorage). Boshqa kompyuterdagi talaba ularni ko'rmaydi: buning uchun kirish (login), video va javoblarni serverda saqlash kerak.
 
 Moslik foizi taxminiy. Sinovda (8 javob, 40 gap, bitta odam qo'ygan baho bilan) foiz o'rtacha 17 punkt farq qildi; aniq xato faktlar topildi, umumiy yozilgan gaplarda model qattiqroq baholadi. Bahoni foizga emas, ostidagi gapma-gap ro'yxatga qarab qo'ying.
 

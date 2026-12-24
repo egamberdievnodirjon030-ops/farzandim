@@ -18,7 +18,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Video dars topshirig'i</title>
-<meta name="claude:search" content="Video dars va yozma topshiriq simulyatori. Talaba videoni to'liq ko'radi, keyin himoyali to'liq ekran rejimida Word kabi muharrirda javob yozadi: nusxalash va paste yopiq, boshqa oynaga o'tilsa maydon yopiladi. O'qituvchi yozish tarixini, shubhali signallarni va videoning qaysi daqiqalariga qaytilganini ko'radi. Javob videodagi fikrlarga necha foiz mosligi gapma-gap ko'rsatiladi. Ko'k sarlavha, oq A4 sahifa, kulrang fon.">
+<meta name="claude:search" content="Video dars va yozma topshiriq simulyatori. Talaba videoni to'liq ko'radi, keyin himoyali to'liq ekran rejimida Word kabi muharrirda javob yozadi: nusxalash va paste yopiq, boshqa oynaga o'tilsa maydon yopiladi. O'qituvchi video joylab vazifa qo'yadi, yozish tarixini, shubhali signallarni va videoning qaysi daqiqalariga qaytilganini ko'radi. Javob videodagi fikrlarga necha foiz mosligi gapma-gap ko'rsatiladi. Ko'k sarlavha, oq A4 sahifa, kulrang fon.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -1636,6 +1636,24 @@ td.n {
 .sh { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between }
 .sh h3 { margin: 0; font-size: 18px } .sh .chip { font-size: 15px; margin: 0 }
 .savol p { margin: 8px 0 0; color: var(--mute) }
+.vazl { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 10px }
+.vazl button { width: 100%; height: 100%; min-height: 44px; display: grid; align-content: start; justify-items: start; gap: 4px; padding: 12px 14px; font: 15px/1.4 var(--ui); text-align: left; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; cursor: pointer }
+.vazl button:hover { border-color: var(--acc) }
+.vazl button[aria-pressed=true] { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc) }
+.vazl b { overflow-wrap: anywhere } .vazl .chip { margin: 4px 0 0 }
+.vazh { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; padding-top: 28px } .vazh h2 { margin: 0; font-size: 22px }
+.stvaz { padding-block: 16px } .stvaz h2 { margin: 0; font-size: 18px }
+.himoya .stvaz { display: none }
+.forma-ochiq > .wrap > :not(#aform):not(.vazh) { display: none }
+.aform h3 { margin: 0; font-size: 22px; line-height: 1.2 } .aform h4 { margin: 10px 0 0; font-size: 17px }
+.aform summary { cursor: pointer; padding: 11px 0; font-weight: 600 }
+.aform details[open] { display: grid; gap: 12px }
+.vjoy { display: grid; gap: 10px; justify-items: start; padding: 18px; border: 2px dashed var(--line); border-radius: 8px; background: var(--bg) }
+.vjoy.ust { border-color: var(--acc) }
+.vjoy p { margin: 0; overflow-wrap: anywhere } .vjoy video { width: 100%; max-width: 420px; max-height: 240px; border-radius: 6px; background: #0d1a2e }
+.aform .vjoy label { display: inline-flex; align-items: center; min-height: 44px; font-size: 16px; color: var(--accink); cursor: pointer }
+.aform .vjoy label { position: relative } .aform #a-vid { width: 1px; height: 1px; min-height: 0; padding: 0; border: 0 }
+.vjoy label:focus-within { outline: 3px solid var(--acc); outline-offset: 2px }
 .savol ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px }
 .savol li.red b { color: var(--red) } .savol li.amb b { color: var(--amb) }
 .savol .linkbtn { margin-top: 8px; padding: 6px 0 }
@@ -1709,6 +1727,7 @@ td.n {
 <main>
   <section id="v-st" role="tabpanel" aria-labelledby="tab-st">
     <div class="kod" id="kod" role="alert" hidden><div><h2 id="kod-h"></h2><b id="kod-n"></b><p id="kod-t"></p><button id="kod-b" class="btn pri">Qayta kirish</button></div></div>
+    <nav class="wrap stvaz" id="st-vaz" aria-label="Vazifalar" hidden><h2>Vazifalarim</h2><ul class="vazl" id="st-vazl"></ul></nav>
     <div class="wrap taskbar">
       <div class="t">
         <span class="small mute" id="st-fan"></span>
@@ -1789,23 +1808,34 @@ td.n {
 
   <section id="v-te" role="tabpanel" aria-labelledby="tab-te" hidden>
     <div class="wrap">
+      <div class="vazh" id="te-vazh"><h2>Vazifalar</h2><button id="a-new" class="btn pri">Yangi vazifa qo'yish</button></div>
+      <ul class="vazl" id="te-vazl"></ul>
+      <form id="aform" class="aform" hidden novalidate>
+        <h3 class="full" id="a-h"></h3>
+        <div class="full vjoy" id="a-joy">
+          <p id="a-vh"></p>
+          <video id="a-kor" controls playsinline preload="metadata" hidden></video>
+          <label class="btn pri"><span id="a-vt"></span><input id="a-vid" class="sr" type="file" accept="video/*"></label>
+          <p class="small mute">Videoni shu yerga sudrab tashlasa ham bo'ladi. MP4 yoki WebM.</p>
+        </div>
+        <label class="full">Vazifa sarlavhasi<input id="a-title" maxlength="200"></label>
+        <label>Fan<input id="a-fan" maxlength="120"></label><label>Muddat<input id="a-due" type="datetime-local"></label>
+        <label>Kamida so'z<input id="a-min" inputmode="numeric" maxlength="5"></label><label>Kamida manba<input id="a-minsrc" inputmode="numeric" maxlength="3"></label>
+        <label class="full">Talabaga ko'rsatma (har qator alohida xatboshi)<textarea id="a-instr" rows="4" maxlength="3000"></textarea></label>
+        <details class="full"><summary>Baholash mezonlari va hujjat shabloni</summary>
+          <label>Baholash mezonlari (har qatorda bitta)<textarea id="a-rubric" rows="4" maxlength="2000"></textarea></label>
+          <label>Shablon bo'limlari (har qatorda bitta sarlavha, yangi boshlagan talabaning hujjatiga qo'yiladi)<textarea id="a-tpl" rows="3" maxlength="1000"></textarea></label></details>
+        <h4 class="full">Javobni videoga solishtirish</h4>
+        <div class="full row" style="justify-content:flex-start"><button type="button" class="btn" id="a-ai">Fikrlarni videodan olish</button><span id="a-ais" class="small mute" role="status"></span></div>
+        <label class="full">Videodagi asosiy fikrlar (har qatorda bittadan: vaqt | fikr)<textarea id="a-fakt" rows="7" maxlength="20000"></textarea><i>Talaba javobi shu fikrlar bilan solishtiriladi. Hozir bo'sh qoldirib, keyin qo'shsangiz ham bo'ladi.</i></label>
+        <label class="full">Videoda aytilgan gaplar (vaqt | gap)<textarea id="a-sub" rows="4" maxlength="200000"></textarea><i>Bo'sh qoldirsangiz, tizim videoning ovozini o'zi eshitib yozadi.</i></label>
+        <div class="full row"><button type="button" class="btn" id="a-cancel">Bekor qilish</button><button type="submit" class="btn pri" id="a-ok">Saqlash</button></div>
+      </form>
       <div class="tehead">
         <div><h2 id="te-title"></h2><p id="te-sum" class="mute"></p></div>
-        <div class="acts"><button id="te-refresh" class="btn" hidden>Yangilash</button><button id="a-edit" class="btn">Topshiriqni sozlash</button><button id="exp-all" class="btn pri">Barchasini Word'ga</button></div>
+        <div class="acts"><button id="te-refresh" class="btn" hidden>Yangilash</button><button id="a-del" class="btn" hidden>O'chirish</button><button id="a-edit" class="btn">Vazifani tahrirlash</button><button id="exp-all" class="btn pri">Barchasini Word'ga</button></div>
       </div>
       <p class="small mute" style="margin-top:10px" id="sample-note">Ro'yxatdagi talabalar va ularning hujjatlari namuna uchun yaratilgan. "Demo talaba (siz)" qatorida Talaba oynasida yozganingiz ko'rinadi.</p>
-      <form id="aform" class="aform" hidden novalidate>
-        <label>Fan<input id="a-fan" maxlength="120"></label><label>Muddat<input id="a-due" type="datetime-local"></label><label class="full">O'z videongiz bilan sinash <input id="a-vid" type="file" accept="video/*"><i>Fayl hech qayerga yuklanmaydi, shu oyna yopilguncha turadi. Talabaning video jarayoni boshidan boshlanadi.</i></label>
-        <label class="full">Videodagi asosiy fikrlar (har qatorda bittadan: vaqt | fikr)<textarea id="a-fakt" rows="9" maxlength="20000"></textarea><i>Talaba javobi shu fikrlar bilan solishtiriladi. Tekshirib, kerak bo'lsa tuzating.</i></label>
-        <label class="full">Videoda aytilgan gaplar (vaqt | gap)<textarea id="a-sub" rows="6" maxlength="200000"></textarea><i>Bo'sh qoldirsangiz, tizim videoning ovozini o'zi eshitib yozadi. Tayyor matn yoki subtitr bo'lsa, shu yerga qo'ying.</i></label>
-        <div class="full row" style="justify-content:flex-start"><button type="button" class="btn" id="a-ai">Fikrlarni videodan olish</button><span id="a-ais" class="small mute" role="status"></span></div>
-        <label class="full">Topshiriq sarlavhasi<input id="a-title" maxlength="200"></label>
-        <label>Kamida so'z<input id="a-min" inputmode="numeric" maxlength="5"></label><label>Kamida manba<input id="a-minsrc" inputmode="numeric" maxlength="3"></label>
-        <label class="full">Ko'rsatma (har qator — alohida xatboshi)<textarea id="a-instr" rows="4" maxlength="3000"></textarea></label>
-        <label class="full">Baholash mezonlari (har qator — bitta mezon)<textarea id="a-rubric" rows="4" maxlength="2000"></textarea></label>
-        <label class="full">Shablon bo'limlari (har qator — sarlavha; yangi boshlagan talabaning hujjatiga qo'yiladi)<textarea id="a-tpl" rows="3" maxlength="1000"></textarea></label>
-        <div class="full row"><button type="button" class="btn" id="a-cancel">Bekor qilish</button><button type="submit" class="btn pri">Saqlash</button></div>
-      </form>
       <form id="tkey" class="login" hidden><h3>O'qituvchi kirishi</h3><label>Kalit (TEACHER_KEY)<input id="tk-in" type="password" autocomplete="current-password" required></label><button class="btn pri">Kirish</button></form>
       <table class="stack roster">
         <thead><tr><th>Talaba</th><th>Xulosa</th><th>Videoni ko'rganmi</th><th>Videoga mosligi</th><th>O'zi yozganmi</th><th>Qoidaga rioya</th><th>Talab bajarilganmi</th></tr></thead>
@@ -24274,7 +24304,9 @@ var __async = (__this, __arguments, generator) => {
   const me = S.mine;
   for (const [k, v] of Object.entries(fresh().mine))
     if (me[k] === undefined) me[k] = v;
-  Object.assign(A, {
+  // Birinchi (namuna) vazifa. Qolganlari S.assign / S.q da turadi
+  const ASL = Object.assign({}, A, {
+    nutq: '',
     instr: "Markaziy Osiyo davlatlari o'rtasidagi mintaqaviy hamkorlikning hozirgi holatini tahlil qiling.\nKamida ikkita imkoniyat va ikkita to'siqni misollar bilan ko'rsating.\nVideodagi kamida bitta misoldan foydalaning.\nOxirida o'z xulosangizni bering.",
     rubric: "Mavzuni ochib berish — 3 ball\nMisollar va dalillar — 3 ball\nManbalar va iqtiboslar — 2 ball\nTuzilma va yozuv sifati — 2 ball",
     template: "Kirish\nAsosiy qism\nXulosa",
@@ -24286,7 +24318,11 @@ var __async = (__this, __arguments, generator) => {
 0:45 | Suv bo'yicha ziddiyat umumiy loyihaga aylanishi mumkin
 1:00 | Iqtisodiyotlar o'xshash, o'zaro savdo ulushi cheklangan
 1:00 | Suv taqsimoti va transport yo'llari bo'yicha manfaatlar har doim ham mos kelmaydi`
-  }, S.assign || {});
+  });
+  if (!S.joriy) S.joriy = 'asl';
+  if (!S.tartib) S.tartib = ['asl'];
+  if (!S.q) S.q = {}; // ochilmagan vazifalar: { mine, grades, vmos, assign, dueAt }
+  Object.assign(A, ASL, S.assign);
   // Muddat: birinchi ochilishdan 3 kun, "Topshiriqni sozlash"da o'zgartiriladi
   const KUN3 = 3 * 864e5;
   A.dueAt = +(S.assign && S.assign.dueAt) || (S.dueAt = S.dueAt || Date.now() + KUN3);
@@ -24366,7 +24402,7 @@ var __async = (__this, __arguments, generator) => {
   function applyA() {
     A.min = +A.min || 0;
     A.minSrc = +A.minSrc || 0;
-    A.req = `kamida ${A.min} so'z va ${A.minSrc} ta manba`;
+    A.req = `kamida ${A.min} so'z${A.minSrc ? ` va ${A.minSrc} ta manba` : ''}`;
     $('#st-fan').textContent = A.fan;
     $('#st-title').textContent = A.title;
     $('#st-req').textContent = A.req;
@@ -24375,7 +24411,7 @@ var __async = (__this, __arguments, generator) => {
     $('#ref-min').textContent = A.minSrc;
     $('#br-title').textContent = A.title;
     $('#br-instr').innerHTML = lines(A.instr).map(l => `<p>${esc(l)}</p>`).join('');
-    $('#br-req').innerHTML = [`Kamida ${A.min} so'z`, `Kamida ${A.minSrc} ta manba, matnda iqtibos bilan`, `Muddat: ${A.due}`].map(l => `<li>${esc(l)}</li>`).join('');
+    $('#br-req').innerHTML = [`Kamida ${A.min} so'z`, ...(A.minSrc ? [`Kamida ${A.minSrc} ta manba, matnda iqtibos bilan`] : []), `Muddat: ${A.due}`].map(l => `<li>${esc(l)}</li>`).join('');
     $('#br-rub').innerHTML = lines(A.rubric).map(l => `<li>${esc(l)}</li>`).join('') || '<li>—</li>'
   }
   const tplHtml = t => lines(t).map(l => `<h2>${esc(l)}</h2><p><br></p>`).join('');
@@ -24384,7 +24420,7 @@ var __async = (__this, __arguments, generator) => {
   /* ---------- video dars ---------- */
   const dv = $('#dv'),
     mmss = t => `${Math.floor((t||0)/60)}:${pad(Math.floor((t||0)%60))}`;
-  let vNote = 0, ozVideo = false;
+  let vNote = 0;
   const vg = VideoGate(dv, {
     state: me.video,
     maxRate: 1,
@@ -24456,16 +24492,15 @@ var __async = (__this, __arguments, generator) => {
   };
   dv.addEventListener('contextmenu', e => e.preventDefault());
   dv.addEventListener('loadedmetadata', () => {
-    if (!ozVideo) vg.restore(Math.max(.05, vg.state.done ? me.vpos : Math.min(me.vpos, vg.state.max)))
-  }, {
-    once: true
+    vg.restore(Math.max(.05, vg.state.done ? me.vpos : Math.min(me.vpos, vg.state.max)))
   });
   dv.addEventListener('error', () => {
+    if (!dv.getAttribute('src')) return;
     vNote = Infinity;
     $('#v-hol').textContent = "Video ochilmadi. Sahifani yangilab ko'ring."
   });
   const vSave = () => {
-    if (!ozVideo) me.vpos = dv.currentTime || me.vpos;
+    if (dv.readyState) me.vpos = dv.currentTime || me.vpos;
     persist()
   };
   setInterval(() => {
@@ -24476,9 +24511,62 @@ var __async = (__this, __arguments, generator) => {
     vSave()
   });
   // Blob: server videoni bo'laklab bermasa ham o'tkazish ishlaydi. file:// da to'g'ridan-to'g'ri ochiladi
-  fetch('namuna.mp4').then(r => r.ok ? r.blob() : Promise.reject()).then(b => URL.createObjectURL(b)).catch(() => 'namuna.mp4').then(u => {
-    if (!ozVideo) dv.src = u
-  });
+  const namuna = fetch('namuna.mp4').then(r => r.ok ? r.blob() : Promise.reject()).catch(() => null);
+  // O'qituvchi joylagan videolar shu brauzerning IndexedDB xotirasida turadi
+  const vXotira = new Map();
+  let dbP = null;
+  const db = () => dbP || (dbP = new Promise((ok, no) => {
+    const q = indexedDB.open('yozma-topshiriq-video', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('v');
+    q.onsuccess = () => ok(q.result);
+    q.onerror = q.onblocked = () => no(q.error)
+  }));
+  const dbIsh = async (rejim, f) => {
+    const t = (await db()).transaction('v', rejim),
+      q = f(t.objectStore('v'));
+    return new Promise((ok, no) => {
+      t.oncomplete = () => ok(q.result);
+      t.onerror = t.onabort = () => no(t.error)
+    })
+  };
+  // true: doimiy saqlandi, false: faqat shu oyna yopilguncha
+  async function vSaqla(k, f) {
+    try {
+      await dbIsh('readwrite', o => o.put(f, k));
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      return true
+    } catch (e) {
+      vXotira.set(k, f);
+      return false
+    }
+  }
+  const vOl = async k => vXotira.get(k) || await dbIsh('readonly', o => o.get(k)).catch(() => null) || null;
+  const vOchir = k => {
+    vXotira.delete(k);
+    dbIsh('readwrite', o => o.delete(k)).catch(() => {})
+  };
+  let vUrl = '', vBlob = null, vTok = 0;
+  async function vidYukla() {
+    const t = ++vTok,
+      v = A.video;
+    vNote = 0;
+    vBlob = null;
+    dv.removeAttribute('src');
+    dv.load();
+    const b = await (v ? vOl(v.key) : namuna);
+    if (t !== vTok) return;
+    if (vUrl) URL.revokeObjectURL(vUrl);
+    vUrl = b ? URL.createObjectURL(b) : '';
+    vBlob = b;
+    if (v && !b) {
+      vNote = Infinity;
+      $('#v-hol').textContent = "Bu vazifaning videosi topilmadi. O'qituvchi uni qayta joylashi kerak.";
+      return
+    }
+    dv.src = vUrl || 'namuna.mp4';
+    drawV()
+  }
+  vidYukla();
   $('#v-skip').onclick = () => {
     vg.finish();
     drawV()
@@ -24667,7 +24755,8 @@ var __async = (__this, __arguments, generator) => {
         (sabab === 'oyna' || sabab === 'ekran' ? "Himoyali rejimdan chiqdingiz, bu qayd etildi. " : '') + "Tugmani bossangiz, to'liq ekranli himoyali rejim ochiladi. Charchasangiz saqlab chiqasiz va keyin shu joydan davom etasiz.") +
         (w && me.act ? ` Saqlangan qoralama: ${w} so'z.` : '') + (!tugadi && A.dueAt ? ` Muddatgacha ${Math.floor(q/864e5)} kun ${Math.floor(q%864e5/36e5)} soat qoldi.` : '')
     }
-    bioUI()
+    bioUI();
+    vazRoyxat()
   }
   setInterval(() => {
     if (otdi() && H.ochiq) H.yop();
@@ -25655,12 +25744,147 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     lockUI();
     toast('Topshiriq topshirildi')
   };
+  /* ---------- vazifalar ---------- */
+  const vaz = id => id === S.joriy ? {
+    a: A,
+    m: me
+  } : {
+    a: Object.assign({}, id === 'asl' ? ASL : {}, S.q[id].assign, S.q[id].assign ? {} : {
+      dueAt: S.q[id].dueAt,
+      due: fdt(S.q[id].dueAt)
+    }),
+    m: S.q[id].mine
+  };
+
+  function vazRoyxat() {
+    const kop = MODE !== 'server';
+    $('#te-vazh').hidden = $('#te-vazl').hidden = !kop;
+    $('#st-vaz').hidden = !kop || S.tartib.length < 2;
+    $('#a-del').hidden = !kop || S.joriy === 'asl';
+    if (!kop) return;
+    const html = te => S.tartib.map(id => {
+      const {
+        a,
+        m
+      } = vaz(id), v = m.video || {}, otgan = a.dueAt < Date.now();
+      const n = (id === 'asl' ? SAMP.filter(r => r.sub).length : 0) + (m.sub ? 1 : 0);
+      const [l, t] = te ? [n ? 'ok' : '', n ? `${n} ta javob topshirildi` : 'Hali javob topshirilmagan'] :
+        m.sub ? ['ok', 'Topshirilgan'] : otgan ? ['red', 'Muddat tugagan'] : yozgan(m) ? ['pen', 'Yozilmoqda'] : v.done ? ['pen', "Video ko'rilgan"] : v.max > 1 ? ['amb', "Video oxirigacha ko'rilmagan"] : ['', 'Boshlanmagan'];
+      return `<li><button data-id="${esc(id)}" aria-pressed="${id === S.joriy}"><b>${esc(a.title)}</b><span class="small mute">${esc(a.fan)}${a.fan ? '. ' : ''}Muddat: ${esc(a.due)}</span>${te ? `<span class="small mute">Video: ${a.video ? `${esc(a.video.name)}, ${mmss(a.video.dur)}` : 'namuna dars, 1:30'}</span>` : ''}<span class="chip ${l}">${t}</span></button></li>`
+    }).join('');
+    $('#te-vazl').innerHTML = html(true);
+    $('#st-vazl').innerHTML = html(false);
+    $('#sample-note').textContent = S.joriy === 'asl' ? `Ro'yxatdagi talabalar va ularning hujjatlari namuna uchun yaratilgan. "Demo talaba (siz)" qatorida Talaba oynasida yozganingiz ko'rinadi.` : `Bu vazifani Talaba oynasida o'zingiz bajarib ko'rishingiz mumkin: natija "Demo talaba (siz)" qatorida chiqadi.`
+  }
+  vazRoyxat = ozi(vazRoyxat);
+
+  function vazOch(id) {
+    if (id === S.joriy || !S.tartib.includes(id)) return true;
+    if (window.tinymce && !(edr && ready)) {
+      toast('Muharrir ochilmoqda, bir soniyadan keyin qayta bosing');
+      return false
+    }
+    H.yop();
+    dv.pause();
+    vg.flush();
+    vSave();
+    if (!me.sub) flush();
+    clearTimeout(tS);
+    S.q[S.joriy] = {
+      mine: JSON.parse(JSON.stringify(me)),
+      grades: S.grades,
+      vmos: S.vmos,
+      assign: S.assign,
+      dueAt: S.dueAt
+    };
+    const q = S.q[id],
+      bio = me.bio;
+    delete S.q[id];
+    S.joriy = id;
+    S.grades = q.grades || {};
+    S.vmos = q.vmos || {};
+    S.assign = q.assign;
+    S.dueAt = q.dueAt;
+    ready = false;
+    for (const k in me) delete me[k];
+    Object.assign(me, fresh().mine, q.mine);
+    // Yozish profili talabaniki, vazifaniki emas
+    me.bio.consent = bio.consent;
+    me.bio.profile = bio.profile;
+    const vs = me.video;
+    vg.reset();
+    Object.assign(vg.state, vs);
+    me.video = vg.state;
+    for (const k in A) delete A[k];
+    Object.assign(A, id === 'asl' ? ASL : {}, S.assign);
+    A.dueAt = A.dueAt || S.dueAt;
+    A.due = fdt(A.dueAt);
+    AC.clear();
+    hidAt = 0;
+    prevText = me.text || '';
+    bioLater = false;
+    CAL.rec = null;
+    $('#calib').value = '';
+    $('#refform').hidden = true;
+    sel = id === 'asl' ? 'bekzod' : 'me';
+    P.on = false;
+    P.tok++;
+    applyA();
+    if (edr) {
+      edr.mode.set('design');
+      edr.setContent(me.html || (!me.events.length && !me.sub ? tplHtml(A.template) : ''));
+      edr.undoManager.clear();
+      lastHtml = edr.getBody().innerHTML;
+      ready = true;
+      check(3, true)
+    }
+    $('#restored').hidden = true;
+    showRestored();
+    lockUI();
+    stats();
+    setStatus(me.saved ? 'ok' : '');
+    kodEkran();
+    persist();
+    vidYukla();
+    vazRoyxat();
+    if (view === 'te') renderTeacher();
+    return true
+  }
+  for (const u of ['#te-vazl', '#st-vazl']) $(u).onclick = e => {
+    const b = e.target.closest('button[data-id]');
+    if (!b || b.closest('[inert]') || !vazOch(b.dataset.id)) return;
+    const y = $(`${u} [data-id="${b.dataset.id}"]`);
+    if (y) y.focus()
+  };
+  let delT = 0;
+  $('#a-del').onclick = () => {
+    const b = $('#a-del');
+    if (Date.now() - delT > 4000) {
+      delT = Date.now();
+      b.textContent = "Yana bosing: vazifa, video va javob o'chadi";
+      setTimeout(() => {
+        b.textContent = "O'chirish"
+      }, 4000);
+      return
+    }
+    delT = 0;
+    b.textContent = "O'chirish";
+    const id = S.joriy,
+      v = A.video;
+    if (!vazOch('asl')) return;
+    delete S.q[id];
+    S.tartib = S.tartib.filter(x => x !== id);
+    if (v) vOchir(v.key);
+    persist();
+    vazRoyxat();
+    toast("Vazifa o'chirildi")
+  };
   let armed = 0;
   $('#reset').onclick = () => {
     const b = $('#reset');
     if (Date.now() - armed > 4000) {
       armed = Date.now();
-      b.textContent = "Yana bir marta bosing — barcha qoralama o'chadi";
+      b.textContent = "Yana bir marta bosing: shu vazifadagi qoralama o'chadi";
       setTimeout(() => {
         b.textContent = 'Demoni qaytadan boshlash'
       }, 4000);
@@ -25831,7 +26055,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
         return `<li data-id="${esc(r.id)}"><span class="n">${i+1}.</span><div><div class="txt">${segHtml(refSegs(r,st))}</div><div class="meta">${RT[r.type]||'Manba'}${r.pasted?" · qo'yilgan":''} · ${cnt[r.id]?`matnda ${cnt[r.id]} marta`:`<span class="warn">matnda havola yo'q</span>`}</div></div>
     <div class="rbtns"><button class="btn" data-a="cite"${lock?' disabled':''}>Iqtibos</button><button class="btn ic" data-a="up" aria-label="Yuqoriga"${!i||lock?' disabled':''}>↑</button><button class="btn ic" data-a="down" aria-label="Pastga"${i===L.length-1||lock?' disabled':''}>↓</button><button class="btn" data-a="edit"${lock?' disabled':''}>Tahrirlash</button><button class="btn" data-a="del"${lock?' disabled':''}>${arm?'Rostdanmi?':"O'chirish"}</button></div></li>`
       }).join('') :
-      `<li class="empty0">Hali manba qo'shilmagan. Talab: kamida ${A.minSrc} ta.</li>`
+      `<li class="empty0">Hali manba qo'shilmagan.${A.minSrc ? ` Talab: kamida ${A.minSrc} ta.` : ''}</li>`
   }
   const F = ['type', 'yil', 'au', 'title', 'src', 'pages', 'url', 'raw'];
 
@@ -26875,7 +27099,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       server: null
     }
   ];
-  const recs = () => MODE === 'server' ? (DATA || []) : [...SAMP, {
+  const recs = () => MODE === 'server' ? (DATA || []) : [...(S.joriy === 'asl' ? SAMP : []), {
     id: 'me',
     name: 'Demo talaba (siz)',
     group: '',
@@ -27212,7 +27436,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
 
   /* ---------- javob videoga mosmi ---------- */
   // Namuna talabalar javobi oldindan solishtirilgan: m mos, q qisman, b videoda yo'q, u umumiy gap; raqam: fikr tartibi
-  const FAKT0 = A.fakt,
+  const FAKT0 = ASL.fakt,
     TB = {
       m: 'mos',
       q: 'qisman',
@@ -27299,7 +27523,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       if (e.code === 'tayyorlanmoqda') setTimeout(mosNavbat, 15e3)
     });
     if (!ai || !mosIsh || view !== 'te') return;
-    const r = (DATA || []).find(r => r.sub && ['yangi', 'eski'].includes(mosOl(r).n) && Moslik.fikrlar(A.fakt).length && mosXato[r.id] !== Moslik.kalit(r.text, A.fakt));
+    const r = (MODE === 'server' ? DATA || [] : recs().filter(r => r.id === 'me')).find(r => r.sub && ['yangi', 'eski'].includes(mosOl(r).n) && Moslik.fikrlar(A.fakt).length && mosXato[r.id] !== Moslik.kalit(r.text, A.fakt));
     if (r) mosTekshir(r)
   }
   const aiXato = e => ({
@@ -27339,6 +27563,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     if (mosIsh) return;
     mosIsh = r.id;
     const k = Moslik.kalit(r.text, A.fakt),
+      vm = S.vmos = S.vmos || {},
       b = $('#mos-b');
     if (b) b.disabled = true;
     if (b && sel === r.id) {
@@ -27353,7 +27578,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
         code: 'ulanmagan'
       };
       const G = await Moslik.solishtir(ai, r.text, A.fakt);
-      (S.vmos = S.vmos || {})[r.id] = {
+      vm[r.id] = {
         k,
         G
       };
@@ -27364,36 +27589,138 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     }
     mosIsh = '';
     if (view !== 'te') return;
+    if (vm !== S.vmos) return void setTimeout(mosNavbat, 0);
     mosYangi(r);
     setTimeout(mosNavbat, 0);
     if (x && sel === r.id && $('#mos-s')) $('#mos-s').textContent = x
   }
-  $('#a-vid').onchange = () => {
+  /* ---------- vazifa formasi: video tanlash ---------- */
+  let forma = null, // ochiq forma: { yangi, file, dur, ol }
+    aiIsh = false,
+    korUrl = '';
+  const hajm = n => n < 1e9 ? `${Math.max(1, Math.round(n / 1e6))} MB` : `${(n / 1e9).toFixed(1)} GB`;
+
+  function vidKor(x) {
+    const F = forma,
+      k = $('#a-kor');
+    if (korUrl) URL.revokeObjectURL(korUrl);
+    korUrl = F.file ? URL.createObjectURL(F.file) : '';
+    k.hidden = !F.file;
+    if (F.file) k.src = korUrl;
+    else {
+      k.removeAttribute('src');
+      k.load()
+    }
+    $('#a-vh').textContent = x || (F.file ? `${F.file.name} · ${mmss(F.dur)} · ${hajm(F.file.size)}` : F.yangi ? 'Dars videosini tanlang' : `Hozirgi video: ${A.video ? `${A.video.name} · ${mmss(A.video.dur)}` : 'namuna dars · 1:30'}`);
+    $('#a-vt').textContent = F.file || !F.yangi ? 'Boshqa video tanlash' : 'Video tanlash'
+  }
+  // Brauzer ocholmaydigan fayl talabaga ham ochilmaydi: oldindan tekshiriladi
+  const vidTekshir = f => new Promise(ok => {
+    const v = document.createElement('video'),
+      u = URL.createObjectURL(f),
+      tugat = x => {
+        clearTimeout(t);
+        v.removeAttribute('src');
+        v.load();
+        URL.revokeObjectURL(u);
+        ok(x)
+      },
+      t = setTimeout(() => tugat(null), 15e3);
+    v.preload = 'metadata';
+    v.muted = true;
+    v.onerror = () => tugat(null);
+    v.onloadedmetadata = () => {
+      if (!v.videoWidth) return tugat(null);
+      if (isFinite(v.duration)) return tugat({
+        dur: v.duration
+      });
+      // Brauzerda yozilgan WebM uzunligini aytmaydi: oxiriga o'tilsa ma'lum bo'ladi
+      v.ondurationchange = () => isFinite(v.duration) && tugat({
+        dur: v.duration
+      });
+      v.currentTime = 1e7
+    };
+    v.src = u
+  });
+  async function vidTanla(f) {
+    const F = forma;
+    if (!F || !f) return;
+    $('#a-vh').textContent = 'Video tekshirilmoqda…';
+    F.tek = f;
+    const x = await vidTekshir(f);
+    if (forma !== F || F.tek !== f) return;
+    F.tek = null;
+    $('#a-vid').value = '';
+    if (!x) {
+      vidKor(`“${f.name}” brauzerda ochilmadi. Uni MP4 (H.264) ko'rinishida saqlab, qayta tanlang.`);
+      return
+    }
+    F.file = f;
+    F.dur = x.dur;
+    vidKor();
+    if (!$('#a-title').value.trim()) $('#a-title').value = f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim().slice(0, 200);
     $('#a-fakt').value = $('#a-sub').value = '';
-    $('#a-ais').textContent = "Yangi video tanlandi: endi fikrlarni undan oling."
-  };
+    if (!aiIsh) $('#a-ais').textContent = "Yangi video tanlandi: endi fikrlarni undan oling."
+  }
+  $('#a-vid').onchange = () => vidTanla($('#a-vid').files[0]);
+  {
+    const z = $('#a-joy');
+    for (const n of ['dragenter', 'dragover']) z.addEventListener(n, e => {
+      if (![...e.dataTransfer.types].includes('Files')) return;
+      e.preventDefault();
+      z.classList.add('ust')
+    });
+    z.addEventListener('dragleave', e => {
+      if (!z.contains(e.relatedTarget)) z.classList.remove('ust')
+    });
+    z.addEventListener('drop', e => {
+      e.preventDefault();
+      z.classList.remove('ust');
+      vidTanla(e.dataTransfer.files[0])
+    })
+  }
   $('#a-ai').onclick = async () => {
-    const b = $('#a-ai'),
-      f = $('#a-vid').files[0],
-      u = f ? URL.createObjectURL(f) : dv.currentSrc || dv.src;
-    b.disabled = true;
-    $('#a-ais').textContent = 'Boshlanmoqda…';
+    const F = forma,
+      b = $('#a-ai'),
+      yoz = x => {
+        if (forma === F) $('#a-ais').textContent = x
+      },
+      bl = F.file || (F.yangi ? null : vBlob);
+    if (aiIsh) return;
+    if (F.yangi && !bl) return yoz('Avval videoni tanlang.');
+    const u = bl ? URL.createObjectURL(bl) : dv.currentSrc;
+    aiIsh = b.disabled = true;
+    yoz('Boshlanmoqda…');
     try {
       const ai = await aiOl();
       if (!ai) throw {
         code: 'ulanmagan'
       };
-      const V = await Moslik.videoFikr(ai, u, $('#a-sub').value.trim(), t => {
-        $('#a-ais').textContent = t
-      });
-      $('#a-fakt').value = V.fikr;
-      $('#a-sub').value = V.nutq;
-      $('#a-ais').textContent = (V.nutq ? "Tayyor: nutq va ekrandagi yozuv tahlil qilindi." : V.ovozsiz ? "Tayyor. Videoda nutq topilmadi, faqat ekrandagi yozuv olindi." : "Diqqat: nutq modeli ishlamayapti, faqat ekrandagi yozuv olindi.") + " Fikrlarni o'qib chiqing, keyin saqlang."
+      const V = await Moslik.videoFikr(ai, u, $('#a-sub').value.trim(), yoz);
+      if (forma === F && (F.file || vBlob) === bl) {
+        $('#a-fakt').value = V.fikr;
+        $('#a-sub').value = V.nutq;
+        yoz((V.nutq ? "Tayyor: nutq va ekrandagi yozuv tahlil qilindi." : V.ovozsiz ? "Tayyor. Videoda nutq topilmadi, faqat ekrandagi yozuv olindi." : "Diqqat: nutq modeli ishlamayapti, faqat ekrandagi yozuv olindi.") + " Fikrlarni o'qib chiqing, keyin saqlang.")
+      } else if (F.ol) {
+        // Vazifa tahlil tugamasdan qo'yilgan: natija o'sha vazifaga yoziladi
+        const hz = S.joriy === F.ol.id,
+          a = hz ? S.assign : (S.q[F.ol.id] || {}).assign;
+        if (a && !a.fakt && a.video && a.video.key === F.ol.key) {
+          a.fakt = V.fikr;
+          a.nutq = V.nutq;
+          if (hz) Object.assign(A, a);
+          persist();
+          if (view === 'te' && !forma) renderTeacher();
+          toast(`“${a.title}”: videodagi fikrlar tayyor`)
+        }
+      }
     } catch (e) {
-      $('#a-ais').textContent = aiXato(e)
+      if (forma === F) yoz(aiXato(e));
+      else toast(aiXato(e))
     }
-    if (f) URL.revokeObjectURL(u);
-    b.disabled = false
+    URL.revokeObjectURL(u);
+    aiIsh = b.disabled = false;
+    if (forma && forma !== F) $('#a-ais').textContent = ''
   };
 
   /* Beshta savolga javob. l: ok | amb | red | '' (hali ma'lumot yo'q), j: qisqa javob, m: ro'yxatdagi izoh, f: faktlar, F: signallar, t: batafsil bo'lim */
@@ -27581,7 +27908,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       $('#exp-all').hidden = need;
       $('#te-refresh').hidden = need;
       $('#a-edit').hidden = need;
-      if (need) $('#aform').hidden = true;
+      if (need) formaYop();
       if (need) {
         if (TKEY && !DATA) loadTeacher().then(ok => {
           if (ok) renderTeacher()
@@ -27594,6 +27921,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       return [r, a, javob(r, a)]
     }).sort((x, y) => y[2].o - x[2].o);
     $('#te-title').textContent = A.title;
+    vazRoyxat();
     const c = {
       s: 0,
       w: 0,
@@ -28950,26 +29278,58 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     ['fakt', 'a-fakt'],
     ['nutq', 'a-sub']
   ];
-  $('#a-edit').onclick = () => {
-    const f = $('#aform');
-    if (!f.hidden) {
-      f.hidden = true;
-      return
-    }
+  function formaOch(yangi) {
+    forma = {
+      yangi
+    };
+    const v = yangi ? {
+        fan: A.fan,
+        min: A.min,
+        minSrc: A.minSrc,
+        rubric: ASL.rubric,
+        template: ASL.template
+      } : A,
+      z = new Date(yangi ? Date.now() + KUN3 : A.dueAt || Date.now() + KUN3);
     AF.forEach(([k, id]) => {
-      $('#' + id).value = A[k] ?? ''
+      $('#' + id).value = v[k] ?? ''
     });
-    const z = new Date(A.dueAt || Date.now() + KUN3);
     $('#a-due').value = `${z.getFullYear()}-${pad(z.getMonth()+1)}-${pad(z.getDate())}T${pad(z.getHours())}:${pad(z.getMinutes())}`;
-    f.hidden = false;
-    $('#a-title').focus()
-  };
-  $('#a-cancel').onclick = () => {
-    $('#aform').hidden = true
-  };
+    $('#a-h').textContent = yangi ? 'Yangi vazifa' : 'Vazifani tahrirlash';
+    $('#a-ok').textContent = yangi ? "Vazifani qo'yish" : 'Saqlash';
+    $('#a-ok').disabled = false;
+    $('#a-ais').textContent = aiIsh ? 'Boshqa video tahlil qilinmoqda, tugashini kuting.' : '';
+    $('#a-vid').value = '';
+    $('#a-joy').hidden = MODE === 'server';
+    vidKor();
+    $('#aform').hidden = false;
+    $('#a-new').hidden = true;
+    $('#v-te').classList.add('forma-ochiq');
+    $('#aform').scrollIntoView({
+      block: 'start'
+    });
+    $(yangi ? '#a-vid' : '#a-title').focus({
+      preventScroll: true
+    })
+  }
+
+  function formaYop() {
+    if (forma) {
+      forma.file = null;
+      vidKor()
+    }
+    forma = null;
+    $('#aform').hidden = true;
+    $('#a-new').hidden = false;
+    $('#v-te').classList.remove('forma-ochiq')
+  }
+  $('#a-new').onclick = () => formaOch(true);
+  $('#a-edit').onclick = () => formaOch(false);
+  $('#a-cancel').onclick = formaYop;
   $('#aform').addEventListener('submit', async e => {
     e.preventDefault();
-    const v = {};
+    const F = forma,
+      v = {};
+    if (!F || $('#a-ok').disabled) return;
     AF.forEach(([k, id]) => {
       v[k] = $('#' + id).value.trim()
     });
@@ -28977,8 +29337,10 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     v.minSrc = Math.max(0, parseInt(v.minSrc, 10) || 0);
     v.dueAt = new Date($('#a-due').value).getTime() || A.dueAt || Date.now() + KUN3;
     v.due = fdt(v.dueAt);
-    if (!v.title) {
-      toast('Topshiriq sarlavhasini kiriting');
+    const xato = F.tek ? ['Video tekshirilmoqda, bir soniya kuting', '#a-vid'] : F.yangi && !F.file ? ['Avval dars videosini tanlang', '#a-vid'] : !v.title ? ['Vazifa sarlavhasini kiriting', '#a-title'] : F.yangi && v.dueAt <= Date.now() ? ["Muddat o'tib ketgan, keyingi kunni tanlang", '#a-due'] : null;
+    if (xato) {
+      toast(xato[0]);
+      $(xato[1]).focus();
       return
     }
     if (MODE === 'server') {
@@ -28989,22 +29351,72 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
         toast("Saqlab bo'lmadi");
         return
       }
-    } else S.assign = v;
-    Object.assign(A, v);
-    applyA();
-    const vf = $('#a-vid').files[0];
-    if (vf) {
-      ozVideo = true;
-      vg.reset();
-      dv.src = URL.createObjectURL(vf);
-      $('#a-vid').value = ''
+      Object.assign(A, v);
+      applyA();
+      formaYop();
+      renderTeacher();
+      toast("Saqlandi. Talabalar sahifani yangilaganda ko'radi");
+      return
     }
-    holat();
-    persist();
-    AC.clear();
-    $('#aform').hidden = true;
-    renderTeacher();
-    toast(MODE === 'server' ? "Saqlandi — talabalar sahifani yangilaganda ko'radi" : 'Topshiriq saqlandi')
+    const id = F.yangi ? 'v' + Date.now().toString(36) : S.joriy,
+      eski = F.yangi ? null : A.video;
+    let doim = true;
+    if (F.file) {
+      $('#a-ok').disabled = true;
+      $('#a-ok').textContent = 'Video saqlanmoqda…';
+      v.video = {
+        key: `${id}-${Date.now().toString(36)}`,
+        name: F.file.name,
+        size: F.file.size,
+        dur: F.dur
+      };
+      doim = await vSaqla(v.video.key, F.file);
+      if (forma !== F) return vOchir(v.video.key); // saqlash paytida bekor qilingan
+      $('#a-ok').disabled = false;
+      if (eski) vOchir(eski.key)
+    } else if (eski) v.video = eski;
+    if (F.yangi) {
+      if (window.tinymce && !(edr && ready)) {
+        vOchir(v.video.key);
+        $('#a-ok').textContent = "Vazifani qo'yish";
+        return toast('Muharrir ochilmoqda, bir soniyadan keyin qayta bosing')
+      }
+      S.q[id] = {
+        assign: v,
+        mine: fresh().mine,
+        grades: {},
+        vmos: {}
+      };
+      S.tartib.unshift(id);
+      F.ol = {
+        id,
+        key: v.video.key
+      };
+      formaYop();
+      vazOch(id)
+    } else {
+      S.assign = v;
+      Object.assign(A, v);
+      applyA();
+      if (F.file) {
+        F.ol = {
+          id,
+          key: v.video.key
+        };
+        vg.reset();
+        me.vpos = 0;
+        vidYukla()
+      }
+      holat();
+      AC.clear();
+      formaYop();
+      renderTeacher()
+    }
+    const saq = persist();
+    $('#te-vazh').scrollIntoView({
+      block: 'start'
+    });
+    toast(!saq ? "Brauzer xotirasi to'lgan: vazifa sahifa yopilguncha turadi" : !doim ? "Vazifa qo'yildi, lekin video brauzer xotirasiga sig'madi: sahifa yopilguncha turadi" : F.yangi ? "Vazifa qo'yildi. Talaba oynasida ko'rinadi" : 'Vazifa saqlandi')
   });
   /* ---------- views ---------- */
   function show(v) {
@@ -29015,6 +29427,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     $('#v-te').hidden = v !== 'te';
     $('#tab-st').setAttribute('aria-selected', v === 'st');
     $('#tab-te').setAttribute('aria-selected', v === 'te');
+    if (forma) formaYop();
     if (v === 'te') {
       H.yop();
       dv.pause();
