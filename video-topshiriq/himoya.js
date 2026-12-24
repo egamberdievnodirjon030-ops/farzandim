@@ -13,8 +13,8 @@
 
    Sahifa kompyuterdagi boshqa dasturlarni yopa olmaydi va ikkinchi qurilmani ko'rmaydi.
 
-   const H = Himoya({ mumkin, tekshir, kuzat, onOpen, onClose(majburiy, sabab, qachondan), onRobot(sabab), onRad(sabab), onXabar });
-   H.och() H.yop() H.ulash(oyna) H.kut() H.odam(click) H.kalitsiz(belgilar) H.ochiq H.mobil
+   const H = Himoya({ mumkin, tekshir, ekranShart, fokus, kuzat, onOpen, onClose(majburiy, sabab, qachondan), onRobot(sabab), onRad(sabab), onXabar });
+   H.tayyor() H.och() H.yop() H.ulash(oyna) H.kut() H.odam(click) H.kalitsiz(belgilar) H.ochiq H.mobil
    sabab: oyna, ekran, yon, tepa, sakrash, begona, belgi va uzildi (ekran-kuzat.js) | tez, bir, kodsiz, kalitsiz, ai (onRobot bilan)
    qachondan: shu vaqtdan keyin yozilgan matnni dastur yozgan bo'lishi mumkin (tepa, tez, bir, kodsiz) */
 function Himoya(o) {
@@ -50,17 +50,23 @@ function Himoya(o) {
     }).catch(() => r(true)));
   }
 
+  H.tayyor = () => {
+    if (H.ochiq || jarayon) return false;
+    if (AUTO) { cb("onXabar", "Brauzer dastur orqali boshqarilyapti, yozish yopiq"); return false; }
+    if (screen.isExtended) { cb("onXabar", "Ikkinchi monitorni uzing, keyin qayta oching"); return false; }
+    if (o.mumkin && !o.mumkin()) return false;
+    if (aiBor()) { aiXabar(); return false; }
+    return true;
+  };
   H.och = async () => {
-    if (H.ochiq || jarayon) return;
-    if (AUTO) return cb("onXabar", "Brauzer dastur orqali boshqarilyapti, yozish yopiq");
-    if (screen.isExtended) return cb("onXabar", "Ikkinchi monitorni uzing, keyin qayta oching");
-    if (o.mumkin && !o.mumkin()) return;
-    if (aiBor()) return aiXabar();
+    if (!H.tayyor()) return;
     jarayon = true;
     try {
       const el = document.documentElement;
       // Avval to'liq ekran: brauzer uni faqat bosish paytida ruxsat beradi
       if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+      // Ekran ulashilgach, brauzer ba'zan to'liq ekranga o'tkazmaydi (ulashish chizig'i fokusni oladi): yana bitta bosish kerak
+      if (o.ekranShart && o.ekranShart() && !document.fullscreenElement) return cb("onRad", "davom");
       const xalal = await tekisla();
       if (xalal) {
         chiq();
@@ -71,11 +77,17 @@ function Himoya(o) {
         return cb("onXabar", "Topshiriq boshqa oynada ochiq. Avval o'sha yerda yoping");
       }
       if (o.tekshir) {                 // ekran kuzatuvi: maydon ochilishidan oldin
-        const fs = !!document.fullscreenElement, x = await o.tekshir();
+        // Ulashish chizig'i fokusni olib qo'yadi. Maydon shu holda ochilsa, "boshqa oynaga o'tdi" deb noto'g'ri yopiladi
+        const fs = !!document.fullscreenElement, qaytdi = async () => {
+          if (!o.ekranShart || !o.ekranShart()) return true;
+          for (let i = 0; i < 6 && document.hasFocus(); i++) await new Promise(r => setTimeout(r, 80));
+          return document.hasFocus() || o.fokus();
+        };
+        const x = await qaytdi() ? await o.tekshir() || (await qaytdi() ? "" : "fokus") : "fokus";
         if (x || (fs && !document.fullscreenElement) || (o.mumkin && !o.mumkin())) {
           if (bosh) { bosh(); bosh = null; }
           chiq();
-          return x && cb("onRad", x);
+          return x && x !== "fokus" && cb("onRad", x);
         }
       }
       tekisFs = !!document.fullscreenElement;

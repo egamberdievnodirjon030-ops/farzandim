@@ -32,10 +32,10 @@ O'qituvchi oynasi → "Yangi vazifa qo'yish": video tanlanadi (MP4 yoki WebM), s
 
 ## Ekran kuzatuvi (Skydive)
 
-Vazifada "Yozish paytida ekran kuzatilsin" belgisi yoqilgan bo'lsa (yangi vazifada yoqilgan turadi), talaba yozishdan oldin butun ekranini ulashadi. Sahifa soniyasiga 5 marta tekshiradi:
+Vazifada "Yozish paytida ekran kuzatilsin" belgisi yoqilgan bo'lsa (yangi vazifada yoqilgan turadi), "Yozish maydonini ochish" bosilganda brauzer butun ekranni ulashishni so'raydi, keyin maydon ochiladi. "Saqlab chiqish", "Topshirish" yoki o'qituvchi oynasiga o'tish ulashishni to'xtatadi. Maydon majburan yopilsa (boshqa oyna, begona dastur), ulashish qoladi va qayta kirishda so'ralmaydi. Sahifa soniyasiga 5 marta tekshiradi:
 
 - ekran tepasidagi yo'lakda begona narsa bormi (qimirlamasa ham);
-- qolgan joyda sahifaga aloqasi yo'q, doim qimirlab turgan narsa bormi.
+- qolgan joyda sahifaga aloqasi yo'q, 3-4 soniya uzluksiz qimirlab turgan narsa bormi.
 
 Topilsa, yozish maydoni ochilmaydi. Yozish paytida chiqsa, maydon yopiladi, shu paytda kiritilgan matn o'chadi, o'qituvchi hisobotiga yoziladi. Bir marta chiqib turgan oddiy xabarnoma (tepadan tashqarida) yopmaydi. Rasm saqlanmaydi va kompyuterdan chiqmaydi.
 

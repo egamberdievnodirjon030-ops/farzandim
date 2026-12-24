@@ -5,12 +5,12 @@
    Tekshiriladi:
    1. Bu haqiqatan shu ekranmi: tepada tasodifiy rangli chiziq ko'rsatiladi, ulashilgan rasmda xuddi shu chiziq chiqishi kerak.
    2. Ekran tepasidagi bir xil rangli yo'lakda begona narsa bormi (qimirlamasa ham).
-   3. Qolgan joyda sahifaning o'zi o'zgartirmagan, lekin doim qimirlab turgan narsa bormi.
+   3. Qolgan joyda sahifaning o'zi o'zgartirmagan, lekin 3-4 soniya uzluksiz qimirlab turgan narsa bormi.
    Bir marta chiqib, keyin qimirlamay turgan xabarnoma (yo'lakdan tashqarida) hisobga olinmaydi.
    Ko'rilmaydi: telefon, ikkinchi qurilma va o'zini ekran yozuvidan yashiradigan dastur.
 
    const E = EkranKuzat({ yolak, parda, onTopildi(sabab, qachondan), onUzildi });
-   E.yopiq '' | 'yoq' | 'ruxsat'    E.ulandi    await E.ulash() -> '' | 'yoq' | 'rad' | 'tizim' | 'oyna'
+   E.yopiq '' | 'yoq' | 'ruxsat'    E.ulandi    await E.ulash(davom) -> '' | 'yoq' | 'rad' | 'tizim' | 'oyna'
    await E.boshla() -> '' | 'boshqa' | 'belgi'    E.tugat()    E.ulashOyna(muharrir oynasi) */
 function EkranKuzat(o) {
   const E = { ulandi: false };
@@ -34,9 +34,9 @@ function EkranKuzat(o) {
   })();
 
   /* --- ulashish --- */
-  E.ulash = async () => {
+  // davom: ulangan zahoti chaqiriladi. Chrome to'liq ekranga faqat shu lahzada, ulashish chizig'i fokusni olmasidan o'tkazadi
+  E.ulash = async davom => {
     if (E.yopiq) return E.yopiq;
-    if (E.ulandi) return "";
     let s;
     try {
       s = await navigator.mediaDevices.getDisplayMedia({
@@ -48,9 +48,10 @@ function EkranKuzat(o) {
     const tur = t && t.getSettings().displaySurface;
     if (tur !== "monitor") { s.getTracks().forEach(x => x.stop()); return tur ? "oyna" : "yoq"; }     // turini aytmaydigan brauzerga ishonib bo'lmaydi
     oqim = s; trek = t; E.ulandi = true;
+    if (davom) davom();
     t.addEventListener("ended", uzildi);
     v.srcObject = s;
-    await v.play().catch(() => {});
+    v.play().catch(() => {});            // kutilmaydi: to'liq ekranga darhol o'tish kerak
     return "";
   };
   function uzildi() {
@@ -155,14 +156,17 @@ function EkranKuzat(o) {
     return eng;
   }
 
-  // Shu atrofda oxirgi 3,5 soniyada necha marta qimirlagan
+  // Uzluksiz qimirlayaptimi: oxirgi 3 soniyaning har birida kamida 2 marta. Xabarnoma va brauzerning "Chiqish uchun Esc"
+  // yozuvi chiqib yo'qoladi, orada qimirlamay turadi. Esc yozuvi tepada, o'rtada, 45-100 px da: u yerda 4 soniya kutiladi
+  const atrof = q => izlar.filter(t => Math.hypot(t[0] - q[0], t[1] - q[1]) < 60);
   function doimiy(q) {
     const now = Date.now();
-    izlar = izlar.filter(t => now - t[2] < 3500);
+    izlar = izlar.filter(t => now - t[2] < 5000);
     if (!q) return 0;
     izlar.push([q[0], q[1], now]);
-    const L = izlar.filter(t => Math.hypot(t[0] - q[0], t[1] - q[1]) < 60);
-    return L.length >= 5 && now - L[0][2] > 1000 ? L[0][2] : 0;
+    const L = atrof(q), z = W / innerWidth / kat(), esc = q[1] > 30 * z && q[1] < 130 * z && Math.abs(q[0] - W / 2) < 420 * z;
+    for (let k = 0; k < (esc ? 4 : 3); k++) if (L.filter(t => now - t[2] >= k * 1000 && now - t[2] < (k + 1) * 1000).length < 2) return 0;
+    return L[0][2];
   }
 
   function tik() {
@@ -194,9 +198,11 @@ function EkranKuzat(o) {
       await kut(200);
       let n = 0, belgi = 0;
       oldingi = null; hammasi = 0; joylashuv = [scrollY, document.documentElement.scrollHeight, innerWidth, innerHeight].join();
-      for (let i = 0; i < 9; i++) {
+      for (let i = 0; i < 11; i++) {
         if (yolakda(s) >= 24) n++;
-        if (doimiy(qimir())) belgi = 1;
+        const q = qimir();
+        doimiy(q);
+        if (q && atrof(q).length >= 8) belgi = 1;         // 10 ta solishtirishdan 8 tasida qimirlagan
         await kut(160);
       }
       return n >= 4 || belgi ? "belgi" : "";

@@ -1634,6 +1634,7 @@ td.n {
 .ekk .hb1 { display: none } .ekk .hb2 { display: block }
 .ekp { position: fixed; inset: 0; z-index: 3000; background: var(--band); color: var(--bandink); display: grid; place-items: center; font-size: 22px }
 .ekp[hidden] { display: none }
+#ek-davom { cursor: pointer; text-align: center } #ek-davom h2 { margin: 0; font-size: 34px } #ek-davom p { margin: 10px 0 26px } #ek-davom .btn { margin: 4px; background: none; color: inherit; border-color: #9db8e0 } #ek-davom .btn.pri { background: #fff; color: #1d4f91 }
 .ekp i { position: absolute; inset: 0 0 auto; display: flex } .ekp i[hidden] { display: none } .ekp u { flex: 1 }
 .hbar .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; padding-block: 8px }
 #v-st { position: relative }
@@ -1737,6 +1738,7 @@ td.n {
 </head>
 <body>
 <div class="ekp" id="ek-parda" role="status" hidden><i hidden></i><p>Ekran tekshirilmoqda…</p></div>
+<div class="ekp" id="ek-davom" hidden><div><h2>Ekran ulashildi</h2><p>Davom etish uchun shu yerni bosing.</p><button id="ekd-ok" class="btn pri">Yozishni boshlash</button> <button id="ekd-yoq" class="btn">Bekor qilish</button></div></div>
 <div class="hbar" id="hbar"><div class="wrap"><span class="hb2" data-oz>Himoyali rejim. Ekran tekshirib turiladi, tepasida boshqa narsa turmasin.</span><span class="hb1">Himoyali rejim. <span class="hbq">Boshqa oynaga o'tsangiz, yozish maydoni yopiladi.</span> <span class="hbq">Faqat talabaning o'zi yozadi, AI yordamchilarga ruxsat yo'q.</span></span><div class="hbt" id="hb-t" data-oz><button id="h-chiq" class="btn">Saqlab chiqish</button></div></div></div>
 <header class="app">
   <div class="wrap approw">
@@ -24688,6 +24690,7 @@ var __async = (__this, __arguments, generator) => {
   function kodEkran() {
     const c = me.kod.chiqdi;
     $('#kod').hidden = !(c || kodV);
+    if (c || kodV) $('#ek-davom').hidden = true;
     [...$('#v-st').children].forEach(x => {
       if (x.id !== 'kod') x.inert = c || !!kodV
     });
@@ -24774,13 +24777,15 @@ var __async = (__this, __arguments, generator) => {
     parda: $('#ek-parda'),
     onTopildi: (sabab, t) => H.yop(true, sabab, t),
     onUzildi() {
+      $('#ek-davom').hidden = true;
+      if (davomR) davomR(false);
+      davomR = null;
       if (H.ochiq) H.yop(true, 'uzildi');
       else holat('uzildi')
     }
   });
   const EKM = {
-    ulash: ['Avval ekranni ulashing', "Yozish paytida ekran tekshirib turiladi: Skydive kabi kompyuterni boshqaradigan AI yordamchi chiqsa, maydon yopiladi. Tugmani bosib, «Butun ekran» (Entire screen, Весь экран) ni tanlang. Rasm kompyuteringizdan chiqmaydi va saqlanmaydi."],
-    tayyor: ['Ekran ulashildi', 'Endi yozish maydonini oching. Tekshiruv 3 soniyacha davom etadi.'],
+    ulash: ['Yozish maydoni yopiq', "Tugmani bossangiz, brauzer ekranni ulashishni so'raydi. «Butun ekran» (Entire screen, Весь экран) ni tanlang, maydon o'zi ochiladi. Yozish paytida ekran tekshirib turiladi: Skydive kabi kompyuterni boshqaradigan AI yordamchi chiqsa, maydon yopiladi. Rasm kompyuteringizdan chiqmaydi va saqlanmaydi. Saqlab chiqsangiz yoki topshirsangiz, ulashish o'zi to'xtaydi."],
     radek: ['Ekran ulashilmadi', "Ekran ulashilmasa, bu vazifani yozib bo'lmaydi. Tugmani bosib, «Butun ekran» (Entire screen, Весь экран) ni tanlang."],
     oynaek: ['Butun ekranni tanlang', "Bitta oyna yoki tab ulashildi, bu yetmaydi. Qayta bosib, «Butun ekran» (Entire screen, Весь экран) bo'limini tanlang."],
     tizimek: ['Kompyuter ruxsat bermadi', "Mac'da System Settings, Privacy & Security, Screen Recording bo'limida brauzerni yoqing, keyin brauzerni qayta oching."],
@@ -24790,7 +24795,25 @@ var __async = (__this, __arguments, generator) => {
     belgi: ['Ekranda boshqa dastur sezildi', "Yozish paytida ekranda boshqa dasturning belgisi chiqdi. Maydon yopildi, bu o'qituvchiga yuborildi. Skydive yoki boshqa AI yordamchi bo'lsa, uni butunlay yoping, keyin davom eting."],
     uzildi: ["Ekran ulashish to'xtadi", 'Yozishni davom ettirish uchun ekranni qayta ulashing.']
   };
+  // Brauzer ulashishdan keyin to'liq ekranga o'tkazmasa, bitta bosish so'raladi
+  let davomR = null;
+  $('#ek-davom').onclick = e => {
+    if (!e.isTrusted) return;
+    const ha = e.target.id !== 'ekd-yoq', f = davomR;
+    $('#ek-davom').hidden = true;
+    davomR = null;
+    if (f) f(ha);
+    else if (ha) return H.och();
+    if (ha) return;
+    EK.uz();
+    holat()
+  };
   const H = Himoya({
+    ekranShart: () => ekKerak(),
+    fokus: () => new Promise(f => {
+      davomR = f;
+      $('#ek-davom').hidden = false
+    }),
     async tekshir() {
       if (!ekKerak()) return '';
       const x = EK.ulandi ? await EK.boshla() : 'ulash';
@@ -24815,6 +24838,7 @@ var __async = (__this, __arguments, generator) => {
     },
     onClose(majbur, sabab, qachondan) {
       EK.tugat();
+      if (!sabab) EK.uz(); // saqlab chiqdi, topshirdi yoki vazifadan chiqdi: ulashish ham to'xtaydi
       yopilyapti = true;
       check(0); // oxirgi bosilgan harflar qabul qilinadi, keyin kiritilgani emas
       yopilyapti = false;
@@ -24836,7 +24860,10 @@ var __async = (__this, __arguments, generator) => {
       flush();
       vSave()
     },
-    onRad: x => holat(x + 'rad'),
+    onRad(x) {
+      if (x === 'davom') $('#ek-davom').hidden = false;
+      else holat(x + 'rad')
+    },
     kuzat: () => view === 'st' && !me.sub && !otdi(),
     onRobot(sabab) {
       const ai = sabab === 'ai';
@@ -24855,8 +24882,10 @@ var __async = (__this, __arguments, generator) => {
     if (!e.isTrusted) return;
     if (H.odam(e)) {
       if (!ekKerak() || EK.ulandi) return H.och();
-      const x = await EK.ulash();
-      return holat(!x ? 'tayyor' : x === 'ruxsat' ? 'yoqek' : x + 'ek')
+      if (!H.tayyor()) return;
+      const x = await EK.ulash(H.och);
+      if (x) holat(x === 'ruxsat' ? 'yoqek' : x + 'ek');
+      return
     }
     me.him.sakrash = (me.him.sakrash || 0) + 1;
     persist();
@@ -24882,6 +24911,7 @@ var __async = (__this, __arguments, generator) => {
     if (hk) dv.pause();
     document.body.classList.toggle('himoya', H.ochiq);
     document.body.classList.toggle('ekk', ekKerak());
+    if (!ekKerak()) EK.uz();
     $('#refs').hidden = hk || !done || kir;
     $('#v-skip').hidden = done || hk;
     b.classList.toggle('yopiq', yoq);
@@ -24897,7 +24927,6 @@ var __async = (__this, __arguments, generator) => {
     if (yoq) {
       if (ekKerak() && !EK.ulandi && !EKM[sabab]) sabab = sabab ? sabab : 'ulash';
       const em = EKM[sabab === 'ulashrad' ? 'ulash' : sabab];
-      $('#h-och').textContent = ekKerak() && !EK.ulandi ? 'Ekranni ulashish' : 'Yozish maydonini ochish';
       const w = countWords(prevText),
         q = Math.max(0, (A.dueAt || 0) - Date.now());
       $('#pr-h').textContent = H.auto ? 'Yozish yopiq' : tugadi ? 'Muddat tugadi' : em ? em[0] : ['tez', 'bir', 'kodsiz', 'kalitsiz'].includes(sabab) ? 'Dastur orqali yozish sezildi' : sabab === 'ai' ? 'AI yordamchi sezildi' : sabab === 'yonrad' ? 'Avval yon panelni yoping' : sabab === 'teparad' ? 'Avval tepadagi chiziqni yoping' : sabab ? 'Yozish maydoni yopildi' : 'Yozish maydoni yopiq';
@@ -25150,7 +25179,7 @@ var __async = (__this, __arguments, generator) => {
       t: now,
       h: lastHtml
     });
-    if (nusxa.length > 80) nusxa.shift();
+    if (nusxa.length > 400) nusxa.shift();
     $('#restored').hidden = true;
     stats();
     queueSave()
@@ -29721,7 +29750,9 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     $('#tab-te').setAttribute('aria-selected', v === 'te');
     if (forma) formaYop();
     if (v === 'te') {
+      $('#ek-davom').hidden = true;
       H.yop();
+      EK.uz();
       dv.pause();
       vg.flush();
       vSave();
