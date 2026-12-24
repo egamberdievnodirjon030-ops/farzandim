@@ -356,8 +356,8 @@ async def book(session: AsyncSession, ctx: Ctx, f: TrialForm, start: datetime, n
     session.add(les)
     await apply_answers(session, f, st)
     await set_student_status(session, st, StudentStatus.TRIAL)
-    # «Bog'lanildi» va «Ma'lumot berildi» bosqichlari o'tgan hisoblanadi
-    st.claimed_at = st.claimed_at or now
+    # «Bog'lanildi» va «Ma'lumot berildi» bosqichlari o'tgan hisoblanadi. ``claimed_at`` qo'yilmaydi: lidni hali hech bir
+    # xodim olmagan — u CRM'da qabul qilinguncha «Saralanmagan»da turadi (crm_inbox.take_claimed)
     st.contacted_at = st.contacted_at or now
     st.reached_at = st.reached_at or now
     await session.flush()

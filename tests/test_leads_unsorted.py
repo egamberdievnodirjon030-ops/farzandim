@@ -16,18 +16,22 @@ from lisanbot.models import (
     CrmNote,
     CrmPipeline,
     CrmStage,
+    Lesson,
     PhoneCall,
     Role,
     Setting,
     StudentStatus,
     Task,
     Ticket,
+    TrialForm,
     User,
 )
+from lisanbot.services import booking as B
 from lisanbot.services import crm as C
 from lisanbot.services import crm_inbox as I
 from lisanbot.services import people, sales, student_ops
 
+from .test_booking import setup as booking_setup
 from .test_webapp import call, client  # noqa: F401 — fixture
 
 SALES_TG, ADMIN_TG = 2002, 2003
@@ -252,3 +256,139 @@ async def test_seed_saves_extra_pipelines_on_old_base(ctx):
     await seed(ctx)
     async with ctx.sessionmaker() as s:
         assert set(await s.scalars(select(CrmPipeline.code).where(CrmPipeline.code.is_not(None)))) == {C.STUDENTS, C.TEACHERS}
+
+
+# ================================================================ botda kurs tanlab, sinovga o'zi yozilgan odam
+async def _book(ctx, uid, days=2):
+    """Bot anketasi oxirigacha: kurs, daraja, shtat tanlandi va bo'sh vaqt band qilindi (haqiqiy ``booking.book``)."""
+    async with ctx.sessionmaker() as s:
+        f = await s.scalar(select(TrialForm).where(TrialForm.user_id == uid))
+        if f is None:
+            f = TrialForm(tg_id=7001, user_id=uid, lang="uz", course="general", level="beginner", state="NY", tz="America/New_York", step="slots")
+            s.add(f)
+            await s.flush()
+        slots = await B.free_slots(s, f, utcnow())
+        assert slots and await B.book(s, ctx, f, slots[-1 if f.lesson_id else 0].start)
+        await s.commit()
+
+
+async def _job(ctx):
+    async with ctx.sessionmaker() as s:
+        await I.job(s, ctx)
+        await s.commit()
+
+
+async def _stage(ctx, lid):
+    async with ctx.sessionmaker() as s:
+        st = await s.get(CrmStage, (await s.get(CrmLead, lid)).stage_id)
+        return st.code or st.kind
+
+
+async def test_course_chosen_in_bot_stays_unsorted_until_accepted(ctx, team, client):
+    await booking_setup(ctx, team)
+    uid = await _student(ctx, source="Telegram")
+    await _job(ctx)  # raqam berishi bilan lid ochildi
+    async with ctx.sessionmaker() as s:
+        lead = await s.scalar(select(CrmLead).where(CrmLead.user_id == uid))
+        lead.created_at = lead.stage_at = utcnow() - timedelta(minutes=5)
+        lid = lead.id
+        await s.commit()
+    await _book(ctx, uid)
+    await _job(ctx)
+    await _job(ctx)
+    assert await _stage(ctx, lid) == C.UNSORTED
+
+    async def badge() -> list[str]:  # sinov sanasi doskadagi kartada ko'rinadi
+        b = (await call(client, SALES_TG, "crm/board"))[1]
+        return [x for c in b["columns"] if c["kind"] == "unsorted" for y in c["leads"] if y["id"] == lid for x in y["badges"] if "Sinov" in x]
+
+    first = await badge()
+    assert len(first) == 1
+    async with ctx.sessionmaker() as s:
+        u = await s.get(User, uid)
+        assert u.status == StudentStatus.TRIAL and u.claimed_at is None and u.sales_id is None  # hech bir xodim olmagan
+    await _book(ctx, uid)  # vaqtni o'zgartirsa ham
+    await _job(ctx)
+    assert await _stage(ctx, lid) == C.UNSORTED and len(await badge()) == 1 and await badge() != first
+    async with ctx.sessionmaker() as s:  # bekor bo'lsa — sana ham o'chadi
+        les = await s.scalar(select(Lesson).where(Lesson.student_id == uid, Lesson.status == "scheduled"))
+        les.status = "cancelled"
+        await I.sync_trial_dates(s, await C.load_schema(s, ctx.tz))
+        assert C.get_val(await C.load_schema(s, ctx.tz), await s.get(CrmLead, lid), "trial_date") is None
+        await s.rollback()
+    assert (await call(client, SALES_TG, f"crm/leads/{lid}/accept", {}))[1]["ok"]
+    assert await _stage(ctx, lid) == "trial_set"  # qabul qilingach — o'z ustuniga
+    async with ctx.sessionmaker() as s:
+        assert (await s.get(User, uid)).sales_id == team["sales"]
+
+
+async def test_course_button_returns_working_lead_to_unsorted(ctx, team, client):
+    """Lidi allaqachon boshqa ustunda (sinov belgilangan) odam ilovada kurs tanlasa — o'sha lid «Saralanmagan»ga qaytadi."""
+    ctx.bot = Bot()
+    uid, cid = await _student(ctx, source="Telegram"), await _course_id(ctx)
+    ask = lambda: call(client, 7001, f"catalog/{cid}/ask", {"text": "Bu kurs haqida batafsil bilmoqchiman"})
+    await _job(ctx)
+    async with ctx.sessionmaker() as s:
+        lid = await s.scalar(select(CrmLead.id).where(CrmLead.user_id == uid))
+        (await s.get(User, uid)).status = StudentStatus.TRIAL
+        await s.commit()
+    assert (await call(client, SALES_TG, f"crm/leads/{lid}/accept", {}))[1]["ok"]
+    await _job(ctx)
+    assert await _stage(ctx, lid) == "trial_set"
+    assert (await ask())[0] == 200 and await _stage(ctx, lid) == C.UNSORTED
+    await _job(ctx)  # xodim avval olgan bo'lsa ham fon ishi uni saralanmagandan o'zi chiqarib yubormaydi
+    assert await _stage(ctx, lid) == C.UNSORTED
+    async with ctx.sessionmaker() as s:
+        assert await s.scalar(select(func.count(CrmLead.id)).where(CrmLead.user_id == uid)) == 1
+        assert (await s.get(CrmLead, lid)).responsible_id == team["sales"]  # menejeri o'zgarmaydi
+    assert (await call(client, SALES_TG, f"crm/leads/{lid}/accept", {}))[1]["ok"] and await _stage(ctx, lid) == "trial_set"
+    # menejer oldinroq ustunga surib qo'ygan bo'lsa — qabul qilingach o'sha joyiga qaytadi
+    async with ctx.sessionmaker() as s:
+        sc = await C.load_schema(s, ctx.tz)
+        lead = await s.get(CrmLead, lid)
+        await C.move(s, sc, None, lead, lead.pipeline_id, sc.stage_by_code(lead.pipeline_id, "wait_pay").id, system=True)
+        await s.commit()
+    assert (await ask())[0] == 200 and await _stage(ctx, lid) == C.UNSORTED
+    assert (await call(client, SALES_TG, f"crm/leads/{lid}/accept", {}))[1]["ok"] and await _stage(ctx, lid) == "wait_pay"
+
+
+async def test_untouched_self_booked_leads_come_back_once(ctx, team, client):
+    await booking_setup(ctx, team)
+    ids = {}
+    for i, name in enumerate(("Tegilmagan", "Izohli", "Mas'uli bor", "Xodim yozgan")):
+        uid = await _student(ctx, tg=7100 + i, phone=f"+1917555050{i}", name=name, source="Telegram")
+        ids[name] = uid
+        async with ctx.sessionmaker() as s:
+            sc = await C.load_schema(s, ctx.tz)
+            u = await s.get(User, uid)
+            u.status, u.claimed_at = StudentStatus.TRIAL, utcnow()
+            if name != "Xodim yozgan":  # sinovga o'zi yozilgan
+                les = Lesson(student_id=uid, teacher_id=team["teacher"], kind="trial", starts_at=utcnow() + timedelta(days=1))
+                s.add(les)
+                await s.flush()
+                s.add(TrialForm(tg_id=7100 + i, user_id=uid, lesson_id=les.id, booked_at=utcnow(), step="done"))
+            lead, _ = await I.intake(s, ctx, name=name, phone=u.phone, user=u, sc=sc)
+            lead.platform_status = u.status
+            await C.move(s, sc, None, lead, lead.pipeline_id, sc.stage_by_code(lead.pipeline_id, "trial_set").id, system=True, reason="xodim oldi")
+            if name == "Izohli":
+                await C.add_note(s, await s.get(User, team["sales"]), lead, "Gaplashdim")
+            if name == "Mas'uli bor":
+                lead.responsible_id = team["sales"]
+            await s.commit()
+    kinds = lambda: _stages(ctx)
+    await _job(ctx)
+    await _job(ctx)
+    assert await kinds() == {"Tegilmagan": C.UNSORTED, "Izohli": "trial_set", "Mas'uli bor": "trial_set", "Xodim yozgan": "trial_set"}
+    async with ctx.sessionmaker() as s:
+        sc = await C.load_schema(s, ctx.tz)
+        lead = await s.scalar(select(CrmLead).where(CrmLead.name == "Tegilmagan"))
+        await C.move(s, sc, None, lead, lead.pipeline_id, sc.stage_by_code(lead.pipeline_id, "trial_set").id, system=True)
+        await s.commit()
+    await _job(ctx)
+    assert (await kinds())["Tegilmagan"] == "trial_set"  # faqat bir marta
+
+
+async def _stages(ctx) -> dict[str, str]:
+    async with ctx.sessionmaker() as s:
+        sc = await C.load_schema(s, ctx.tz)
+        return {x.name: sc.stages[x.stage_id].code or sc.stages[x.stage_id].kind for x in await s.scalars(select(CrmLead))}

@@ -1207,8 +1207,11 @@ yopiladi. Bir telefon / Telegram / Instagram'dan qayta murojaat kelsa — yangi 
 ### Lidlar qayerdan keladi
 
 **Har bir yangi lid avval «Saralanmagan»ga tushadi** — manbasidan qat'i nazar. Xodim «Qabul qilish»ni bossa, lid unga
-biriktiriladi va quyidagi jadvaldagi ustunga o'tadi. Mas'uli yo'q lid o'zi sinov darsiga yozilsa ham, qabul qilinguncha shu yerda
-turadi; to'lov qilsa yoki rad etilsa — o'zi yopiladi. Ochiq lidi bor odam qayta yozsa — lid o'z ustunida qoladi, xabar unga qo'shiladi.
+biriktiriladi va quyidagi jadvaldagi ustunga o'tadi. Odam **botda kursni tanlab, sinov vaqtini o'zi belgilasa ham** lid qabul
+qilinguncha shu yerda turadi (kartasida sinov sanasi ko'rinadi), «Qabul qilish» bosilgach — «Sinov darsi belgilandi»ga o'tadi;
+to'lov qilsa yoki rad etilsa — o'zi yopiladi. Ochiq lidi bor odam qayta yozsa — lid o'z ustunida qoladi, xabar unga qo'shiladi.
+Lekin u **ilovadagi kurs sahifasidan so'rov yuborsa** — ikkinchi lid ochilmaydi, o'sha lidning o'zi «Saralanmagan»ga qaytadi; qabul
+qilinsa — oldingi ustuniga (menejeri o'zgarmaydi).
 
 | Manba | Qanday ulanadi | Qabul qilingach |
 |---|---|---|

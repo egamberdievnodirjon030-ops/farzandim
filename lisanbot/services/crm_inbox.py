@@ -38,16 +38,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..domain.timeutil import utcnow
 from ..i18n import t
 from ..models import (
+    ContactAttempt,
     CrmContact,
     CrmLead,
     CrmMessage,
+    CrmNote,
     CrmPipeline,
+    CrmTask,
     Enrollment,
+    Lesson,
     PhoneCall,
     RelayMessage,
     Role,
     StudentStatus,
     Ticket,
+    TrialForm,
     User,
 )
 from ..textutil import esc
@@ -67,6 +72,7 @@ TG_BIZ_KEY = "crm_tg_business"
 TG_BIZ_ALL = "crm_tg_business_all"  # {ulanish id: akkaunt} — bitta botga bir nechta Telegram akkaunt
 TG_KEYWORDS_KEY = "crm_tg_keywords"  # ["Instagramdan yozyapman", …] — bo'sh bo'lsa har bir yangi suhbat murojaat
 ASK_ADOPT_KEY = "crm_course_tickets"  # ilovadagi kurs so'rovlari murojaatdan lidga bir marta o'tkazilgan
+SELF_BOOKED_KEY = "crm_self_booked_back"  # o'zi yozilib, qabul qilinmay o'tib ketgan lidlar bir marta qaytarilgan
 PER_CYCLE = 50
 STUDENTS_SYNC_KEY = "crm_students_sync"  # «O'qiyotgan o'quvchilar» voronkasi oxirgi yangilangan vaqt
 STUDENTS_SYNC_EVERY = timedelta(minutes=5)
@@ -224,6 +230,8 @@ async def mirror_status(session: AsyncSession, ctx: Ctx, sc: C.Schema) -> int:
             continue
         if target.kind == C.OPEN and cur.kind == C.OPEN and target.sort <= cur.sort:
             continue
+        if target.kind == C.OPEN and cur.kind == C.UNSORTED and await self_booked(session, u.id):
+            continue  # botda kursni tanlab, vaqtni o'zi belgiladi — xodim qabul qilguncha saralanmaganda turadi
         if target.kind == C.OPEN and cur.kind == C.UNSORTED and not lead.responsible_id:
             if u.sales_id not in sc.people:
                 continue  # hali hech kim olmagan: saralanmaganda turadi, qabul qilinganda shu bosqichga o'tadi
@@ -236,12 +244,75 @@ async def mirror_status(session: AsyncSession, ctx: Ctx, sc: C.Schema) -> int:
     return n
 
 
+async def self_booked(session: AsyncSession, user_id: int) -> bool:
+    """Sinov vaqtini xodim emas, odamning o'zi (bot yoki ilovada) tanlaganmi."""
+    return bool(await session.scalar(select(TrialForm.id).where(
+        TrialForm.user_id == user_id, TrialForm.lesson_id.is_not(None), TrialForm.booked_at.is_not(None)).limit(1)))
+
+
+async def to_unsorted(session: AsyncSession, sc: C.Schema, lead: CrmLead, reason: str) -> bool:
+    """Ochiq lidni «Saralanmagan»ga qaytarish. Qaysi ustundan kelgani tarixda qoladi — qabul qilinsa, o'sha yerga qaytadi."""
+    cur, st = sc.stages.get(lead.stage_id), sc.kind_stage(lead.pipeline_id, C.UNSORTED)
+    if st is None or cur is None or cur.kind != C.OPEN:
+        return False
+    return await C.move(session, sc, None, lead, st.pipeline_id, st.id, system=True, reason=reason)
+
+
+async def return_self_booked(session: AsyncSession, sc: C.Schema) -> int:
+    """Bir marta: botda kurs tanlab, sinovga o'zi yozilgan, lekin hech bir xodim ko'rmasdan «Sinov darsi belgilandi»ga o'tib
+    ketgan lidlar «Saralanmagan»ga qaytadi. Xodim tekkan (mas'uli, izohi, vazifasi, javobi bor) lidlarga tegilmaydi."""
+    if await get_setting(session, SELF_BOOKED_KEY):
+        return 0
+    await put_setting(session, SELF_BOOKED_KEY, 1)
+    stages = [s.id for p in sc.sales() if (s := sc.stage_by_code(p.id, "trial_set"))]
+    rows = list(await session.execute(select(CrmLead, User).join(User, User.id == CrmLead.user_id).where(
+        CrmLead.deleted.is_(False), CrmLead.stage_id.in_(stages or [0]), CrmLead.responsible_id.is_(None),
+        User.sales_id.is_(None), User.status == StudentStatus.TRIAL,
+        ~exists().where(CrmNote.lead_id == CrmLead.id, CrmNote.author_id.is_not(None)),
+        ~exists().where(CrmTask.lead_id == CrmLead.id),
+        ~exists().where(CrmMessage.lead_id == CrmLead.id, CrmMessage.direction == "out"),
+        ~exists().where(ContactAttempt.student_id == User.id))))
+    n = 0
+    for lead, u in rows:
+        if await self_booked(session, u.id):
+            u.claimed_at = None
+            n += await to_unsorted(session, sc, lead, "o'zi yozilgan, hali qabul qilinmagan")
+    return n
+
+
+async def sync_trial_dates(session: AsyncSession, sc: C.Schema) -> int:
+    """Platformadagi sinov darsi vaqti lid kartasidagi «Sinov darsi kuni»ga: belgilansa yoki ko'chirilsa — yoziladi,
+    bekor bo'lsa — o'chadi. Shunda «Saralanmagan»dagi lidda ham sinov qachonligi ko'rinib turadi."""
+    f = sc.f("trial_date")
+    if not f:
+        return 0
+    opened = [s.id for p in sc.sales() for s in sc.stages_of(p.id) if s.kind not in C.CLOSED]
+    rows = await session.execute(select(CrmLead, Lesson.starts_at, Lesson.status).join(
+        Lesson, Lesson.student_id == CrmLead.user_id).where(
+        CrmLead.deleted.is_(False), CrmLead.stage_id.in_(opened or [0]), Lesson.kind == "trial",
+        Lesson.starts_at >= utcnow() - timedelta(days=1)).order_by(Lesson.id))
+    leads: dict[int, tuple[CrmLead, list[tuple[str, str]]]] = {}
+    for lead, at, status in rows:
+        leads.setdefault(lead.id, (lead, []))[1].append((at.isoformat(timespec="minutes"), status))
+    n = 0
+    for lead, items in leads.values():
+        have, live = C.get_val(sc, lead, "trial_date"), [at for at, status in items if status != "cancelled"]
+        if live and have != live[-1]:
+            C._apply_fields(sc, lead, {str(f.id): live[-1]}, None, session)
+        elif not live and have in {at for at, _ in items}:
+            C._apply_fields(sc, lead, {str(f.id): None}, None, session)
+        else:
+            continue
+        n += 1
+    return n
+
+
 async def take_claimed(session: AsyncSession, sc: C.Schema) -> int:
     """Xodim lidni platformada oldi («Olish», aloqa natijasi yoki qo'ng'iroq) — saralanmagandan ham o'zi chiqadi."""
     uns = [s.id for s in sc.stages.values() if s.kind == C.UNSORTED]
     rows = list(await session.execute(select(CrmLead, User).join(User, User.id == CrmLead.user_id).where(
         CrmLead.deleted.is_(False), CrmLead.stage_id.in_(uns or [0]), User.claimed_at.is_not(None),
-        User.claimed_at > CrmLead.created_at).limit(100)))
+        User.claimed_at > CrmLead.created_at, User.claimed_at >= CrmLead.stage_at).limit(100)))
     n = 0
     for lead, u in rows:
         if not lead.responsible_id and u.sales_id in sc.people:
@@ -274,10 +345,16 @@ async def sync_person(session: AsyncSession, u: User, name: str | None, phone: s
 
 
 async def accept_stage(session: AsyncSession, sc: C.Schema, lead: CrmLead) -> int | None:
-    """Qabul qilingan lid qayerga: platformada sinov belgilab ulgurgan bo'lsa — o'sha bosqichga, aks holda manbasiga qarab."""
+    """Qabul qilingan lid qayerga: platformada sinov belgilab ulgurgan bo'lsa — o'sha bosqichga; saralanmaganga boshqa
+    ustundan qaytgan bo'lsa — o'sha ustuniga (ikkalasidan oldinrog'iga), aks holda manbasiga qarab (None)."""
     code = STATUS_STAGE.get(lead.platform_status or "") if lead.user_id else None
-    st = sc.stage_by_code(lead.pipeline_id, code) if code else None
-    return st.id if st and st.kind == C.OPEN else None
+    last = await session.scalar(select(CrmNote).where(CrmNote.lead_id == lead.id, CrmNote.kind == "stage")
+                                .order_by(CrmNote.id.desc()).limit(1))
+    meta = (last.meta or {}) if last else {}
+    was = sc.stages.get(meta.get("from")) if meta.get("to") == lead.stage_id else None
+    found = [st for st in (sc.stage_by_code(lead.pipeline_id, code) if code else None, was)
+             if st and st.kind == C.OPEN and not st.archived and st.pipeline_id == lead.pipeline_id]
+    return max(found, key=lambda st: st.sort).id if found else None
 
 
 async def claim_platform(session: AsyncSession, ctx: Ctx, actor: User, lead: CrmLead) -> None:
@@ -305,7 +382,8 @@ async def _user_contact(session: AsyncSession, u: User) -> CrmContact:
 async def course_interest(session: AsyncSession, ctx: Ctx, u: User, course: str | None, text: str,
                           at: datetime | None = None) -> tuple[CrmLead, bool]:
     """Ilovada kurs sahifasidan «Menejerdan so'rash»: yordam murojaati emas — sotuv lidi («Saralanmagan»da).
-    Matn lid kartasidagi chatga tushadi, menejer javobi odamga bot orqali boradi."""
+    Matn lid kartasidagi chatga tushadi, menejer javobi odamga bot orqali boradi. Odamning ochiq lidi boshqa ustunda
+    (masalan, sinov darsi belgilangan) bo'lsa — ikkinchi lid ochilmaydi, o'sha lidning o'zi «Saralanmagan»ga qaytadi."""
     sc = await C.load_schema(session, ctx.tz)
     c = await _user_contact(session, u)
     lead = await C.open_lead_of(session, c.id, sales_only=True) or await session.scalar(
@@ -326,6 +404,8 @@ async def course_interest(session: AsyncSession, ctx: Ctx, u: User, course: str 
                                    channel="bot", user_id=u.id, unsorted=True,
                                    responsible_id=u.sales_id if u.sales_id in sc.people else None)
         lead.platform_status = u.status
+    else:
+        await to_unsorted(session, sc, lead, "ilovadan kurs so'radi")
     student = f" · {STATUS_TEXT[u.status]}" if u.status in (*LIVE, StudentStatus.ENDED) else ""
     await C.add_note(session, None, lead, f"Ilovadan kurs so'radi: {course or '—'}{student}")
     await bot_message(session, sc, lead, u, text, at=at)
@@ -629,6 +709,8 @@ async def job(session: AsyncSession, ctx: Ctx, now: datetime | None = None) -> d
     res = {"created": await push_platform(session, ctx, sc), "hidden": await purge_private_chats(session, sc)}
     await adopt_course_tickets(session, ctx)
     res["moved"] = await mirror_status(session, ctx, sc)
+    res["returned"] = await return_self_booked(session, sc)
+    res["trial_dates"] = await sync_trial_dates(session, sc)
     res["taken"] = await take_claimed(session, sc)
     res["students"] = await sync_students(session, ctx, sc)
     res["calls"] = await log_calls(session, ctx, sc)
