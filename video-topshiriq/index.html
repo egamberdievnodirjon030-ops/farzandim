@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   VIDEO DARS + YOZMA TOPSHIRIQ, kodi ochiq.
-  Ochish: faylni Chrome yoki Edge'da oching. Yonida video-gate.js, himoya.js, kod-himoya.js, moslik.js va namuna.mp4 turishi kerak.
+  Ochish: faylni Chrome yoki Edge'da oching. Yonida video-gate.js, himoya.js, kod-himoya.js, ekran-kuzat.js, moslik.js va namuna.mp4 turishi kerak.
   Tahrirlash: VS Code yoki Notepad++.
   Sozlanadigan joylar (Ctrl+F bilan toping):
     const A =            fan, mavzu, muddat, so'z va manba talabi
@@ -1621,8 +1621,16 @@ td.n {
 .vst { padding: 0 14px 12px; font-size: 14px; color: #c9d6ea }
 .himoya .app, .himoya .refs, .himoya .rules, .himoya #bio-card { display: none }
 .himoya .side2 { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto }
+.himoya.ekk .side2 { top: 64px; max-height: calc(100vh - 76px) }
 .hbar { display: none; background: var(--band); color: var(--bandink); font-size: 15px }
 .himoya .hbar { display: block }
+.hb2 { display: none }
+.ekk .hb1 { display: none } .ekk .hb2 { display: block }
+.himoya.ekk .hbar { position: sticky; top: 0; z-index: 1350; min-height: 52px }
+.himoya.ekk .hbar .wrap { flex-wrap: nowrap; padding-block: 4px }
+.ekp { position: fixed; inset: 0; z-index: 3000; background: var(--band); color: var(--bandink); display: grid; place-items: center; font-size: 22px }
+.ekp[hidden] { display: none }
+.ekp i { position: absolute; inset: 0 0 auto; display: flex } .ekp i[hidden] { display: none } .ekp u { flex: 1 }
 .hbar .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; padding-block: 8px }
 #v-st { position: relative }
 .kod { position: absolute; inset: 0; z-index: 1400; background: var(--bg); min-height: 70vh }
@@ -1723,7 +1731,8 @@ td.n {
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<div class="hbar"><div class="wrap"><span>Himoyali rejim. Boshqa oynaga o'tsangiz, yozish maydoni yopiladi. Faqat talabaning o'zi yozadi, AI yordamchilarga ruxsat yo'q.</span><button id="h-chiq" class="btn">Saqlab chiqish</button></div></div>
+<div class="ekp" id="ek-parda" role="status" hidden><i hidden></i><p>Ekran tekshirilmoqda…</p></div>
+<div class="hbar" id="hbar"><div class="wrap"><span class="hb2" data-oz>Himoyali rejim. Ekran tekshirib turiladi, tepasida boshqa narsa turmasin.</span><span class="hb1">Himoyali rejim. Boshqa oynaga o'tsangiz, yozish maydoni yopiladi. Faqat talabaning o'zi yozadi, AI yordamchilarga ruxsat yo'q.</span><button id="h-chiq" class="btn" data-oz>Saqlab chiqish</button></div></div>
 <header class="app">
   <div class="wrap approw">
     <div>
@@ -1842,6 +1851,7 @@ td.n {
           <label>Baholash mezonlari (har qatorda bitta)<textarea id="a-rubric" rows="4" maxlength="2000"></textarea></label>
           <label>Shablon bo'limlari (har qatorda bitta sarlavha, yangi boshlagan talabaning hujjatiga qo'yiladi)<textarea id="a-tpl" rows="3" maxlength="1000"></textarea></label></details>
         <label class="full belgi"><input id="a-hb" type="checkbox"><span>Faqat himoyali brauzerda bajarilsin<i>Vazifa Windows kompyuterda, kengaytmalarsiz alohida Chrome yoki Edge oynasida ochiladi. Oddiy brauzerda video ham, yozish ham yopiq bo'ladi.</i></span></label>
+        <label class="full belgi"><input id="a-ek" type="checkbox"><span>Yozish paytida ekran kuzatilsin<i>Talaba butun ekranini ulashadi. Skydive kabi kompyuterni boshqaradigan dastur ekranda chiqsa, yozish maydoni yopiladi. Rasm saqlanmaydi va hech qayerga yuborilmaydi. Telefonda ekran kuzatilmaydi.</i></span></label>
         <h4 class="full">Javobni videoga solishtirish</h4>
         <div class="full row" style="justify-content:flex-start"><button type="button" class="btn" id="a-ai">Fikrlarni videodan olish</button><span id="a-ais" class="small mute" role="status"></span></div>
         <label class="full">Videodagi asosiy fikrlar (har qatorda bittadan: vaqt | fikr)<textarea id="a-fakt" rows="7" maxlength="20000"></textarea><i>Talaba javobi shu fikrlar bilan solishtiriladi. Hozir bo'sh qoldirib, keyin qo'shsangiz ham bo'ladi.</i></label>
@@ -24224,6 +24234,7 @@ var __async = (__this, __arguments, generator) => {
 <script src="video-gate.js"></script>
 <script src="himoya.js"></script>
 <script src="kod-himoya.js"></script>
+<script src="ekran-kuzat.js"></script>
 <script src="moslik.js"></script>
 <script>
 (() => {
@@ -24345,6 +24356,7 @@ var __async = (__this, __arguments, generator) => {
     if (me[k] === undefined) me[k] = v;
   // Birinchi (namuna) vazifa. Qolganlari S.assign / S.q da turadi
   const ASL = Object.assign({}, A, {
+    ek: true,
     nutq: '',
     instr: "Markaziy Osiyo davlatlari o'rtasidagi mintaqaviy hamkorlikning hozirgi holatini tahlil qiling.\nKamida ikkita imkoniyat va ikkita to'siqni misollar bilan ko'rsating.\nVideodagi kamida bitta misoldan foydalaning.\nOxirida o'z xulosangizni bering.",
     rubric: "Mavzuni ochib berish — 3 ball\nMisollar va dalillar — 3 ball\nManbalar va iqtiboslar — 2 ball\nTuzilma va yozuv sifati — 2 ball",
@@ -24450,7 +24462,7 @@ var __async = (__this, __arguments, generator) => {
     $('#ref-min').textContent = A.minSrc;
     $('#br-title').textContent = A.title;
     $('#br-instr').innerHTML = lines(A.instr).map(l => `<p>${esc(l)}</p>`).join('');
-    $('#br-req').innerHTML = [`Kamida ${A.min} so'z`, ...(A.minSrc ? [`Kamida ${A.minSrc} ta manba, matnda iqtibos bilan`] : []), `Muddat: ${A.due}`, ...(A.hb ? ['Faqat himoyali brauzerda'] : [])].map(l => `<li>${esc(l)}</li>`).join('');
+    $('#br-req').innerHTML = [`Kamida ${A.min} so'z`, ...(A.minSrc ? [`Kamida ${A.minSrc} ta manba, matnda iqtibos bilan`] : []), `Muddat: ${A.due}`, ...(A.hb ? ['Faqat himoyali brauzerda'] : []), ...(ekKerak() ? ['Yozish paytida butun ekran ulashiladi'] : [])].map(l => `<li>${esc(l)}</li>`).join('');
     $('#br-rub').innerHTML = lines(A.rubric).map(l => `<li>${esc(l)}</li>`).join('') || '<li>—</li>'
   }
   const tplHtml = t => lines(t).map(l => `<h2>${esc(l)}</h2><p><br></p>`).join('');
@@ -24748,7 +24760,38 @@ var __async = (__this, __arguments, generator) => {
   }
   const HB = /YozmaTopshiriq\/1\b/.test(navigator.userAgent), // himoyali brauzer oynasi
     hbKerak = () => !!A.hb && !HB && !me.sub;
+  // claude.ai havolasi ichida ekran ulashishga ruxsat yo'q: u yerda faqat shu tekshiruv ishlamaydi
+  function ekKerak() {
+    return A.ek !== false && !EkranKuzat.telefon && !me.sub && !(window.claude && self !== top)
+  }
+  const EK = EkranKuzat({
+    yolak: $('#hbar'),
+    parda: $('#ek-parda'),
+    onTopildi: (sabab, t) => H.yop(true, sabab, t),
+    onUzildi() {
+      if (H.ochiq) H.yop(true, 'uzildi');
+      else holat('uzildi')
+    }
+  });
+  const EKM = {
+    ulash: ['Avval ekranni ulashing', "Yozish paytida ekran tekshirib turiladi: Skydive kabi kompyuterni boshqaradigan AI yordamchi chiqsa, maydon yopiladi. Tugmani bosib, «Butun ekran» (Entire screen, Весь экран) ni tanlang. Rasm kompyuteringizdan chiqmaydi va saqlanmaydi."],
+    tayyor: ['Ekran ulashildi', 'Endi yozish maydonini oching. Tekshiruv 3 soniyacha davom etadi.'],
+    radek: ['Ekran ulashilmadi', "Ekran ulashilmasa, bu vazifani yozib bo'lmaydi. Tugmani bosib, «Butun ekran» (Entire screen, Весь экран) ni tanlang."],
+    oynaek: ['Butun ekranni tanlang', "Bitta oyna yoki tab ulashildi, bu yetmaydi. Qayta bosib, «Butun ekran» (Entire screen, Весь экран) bo'limini tanlang."],
+    tizimek: ['Kompyuter ruxsat bermadi', "Mac'da System Settings, Privacy & Security, Screen Recording bo'limida brauzerni yoqing, keyin brauzerni qayta oching."],
+    yoqek: ["Bu yerda ekranni ulashib bo'lmaydi", 'Vazifani kompyuterda, Chrome yoki Edge brauzerida oching.'],
+    belgirad: ['Ekranda boshqa dastur turibdi', "Ekran tepasida yoki sahifa ustida boshqa dasturning belgisi bor. Skydive yoki boshqa AI yordamchi bo'lsa, uni butunlay yoping. Xabarnoma bo'lsa, ketishini kuting. Keyin qayta oching."],
+    boshqarad: ['Ulashilgan ekran mos kelmadi', "Shu sahifa turgan ekranni ulashing. To'liq ekrandan chiqib ketgan bo'lsangiz ham shunday bo'ladi."],
+    belgi: ['Ekranda boshqa dastur sezildi', "Yozish paytida ekranda boshqa dasturning belgisi chiqdi. Maydon yopildi, bu o'qituvchiga yuborildi. Skydive yoki boshqa AI yordamchi bo'lsa, uni butunlay yoping, keyin davom eting."],
+    uzildi: ["Ekran ulashish to'xtadi", 'Yozishni davom ettirish uchun ekranni qayta ulashing.']
+  };
   const H = Himoya({
+    async tekshir() {
+      if (!ekKerak()) return '';
+      const x = EK.ulandi ? await EK.boshla() : 'ulash';
+      if (x === 'boshqa') EK.uz();
+      return x
+    },
     mumkin: () => !hbKerak() && window.tinymce && !yopiqOyna && !K.ochiq && !me.kod.chiqdi && vg.state.done && !me.sub && !otdi(),
     onXabar: toast,
     onOpen() {
@@ -24758,12 +24801,15 @@ var __async = (__this, __arguments, generator) => {
         h: lastHtml
       }];
       if (HB) me.him.hb = (me.him.hb || 0) + 1;
+      if (ekKerak()) me.him.ek = (me.him.ek || 0) + 1;
       persist();
       holat();
       scrollTo(0, 0);
+      if (ekKerak()) EK.kuzat();
       if (edr && ready) edr.focus()
     },
     onClose(majbur, sabab, qachondan) {
+      EK.tugat();
       yopilyapti = true;
       check(0); // oxirgi bosilgan harflar qabul qilinadi, keyin kiritilgani emas
       yopilyapti = false;
@@ -24771,8 +24817,9 @@ var __async = (__this, __arguments, generator) => {
       vg.flush();
       if (sabab === 'begona') me.him.begona = (me.him.begona || 0) + 1;
       me.him.qayt = (me.him.qayt || 0) + qaytar(qachondan);
-      if (majbur && ['yon', 'tepa', 'sakrash'].includes(sabab)) me.him[sabab] = (me.him[sabab] || 0) + 1;
+      if (majbur && ['yon', 'tepa', 'sakrash', 'belgi', 'uzildi'].includes(sabab)) me.him[sabab] = (me.him[sabab] || 0) + 1;
       if (sabab === 'tepa') tamper(9);
+      if (sabab === 'belgi') tamper(11);
       if (majbur && ['oyna', 'ekran', 'yon'].includes(sabab)) {
         me.him.majbur++;
         me.blurs++;
@@ -24799,9 +24846,13 @@ var __async = (__this, __arguments, generator) => {
       toast(ai ? "Brauzerda AI yordamchi sezildi: o'qituvchiga yuborildi" : 'Dastur orqali yozish sezildi: maydon yopildi va qayd etildi')
     }
   });
-  $('#h-och').onclick = e => {
+  $('#h-och').onclick = async e => {
     if (!e.isTrusted) return;
-    if (H.odam(e)) return H.och();
+    if (H.odam(e)) {
+      if (!ekKerak() || EK.ulandi) return H.och();
+      const x = await EK.ulash();
+      return holat(!x ? 'tayyor' : x === 'ruxsat' ? 'yoqek' : x + 'ek')
+    }
     me.him.sakrash = (me.him.sakrash || 0) + 1;
     persist();
     toast("Sichqonchani tugma ustida qimirlatib, qayta bosing")
@@ -24825,6 +24876,7 @@ var __async = (__this, __arguments, generator) => {
     $('#edgrid').inert = hk;
     if (hk) dv.pause();
     document.body.classList.toggle('himoya', H.ochiq);
+    document.body.classList.toggle('ekk', ekKerak());
     $('#refs').hidden = hk || !done || kir;
     $('#v-skip').hidden = done || hk;
     b.classList.toggle('yopiq', yoq);
@@ -24835,13 +24887,17 @@ var __async = (__this, __arguments, generator) => {
     $('#h-och').hidden = tugadi || H.auto;
     $('#submit').disabled = !!me.sub || !done || tugadi;
     if (yoq) {
+      if (ekKerak() && !EK.ulandi && !EKM[sabab]) sabab = sabab ? sabab : 'ulash';
+      const em = EKM[sabab === 'ulashrad' ? 'ulash' : sabab];
+      $('#h-och').textContent = ekKerak() && !EK.ulandi ? 'Ekranni ulashish' : 'Yozish maydonini ochish';
       const w = countWords(prevText),
         q = Math.max(0, (A.dueAt || 0) - Date.now());
-      $('#pr-h').textContent = H.auto ? 'Yozish yopiq' : tugadi ? 'Muddat tugadi' : ['tez', 'bir', 'kodsiz', 'kalitsiz'].includes(sabab) ? 'Dastur orqali yozish sezildi' : sabab === 'ai' ? 'AI yordamchi sezildi' : sabab === 'yonrad' ? 'Avval yon panelni yoping' : sabab === 'teparad' ? 'Avval tepadagi chiziqni yoping' : sabab ? 'Yozish maydoni yopildi' : 'Yozish maydoni yopiq';
-      $('#pr-t').textContent = (H.auto ? 'Brauzer dastur orqali boshqarilyapti.' : tugadi ? `Muddat ${A.due} da tugagan, endi yozib bo'lmaydi.` :
+      $('#pr-h').textContent = H.auto ? 'Yozish yopiq' : tugadi ? 'Muddat tugadi' : em ? em[0] : ['tez', 'bir', 'kodsiz', 'kalitsiz'].includes(sabab) ? 'Dastur orqali yozish sezildi' : sabab === 'ai' ? 'AI yordamchi sezildi' : sabab === 'yonrad' ? 'Avval yon panelni yoping' : sabab === 'teparad' ? 'Avval tepadagi chiziqni yoping' : sabab ? 'Yozish maydoni yopildi' : 'Yozish maydoni yopiq';
+      $('#pr-t').textContent = (H.auto ? 'Brauzer dastur orqali boshqarilyapti.' : tugadi ? `Muddat ${A.due} da tugagan, endi yozib bo'lmaydi.` : em ? em[1] + (sabab === 'belgi' && me.him.qayt ? ' Shu paytda kiritilgan matn o\'chirildi.' : '') :
         (sabab === 'oyna' || sabab === 'ekran' ? "Himoyali rejimdan chiqdingiz, bu qayd etildi. " : sabab === 'yonrad' ? "Brauzer yonida panel ochiq turibdi (Claude, Gemini, Copilot yoki boshqa). U ochiq turganda yozish maydoni ochilmaydi. Panelni × bilan yoping, keyin tugmani qayta bosing." : sabab === 'teparad' ? "Brauzer tepasida xabar chizig'i turibdi. Unda Claude yoki boshqa kengaytma brauzerni boshqarayotgani (отладка, debugging) yozilgan bo'lsa, «Отмена» (Cancel) ni bosing. Boshqa xabar bo'lsa, × ni bosing. 5 soniyadan keyin tugmani qayta bosing." : sabab === 'yon' ? "Yozish paytida brauzer yonida panel ochildi, bu qayd etildi. Panelni × bilan yoping. " : sabab === 'tepa' ? "Yozish paytida brauzer tepasida xabar chizig'i chiqdi. Uni odatda brauzerni boshqaradigan AI yordamchi chiqaradi. Oxirgi soniyalarda kiritilgan matn o'chirildi va bu o'qituvchiga yuborildi. " : sabab === 'sakrash' ? "Sichqoncha qimirlamasdan bosildi, odatda dastur shunday bosadi. O'zingiz bosgan bo'lsangiz, maydonni qayta oching. " : sabab === 'kodsiz' ? "Harflar klaviaturadan emas, dasturdan keldi, bu qayd etildi. Harf almashtiradigan dastur ishlatsangiz, uni o'chirib, oddiy klaviaturada yozing. " : sabab === 'begona' ? "Brauzer kengaytmasi sahifa ustiga oyna chiqardi. Kengaytmalarni o'chirib, qayta oching. " : sabab === 'ai' ? "Brauzerni AI yordamchi boshqaryapti, bu o'qituvchiga yuborildi. Uni o'chirib, sahifani yangilang. " : '') + (/rad$/.test(sabab) ? '' : "Tugmani bossangiz, to'liq ekranli himoyali rejim ochiladi. Charchasangiz saqlab chiqasiz va keyin shu joydan davom etasiz.")) +
         (w && me.act ? ` Saqlangan qoralama: ${w} so'z.` : '') + (!tugadi && A.dueAt ? ` Muddatgacha ${Math.floor(q/864e5)} kun ${Math.floor(q%864e5/36e5)} soat qoldi.` : '')
     }
+    if (yoq && !tugadi && A.ek !== false && !EkranKuzat.telefon && window.claude && self !== top) $('#pr-t').textContent += " Bu havolada ekran kuzatuvi ishlamaydi, uni yuklab olingan faylda sinang.";
     if (yoq && (!window.tinymce || yopiqOyna)) {
       $('#h-och').hidden = true;
       $('#pr-h').textContent = "Bu oynada yozib bo'lmaydi";
@@ -24973,7 +25029,8 @@ var __async = (__this, __arguments, generator) => {
     7: "sahifada AI yordamchi (Claude) ishlagan",
     8: "klaviatura dastur orqali boshqarilgan (hamma tugma bir xil vaqt bosilgan)",
     9: "yozish paytida brauzerni boshqarish chizig'i chiqqan (odatda AI yordamchi)",
-    10: "harflar klaviatura tugmalaridan emas, dasturdan kelgan (kompyuterni boshqaradigan AI yoki harf almashtirgich)"
+    10: "harflar klaviatura tugmalaridan emas, dasturdan kelgan (kompyuterni boshqaradigan AI yoki harf almashtirgich)",
+    11: "yozish paytida ekranda boshqa dastur belgisi chiqqan"
   };
   const BLKT = {
     1: "Tashqaridan matn qo'yishga urinish",
@@ -25678,6 +25735,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       toolbar: 'undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | alignleft aligncenter alignright alignjustify | lineheight firstindent | numlist bullist outdent indent | table image link cite charmap pagebreak | superscript subscript removeformat | searchreplace wordcount fullscreen',
       toolbar_mode: innerWidth > 900 ? 'wrap' : 'sliding',
       toolbar_sticky: true,
+      toolbar_sticky_offset: ekKerak() ? 52 : 0,
       statusbar: false,
       block_formats: 'Oddiy matn=p; Sarlavha 1=h1; Sarlavha 2=h2; Sarlavha 3=h3; Iqtibos=blockquote',
       font_family_formats: "Times New Roman='Times New Roman',times,serif; Arial=arial,helvetica,sans-serif; Calibri=calibri,carlito,sans-serif; Cambria=cambria,caladea,serif; Georgia=georgia,serif; Verdana=verdana,geneva,sans-serif; Courier New='courier new',courier,monospace",
@@ -25757,6 +25815,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
         }));
         editor.on('init', () => {
           K.ulash(editor.getWin());
+          EK.ulashOyna(editor.getWin());
           H.ulash(editor.getWin()); // tugmasiz matnni guard'dan oldin to'xtatadi
           guard(editor.getWin(), true);
 
@@ -27464,6 +27523,18 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       t: `Yozish paytida brauzerni dastur boshqara boshlagan: ${hm.tepa} marta`,
       x: `Brauzer tepasida xabar chizig'i chiqqan. Uni odatda Claude kabi AI yordamchi sahifada o'zi yoza boshlaganda chiqaradi. Maydon darhol yopilgan${hm.qayt ? `, shu paytda kiritilgan ${hm.qayt} ta belgi o'chirilgan` : ''}. Talabadan nima ochganini so'rang.`
     });
+    if (hm.belgi) flags.push({
+      l: hm.belgi > 1 ? 'red' : 'amb',
+      q: 2,
+      t: `Yozish paytida ekranda boshqa dastur chiqqan: ${hm.belgi} marta`,
+      x: `Skydive kabi kompyuterni boshqaradigan AI yordamchi ekranda o'z belgisi bilan turadi. Oddiy xabarnoma ham shunday sezilishi mumkin. Maydon darhol yopilgan, shu paytda kiritilgan matn o'chirilgan. Talabadan nima ochganini so'rang.`
+    });
+    if (hm.uzildi) flags.push({
+      l: 'amb',
+      q: 3,
+      t: `Yozish paytida ekran ulashishni to'xtatgan: ${hm.uzildi} marta`,
+      x: 'Ekran qayta ulashilmaguncha yozish maydoni yopiq turgan.'
+    });
     if (hm.yon) flags.push({
       l: 'amb',
       q: 3,
@@ -28031,7 +28102,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
           ok: 'Ha'
         } [dr(F3)],
         m: F3.length ? F3[0].t : '',
-        f: [F3.length ? '' : "Taqiqlangan harakat bo'lmagan.", r.blurs && !F3.some(f => /oynaga/.test(f.t)) ? `Boshqa oynaga ${r.blurs} marta o'tgan${r.blurMs?` (${fdur(r.blurMs)})`:''}.` : '', him.n ? `Himoyali rejimni ${him.n} marta ochgan.` : '', him.n && r.id === 'me' ? (him.hb >= him.n ? 'Himoyali brauzerda, kengaytmalarsiz yozgan.' : 'Oddiy brauzerda yozgan, kengaytmalar ishlashi mumkin edi.') : '']
+        f: [F3.length ? '' : "Taqiqlangan harakat bo'lmagan.", r.blurs && !F3.some(f => /oynaga/.test(f.t)) ? `Boshqa oynaga ${r.blurs} marta o'tgan${r.blurMs?` (${fdur(r.blurMs)})`:''}.` : '', him.n ? `Himoyali rejimni ${him.n} marta ochgan.` : '', him.n && r.id === 'me' ? (him.hb >= him.n ? 'Himoyali brauzerda, kengaytmalarsiz yozgan.' : 'Oddiy brauzerda yozgan, kengaytmalar ishlashi mumkin edi.') : '', him.n && r.id === 'me' && A.ek !== false ? (him.ek >= him.n ? 'Yozish paytida ekran kuzatilgan.' : `Ekran kuzatilmasdan ${him.n - (him.ek || 0)} marta yozgan (telefon yoki claude.ai havolasi).`) : '']
       })
     }, {
       h: 'Topshiriq talabini bajarganmi?',
@@ -29503,6 +29574,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     });
     $('#a-due').value = `${z.getFullYear()}-${pad(z.getMonth()+1)}-${pad(z.getDate())}T${pad(z.getHours())}:${pad(z.getMinutes())}`;
     $('#a-hb').checked = !yangi && !!A.hb;
+    $('#a-ek').checked = yangi || A.ek !== false;
     $('#a-h').textContent = yangi ? 'Yangi vazifa' : 'Vazifani tahrirlash';
     $('#a-ok').textContent = yangi ? "Vazifani qo'yish" : 'Saqlash';
     $('#a-ok').disabled = false;
@@ -29547,6 +29619,7 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
     v.dueAt = new Date($('#a-due').value).getTime() || A.dueAt || Date.now() + KUN3;
     v.due = fdt(v.dueAt);
     v.hb = $('#a-hb').checked;
+    v.ek = $('#a-ek').checked;
     const xato = F.tek ? ['Video tekshirilmoqda, bir soniya kuting', '#a-vid'] : F.yangi && !F.file ? ['Avval dars videosini tanlang', '#a-vid'] : !v.title ? ['Vazifa sarlavhasini kiriting', '#a-title'] : F.yangi && v.dueAt <= Date.now() ? ["Muddat o'tib ketgan, keyingi kunni tanlang", '#a-due'] : null;
     if (xato) {
       toast(xato[0]);

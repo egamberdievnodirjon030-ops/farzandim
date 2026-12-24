@@ -13,9 +13,9 @@
 
    Sahifa kompyuterdagi boshqa dasturlarni yopa olmaydi va ikkinchi qurilmani ko'rmaydi.
 
-   const H = Himoya({ mumkin, kuzat, onOpen, onClose(majburiy, sabab, qachondan), onRobot(sabab), onRad(sabab), onXabar });
+   const H = Himoya({ mumkin, tekshir, kuzat, onOpen, onClose(majburiy, sabab, qachondan), onRobot(sabab), onRad(sabab), onXabar });
    H.och() H.yop() H.ulash(oyna) H.kut() H.odam(click) H.kalitsiz(belgilar) H.ochiq H.mobil
-   sabab: oyna, ekran, yon, tepa, sakrash, begona | tez, bir, kodsiz, kalitsiz, ai (onRobot bilan)
+   sabab: oyna, ekran, yon, tepa, sakrash, begona, belgi va uzildi (ekran-kuzat.js) | tez, bir, kodsiz, kalitsiz, ai (onRobot bilan)
    qachondan: shu vaqtdan keyin yozilgan matnni dastur yozgan bo'lishi mumkin (tepa, tez, bir, kodsiz) */
 function Himoya(o) {
   const cb = (n, ...a) => o[n] && o[n](...a);
@@ -69,6 +69,14 @@ function Himoya(o) {
       if (!await yakka()) {
         chiq();
         return cb("onXabar", "Topshiriq boshqa oynada ochiq. Avval o'sha yerda yoping");
+      }
+      if (o.tekshir) {                 // ekran kuzatuvi: maydon ochilishidan oldin
+        const fs = !!document.fullscreenElement, x = await o.tekshir();
+        if (x || (fs && !document.fullscreenElement) || (o.mumkin && !o.mumkin())) {
+          if (bosh) { bosh(); bosh = null; }
+          chiq();
+          return x && cb("onRad", x);
+        }
       }
       tekisFs = !!document.fullscreenElement;
       if (tekisFs && navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock().catch(() => {});

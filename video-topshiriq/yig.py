@@ -13,7 +13,7 @@ def skript(m):
 
 
 s, n = re.subn(r'<script src="([\w-]+\.js)"></script>', skript, s)
-assert n == 4, n
+assert n == 5, n
 b = base64.b64encode((D / "namuna.mp4").read_bytes()).decode()
 s = s.replace("<main>", f'<script type="text/plain" id="namuna-b64">{b}</script>\n<main>', 1)
 s = re.sub(r"Yonida [^\n]*turishi kerak\.", "Hammasi shu faylning ichida.", s, count=1)

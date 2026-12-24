@@ -24,10 +24,22 @@
 - **`moslik.js`**, **`server.py`**: videoning ovozi va ekrani o'qilib, asosiy fikrlar ajratiladi (o'qituvchi tuzatishi mumkin). Javobning har bir gapi shu fikrlar bilan solishtiriladi. Foiz = (mos gaplar + qisman mos gaplarning yarmi) / ma'lumot beradigan gaplar.
 - **`himoya.js`**: himoyali rejim. To'liq ekran, bitta tab, ikkinchi monitor taqiqi, xizmat tugmalari yopiq. Boshqa oynaga o'tilsa yoki klaviaturani dastur boshqarayotgani sezilsa, maydon yopiladi. Brauzerni boshqaradigan AI yordamchi (masalan, Claude kengaytmasi) harakatidan bilinadi: tugmasiz kelgan matn, juda tez yoki bir xil bosishlar, tugmaga "sakrab" bosish, sahifaga qo'shilgan oyna.
 - **`kod-himoya.js`**: sahifa kodini ochish (F12, Inspect, Ctrl+U) yopiq. Dasturchi oynasi ochilsa, o'qituvchiga signal ketadi, 5 soniyada yopilmasa talaba chiqariladi. Oyna ochiq paytda sahifa, muharrir va brauzer xotirasiga kiritilgan o'zgarishlar darhol qaytariladi.
+- **`ekran-kuzat.js`**: talaba butun ekranini ulashadi, sahifa unda begona dastur belgisini (Skydive va shunga o'xshash) qidiradi.
 
 ## Vazifa qo'yish
 
 O'qituvchi oynasi → "Yangi vazifa qo'yish": video tanlanadi (MP4 yoki WebM), sarlavha, muddat va talablar yoziladi. Har bir vazifaning videosi, talaba matni, bahosi va tahlili alohida turadi. "Fikrlarni videodan olish" tugamasdan vazifa qo'yilsa ham, natija o'sha vazifaga yoziladi (sahifa ochiq tursa).
+
+## Ekran kuzatuvi (Skydive)
+
+Vazifada "Yozish paytida ekran kuzatilsin" belgisi yoqilgan bo'lsa (yangi vazifada yoqilgan turadi), talaba yozishdan oldin butun ekranini ulashadi. Sahifa soniyasiga 5 marta tekshiradi:
+
+- ekran tepasidagi yo'lakda begona narsa bormi (qimirlamasa ham);
+- qolgan joyda sahifaga aloqasi yo'q, doim qimirlab turgan narsa bormi.
+
+Topilsa, yozish maydoni ochilmaydi. Yozish paytida chiqsa, maydon yopiladi, shu paytda kiritilgan matn o'chadi, o'qituvchi hisobotiga yoziladi. Bir marta chiqib turgan oddiy xabarnoma (tepadan tashqarida) yopmaydi. Rasm saqlanmaydi va kompyuterdan chiqmaydi.
+
+Ko'rmaydi: o'zini ekran yozuvidan yashiradigan dasturni, telefonni va ikkinchi qurilmani. Haqiqiy Skydive bilan hali sinalmagan. Chrome va Edge uchun; claude.ai havolasida ekran ulashishga ruxsat yo'q.
 
 ## Sahifa kodini ochish (F12)
 

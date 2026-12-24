@@ -19,7 +19,7 @@ TIL = {
     "kichik": ("gemma-4-e4b.gguf", HF + "unsloth/gemma-4-E4B-it-GGUF/resolve/main/gemma-4-E4B-it-Q4_K_M.gguf",
                "gemma-4-e4b-rasm.gguf", HF + "unsloth/gemma-4-E4B-it-GGUF/resolve/main/mmproj-F16.gguf"),
 }[os.environ.get("TAHLIL_MODEL", "katta")]
-SAHIFA = {"index.html", "video-gate.js", "himoya.js", "kod-himoya.js", "moslik.js", "namuna.mp4"}
+SAHIFA = {"index.html", "video-gate.js", "himoya.js", "kod-himoya.js", "ekran-kuzat.js", "moslik.js", "namuna.mp4"}
 HOLAT = {"nutq": "tayyorlanmoqda", "til": "tayyorlanmoqda"}
 nutq = None
 band = threading.Lock()
