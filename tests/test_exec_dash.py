@@ -246,6 +246,7 @@ async def test_kpi_pay_and_history(ctx, team, base):
     # konversiya 66.7% / 50% = 1.334 → 1.5; o'rtacha chek 150 / 200 = 0.75 → 0.5; davomat 26 / 26 = 1 → 1
     assert (a["fact"], a["coef"], a["bonus"]) == (66.7, 1.5, 10_005_000) and (b["fact"], b["coef"], b["bonus"]) == (150, 0.5, 1_125_000)
     assert (c["fact"], c["coef"], c["bonus"], c["name"]) == (26, 1, 2_000_000, "9:00 da ishga kelish")
+    assert r["score"] == k["avg"] == 109.2  # (133.4 × 50 + 75 × 30 + 100 × 20) ÷ 100
     # shaxsiy savdo: 300 $ / 400 $ = 75% → 2.3% = 6.90 $ × 12 000 so'm
     assert (r["own"]["done"], r["own"]["pct"], r["own"]["bonus"]) == (75, 2.3, 82_800)
     assert r["total"] == 2_000_000 + 10_005_000 + 1_125_000 + 2_000_000 + 82_800 == k["total"]["all"] and k["cur"] == "uzs"
@@ -253,6 +254,7 @@ async def test_kpi_pay_and_history(ctx, team, base):
     # shart keyingi oylarga o'tadi (qo'lda kiritilgan fakt — yo'q), oldingi oyga ta'sir qilmaydi
     k = (await build(ctx, "2026-12"))["kpi"]
     assert k["rows"][0]["items"][2]["fact"] is None and k["missing"] >= 1 and k["rows"][0]["total"] == 2_000_000
+    assert k["rows"][0]["score"] is None  # fakt umuman yo'q — 0 ball emas, «—»
     assert (await build(ctx, "2026-10"))["kpi"]["rows"] == []
     async with ctx.sessionmaker() as s:
         owner = await s.get(User, team["owner"])
@@ -410,8 +412,19 @@ async def test_api_only_for_owner_or_granted(client, ctx, team):
     # rahbar ruxsat bersa — moliya xodimi ko'radi, lekin rejani o'zgartira olmaydi
     st, _ = await call(client, OWNER, f"people/{team['finance']}/perms", {"keys": ["exec.view"]})
     assert st == 200
+    async with ctx.sessionmaker() as s:
+        (await s.get(User, team["sales"])).profile = {"photo": {"file": "photo-1.png", "mime": "image/png"}}
+        await s.commit()
+    photo = lambda d: next(x["photo"] for x in d["kpi"]["rows"] if x["id"] == team["sales"])
+    st, d = await call(client, OWNER, "exec/kpi", {"user_id": team["sales"], "fixed": 100})
+    assert st == 200 and photo(d) == "photo-1.png"
     st, d = await call(client, 2001, "exec")
     assert st == 200 and not d["can_edit"] and (await call(client, 2001, "exec/weeks", {}))[0] == 403
+    assert photo(d) == "photo-1.png"
+    # xodimlar bo'limi yopiq odamga rasm berilmaydi (rasm fayli ham unga ochilmaydi)
+    assert (await call(client, OWNER, f"people/{team['teacher']}/perms", {"keys": ["exec.view"]}))[0] == 200
+    st, d = await call(client, 2004, "exec")
+    assert st == 200 and photo(d) is None
 
 
 async def test_dated_ad_spend(client, ctx, team):

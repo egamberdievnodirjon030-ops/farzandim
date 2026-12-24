@@ -779,6 +779,7 @@ function render() {
   if (!S.sheet) backSync();
   lmsRenderHook();
   calRenderHook(calTop, calKey);
+  xPhotoHook();
 }
 
 // Telegram'ning «Orqaga» tugmasi: ichki sahifalarda va telefonda «Yana» ichidan ochilgan bo'limlarda
@@ -4191,24 +4192,56 @@ function xMarketing(d) {
 }
 
 // ---- 3. KPI
+// Xodim kartasi — rahbar bergan Excel'dagi ustunlar: KPI (reja, fakt, indeks, koeffitsient, qiymati, jami), shaxsiy savdo, oylik, umumiy ish haqi
+const xTone = (v, R) => (nil(v) ? "none" : v <= 100 * (R.coefs[0]?.[0] ?? 0.6) ? "bad" : v <= 100 * (R.coefs[1]?.[0] ?? 0.85) ? "warn" : "ok");
+const xBar = (v, tone) => `<span class="kp-bar ${tone}"><i style="width:${Math.max(0, Math.min(100, v || 0))}%"></i></span>`;
+const xKs = (v, cur) => (cur === "usd" ? xk(v, cur) : uzs(v).replace(/ so'm$/, ""));  // karta ichida so'm yozuvi takrorlanmaydi — pastdagi jamida bor
+const xPhotos = new Map();  // rasm fayli → blob havola (sahifa yopilguncha)
+function xAva(u) {
+  const url = u.photo && xPhotos.get(u.photo);
+  return `<div class="avatar kp-ava" ${u.photo && !url ? `data-photo="${esc(u.photo)}" data-uid="${u.id}"` : ""}>${url ? `<img src="${url}" alt="">` : esc(initials(u.name))}</div>`;
+}
+// Rasm fayli kirish kaliti bilan olinadi, shuning uchun karta chizilgach yuklanadi
+function xPhotoHook() {
+  document.querySelectorAll(".kp-ava[data-photo]").forEach((el) => {
+    const f = el.dataset.photo;
+    el.removeAttribute("data-photo");
+    authBlobUrl(`staff/${el.dataset.uid}/profile/file/photo`).then((url) => {
+      xPhotos.set(f, url);
+      el.innerHTML = `<img src="${url}" alt="">`;
+    }).catch(() => { /* rasm ochilmasa — ismning bosh harflari qoladi */ });
+  });
+}
+function xPerson(d, r) {
+  const { cur, rules: R } = d.kpi, tone = xTone(r.score, R);
+  const cells = (xs) => `<dl class="kp-c">${xs.map(([k, v, b]) => `<div><dt>${k}</dt><dd class="num${b ? " b" : ""}">${v}</dd></div>`).join("")}</dl>`;
+  const box = (ic, no, name, fact, plan, done, t, xs) => `<div class="kp-i ${t}"><div class="kp-t"><i class="kp-ic">${icon(ic, 16)}</i><div class="kp-nm"><span class="tiny">${no}</span><b>${esc(name)}</b></div>
+    <div class="kp-v" title="Fakt / Reja"><b class="num">${fact}</b><span class="num">/ ${plan}</span></div></div>${xBar(done, t)}${cells(xs)}</div>`;
+  const items = r.items.map((x, i) => { const t = xTone(x.index, R);
+    return box(t === "ok" ? "check" : t === "none" ? "help" : "alert", `KPI ${i + 1} · ${num(x.share)}%${x.lower ? " · kami yaxshi" : ""}`, x.name, nil(x.fact) && x.manual && d.can_edit ? `<button class="lnk" data-act="x-kpi" data-id="${r.id}">kiriting</button>` : xu(x.fact, x.unit), xu(x.plan, x.unit), x.index, t,
+      [["Indeks", xpc(x.index)], ["Koeffitsient", "×" + x.coef], ["Qiymati", xKs(x.reward, cur)], ["Jami", xKs(x.bonus, cur), 1]]); }).join("");
+  const o = r.own, ot = !o || nil(o.done) ? "none" : o.done >= 100 ? "ok" : o.pct ? "warn" : "bad";
+  return `<article class="card kp" aria-label="${esc(r.name)}">
+    <div class="kp-h">${xAva(r)}<div class="kp-who"><b>${esc(r.name)}</b><span class="tiny">${icon("brief", 13)} ${esc(ROLE_NAMES[r.role] || r.role)}${r.active ? "" : " · o'chirilgan"}</span></div>
+      ${r.items.length ? `<div class="kp-sc"><span class="tiny">KPI BALLI</span><div class="kp-n ${tone}"><b class="num">${nil(r.score) ? "—" : num(Math.round(r.score))}</b><span class="num">/ 100</span></div>${xBar(r.score, tone)}</div>` : ""}</div>
+    ${items}
+    ${o ? box("trend", "Shaxsiy savdo", "Sotuv rejasi", xm(o.fact), xm(o.plan), o.done, ot, [["Bajarilishi", xpc(o.done)], ["Foizi", nil(o.pct) ? "—" : o.pct + "%"], ["Jami", xKs(o.bonus, cur), 1]]) : ""}
+    ${o?.no_rate ? `<div class="note warn">${icon("alert", 16)}<span>Dollar kursi yo'q, savdo bonusi so'mga o'girilmadi.</span></div>` : ""}
+    <div class="kp-f"><div><span class="tiny">Oylik</span><b class="num">${xk(r.fixed, cur)}</b></div><div class="all"><span class="tiny">Umumiy ish haqi</span><b class="num">${xk(r.total, cur)}</b></div>${d.can_edit ? `<button class="icon-btn" data-act="x-kpi" data-id="${r.id}" title="KPI shartini o'zgartirish" aria-label="${esc(r.name)}: KPI shartini o'zgartirish">${icon("pen", 17)}</button>` : ""}</div>
+  </article>`;
+}
 function xKpi(d) {
   const k = d.kpi, cur = k.cur, T = k.total, R = k.rules, mx = Math.max(0, ...k.rows.map((r) => r.items.length));
   const own = (r) => (r.own ? xk(r.own.bonus, cur) : "—");
-  const person = (r) => `<section class="card dcard x-p"><div class="dcard-h"><div class="grow"><b>${esc(r.name)}</b><div class="tiny">${esc(ROLE_NAMES[r.role] || r.role)}${r.active ? "" : " · o'chirilgan"}</div></div>
-      <div class="x-sum"><span class="tiny">Jami</span><b class="num">${xk(r.total, cur)}</b></div>${xbtn(d, "x-kpi", "O'zgartirish", "pen", `data-id="${r.id}"`)}</div>
-    ${r.items.length ? `<div class="table-wrap xt flat"><table class="tbl"><thead>${xh(["Ko'rsatkich", "Reja", "Fakt", "Indeks", "Koeffitsient", "Qiymati", "Summasi"])}</thead><tbody>${r.items.map((x, i) => xr([
-      `<div class="x-ad"><b><i class="x-dot k${i + 1}"></i>${esc(x.name)}</b><span class="tiny">ulushi ${num(x.share)}%${x.lower ? " · kam bo'lgani yaxshi" : ""}</span></div>`, xu(x.plan, x.unit), nil(x.fact) && x.manual && d.can_edit ? `<button class="lnk" data-act="x-kpi" data-id="${r.id}">kiriting</button>` : `<b>${xu(x.fact, x.unit)}</b>`,
-      xpc(x.index), "×" + x.coef, xk(x.reward, cur), `<b>${xk(x.bonus, cur)}</b>`])).join("")}</tbody></table></div>` : ""}
-    ${figs([["Oylik", xk(r.fixed, cur)], r.items.length ? ["KPI bonusi", xk(r.kpi, cur)] : null, r.own ? ["Shaxsiy savdo", xk(r.own.bonus, cur), nil(r.own.done) ? "sotuv rejasi qo'yilmagan" : `${xm(r.own.fact)} / ${xm(r.own.plan)} = ${r.own.done}% → ${r.own.pct}%`] : null])}
-    ${r.own?.no_rate ? `<div class="note warn">${icon("alert", 16)}<span>Dollar kursi yo'q, savdo bonusi so'mga o'girilmadi.</span></div>` : ""}</section>`;
   const sum = k.rows.length ? xt(xh(["Xodim", "Oylik", ...Array.from({ length: mx }, (_, i) => `KPI ${i + 1}`), "Shaxsiy savdo", "Jami"]), k.rows.map((r) => xr([`<b>${esc(r.name)}</b>`, xk(r.fixed, cur), ...Array.from({ length: mx }, (_, i) => (r.items[i] ? xk(r.items[i].bonus, cur) : "—")), own(r), `<b>${xk(r.total, cur)}</b>`])),
     xr(["Umumiy", xk(T.fixed, cur), ...Array.from({ length: mx }, (_, i) => xk(k.rows.reduce((a, r) => a + (r.items[i]?.bonus || 0), 0), cur)), xk(T.own, cur), xk(T.all, cur)], "sum"))
     : `<div class="card">${empty("coin", "KPI hali belgilanmagan", d.can_edit ? "Pastdagi ro'yxatdan xodimni tanlang: oylik, KPI rejasi va mukofotini yozing" : "Rahbar KPI shartini kiritgach shu yerda chiqadi")}</div>`;
-  return `${xsec("Ish haqi hisobi", `Jami = oylik + KPI bonuslari + shaxsiy savdo${cur === "uzs" && k.rate ? ` · kurs $1 = ${uzs(Math.round(k.rate))}` : ""}`, moreBtn("payroll", "Oyliklar"))}
+  return `${xsec("Xodimlar KPI", "Har bir ko'rsatkich: fakt / reja. Jami = qiymati × indeks × koeffitsient", xbtn(d, "x-rules", "KPI sozlamalari", "cog"))}
+    ${k.rows.length ? `<div class="kp-grid">${k.rows.map((r) => xPerson(d, r)).join("")}</div>` : ""}
+    ${k.rows.length ? xsec("Ish haqi hisobi", `Jami = oylik + KPI bonuslari + shaxsiy savdo${cur === "uzs" && k.rate ? ` · kurs $1 = ${uzs(Math.round(k.rate))}` : ""}`, moreBtn("payroll", "Oyliklar")) : ""}
     ${sum}${xnotes([k.missing ? ["warn", `${k.missing} ta ko'rsatkichda fakt yo'q (qo'lda kiritilmagan yoki bu oy ma'lumoti yo'q). Ularning bonusi 0.`] : null])}
-    ${k.rows.length ? `<div class="x-people">${k.rows.map(person).join("")}</div>` : ""}
     ${k.none.length ? boardCard("KPI belgilanmagan xodimlar", `${k.none.length} kishi`, `<div class="list">${k.none.map((u) => `<div class="item"><div class="avatar xs">${esc(initials(u.name))}</div><div class="grow"><div class="t">${esc(u.name)}</div><div class="s">${esc(ROLE_NAMES[u.role] || u.role)}</div></div>${xbtn(d, "x-kpi", "KPI belgilash", "plus", `data-id="${u.id}"`)}</div>`).join("")}</div>`) : ""}
-    ${xsec("Hisob qoidalari", "KPI summasi = qiymati × indeks × koeffitsient", xbtn(d, "x-rules", "O'zgartirish"))}
+    ${xsec("Hisob qoidalari", "Koeffitsient va shaxsiy savdo foizi")}
     <div class="x-two">${boardCard("Koeffitsient", "Indeks (fakt ÷ reja) bo'yicha", `<div class="table-wrap xt flat"><table class="tbl"><thead>${xh(["Bajarilishi", "Koeffitsient"])}</thead><tbody>${R.coefs.map(([a, b], i) => xr([nil(a) ? `${Math.round(R.coefs[i - 1][0] * 100)}% dan yuqori` : `${Math.round(a * 1000) / 10}% gacha`, "×" + b])).join("")}</tbody></table></div>`)}
     ${boardCard("Shaxsiy savdo foizi", "Sotuv rejasi bajarilishi bo'yicha", `<div class="table-wrap xt flat"><table class="tbl"><thead>${xh(["Reja bajarilishi", "Sotuvdan foiz"])}</thead><tbody>${R.tiers.map(([a, b], i) => xr([nil(a) ? `${R.tiers[i - 1][0]}% dan yuqori` : `${a}% gacha${i === R.tiers.length - 1 ? " va yuqori" : ""}`, b + "%"])).join("")}</tbody></table></div>`)}</div>`;
 }

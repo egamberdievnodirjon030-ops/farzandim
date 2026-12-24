@@ -1819,7 +1819,7 @@ Xodimlar → odam → «Qo'shimcha ruxsatlar» → **«Rahbar dashboardi»** (un
 |---|---|
 | **Sotuv** | Shu oyda kelgan lidlar voronkasi (har bosqich foizi lid sonidan). Reja / Fakt / Prognoz: menejerlar va kanallar (Lid, Eski baza, Tavsiya, Boshqa) bo'yicha. Yangi sotuv, o'rtacha chek |
 | **Marketing** | Kunlik jadval: byudjet 4 qismda (tanilish, qiymat tanilishi, sotuv, qayta sotuv), lid, CPL, sotuv, CAC. 15 haftalik ROI rejasi. Kontentlar |
-| **KPI** | Oylik + KPI bonusi + shaxsiy savdo foizi, har xodim bo'yicha |
+| **KPI** | Har xodimga alohida karta: KPI balli, har bir KPI (reja, fakt, indeks, koeffitsient, qiymati, jami), shaxsiy savdo foizi, oylik va umumiy ish haqi |
 | **Moliya** | Foyda-zarar: tushum → yalpi foyda → sof foyda (reja, fakt, prognoz, o'tgan oy). Qarz yoshi, qarzdorlar, kurslar daromadliligi, choralar va oy yakuni uchun uchta prognoz |
 | **Ta'lim** | Faol o'quvchilar, kelgan va ketgan, darslar, davomat, saqlab qolish, o'qituvchilar va kurslar |
 
@@ -1828,8 +1828,10 @@ Xodimlar → odam → «Qo'shimcha ruxsatlar» → **«Rahbar dashboardi»** (un
 - Prognoz = fakt ÷ o'tgan kun × oydagi kun. Holat (Yaxshi / Ehtiyot / Xavf) prognozni reja bilan solishtiradi — yarim oylik faktni
   to'liq oy rejasi bilan emas.
 - CPL = byudjet ÷ lid, CAC = byudjet ÷ yangi sotuv, ROI = (yangi sotuv tushumi − byudjet) ÷ byudjet.
-- KPI bonusi = mukofot × ulush × indeks (fakt ÷ reja) × koeffitsient. Koeffitsient va shaxsiy savdo foizlari «KPI → Hisob qoidalari»da;
+- KPI bonusi = mukofot × ulush × indeks (fakt ÷ reja) × koeffitsient. Koeffitsient va shaxsiy savdo foizlari «KPI → KPI sozlamalari»da;
   chegaralar «shu foizgacha» deb o'qiladi (masalan 80% → 70–80 oralig'i).
+- KPI balli = indekslarning ulush bo'yicha o'rtachasi. 100 — reja to'liq bajarilgan, undan oshishi ham mumkin. Fakti yo'q ko'rsatkich
+  ballga qo'shilmaydi. Ish haqi balldan emas, har bir KPI'ning o'z indeksi va koeffitsientidan hisoblanadi.
 - Oy yakuni: *Pessimist* — hech narsa qilinmasa; *Baza* — choralar ehtimoliga qarab; *Optimist* — hammasi bajarilsa. Ehtimollar
   «Moliya → Qoidalar»da o'zgaradi.
 - Tushumga faqat tasdiqlangan pul kiradi: Stripe darhol, Zelle va so'm — siz tekshirgach.
@@ -1839,7 +1841,8 @@ Xodimlar → odam → «Qo'shimcha ruxsatlar» → **«Rahbar dashboardi»** (un
 1. **Sotuv → Reja kiritish** — har menejerga kanal bo'yicha summa. «O'tgan oydan ko'chirish» tugmasi bor.
 2. **Moliya → Reja kiritish** — kamida «O'qituvchilar» summasi (shundan keyin foyda rejasi chiqadi) va «Oy boshidagi kassa» (kassa
    qoldig'i uchun). Bo'sh qolgani o'zi hisoblanadi.
-3. **KPI** — xodimning yonidagi «KPI belgilash»: oylik, mukofot, 3 tagacha ko'rsatkich. Ulushlar jami 100% bo'lishi kerak.
+3. **KPI** — xodimning yonidagi «KPI belgilash»: oylik, mukofot, 3 tagacha ko'rsatkich. Ulushlar jami 100% bo'lishi kerak. Keyin
+   kartasidagi qalamcha bilan o'zgartiriladi. Kartadagi rasm xodim profilidagi «Profil rasmi»dan olinadi, bo'lmasa bosh harflari turadi.
 4. **Marketing → Haftalik ROI rejasi** — «Excel'dagi rejani qo'yish» tugmasi tayyor rejani yozadi.
 5. **Ta'lim → Reja kiritish** — faol o'quvchi, davomat va boshqalar.
 

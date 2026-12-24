@@ -607,6 +607,12 @@ async def _staff_metrics(session: AsyncSession, ctx: Ctx, f: Facts, sales: dict,
     return out
 
 
+def _score(pairs: list[tuple[float, float]]) -> float | None:
+    """KPI balli: indekslarning ulush bo'yicha o'rtachasi (100 — reja to'liq bajarildi). Fakti yo'q ko'rsatkich qo'shilmaydi."""
+    w = sum(s for _, s in pairs)
+    return round(100 * sum(i * s for i, s in pairs) / w, 1) if w else None
+
+
 async def _kpi(session: AsyncSession, ctx: Ctx, f: Facts, sales: dict, mk: dict, study: dict) -> dict:
     from .payments import fx_rate
 
@@ -623,7 +629,8 @@ async def _kpi(session: AsyncSession, ctx: Ctx, f: Facts, sales: dict, mk: dict,
         cfg = cfgs.get(str(u.id))
         if not cfg or u.role == Role.OWNER:
             continue
-        items = []
+        items: list[dict] = []
+        pairs: list[tuple[float, float]] = []
         for i, it in enumerate(cfg.get("items") or []):
             metric = it.get("metric") if it.get("metric") in METRICS else "manual"
             name, unit, lower, _ = METRICS[metric]
@@ -633,10 +640,11 @@ async def _kpi(session: AsyncSession, ctx: Ctx, f: Facts, sales: dict, mk: dict,
             reward = float(cfg.get("reward") or 0) * float(it.get("share") or 0) / 100
             coef, bonus = K.kpi_bonus(reward, idx, rules["coefs"])
             if idx is not None and it.get("share"):
-                idx_all.append((idx, float(it["share"])))
+                pairs.append((idx, float(it["share"])))
             items.append({"name": it.get("name") or name, "metric": metric, "unit": unit or it.get("unit") or "", "lower": lower,
                           "plan": it.get("plan"), "fact": fact, "index": None if idx is None else round(idx * 100, 1), "coef": coef,
                           "share": it.get("share"), "reward": round(reward, nd), "bonus": round(bonus, nd), "manual": metric == "manual"})
+        idx_all += pairs
         own = None
         if cfg.get("sales"):
             s = seller.get(u.id) or {"plan": None, "fact": 0}
@@ -646,18 +654,18 @@ async def _kpi(session: AsyncSession, ctx: Ctx, f: Facts, sales: dict, mk: dict,
                    "bonus": round(amount, nd), "no_rate": uzs and not rate and bonus > 0}
         fixed = float(cfg.get("fixed") or 0)
         kpi_sum = sum(x["bonus"] for x in items)
-        rows.append({"id": u.id, "name": u.full_name, "role": u.role, "active": u.is_active, "fixed": round(fixed, nd), "items": items,
+        rows.append({"id": u.id, "name": u.full_name, "role": u.role, "active": u.is_active, "photo": ((u.profile or {}).get("photo") or {}).get("file"),
+                     "score": _score(pairs), "fixed": round(fixed, nd), "items": items,
                      "own": own, "kpi": round(kpi_sum, nd), "total": round(fixed + kpi_sum + (own["bonus"] if own else 0), nd),
                      "share_ok": round(sum(float(x["share"] or 0) for x in items), 2) == 100, "cfg": cfg})
     rows.sort(key=lambda r: -r["total"])
     have = {r["id"] for r in rows}
-    w = sum(s for _, s in idx_all)
     return {"cur": rules["cur"], "rate": rate, "rules": rules, "rows": rows,
             "none": [{"id": u.id, "name": u.full_name, "role": u.role} for u in f.users.values()
                      if u.is_active and u.id not in have and u.role != Role.OWNER],
             "total": {"fixed": round(sum(r["fixed"] for r in rows), nd), "kpi": round(sum(r["kpi"] for r in rows), nd),
                       "own": round(sum(r["own"]["bonus"] for r in rows if r["own"]), nd), "all": round(sum(r["total"] for r in rows), nd)},
-            "avg": round(100 * sum(i * s for i, s in idx_all) / w, 1) if w else None,
+            "avg": _score(idx_all),
             "missing": sum(1 for r in rows for x in r["items"] if x["fact"] is None),
             "metrics": [{"key": k, "name": v[0], "unit": v[1], "lower": v[2], "roles": list(v[3])} for k, v in METRICS.items()]}
 

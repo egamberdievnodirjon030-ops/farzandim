@@ -1016,6 +1016,12 @@ async def demo_exec(ctx: Ctx) -> None:
             await exec_dash.save_kpi(s, owner, period, {"user_id": u.id, "fixed": 3_000_000, "reward": 4_000_000, "items": [
                 {"metric": "ontime_lessons", "plan": 95, "share": 50}, {"metric": "attendance", "plan": 90, "share": 30},
                 {"metric": "rating", "plan": 4.7, "share": 20}]})
+        for role, items, facts in (
+                (Role.ADMIN, [{"metric": "manual", "name": "Mijozga 15 daqiqada javob", "plan": 95, "share": 60},
+                              {"metric": "manual", "name": "9:00 da ishga kelish", "plan": 24, "share": 40}], {"0": 91, "1": 23}),
+                (Role.MARKETING, [{"metric": "leads", "plan": 120, "share": 50}, {"metric": "cpl", "plan": 9, "share": 50}], {})):
+            for u in await s.scalars(by(role)):
+                await exec_dash.save_kpi(s, owner, period, {"user_id": u.id, "fixed": 3_500_000, "reward": 3_000_000, "items": items, "facts": facts})
         # muddati o'tgan va boshlangan to'lovlar
         enrs = list(await s.scalars(select(Enrollment).where(Enrollment.status == "active").order_by(Enrollment.id.desc()).limit(6)))
         for e, d in zip(enrs, (2, 5, 12, 26, 41, 75), strict=False):

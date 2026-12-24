@@ -11,42 +11,52 @@ def _period(raw, tz: str) -> str:
     return p(raw, tz)
 
 
+def _photos(out: dict, user) -> dict:
+    """Xodim rasmi faqat xodimlar bo'limini ko'ra oladiganlarga (rasm fayli ham shu ruxsat bilan beriladi)."""
+    from ..services.perms import can
+
+    if not can(user, "staff.view"):
+        for r in out["kpi"]["rows"]:
+            r["photo"] = None
+    return out
+
+
 async def view(session, ctx, user, request, body):
     from ..services.perms import can
 
     out = await _call(X.build, session, ctx, _period(request.query.get("period"), ctx.tz))
-    return {**out, "can_edit": can(user, "exec.edit")}
+    return {**_photos(out, user), "can_edit": can(user, "exec.edit")}
 
 
-async def _saved(session, ctx, body):
+async def _saved(session, ctx, user, body):
     await session.flush()
-    return await X.build(session, ctx, _period(body.get("period"), ctx.tz)) | {"can_edit": True}
+    return _photos(await X.build(session, ctx, _period(body.get("period"), ctx.tz)), user) | {"can_edit": True}
 
 
 async def plan(session, ctx, user, request, body):
     """Reja: Sotuv (sotuvchi × kanal), Moliya (tushum, xarajat) yoki Ta'lim."""
     await _call(X.save_plan, session, user, str(body.get("section") or ""), _period(body.get("period"), ctx.tz), body)
-    return await _saved(session, ctx, body)
+    return await _saved(session, ctx, user, body)
 
 
 async def weeks(session, ctx, user, request, body):
     await _call(X.save_weeks, session, user, body)
-    return await _saved(session, ctx, body)
+    return await _saved(session, ctx, user, body)
 
 
 async def parts(session, ctx, user, request, body):
     await _call(X.save_parts, session, user, body)
-    return await _saved(session, ctx, body)
+    return await _saved(session, ctx, user, body)
 
 
 async def kpi(session, ctx, user, request, body):
     await _call(X.save_kpi, session, user, _period(body.get("period"), ctx.tz), body)
-    return await _saved(session, ctx, body)
+    return await _saved(session, ctx, user, body)
 
 
 async def rules(session, ctx, user, request, body):
     await _call(X.save_rules, session, user, body)
-    return await _saved(session, ctx, body)
+    return await _saved(session, ctx, user, body)
 
 
 def register(add) -> None:
