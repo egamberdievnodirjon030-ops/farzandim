@@ -1980,4 +1980,4 @@ html.shot body::after{content:"Lisan Academy · himoyalangan material";position:
 .xt .x-sub{padding-left:10px;color:var(--ink-2)}
 .x-stm{display:none}
 @media (max-width:700px){.x-stm{display:block;margin-top:3px}.xt .x-sub{padding-left:0}.xt:not(.flat) .tbl td:first-child{min-width:128px}}
-.x-scroll{max-height:330px;overflow:auto}
+.x-scroll{max-height:590px;overflow:auto}
