@@ -22,7 +22,7 @@
 - **`index.html`**: "Yozma topshiriq" simulyatori (muharrir, yozish tarixi, biometriya, manbalar, Word eksport) va unga qo'shilgan video bosqichi, muddat, "Videoga qaytish" tahlili.
 - **`video-gate.js`**: birinchi ko'rishda oldinga o'tkazish va tezlatish yopiq; keyin video erkin, qayta ko'rishlar yozib boriladi.
 - **`moslik.js`**, **`server.py`**: videoning ovozi va ekrani o'qilib, asosiy fikrlar ajratiladi (o'qituvchi tuzatishi mumkin). Javobning har bir gapi shu fikrlar bilan solishtiriladi. Foiz = (mos gaplar + qisman mos gaplarning yarmi) / ma'lumot beradigan gaplar.
-- **`himoya.js`**: himoyali rejim. To'liq ekran, bitta tab, ikkinchi monitor taqiqi, xizmat tugmalari yopiq. Boshqa oynaga o'tilsa yoki klaviaturani dastur boshqarayotgani sezilsa, maydon yopiladi.
+- **`himoya.js`**: himoyali rejim. To'liq ekran, bitta tab, ikkinchi monitor taqiqi, xizmat tugmalari yopiq. Boshqa oynaga o'tilsa yoki klaviaturani dastur boshqarayotgani sezilsa, maydon yopiladi. Brauzerni boshqaradigan AI yordamchi (masalan, Claude kengaytmasi) harakatidan bilinadi: tugmasiz kelgan matn, juda tez yoki bir xil bosishlar, tugmaga "sakrab" bosish, sahifaga qo'shilgan oyna.
 - **`kod-himoya.js`**: sahifa kodini ochish (F12, Inspect, Ctrl+U) yopiq. Dasturchi oynasi ochilsa, o'qituvchiga signal ketadi, 5 soniyada yopilmasa talaba chiqariladi. Oyna ochiq paytda sahifa, muharrir va brauzer xotirasiga kiritilgan o'zgarishlar darhol qaytariladi.
 
 ## Vazifa qo'yish
@@ -36,6 +36,8 @@ Vazifalar, videolar va javoblar hozircha shu brauzerning o'zida saqlanadi (Index
 Moslik foizi taxminiy. Sinovda (8 javob, 40 gap, bitta odam qo'ygan baho bilan) foiz o'rtacha 17 punkt farq qildi; aniq xato faktlar topildi, umumiy yozilgan gaplarda model qattiqroq baholadi. Bahoni foizga emas, ostidagi gapma-gap ro'yxatga qarab qo'ying.
 
 Brauzerga yuborilgan kodni butunlay yashirib bo'lmaydi: breakpoint'larni o'chirib qo'yish yoki internet trafigini boshqa dasturda ko'rish mumkin. Shuning uchun baho va muddatni server tekshirishi kerak.
+
+AI yordamchi tugmalarni odamdek har xil vaqtda bossa, sahifa buni sezmaydi (sinovda shunday yozilgan matn o'tdi). Kengaytmani butunlay to'xtatish faqat sahifadan tashqarida mumkin: universitet kompyuterlarida Chrome va Edge siyosati `ExtensionInstallBlocklist` = `*` (kengaytmalar o'rnatilmaydi) yoki muhim ishlar uchun Safe Exam Browser.
 
 Sahifa boshqa dasturlarni yopa olmaydi, ikkinchi telefonni ko'rmaydi. Tugmani odamdek bosib turadigan dasturni aniqlay olmaydi: bunda biometrik moslik va yozish tarixi faqat signal beradi.
 
