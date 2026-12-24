@@ -24731,7 +24731,20 @@ var __async = (__this, __arguments, generator) => {
   holat = ozi(holat);
 
   /* ---------- himoyali rejim ---------- */
-  let yopilyapti = false;
+  let yopilyapti = false,
+    nusxa = []; // matnning oxirgi holatlari: dastur yozib ulgurgan qismini qaytarish uchun
+  function qaytar(t) {
+    if (!t || !edr || me.sub || !nusxa.length) return 0;
+    let i = nusxa.length - 1;
+    while (i > 0 && nusxa[i].t >= t) i--;
+    if (nusxa[i].h === lastHtml) return 0;
+    const n = prevText.length;
+    edr.getBody().innerHTML = nusxa[i].h;
+    check(3, true); // undoManager'dan oldin: aks holda himoya bu o'zgarishni ham begona deb qaytaradi
+    edr.undoManager.clear();
+    edr.undoManager.add();
+    return Math.max(0, n - prevText.length)
+  }
   const HB = /YozmaTopshiriq\/1\b/.test(navigator.userAgent), // himoyali brauzer oynasi
     hbKerak = () => !!A.hb && !HB && !me.sub;
   const H = Himoya({
@@ -24739,20 +24752,27 @@ var __async = (__this, __arguments, generator) => {
     onXabar: toast,
     onOpen() {
       me.him.n++;
+      nusxa = [{
+        t: 0,
+        h: lastHtml
+      }];
       if (HB) me.him.hb = (me.him.hb || 0) + 1;
       persist();
       holat();
       scrollTo(0, 0);
       if (edr && ready) edr.focus()
     },
-    onClose(majbur, sabab) {
+    onClose(majbur, sabab, qachondan) {
       yopilyapti = true;
       check(0); // oxirgi bosilgan harflar qabul qilinadi, keyin kiritilgani emas
       yopilyapti = false;
       dv.pause();
       vg.flush();
       if (sabab === 'begona') me.him.begona = (me.him.begona || 0) + 1;
-      if (majbur && (sabab === 'oyna' || sabab === 'ekran')) {
+      me.him.qayt = (me.him.qayt || 0) + qaytar(qachondan);
+      if (majbur && ['yon', 'tepa', 'sakrash'].includes(sabab)) me.him[sabab] = (me.him[sabab] || 0) + 1;
+      if (sabab === 'tepa') tamper(9);
+      if (majbur && ['oyna', 'ekran', 'yon'].includes(sabab)) {
         me.him.majbur++;
         me.blurs++;
         hidAt = Date.now();
@@ -24763,6 +24783,7 @@ var __async = (__this, __arguments, generator) => {
       flush();
       vSave()
     },
+    onRad: x => holat(x + 'rad'),
     kuzat: () => view === 'st' && !me.sub && !otdi(),
     onRobot(sabab) {
       const ai = sabab === 'ai';
@@ -24814,9 +24835,9 @@ var __async = (__this, __arguments, generator) => {
     if (yoq) {
       const w = countWords(prevText),
         q = Math.max(0, (A.dueAt || 0) - Date.now());
-      $('#pr-h').textContent = H.auto ? 'Yozish yopiq' : tugadi ? 'Muddat tugadi' : ['tez', 'bir', 'kalitsiz'].includes(sabab) ? 'Dastur orqali yozish sezildi' : sabab === 'ai' ? 'AI yordamchi sezildi' : sabab ? 'Yozish maydoni yopildi' : 'Yozish maydoni yopiq';
+      $('#pr-h').textContent = H.auto ? 'Yozish yopiq' : tugadi ? 'Muddat tugadi' : ['tez', 'bir', 'kalitsiz'].includes(sabab) ? 'Dastur orqali yozish sezildi' : sabab === 'ai' ? 'AI yordamchi sezildi' : sabab === 'yonrad' ? 'Avval yon panelni yoping' : sabab === 'teparad' ? 'Avval tepadagi chiziqni yoping' : sabab ? 'Yozish maydoni yopildi' : 'Yozish maydoni yopiq';
       $('#pr-t').textContent = (H.auto ? 'Brauzer dastur orqali boshqarilyapti.' : tugadi ? `Muddat ${A.due} da tugagan, endi yozib bo'lmaydi.` :
-        (sabab === 'oyna' || sabab === 'ekran' ? "Himoyali rejimdan chiqdingiz, bu qayd etildi. " : sabab === 'begona' ? "Brauzer kengaytmasi sahifa ustiga oyna chiqardi. Kengaytmalarni o'chirib, qayta oching. " : sabab === 'ai' ? "Brauzerni AI yordamchi boshqaryapti, bu o'qituvchiga yuborildi. Uni o'chirib, sahifani yangilang. " : '') + "Tugmani bossangiz, to'liq ekranli himoyali rejim ochiladi. Charchasangiz saqlab chiqasiz va keyin shu joydan davom etasiz.") +
+        (sabab === 'oyna' || sabab === 'ekran' ? "Himoyali rejimdan chiqdingiz, bu qayd etildi. " : sabab === 'yonrad' ? "Brauzer yonida panel ochiq turibdi (Claude, Gemini, Copilot yoki boshqa). U ochiq turganda yozish maydoni ochilmaydi. Panelni × bilan yoping, keyin tugmani qayta bosing." : sabab === 'teparad' ? "Brauzer tepasida xabar chizig'i turibdi. Unda Claude yoki boshqa kengaytma brauzerni boshqarayotgani (отладка, debugging) yozilgan bo'lsa, «Отмена» (Cancel) ni bosing. Boshqa xabar bo'lsa, × ni bosing. 5 soniyadan keyin tugmani qayta bosing." : sabab === 'yon' ? "Yozish paytida brauzer yonida panel ochildi, bu qayd etildi. Panelni × bilan yoping. " : sabab === 'tepa' ? "Yozish paytida brauzer tepasida xabar chizig'i chiqdi. Uni odatda brauzerni boshqaradigan AI yordamchi chiqaradi. Oxirgi soniyalarda kiritilgan matn o'chirildi va bu o'qituvchiga yuborildi. " : sabab === 'sakrash' ? "Sichqoncha qimirlamasdan bosildi, odatda dastur shunday bosadi. O'zingiz bosgan bo'lsangiz, maydonni qayta oching. " : sabab === 'begona' ? "Brauzer kengaytmasi sahifa ustiga oyna chiqardi. Kengaytmalarni o'chirib, qayta oching. " : sabab === 'ai' ? "Brauzerni AI yordamchi boshqaryapti, bu o'qituvchiga yuborildi. Uni o'chirib, sahifani yangilang. " : '') + (/rad$/.test(sabab) ? '' : "Tugmani bossangiz, to'liq ekranli himoyali rejim ochiladi. Charchasangiz saqlab chiqasiz va keyin shu joydan davom etasiz.")) +
         (w && me.act ? ` Saqlangan qoralama: ${w} so'z.` : '') + (!tugadi && A.dueAt ? ` Muddatgacha ${Math.floor(q/864e5)} kun ${Math.floor(q%864e5/36e5)} soat qoldi.` : '')
     }
     if (yoq && (!window.tinymce || yopiqOyna)) {
@@ -24948,7 +24969,8 @@ var __async = (__this, __arguments, generator) => {
     5: "himoya funksiyasi almashtirilgan",
     6: "klaviatura dastur orqali boshqarilgan (tugmalar odam uchun juda tez qo'yib yuborilgan)",
     7: "sahifada AI yordamchi (Claude) ishlagan",
-    8: "klaviatura dastur orqali boshqarilgan (hamma tugma bir xil vaqt bosilgan)"
+    8: "klaviatura dastur orqali boshqarilgan (hamma tugma bir xil vaqt bosilgan)",
+    9: "yozish paytida brauzerni boshqarish chizig'i chiqqan (odatda AI yordamchi)"
   };
   const BLKT = {
     1: "Tashqaridan matn qo'yishga urinish",
@@ -25034,6 +25056,14 @@ var __async = (__this, __arguments, generator) => {
       u = Math.max(0, ins.length - budget);
       budget = Math.max(0, budget - ins.length)
     } else budget = 0;
+    const yalang = x => x.replace(/\s/g, ''),
+      yangi = yalang(ins);
+    if (u && u < 20 && !H.mobil && (H.ochiq || yopilyapti) && yangi && yangi.length > ins.length - u && yangi !== yalang(prev.slice(p, p + d))) {
+      restore();
+      toast("Klaviaturasiz kiritilgan matn bekor qilindi");
+      H.kalitsiz(u);
+      return
+    }
     if (u >= 20) {
       restore();
       tamper(4);
@@ -25047,6 +25077,11 @@ var __async = (__this, __arguments, generator) => {
     me.text = cur;
     prevText = cur;
     lastHtml = edr.getBody().innerHTML;
+    nusxa.push({
+      t: now,
+      h: lastHtml
+    });
+    if (nusxa.length > 80) nusxa.shift();
     $('#restored').hidden = true;
     stats();
     queueSave()
@@ -25264,6 +25299,7 @@ var __async = (__this, __arguments, generator) => {
       if (e.isTrusted && inEditor) {
         gesture();
         if (e.data) grant(e.data.length);
+        else if (e.inputType === 'insertReplacementText' && e.dataTransfer) grant(e.dataTransfer.getData('text/plain').length);
         else if (/^insert(Paragraph|LineBreak)$/.test(e.inputType)) grant(3)
       }
     }, true);
@@ -27419,11 +27455,23 @@ table{border-collapse:collapse}td,th{padding:2pt 6pt}.cite{color:#1d4f91;backgro
       t: 'Brauzerda AI yordamchi ishlagan',
       x: `Talaba oynasi ochiq paytda sahifada Claude kengaytmasining belgisi ${hm.ai} marta sezilgan. U sahifani o'zi bosib, o'zi yoza oladi.`
     });
+    if (hm.tepa) flags.push({
+      l: 'red',
+      q: 2,
+      t: `Yozish paytida brauzerni dastur boshqara boshlagan: ${hm.tepa} marta`,
+      x: `Brauzer tepasida xabar chizig'i chiqqan. Uni odatda Claude kabi AI yordamchi sahifada o'zi yoza boshlaganda chiqaradi. Maydon darhol yopilgan${hm.qayt ? `, shu paytda kiritilgan ${hm.qayt} ta belgi o'chirilgan` : ''}. Talabadan nima ochganini so'rang.`
+    });
+    if (hm.yon) flags.push({
+      l: 'amb',
+      q: 3,
+      t: `Yozish paytida brauzer yon paneli ochilgan: ${hm.yon} marta`,
+      x: "Yon panelda odatda AI yordamchi (Claude, Gemini, Copilot) ishlaydi. Maydon darhol yopilgan, panel yopilmaguncha qayta ochilmagan."
+    });
     if (hm.sakrash > 1) flags.push({
       l: 'amb',
       q: 3,
-      t: `Yozish maydonini dastur ochishga uringan bo'lishi mumkin: ${hm.sakrash} marta`,
-      x: "Tugma sichqoncha yaqinlashmasdan, birdan bosilgan. Bunday bosishda maydon ochilmaydi."
+      t: `Sichqonchani dastur bosgan bo'lishi mumkin: ${hm.sakrash} marta`,
+      x: "Yozish maydoni sichqoncha yaqinlashmasdan, birdan bosilgan. Bunday bosishda maydon ochilmaydi, ochiq bo'lsa yopiladi."
     });
     if (hm.begona) flags.push({
       l: 'amb',

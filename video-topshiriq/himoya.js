@@ -1,7 +1,10 @@
 /* Himoyali yozish rejimi: Safe Exam Browser vazifalarining brauzer ichida bajarib bo'ladigan qismi.
 
    Ochilganda:  to'liq ekran, tizim tugmalari ushlanadi (Chrome/Edge: Alt+Tab, Win, Esc), bitta oyna.
-   Yopiladi:    boshqa oyna, ilova yoki tabga o'tilsa, to'liq ekrandan chiqilsa, dastur yozayotgani sezilsa.
+   Ochilmaydi:  sahifa butun ekranni egallamasa: yonda panel (Claude, Gemini, Copilot) yoki tepada
+                "Claude brauzerni boshqaryapti" chizig'i turgan bo'ladi, ular to'liq ekranda ham yo'qolmaydi.
+   Yopiladi:    boshqa oyna, ilova yoki tabga o'tilsa, to'liq ekrandan chiqilsa, panel yoki chiziq paydo bo'lsa,
+                dastur yozayotgani yoki bosayotgani sezilsa.
    Har safar yozish uchun qaytadan ochiladi.
 
    Brauzerni boshqaradigan AI yordamchi (kengaytma, debugger) nomidan emas, harakatidan bilinadi:
@@ -10,14 +13,32 @@
 
    Sahifa kompyuterdagi boshqa dasturlarni yopa olmaydi va ikkinchi qurilmani ko'rmaydi.
 
-   const H = Himoya({ mumkin, kuzat, onOpen, onClose(majburiy, sabab), onRobot(sabab), onXabar });
-   H.och() H.yop() H.ulash(oyna) H.kut() H.odam(click) H.ochiq
-   sabab: oyna, ekran, begona | tez, bir, kalitsiz, ai (onRobot bilan) */
+   const H = Himoya({ mumkin, kuzat, onOpen, onClose(majburiy, sabab, qachondan), onRobot(sabab), onRad(sabab), onXabar });
+   H.och() H.yop() H.ulash(oyna) H.kut() H.odam(click) H.kalitsiz(belgilar) H.ochiq H.mobil
+   sabab: oyna, ekran, yon, tepa, sakrash, begona | tez, bir, kalitsiz, ai (onRobot bilan)
+   qachondan: shu vaqtdan keyin yozilgan matnni dastur yozgan bo'lishi mumkin (tepa, tez, bir) */
 function Himoya(o) {
   const cb = (n, ...a) => o[n] && o[n](...a);
   const AUTO = navigator.webdriver === true;
   const H = { ochiq: false, auto: AUTO };
-  let vaqt = 0, bosh = null, tekisFs = false, kutT = 0, jarayon = false;
+  let vaqt = 0, tor = 0, yoqF = 0, bosh = null, tekisFs = false, kutT = 0, jarayon = false;
+
+  /* --- sahifa butun ekrandami --- */
+  const UA = navigator.userAgent;
+  const MOBIL = /Android|iPhone|iPad|Mobile/i.test(UA) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+  const OLCHOVSIZ = MOBIL || !/Chrome|Firefox/.test(UA);       // Safari oyna o'lchamini boshqacha beradi
+  // Yon panel sahifani toraytiradi, tepadagi chiziq pasaytiradi. Eni va bo'yi nisbati olinadi: sahifa
+  // kattalashtirilsa (Ctrl +) ikkalasi birga o'zgaradi. Oyna yoki ekran nisbatiga to'g'ri kelsa bo'ldi (Mac kamera o'yig'i)
+  const ekran = () => {
+    if (OLCHOVSIZ || !document.fullscreenElement) return "";
+    const n = innerWidth / innerHeight, a = [n / (outerWidth / outerHeight), n / (screen.width / screen.height)];
+    if (a.some(x => Math.abs(x - 1) < 0.012)) return "";
+    return Math.min(...a) < 1 ? "yon" : "tepa";
+  };
+  async function tekisla() {           // to'liq ekranga o'tish animatsiyasi tugashini kutadi
+    for (let i = 0; i < 24 && ekran(); i++) await new Promise(r => setTimeout(r, 50));
+    return ekran();
+  }
 
   /* --- bitta tab --- */
   function yakka() {
@@ -40,13 +61,18 @@ function Himoya(o) {
       const el = document.documentElement;
       // Avval to'liq ekran: brauzer uni faqat bosish paytida ruxsat beradi
       if (el.requestFullscreen) await el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+      const xalal = await tekisla();
+      if (xalal) {
+        chiq();
+        return cb("onRad", xalal);
+      }
       if (!await yakka()) {
         chiq();
         return cb("onXabar", "Topshiriq boshqa oynada ochiq. Avval o'sha yerda yoping");
       }
       tekisFs = !!document.fullscreenElement;
       if (tekisFs && navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock().catch(() => {});
-      H.ochiq = true; vaqt = Date.now(); tozala();
+      H.ochiq = true; vaqt = Date.now(); tor = yoqF = 0; tozala();
       cb("onOpen");
     } finally { jarayon = false; }
   };
@@ -55,22 +81,31 @@ function Himoya(o) {
     try { navigator.keyboard && navigator.keyboard.unlock && navigator.keyboard.unlock(); } catch (e) {}
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
-  H.yop = (majbur = false, sabab = "") => {
+  H.yop = (majbur = false, sabab = "", qachondan = 0) => {
     if (!H.ochiq) return;
     H.ochiq = false;
     if (bosh) { bosh(); bosh = null; }
     chiq();
     if (majbur && Date.now() - kutT < 120000) { majbur = false; kutT = 0; }
-    cb("onClose", majbur, sabab);
+    cb("onClose", majbur, sabab, qachondan);
   };
   // Rasm tanlash oynasi ham fokusni oladi: shu bitta yopilish "chiqib ketish" deb sanalmaydi
   H.kut = () => { kutT = Date.now(); };
 
   /* --- kuzatuv --- */
   const fokus = () => {            // muharrir iframe'i fokus olsa ham hasFocus() rost qaytadi
-    if (H.ochiq && Date.now() - vaqt > 1200 && !document.hasFocus()) H.yop(true, "oyna");
+    if (!H.ochiq) return;
+    // To'liq ekrandan chiqishda ham o'lcham bir lahza o'zgaradi, shuning uchun qayta tekshiriladi. Shu orada yozib bo'lmaydi
+    const x = ekran();
+    if (!x) tor = 0;
+    else if (!tor) { tor = Date.now(); setTimeout(fokus, 300); }
+    else if (Date.now() - tor > 250) return H.yop(true, x, tor - 1500);
+    if (document.hasFocus() || Date.now() - vaqt < 1200) yoqF = 0;
+    else if (!yoqF) { yoqF = Date.now(); setTimeout(fokus, 300); }     // yon panel fokusni oldin oladi, sahifa keyin torayadi
+    else if (Date.now() - yoqF > 250) { yoqF = 0; H.yop(true, ekran() === "yon" ? "yon" : "oyna"); }
   };
   addEventListener("blur", () => setTimeout(fokus, 120));
+  addEventListener("resize", fokus);
   setInterval(fokus, 500);
   document.addEventListener("visibilitychange", () => { if (document.hidden) H.yop(true, "oyna"); });
   document.addEventListener("fullscreenchange", () => { if (tekisFs && !document.fullscreenElement) { tekisFs = false; H.yop(true, "ekran"); } });
@@ -79,16 +114,25 @@ function Himoya(o) {
   // Odam tugmani odatda 50-150 ms, har safar har xil bosib turadi. Klaviaturani boshqaradigan dastur 0-10 ms da
   // yoki doim bir xil vaqtda qo'yib yuboradi, yoki tugmani umuman bosmasdan matnni o'zini yuboradi.
   const TEZ = 12, OYNA = 12, CHEK = 10, NAMUNA = 24;
-  const MOBIL = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
-  let tez = [], bosish = [], oraliq = [], oxirgi = 0, aniq = false;   // aniq: brauzer vaqtni yaxlitlamaydi
+  let tez = [], bosish = [], oraliq = [], paytlar = [], oxirgi = 0, aniq = false;   // aniq: brauzer vaqtni yaxlitlamaydi
   let kredit = 0, kreditAt = 0, soxta = 0;
   const bosilgan = new Map();
-  function tozala() { tez = []; bosish = []; oraliq = []; oxirgi = 0; kredit = soxta = 0; bosilgan.clear(); }
+  function tozala() { tez = []; bosish = []; oraliq = []; paytlar = []; oxirgi = 0; kredit = soxta = 0; bosilgan.clear(); }
   const orta = a => a.reduce((x, y) => x + y, 0) / a.length;
   const farq = a => { const m = orta(a); return Math.sqrt(orta(a.map(x => (x - m) ** 2))); };   // ms
   const nisbat = a => farq(a) / (orta(a) || 1);
   const qosh = (a, x, n) => { a.push(x); if (a.length > n) a.shift(); };
-  function robot(sabab) { tozala(); cb("onRobot", sabab); H.yop(true, sabab); }
+  function robot(sabab) {
+    const t = sabab === "tez" ? paytlar[Math.max(0, paytlar.length - OYNA)] : sabab === "bir" ? paytlar[0] : 0;
+    tozala(); cb("onRobot", sabab); H.yop(true, sabab, t || 0);
+  }
+  // Muharrirda tugmasiz paydo bo'lgan matn (kengaytma skripti): bekor qilgan tomon necha belgi ekanini aytadi
+  H.kalitsiz = n => {
+    if (!H.ochiq) return;
+    soxta += n;
+    if (soxta >= 6) robot("kalitsiz");
+  };
+  H.mobil = MOBIL;
   function bosildi(e, t) {
     const d = e.timeStamp - t;
     qosh(tez, d < TEZ ? 1 : 0, OYNA);
@@ -101,9 +145,10 @@ function Himoya(o) {
   }
   H.ulash = w => {
     const ichida = w !== window;
+    kuzatSichqon(w);
     // Muharrir oynasi: rejim yopiq bo'lsa, navbatda qolgan tugmalar ham matnga tushmaydi
     if (ichida) for (const t of ["keydown", "beforeinput", "compositionstart"]) w.addEventListener(t, e => {
-      if (!H.ochiq) { e.preventDefault(); e.stopImmediatePropagation(); }
+      if (!H.ochiq || tor || yoqF) { e.preventDefault(); e.stopImmediatePropagation(); }
     }, true);
     w.addEventListener("keydown", e => {
       if (!H.ochiq || !e.isTrusted) return;
@@ -120,6 +165,7 @@ function Himoya(o) {
       if (!harf || ime || e.repeat || !e.code) return;
       if (oxirgi && e.timeStamp - oxirgi < 1000) qosh(oraliq, e.timeStamp - oxirgi, NAMUNA);
       oxirgi = e.timeStamp;
+      qosh(paytlar, Date.now(), NAMUNA);
       bosilgan.set(e.code, e.timeStamp);
       if (bosilgan.size >= 8) robot("tez");      // tugmalar bosilgan, lekin birortasi qo'yib yuborilmagan
     }, true);
@@ -143,16 +189,34 @@ function Himoya(o) {
   };
 
   /* --- sichqoncha --- */
-  // Odam sichqonchani tugmagacha olib boradi. Dastur bir nuqtadan ikkinchisiga sakraydi
-  const yol = [];
+  // Odam sichqonchani bosadigan joyigacha olib boradi. Dastur bir nuqtadan ikkinchisiga sakraydi.
+  // Ekrandagi o'rni olinadi: sahifa bilan muharrir oynasida bir xil
+  const yol = new Map();
   let tur = "mouse";
-  addEventListener("pointermove", e => { if (e.isTrusted) qosh(yol, [e.clientX, e.clientY], 40); }, true);
-  addEventListener("pointerdown", e => { tur = e.pointerType; }, true);
+  const iz = e => {
+    if (!e.isTrusted) return;
+    const L = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    for (const p of L.length ? L : [e]) {
+      const k = p.screenX + "," + p.screenY;
+      yol.delete(k); yol.set(k, [p.screenX, p.screenY]);
+    }
+    for (const k of yol.keys()) { if (yol.size <= 80) break; yol.delete(k); }
+  };
+  // Oxirgi n nuqtadan nechtasi shu yerga yaqin (oldinroq qolgan iz hisoblanmaydi)
+  const yaqin = (e, r, n) => [...yol.values()].slice(-n).filter(p => { const d = Math.hypot(p[0] - e.screenX, p[1] - e.screenY); return d >= 1 && d < r; }).length;
+  const kuzatSichqon = w => {
+    w.addEventListener("pointermove", iz, true);
+    w.addEventListener("pointerdown", e => {
+      tur = e.pointerType;
+      if (!H.ochiq || !e.isTrusted || tur !== "mouse" || MOBIL || yaqin(e, 200, 4) >= 2) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      H.yop(true, "sakrash");
+    }, true);
+  };
   H.odam = e => {
     if (!e.isTrusted) return false;
     if (!e.detail || tur !== "mouse") return true;          // klaviatura yoki barmoq
-    const x = e.clientX, y = e.clientY;
-    return new Set(yol.filter(p => { const d = Math.hypot(p[0] - x, p[1] - y); return d >= 1 && d < 150; }).map(p => p.join())).size >= 3;
+    return yaqin(e, 150, 6) >= 3;
   };
 
   /* --- sahifaga qo'shilgan begona oynalar --- */

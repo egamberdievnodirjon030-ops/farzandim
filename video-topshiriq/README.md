@@ -29,6 +29,17 @@
 
 O'qituvchi oynasi → "Yangi vazifa qo'yish": video tanlanadi (MP4 yoki WebM), sarlavha, muddat va talablar yoziladi. Har bir vazifaning videosi, talaba matni, bahosi va tahlili alohida turadi. "Fikrlarni videodan olish" tugamasdan vazifa qo'yilsa ham, natija o'sha vazifaga yoziladi (sahifa ochiq tursa).
 
+## Brauzer yordamchisi (Claude, Gemini, Copilot) yozib qo'yishidan himoya
+
+Yordamchiga buyruq oldindan berilib, maydon keyin ochilsa ham ishlaydi. `himoya.js` buni sahifa butun ekranni egallamaganidan biladi:
+
+- **Yon panel** sahifani toraytiradi. Panel ochiq bo'lsa yozish maydoni ochilmaydi.
+- **"Claude brauzerni boshqaryapti" chizig'i** sahifani pasaytiradi. Kengaytma yozish uchun ulanganda Chrome uni o'zi chiqaradi. Maydon 0,3 soniyada yopiladi, oxirgi 1,5 soniyada kiritilgan matn o'chiriladi, o'qituvchi hisobotida qizil belgi chiqadi. Talaba chiziqni × yoki "Отмена" bilan yopsa, Chrome kengaytmani ham uzadi.
+- **Skript qo'shgan matn** (tugma bosilmagan) bir harf bo'lsa ham qaytariladi, 6 belgidan keyin maydon yopiladi.
+- **Sakrab bosilgan sichqoncha** maydonni yopadi.
+
+Telefonda va Safari'da o'lcham tekshirilmaydi. Boshqa xabar chizig'i (masalan, "asosiy brauzer qiling") turgan bo'lsa ham maydon ochilmaydi, uni × bilan yopish kerak. To'xtatmaydi: Chrome'ni chiziqni yashiradigan maxsus sozlama bilan ochgan va odamdek notekis yozadigan dastur, butun kompyuterni boshqaradigan AI, alohida qurilmadan ko'chirib yozish.
+
 ## Kengaytmalarsiz ishlash (Windows)
 
 - **Himoyali brauzer**: vazifa formasida "Faqat himoyali brauzerda bajarilsin" belgilansa, oddiy brauzerda video ham, yozish ham yopiq turadi. Talaba sahifadan `himoyali-brauzer.bat` ni yuklab ochadi: Chrome yoki Edge alohida profil bilan, `--disable-extensions` rejimida ochiladi. Oddiy brauzeri o'zgarmaydi. Sahifa bu oynani brauzer nomidagi `YozmaTopshiriq/1` belgisidan taniydi: texnikani biladigan odam uni qo'lda qo'ya oladi.
