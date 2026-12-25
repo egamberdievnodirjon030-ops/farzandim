@@ -293,6 +293,29 @@ async def _delete_course_rows(session: AsyncSession, cid: int) -> None:
         await session.execute(stmt)
 
 
+# =================================================================================== kontentga fayl biriktirish
+def block_materials(data: dict | None) -> set[int]:
+    """Blok ma'lumotidagi Material id'lari: video/audio/rasmda bitta, «Fayllar» blokida ro'yxat."""
+    d = data or {}
+    return {i for i in (d.get("material_id"), *(d.get("material_ids") or [])) if i}
+
+
+async def library_ids(session: AsyncSession, ids: set[int]) -> set[int]:
+    """Shu id'lardan Ta'lim kutubxonasida bor va o'chirilmaganlari."""
+    if not ids:
+        return set()
+    return set(await session.scalars(select(Material.id).where(
+        Material.id.in_(ids), Material.library.is_(True), Material.deleted_at.is_(None))))
+
+
+async def need_library(session: AsyncSession, ids: set[int], have: set[int] | None = None) -> None:
+    """Kontentga faqat kutubxona fayli qo'yiladi: o'qituvchi o'quvchiga shaxsiy yuborgan material id'si bilan uning
+    nomi va havolasini olib bo'lmasin. ``have`` — kontentda avvaldan turgan fayllar, ular tekshirilmaydi."""
+    new = ids - (have or set())
+    if new - await library_ids(session, new):
+        raise LmsError("Fayl topilmadi", 404)
+
+
 # =================================================================================== modullar va darslar
 async def create_module(session: AsyncSession, actor: User, c: LmsCourse, title: str) -> LmsModule:
     need_content(actor)
@@ -340,7 +363,9 @@ async def update_lesson(session: AsyncSession, actor: User, lesson: LmsLesson, f
         lesson.status = fields["status"]
     if "pinned" in fields:
         ids = [G.clamp_int(x, 1, None, None) for x in (fields["pinned"] or [])]
-        lesson.pinned = [i for i in dict.fromkeys(ids) if i][:30]
+        pinned = [i for i in dict.fromkeys(ids) if i][:30]
+        await need_library(session, set(pinned), set(lesson.pinned or []))
+        lesson.pinned = pinned
     for key in PRACTICE_FIELDS:
         if key not in fields:
             continue
@@ -499,11 +524,14 @@ DEFAULT_BLOCKS = {
 
 
 async def create_block(session: AsyncSession, actor: User, lesson: LmsLesson, btype: str,
-                       after_id: int | None = None, data: dict | None = None) -> LmsBlock:
+                       after_id: int | None = None, data: dict | None = None,
+                       have: set[int] | None = None) -> LmsBlock:
+    """``have`` — nusxa olinayotgan blokning fayllari (``need_library``)."""
     need_content(actor)
     if btype not in BLOCK_TYPES:
         raise LmsError("Noma'lum blok turi")
     payload = normalize_block(btype, data if data is not None else DEFAULT_BLOCKS.get(btype, {}))
+    await need_library(session, block_materials(payload), have)
     blocks = list(await session.scalars(select(LmsBlock).where(LmsBlock.lesson_id == lesson.id)
                                         .order_by(LmsBlock.position, LmsBlock.id)))
     ref = next((b for b in blocks if b.id == after_id), None) if after_id else None
@@ -523,7 +551,9 @@ async def update_block(session: AsyncSession, actor: User, b: LmsBlock, data: di
                        visible=None) -> LmsBlock:
     need_content(actor)
     if data is not None:
-        b.data = normalize_block(b.type, data)
+        payload = normalize_block(b.type, data)
+        await need_library(session, block_materials(payload), block_materials(b.data))
+        b.data = payload
     if visible is not None:
         b.visible = _bool(visible)
     b.updated_at = utcnow()
@@ -603,7 +633,9 @@ async def update_task(session: AsyncSession, actor: User, t: LmsTask, fields: di
     if "explanation" in fields:
         t.explanation = _s(fields["explanation"], 3000) or None
     if "media_id" in fields:
-        t.media_id = G.clamp_int(fields["media_id"], 1, None, None) if fields["media_id"] else None
+        mid = G.clamp_int(fields["media_id"], 1, None, None) if fields["media_id"] else None
+        await need_library(session, {mid} if mid else set(), {t.media_id} if t.media_id else None)
+        t.media_id = mid
     if "variant" in fields:
         t.variant = G.clamp_int(fields["variant"], 1, 20, t.variant)
     if "tags" in fields:
@@ -1556,7 +1588,14 @@ async def import_course(session: AsyncSession, actor: User, payload: dict) -> Lm
             await update_lesson(session, actor, x, dict(ld.get("practice") or {}, status=ld.get("status", "draft")))
             for bd in (ld.get("blocks") or [])[:300]:
                 if isinstance(bd, dict) and bd.get("type") in BLOCK_TYPES:
-                    b = await create_block(session, actor, x, bd["type"], data=bd.get("data") or {})
+                    data = normalize_block(bd["type"], bd.get("data") or {})
+                    # kutubxonada yo'q fayl (o'chirilgan yoki boshqa serverniki) butun importni to'xtatmasin
+                    ok = await library_ids(session, block_materials(data))
+                    if "material_id" in data and data["material_id"] not in ok:
+                        data["material_id"] = None
+                    if "material_ids" in data:
+                        data["material_ids"] = [i for i in data["material_ids"] if i in ok]
+                    b = await create_block(session, actor, x, bd["type"], data=data)
                     b.visible = bool(bd.get("visible", True))
             for td in (ld.get("tasks") or [])[:500]:
                 if isinstance(td, dict) and td.get("type") in G.TASK_TYPES:
