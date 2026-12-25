@@ -6,7 +6,7 @@
 const $ = (s, r = document) => r.querySelector(s);
 const tg = window.Telegram?.WebApp;
 const IN_TG = !!tg?.initData;
-const TOKEN = new URLSearchParams(location.search).get("t") || "";
+let TOKEN = new URLSearchParams(location.search).get("t") || "";
 const ROOT = $("#room");
 
 const I18N = {
@@ -19,6 +19,9 @@ const I18N = {
     reconnect: "Aloqa uzildi — qayta ulanmoqda…", poor: "Internet sust", netSlow: "📶 Internetingiz sekin — video sifati vaqtincha pasaytirildi, ovoz ustuvor", cpuBusy: "💻 Qurilma yuklangan — video pasaytirildi. Boshqa dastur va oynalarni yoping", muted: "{n} mikrofoningizni o'chirdi", notStarted: "Dars hali boshlanmagan",
     settings: "Sozlamalar", speaker: "Dinamik", blur: "Fonni xiralashtirish", mirror: "O'zimni oynadek ko'rsatish", hideSelf: "O'zimni yashirish",
     pip: "Kichik oyna (PiP)", full: "To'liq ekran", layout: "Ko'rinish", teacher: "O'qituvchi", student: "O'quvchi", observer: "Kuzatuvchi", sales: "Sotuv menejeri", steps: "Sinov qadamlari", masked: "Kontakt yashirildi: telefon/Telegram almashish taqiqlangan", salesTalk: "Dars tugadi — menejer siz bilan gaplashadi",
+    linking: "Darsga ulanmoqda…", waitStudent: "O'quvchi hali kirmadi — kuting", inRoom: "Siz darsdasiz. {n} kirishi bilan video o'zi ulanadi", peerLink: "Ulanmoqda…",
+    peerFail: "Video ulanmayapti. VPN yoqilgan bo'lsa o'chiring yoki Wi-Fi o'rniga mobil internetga o'ting (yoki aksincha)", elsewhere: "Dars boshqa oynada ochildi",
+    elsewhereText: "Siz bu darsga boshqa oyna yoki qurilmadan kirdingiz. Davom etish uchun bitta oynada qoling.", here: "Shu yerda davom etish", moved: "{n} shu darsda — ikkalangiz bitta darsga ulandingiz", tapSound: "🔊 Ovozni yoqish uchun ekranga bosing",
     file: "Fayl", raised: "{n} qo'l ko'tardi", denied: "Kirish rad etildi", kicked: "Siz darsdan chiqarildingiz", lessonDone: "Dars yozildi" },
   ru: { join: "Войти на урок", joining: "Подключение…", mic: "Микрофон", cam: "Камера", leave: "Выйти", end: "Завершить", share: "Экран", chat: "Чат",
     people: "Участники", hand: "Рука", react: "Реакция", board: "Доска", more: "Ещё", flip: "Сменить", rec: "Запись",
@@ -29,6 +32,9 @@ const I18N = {
     reconnect: "Связь прервалась — переподключение…", poor: "Слабый интернет", netSlow: "📶 Медленный интернет — качество видео временно снижено, звук в приоритете", cpuBusy: "💻 Устройство перегружено — видео снижено. Закройте другие программы и вкладки", muted: "{n} выключил ваш микрофон", notStarted: "Урок ещё не начался",
     settings: "Настройки", speaker: "Динамик", blur: "Размыть фон", mirror: "Зеркальное изображение", hideSelf: "Скрыть себя",
     pip: "Картинка в картинке", full: "Полный экран", layout: "Вид", teacher: "Преподаватель", student: "Ученик", observer: "Наблюдатель", sales: "Менеджер", steps: "Шаги пробного", masked: "Контакт скрыт: обмен телефонами/Telegram запрещён", salesTalk: "Урок окончен — с вами поговорит менеджер",
+    linking: "Подключаемся к уроку…", waitStudent: "Ученик ещё не вошёл — подождите", inRoom: "Вы на уроке. Видео включится само, как только войдёт {n}", peerLink: "Подключение…",
+    peerFail: "Видео не подключается. Выключите VPN или смените Wi-Fi на мобильный интернет (или наоборот)", elsewhere: "Урок открыт в другом окне",
+    elsewhereText: "Вы вошли на этот урок в другом окне или на другом устройстве. Оставьте одно окно.", here: "Продолжить здесь", moved: "{n} на этом уроке — вы оба подключены", tapSound: "🔊 Нажмите на экран, чтобы включить звук",
     file: "Файл", raised: "{n} поднял руку", denied: "Вход отклонён", kicked: "Вас удалили с урока", lessonDone: "Урок засчитан" },
   en: { join: "Join lesson", joining: "Connecting…", mic: "Mic", cam: "Camera", leave: "Leave", end: "End", share: "Screen", chat: "Chat",
     people: "People", hand: "Hand", react: "React", board: "Board", more: "More", flip: "Flip", rec: "Record",
@@ -39,6 +45,9 @@ const I18N = {
     reconnect: "Connection lost — reconnecting…", poor: "Weak connection", netSlow: "📶 Slow internet — video quality temporarily lowered, audio comes first", cpuBusy: "💻 Device is overloaded — video lowered. Close other apps and tabs", muted: "{n} muted your microphone", notStarted: "The lesson hasn't started yet",
     settings: "Settings", speaker: "Speaker", blur: "Blur background", mirror: "Mirror my video", hideSelf: "Hide self view",
     pip: "Picture-in-picture", full: "Full screen", layout: "Layout", teacher: "Teacher", student: "Student", observer: "Observer", sales: "Manager", steps: "Trial steps", masked: "Contact hidden: sharing phone/Telegram is not allowed", salesTalk: "The lesson is over — our manager will talk with you",
+    linking: "Connecting to the lesson…", waitStudent: "Your student hasn't joined yet — please wait", inRoom: "You are in the lesson. Video starts by itself when {n} joins", peerLink: "Connecting…",
+    peerFail: "Video can't connect. Turn off your VPN or switch between Wi-Fi and mobile data", elsewhere: "The lesson is open in another window",
+    elsewhereText: "You joined this lesson from another window or device. Keep only one open.", here: "Continue here", moved: "{n} is in this lesson — you are both connected now", tapSound: "🔊 Tap the screen to turn the sound on",
     file: "File", raised: "{n} raised a hand", denied: "Entry declined", kicked: "You were removed from the lesson", lessonDone: "Lesson recorded" },
 };
 let LANG = "uz";
@@ -81,7 +90,7 @@ const IC = {
 };
 
 const S = {
-  info: null, me: null, role: null, pid: null, ws: null, wsTries: 0, leaving: false, ended: false,
+  info: null, me: null, role: null, pid: null, ws: null, wsTries: 0, linked: false, pingAt: 0, relay: false, waiting: [], leaving: false, ended: false,
   peers: new Map(), // pid -> {pid,name,role,state,pc,caller,stream,tile,video,iceQ,analyser,level,quality}
   local: { stream: null, audio: null, video: null, screen: null, mic: true, cam: true, facing: "user", blur: false, mirror: true, hideSelf: false },
   devices: { audioinput: [], videoinput: [], audiooutput: [] }, sel: { mic: "", cam: "", spk: "" },
@@ -236,20 +245,96 @@ function stopLocal() {
 function wsUrl() { return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/app/room/ws?t=${encodeURIComponent(TOKEN)}`; }
 
 function connect() {
+  dropWs();
   const ws = new WebSocket(wsUrl());
-  S.ws = ws;
-  ws.onopen = () => { S.wsTries = 0; $(".banner-net")?.remove(); };
-  ws.onmessage = (ev) => { try { onMessage(JSON.parse(ev.data)); } catch (e) { console.error(e); } };
+  let opened = false;
+  S.ws = ws; S.linked = false; S.pingAt = Date.now();  // 15 s ichida javob kelmasa — qayta ulanadi
+  ws.onopen = () => { opened = true; };
+  ws.onmessage = (ev) => { S.pingAt = 0; try { onMessage(JSON.parse(ev.data)); } catch (e) { console.error(e); } };
   ws.onclose = (ev) => {
-    if (S.leaving || S.ended || ev.code === 4000) return;
-    for (const p of S.peers.values()) closePeer(p.pid);
-    showNetBanner(t("reconnect"));
-    const delay = Math.min(10000, 1000 * 2 ** S.wsTries++);
-    setTimeout(() => { if (!S.leaving && !S.ended) connect(); }, delay);
+    if (S.ws !== ws || S.leaving || S.ended) return;
+    if (ev.code === 4000) return openedElsewhere();
+    lost(opened);
   };
 }
+// Eski ulanish: kech keladigan hodisalari yangisiga xalaqit bermasin
+function dropWs() {
+  const ws = S.ws;
+  S.ws = null; S.linked = false;
+  if (!ws) return;
+  ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
+  try { ws.close(); } catch (_) { /* */ }
+}
+async function lost(opened = true) {
+  dropWs();
+  for (const p of [...S.peers.values()]) closePeer(p.pid);
+  renderAll();
+  showNetBanner(t("reconnect"));
+  const delay = Math.min(8000, 700 * 2 ** S.wsTries++);
+  if (!opened && !(await stillAllowed())) return;
+  clearTimeout(lost.t);
+  lost.t = setTimeout(() => { if (!S.leaving && !S.ended && !S.ws) connect(); }, delay);
+}
+// Ulanish rad etilsa (dars yakunlangan, havola eskirgan) — cheksiz «kutish» emas, sababi ko'rsatiladi
+async function stillAllowed() {
+  try {
+    const r = await fetch("/app/room/info?t=" + encodeURIComponent(TOKEN));
+    if (r.status !== 403) return true;
+    const d = await r.json();
+    finish(d.error || t("ended"));
+    return false;
+  } catch (_) { return true; }  // internet yo'q — qayta urinamiz
+}
+function openedElsewhere() {
+  S.ended = true;
+  stopRec();
+  for (const p of [...S.peers.values()]) closePeer(p.pid);
+  stopBlur(false); S.local.screen?.stop(); stopLocal();  // kamera yangi oynaga bo'shatiladi
+  ROOT.innerHTML = `<div class="center"><h1>${esc(t("elsewhere"))}</h1><p class="muted">${esc(t("elsewhereText"))}</p>
+    <button class="btn primary" data-act="rejoin">${esc(t("here"))}</button><button class="btn ghost" data-act="back">${esc(t("back"))}</button></div>`;
+}
+// Server ikkalasini bitta darsga yig'adi (biri eski, yakunlanmagan darsga kirib qolgan bo'lsa)
+async function moveTo(token, quiet = false) {
+  if (!token || token === TOKEN || S.leaving || S.ended) return;
+  stopRec();
+  dropWs(); clearTimeout(lost.t);
+  for (const p of [...S.peers.values()]) closePeer(p.pid);
+  TOKEN = token;
+  try { history.replaceState(null, "", location.pathname + "?t=" + encodeURIComponent(token)); } catch (_) { /* */ }
+  try {
+    const r = await fetch("/app/room/info?t=" + encodeURIComponent(token));
+    if (r.ok) { S.info = await r.json(); S.lesson = { status: S.info.lesson.status, started_at: S.info.lesson.started_at }; }
+  } catch (_) { /* ma'lumot «welcome» bilan ham keladi */ }
+  Object.assign(S, { chat: [], lobby: [], waiting: [], steps: null, unread: 0 }); S.wb.ops = [];
+  connect();
+  renderCall();
+  if (!quiet) toast(t("moved", { n: partnerName() }), 5000);
+}
+const partnerName = () => (S.role === "student" ? S.info.lesson.teacher : S.info.lesson.student);
 const send = (msg) => { if (S.ws?.readyState === 1) S.ws.send(JSON.stringify(msg)); };
-setInterval(() => send({ t: "ping" }), 20000);
+
+// Ulanish tirikmi: telefon uyqudan uyg'onsa yoki tarmoq almashsa soket «ochiq» ko'rinib, aslida o'lik bo'lib qoladi —
+// server javob bermasa, o'zimiz qayta ulanamiz (oldin odam bo'sh xonada kutib qolardi)
+function ping(limit = 15000) {
+  if (!S.ws || S.leaving || S.ended) return;
+  if (!S.pingAt) { S.pingAt = Date.now(); send({ t: "ping" }); }  // har qanday xabar kelsa — nolga qaytadi
+  else if (Date.now() - S.pingAt >= limit) lost();
+}
+setInterval(ping, 5000);
+function wake() {
+  if (!S.joined || S.leaving || S.ended || document.visibilityState === "hidden") return;
+  keepScreenOn();
+  if (!S.ws) { clearTimeout(lost.t); return connect(); }
+  const ws = S.ws;
+  S.pingAt = 0; ping();
+  setTimeout(() => { if (S.ws === ws && S.pingAt) ping(0); }, 3500);
+}
+document.addEventListener("visibilitychange", wake);
+window.addEventListener("online", wake);
+window.addEventListener("pageshow", (e) => { if (e.persisted) wake(); });
+window.addEventListener("pagehide", () => { try { S.ws?.close(); } catch (_) { /* */ } });  // server darrov bilsin
+// Ekran o'chmasin. Javobini kutmaymiz: ba'zi ilova ichidagi brauzerlarda bu so'rov javobsiz qoladi
+function keepScreenOn() { try { navigator.wakeLock?.request("screen")?.catch?.(() => {}); } catch (_) { /* */ } }
 
 function showNetBanner(text) {
   if (!$(".call")) return;
@@ -261,9 +346,10 @@ function showNetBanner(text) {
 async function join(noMedia = false) {
   if (noMedia) { stopLocal(); S.local.cam = false; S.local.mic = false; }
   try { meterCtx?.resume(); } catch (_) { /* */ }
-  try { await navigator.wakeLock?.request("screen"); } catch (_) { /* */ }
-  renderCall();
+  keepScreenOn();
+  S.joined = true;
   connect();
+  renderCall();
 }
 
 function onMessage(m) {
@@ -271,6 +357,7 @@ function onMessage(m) {
     case "welcome":
       S.pid = m.pid; S.lesson = m.lesson; S.lobbyOn = m.lobby_on; S.lobby = m.lobby || [];
       S.chat = m.chat || []; S.wb.ops = m.wb || []; S.rec.on = m.rec; S.steps = m.steps || null;
+      S.linked = true; S.wsTries = 0;
       ROOT.querySelector(".lobby-screen")?.remove();
       renderCall();
       sendState();
@@ -293,7 +380,9 @@ function onMessage(m) {
     case "react": floatEmoji(m.emoji, m.pid); break;
     case "wb": S.wb.ops.push(m.op); if (m.op.k === "clear") S.wb.ops = []; wbDrawOp(m.op, true); break;
     case "wb-open": if (m.open && !S.wb.open) { toggleBoard(true, false); toast(`${m.by}: ${t("board")}`); } break;
-    case "lobby": renderLobbyScreen(); break;
+    case "lobby": S.linked = true; S.wsTries = 0; renderLobbyScreen(); break;
+    case "move": moveTo(m.token); break;
+    case "waiting": S.waiting = m.items || []; refreshWaiting(); break;
     case "knock": S.lobby.push({ pid: m.pid, name: m.name }); renderLobbyBar(); toast(`🚪 ${m.name}`); break;
     case "lobby-left": S.lobby = S.lobby.filter((x) => x.pid !== m.pid); renderLobbyBar(); break;
     case "lobby-mode": S.lobbyOn = m.on; renderSide(); break;
@@ -318,12 +407,28 @@ function sendState() {
 // ================================================================ WebRTC: har bir ishtirokchi bilan alohida ulanish
 function addPeer(info, caller) {
   if (S.peers.has(info.pid)) return;
-  const p = { ...info, caller, iceQ: [], stream: new MediaStream(), level: 0, quality: 3 };
+  const p = { ...info, caller, iceQ: [], stream: new MediaStream(), level: 0, quality: 3, since: Date.now(), tries: 0 };
   S.peers.set(info.pid, p);
-  if (caller) {
+  if (caller) offerNew(p);
+}
+
+// Yangi ulanish taklifi (birinchi marta yoki butunlay qaytadan — `fresh`)
+function offerNew(p, fresh = false) {
+  try {
+    if (fresh && Date.now() - (p.offeredAt || 0) < 4000) return;
+    p.offeredAt = Date.now();
+    resetPc(p);
+    p.gen = (p.gen || 0) + 1;  // eski ulanishdan kechikib kelgan javoblar yangisiga aralashmasin
     makePc(p);
     negotiate(p);
-  }
+  } catch (e) { console.error("ulanish", e); }
+}
+function resetPc(p) {
+  const old = p.pc;
+  p.pc = p.tA = p.tV = null; p.iceQ = [];
+  if (!old) return;
+  try { old.close(); } catch (_) { /* */ }
+  p.stream = new MediaStream();
 }
 
 function makePc(p) {
@@ -334,21 +439,62 @@ function makePc(p) {
     p.tV = pc.addTransceiver("video", { direction: "sendrecv" });
     attachLocal(p);
   }
-  pc.onicecandidate = (e) => { if (e.candidate) send({ t: "signal", to: p.pid, data: { candidate: e.candidate } }); };
+  pc.onicecandidate = (e) => {
+    if (!e.candidate) return;
+    if (/ typ relay /.test(e.candidate.candidate)) S.relay = true;
+    if (p.pc === pc) send({ t: "signal", to: p.pid, data: { candidate: e.candidate, gen: p.gen } });
+  };
   pc.ontrack = (e) => {
+    if (p.pc !== pc) return;
     if (!p.stream.getTracks().includes(e.track)) p.stream.addTrack(e.track);
     e.track.onunmute = () => updateTile(p);
     if (e.track.kind === "audio") watchLevel(p, e.track);
     updateTile(p, true);
   };
   pc.onconnectionstatechange = () => {
-    if (pc.connectionState === "failed") {
-      if (p.caller) restartIce(p); else send({ t: "signal", to: p.pid, data: { restart: true } });
-    }
-    if (pc.connectionState === "connected") { $(".banner-net")?.remove(); tunePeer(p); }
+    if (p.pc !== pc) return;
+    if (pc.connectionState === "failed") retry(p);
+    if (pc.connectionState === "connected") { p.since = 0; p.tries = 0; $(".banner-net")?.remove(); tunePeer(p); reportLink(p); }
+    else if (!p.since) p.since = Date.now();
     updateTile(p);
   };
   return pc;
+}
+
+// Video ulanmay qolsa — o'zi qayta urinadi: avval yangi yo'l (ICE), keyin ulanishni butunlay qaytadan quradi
+function retry(p) {
+  p.tries += 1; p.triedAt = Date.now();
+  const fresh = p.tries % 3 === 0 || !p.pc;
+  if (!p.caller) send({ t: "signal", to: p.pid, data: { restart: true, fresh } });
+  else if (fresh) offerNew(p, true);
+  else restartIce(p);
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const p of S.peers.values()) {
+    if (!p.since || p.pc?.connectionState === "connected") continue;
+    if (now - p.since > 9000 && now - (p.triedAt || 0) > 9000) retry(p);
+    if (now - p.since > 25000) { p.failed = true; diag("media_fail", S.relay ? "turn bor" : "turn yo'q"); reportTurn(); }
+    updateTile(p);
+  }
+}, 3000);
+// Qaysi yo'l bilan ulandi va TURN server javob beryaptimi — jurnalga (serverda `doctor` shu bo'yicha maslahat beradi)
+const diag = (k, via = "") => send({ t: "diag", k, via });
+function reportLink(p) {
+  p.failed = false;
+  setTimeout(async () => {
+    try {
+      const stats = await p.pc.getStats();
+      let via = "";
+      stats.forEach((r) => { if (r.type === "candidate-pair" && r.nominated && r.state === "succeeded") via = stats.get(r.localCandidateId)?.candidateType || via; });
+      diag("media_ok", via);
+    } catch (_) { /* */ }
+    reportTurn();
+  }, 9000);
+}
+function reportTurn() {
+  const hasTurn = (S.info.ice || []).some((x) => [].concat(x.urls).some((u) => /^turns?:/.test(u)));
+  if (hasTurn && !S.relay) diag("no_relay");
 }
 
 function senderTrack(kind) {
@@ -444,15 +590,17 @@ function tuneSdp(desc) {
 }
 
 async function negotiate(p, iceRestart = false) {
+  const pc = p.pc;
   try {
-    const offer = await p.pc.createOffer({ iceRestart });
-    await p.pc.setLocalDescription(tuneSdp(offer));
-    send({ t: "signal", to: p.pid, data: { sdp: p.pc.localDescription } });
+    const offer = await pc.createOffer({ iceRestart });
+    await pc.setLocalDescription(tuneSdp(offer));
+    if (p.pc === pc) send({ t: "signal", to: p.pid, data: { sdp: pc.localDescription, gen: p.gen } });
   } catch (e) { console.error("offer", e); }
 }
 
 function restartIce(p) {
   if (p.restarting) return;
+  if (!p.pc) return offerNew(p, true);
   p.restarting = true;
   showNetBanner(t("reconnect"));
   try { p.pc.restartIce?.(); } catch (_) { /* */ }
@@ -462,7 +610,12 @@ function restartIce(p) {
 async function onSignal(from, data) {
   let p = S.peers.get(from);
   if (!p) return;
-  if (data.restart) { if (p.caller) restartIce(p); return; }
+  if (data.restart) { if (p.caller) { if (data.fresh) offerNew(p, true); else restartIce(p); } return; }
+  if (data.gen !== undefined && data.gen !== p.gen) {
+    if (data.sdp?.type !== "offer") return;  // eski ulanishning qoldig'i
+    if (p.pc) { resetPc(p); updateTile(p, true); }
+    p.gen = data.gen;
+  }
   if (!p.pc) makePc(p);
   const pc = p.pc;
   try {
@@ -472,7 +625,7 @@ async function onSignal(from, data) {
       if (data.sdp.type === "offer") {
         attachLocal(p); // javob beruvchi: taklifdagi transceiverlarga o'z kamera/mikrofonini ulaydi
         await pc.setLocalDescription(tuneSdp(await pc.createAnswer()));
-        send({ t: "signal", to: from, data: { sdp: pc.localDescription } });
+        if (p.pc === pc) send({ t: "signal", to: from, data: { sdp: pc.localDescription, gen: p.gen } });
       }
     } else if (data.candidate) {
       if (pc.remoteDescription) await pc.addIceCandidate(data.candidate).catch(() => {});
@@ -562,7 +715,10 @@ function renderCall() {
   renderAll();
 }
 
-function renderAll() { renderTop(); renderStage(); renderControls(); renderSide(); renderLobbyBar(); }
+// Har bir bo'lak alohida: birida xato chiqsa (eski brauzer), qolganlari va ulanish to'xtamasin
+function renderAll() {
+  for (const f of [renderTop, renderStage, renderControls, renderSide, renderLobbyBar]) { try { f(); } catch (e) { console.error(f.name, e); } }
+}
 
 function renderTop() {
   const chips = $("#top-chips");
@@ -585,7 +741,7 @@ function makeTile(p, me = false) {
   el.className = "tile" + (me ? " me" : "");
   el.dataset.pid = p.pid;
   el.innerHTML = `<video autoplay playsinline ${me ? "muted" : ""}></video><div class="avatar"><span>${esc(initials(p.name))}</span></div>
-    <div class="hand">✋</div>${me ? "" : `<div class="q l3"><i></i><i></i><i></i></div><button class="icon-btn pin" data-act="pin" data-pid="${p.pid}" aria-label="Pin" style="width:30px;height:30px">${IC.pin}</button>`}
+    <div class="hand">✋</div>${me ? "" : `<div class="link" hidden></div><div class="q l3"><i></i><i></i><i></i></div><button class="icon-btn pin" data-act="pin" data-pid="${p.pid}" aria-label="Pin" style="width:30px;height:30px">${IC.pin}</button>`}
     <div class="label"><span class="mi"></span><b>${esc(me ? `${p.name} (${t("you")})` : p.name)}</b></div>`;
   return el;
 }
@@ -594,7 +750,12 @@ function updateTile(p, rebind = false) {
   const el = p.tile;
   if (!el) return;
   const v = el.querySelector("video");
-  if (rebind || v.srcObject !== p.stream) { v.srcObject = p.stream; v.play().catch(() => {}); if (S.sel.spk && v.setSinkId) v.setSinkId(S.sel.spk).catch(() => {}); }
+  if (rebind || v.srcObject !== p.stream) {
+    v.srcObject = p.stream;
+    v.play().catch((e) => { if (e.name === "NotAllowedError") toast(t("tapSound"), 8000); }); if (S.sel.spk && v.setSinkId) v.setSinkId(S.sel.spk).catch(() => {});
+  }
+  const link = el.querySelector(".link");
+  if (link) { link.hidden = p.pc?.connectionState === "connected"; link.textContent = t(p.failed ? "peerFail" : "peerLink"); link.classList.toggle("bad", !!p.failed); }
   const st = p.state || {};
   const hasVideo = p.stream.getVideoTracks().some((x) => x.readyState === "live" && !x.muted);
   el.classList.toggle("camoff", st.cam === false || !hasVideo);
@@ -616,6 +777,21 @@ function myTile() {
   return el;
 }
 
+// Kutish ekrani: nima bo'layotgani aniq — ulanmoqdami, darsdamizmi, qaysi dars, kimdir boshqa joyda kutyaptimi
+function waitingHtml() {
+  const l = S.info.lesson, d = new Date(l.starts_at);
+  const hm = (x) => `${pad(x.getHours())}:${pad(x.getMinutes())}`;
+  if (!S.linked) return `<div class="spinner"></div><b>${esc(t("linking"))}</b>`;
+  const lobby = isHost() && S.lobby.length
+    ? `<button class="btn primary" data-act="admit" data-pid="all">✓ ${esc(S.lobby.map((x) => x.name).join(", "))} — darsga kiritish</button>` : "";
+  const other = S.role === "teacher" ? S.waiting.map((x, i) => `<button class="btn primary" data-act="go-waiting" data-i="${i}">${esc(x.name)} sizni ${hm(new Date(x.at))} darsda kutyapti — o'tish</button>`).join("") : "";
+  return `${lobby || other ? "" : `<div class="spinner"></div>`}<b>${esc(t(S.role === "student" ? "waitTeacher" : "waitStudent"))}</b>${lobby}${other}
+    <span class="tiny">${esc(t("inRoom", { n: partnerName() }))}</span>
+    <span class="tiny">${d.getDate()} ${MONTHS[LANG][d.getMonth()]} · ${hm(d)}</span>`;
+}
+
+const refreshWaiting = () => { const w = $(".waiting"); if (w) w.innerHTML = waitingHtml(); };  // o'z videosi miltillamasin
+
 function renderStage() {
   const stage = $("#stage");
   if (!stage) return;
@@ -626,12 +802,12 @@ function renderStage() {
   const mine = S.local.hideSelf ? null : myTile();
   if (!peers.length) {
     const wait = document.createElement("div");
-    wait.className = "grid"; wait.style.setProperty("--cols", 1);
+    wait.className = "grid solo"; wait.style.setProperty("--cols", 1);
     if (mine) wait.appendChild(mine);
     stage.appendChild(wait);
     const msg = document.createElement("div");
-    msg.className = "waiting"; msg.style.pointerEvents = "none";
-    msg.innerHTML = `<div class="spinner"></div><b>${esc(S.role === "student" ? t("waitTeacher") : (LANG === "uz" ? "O'quvchi kutilmoqda…" : "…"))}</b>`;
+    msg.className = "waiting";
+    msg.innerHTML = waitingHtml();
     stage.appendChild(msg);
   } else if (S.layout === "grid" || peers.length > 2) {
     const grid = document.createElement("div");
@@ -890,6 +1066,7 @@ function renderLobbyBar() {
   if (!box) return;
   box.innerHTML = isHost() && S.lobby.length ? `<div class="lobby-bar"><span>🚪</span><div class="grow"><b>${esc(S.lobby.map((x) => x.name).join(", "))}</b> — ${esc(t("lobby"))}</div>
     <button class="btn sm primary" data-act="admit" data-pid="all">✓ Qabul qilish</button></div>` : "";
+  refreshWaiting();
   renderControls();
 }
 
@@ -994,7 +1171,7 @@ async function startRec() {
   const stream = new MediaStream([...canvas.captureStream(15).getVideoTracks(), ...REC.dest.stream.getAudioTracks()]);
   const rec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 500_000, audioBitsPerSecond: 48_000 });
   const rid = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, "0")).join("");
-  S.rec.mine = { rec, rid, seq: 0, queue: Promise.resolve(), started: Date.now(), mime: rec.mimeType || mime || "video/webm" };
+  S.rec.mine = { rec, rid, token: TOKEN, seq: 0, queue: Promise.resolve(), started: Date.now(), mime: rec.mimeType || mime || "video/webm" };
   if (S.local.audio) recAudioAdd(S.local.audio, true);
   for (const p of S.peers.values()) p.stream.getAudioTracks().forEach((tr) => recAudioAdd(tr));
   const draw = () => {
@@ -1030,7 +1207,7 @@ function uploadChunk(blob) {
   m.queue = m.queue.then(async () => {
     for (let attempt = 0; attempt < 6; attempt++) {
       try {
-        const r = await fetch(`/app/room/rec?t=${encodeURIComponent(TOKEN)}&rid=${m.rid}&seq=${seq}`, { method: "POST", body: blob, headers: { "Content-Type": m.mime.split(";")[0] } });
+        const r = await fetch(`/app/room/rec?t=${encodeURIComponent(m.token)}&rid=${m.rid}&seq=${seq}`, { method: "POST", body: blob, headers: { "Content-Type": m.mime.split(";")[0] } });
         if (r.ok || r.status === 409) return;
       } catch (_) { /* tarmoq — qayta urinamiz */ }
       await new Promise((res) => setTimeout(res, 1500 * (attempt + 1)));
@@ -1054,7 +1231,7 @@ async function finishRec() {
   send({ t: "rec", on: false });
   await m.queue;
   const dur = Math.round((Date.now() - m.started) / 1000);
-  try { await fetch(`/app/room/rec/done?t=${encodeURIComponent(TOKEN)}&rid=${m.rid}&dur=${dur}`, { method: "POST" }); } catch (_) { /* */ }
+  try { await fetch(`/app/room/rec/done?t=${encodeURIComponent(m.token)}&rid=${m.rid}&dur=${dur}`, { method: "POST" }); } catch (_) { /* */ }
   REC.ctx?.close().catch(() => {});
   renderControls();
   m.done?.();
@@ -1090,6 +1267,7 @@ function goBack() {
 const A = {
   back: goBack,
   rejoin: () => location.reload(),
+  "go-waiting": (el) => moveTo(S.waiting[+el.dataset.i]?.token, true),
   "open-browser": () => { const url = location.href; if (tg?.openLink) tg.openLink(url); else window.open(url, "_blank"); },
   "pv-mic": () => { S.local.mic = !S.local.mic; if (S.local.audio) S.local.audio.enabled = S.local.mic; renderPreviewState(); },
   "pv-cam": async () => { S.local.cam = !S.local.cam; if (!S.local.cam) { S.local.video?.stop(); S.local.video = null; const v = $("#pv-video"); if (v) v.srcObject = S.local.audio ? new MediaStream([S.local.audio]) : null; renderPreviewState(); } else { await startPreview(); } },
@@ -1156,6 +1334,7 @@ const A = {
 };
 
 document.addEventListener("click", (e) => {
+  document.querySelectorAll(".tile:not(.me) video").forEach((v) => { if (v.paused) v.play().catch(() => {}); });  // iOS: ovoz bosishdan keyin
   const el = e.target.closest("[data-act]");
   if (!el || el.disabled) return;
   const fn = A[el.dataset.act];

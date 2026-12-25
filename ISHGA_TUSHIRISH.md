@@ -413,6 +413,23 @@ uchun sifatni ilovaning o'zi taqsimlaydi:
   telefon **brauzerida** (Chrome), Wi-Fi yoki 4G/5G; Telegram ichidagi oynada ham ishlaydi, lekin «Brauzerda ochish»
   tugmasi odatda sifatliroq.
 
+**O'qituvchi va o'quvchi bir-birini ko'rmasa.** Ilova sababini ekranda o'zi yozadi:
+
+| Ekranda | Ma'nosi va nima qilish kerak |
+|---|---|
+| «O'qituvchi/O'quvchi hali kirmadi — kuting» + «Siz darsdasiz» | aloqa joyida, ikkinchi odam hali kirmagan. Pastida dars sanasi va vaqti turadi |
+| «… sizni 18:00 darsda kutyapti — o'tish» (o'qituvchida) | boshqa o'quvchi boshqa darsda kutyapti — tugmani bosib o'ting |
+| «✓ … — darsga kiritish» (o'qituvchida) | «Kutish zali» yoqilgan: o'quvchi ruxsat kutyapti |
+| «Dars boshqa oynada ochildi» | shu hisobdan ikkinchi oyna yoki qurilma ochilgan — bittasida qoling |
+| «Darsga ulanmoqda…» / «Aloqa uzildi» | internet uzilgan, ilova o'zi qayta ulanadi |
+| suhbatdosh nomi bor, lekin «Video ulanmayapti» | tarmoq to'g'ridan-to'g'ri videoni to'sgan: pastdagi TURN bo'limi |
+
+Bitta juftlikning ikki xil darsi ochiq qolsa (masalan, oldingi dars yakunlanmagan), ikkalasi ham **vaqti hozirga eng
+yaqin darsga** o'zi o'tkaziladi. Dars tugagach o'qituvchi «Yakunlash» → «OK» bossin: dars yopiladi va hisobga olinadi.
+
+**Tekshirish:** `docker compose exec -T bot python -m lisanbot.doctor` — «Video darslar» qatorlarida TURN server
+ishlayotgani, oxirgi 7 kunda nechta kirishdan nechtasida video ulangani va portlar yopiq bo'lsa nima qilish kerakligi.
+
 **Mobil internet uchun TURN.** Video to'g'ridan-to'g'ri o'qituvchi va o'quvchi o'rtasida yuradi. Ba'zi mobil
 tarmoqlarda bu bloklanadi — shunda TURN server kerak:
 - **Serverda (docker)** — o'zi o'rnatiladi (`turn` xizmati, `TURN_SECRET` ni install/update skripti yaratadi,

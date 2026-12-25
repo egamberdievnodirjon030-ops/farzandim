@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from aiohttp import web
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..domain import pricing
@@ -320,8 +320,9 @@ async def student_home(session, ctx, user, request, body):
     now = utcnow()
     enr = await _enrollment(session, user)
     upcoming = list(await session.scalars(
-        select(Lesson).where(Lesson.student_id == user.id, Lesson.status.in_(("scheduled", "in_progress")),
-                             Lesson.starts_at > now - timedelta(minutes=90))
+        select(Lesson).where(Lesson.student_id == user.id, or_(
+            Lesson.status == "in_progress",  # davom etayotgan uzun dars ham yo'qolib qolmasin
+            and_(Lesson.status == "scheduled", Lesson.starts_at > now - timedelta(minutes=90))))
         .order_by(Lesson.starts_at).limit(12)))
     recent = list(await session.scalars(
         select(Lesson).where(Lesson.student_id == user.id, Lesson.starts_at <= now,

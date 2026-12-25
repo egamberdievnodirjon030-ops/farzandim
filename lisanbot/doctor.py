@@ -174,6 +174,7 @@ async def run() -> int:
     if cfg.twilio_enabled and not (cfg.public_base_url or "").startswith("https://"):
         r.line(WARN, "Twilio: PUBLIC_BASE_URL https:// emas — Twilio webhooklari kelmaydi")
 
+    await check_video(r, cfg)
     await check_ringcentral(r, cfg)
     await check_callai(r, cfg)
     await check_voiceagent(r, cfg)
@@ -194,6 +195,60 @@ async def _graph(http: aiohttp.ClientSession, base: str, path: str, **params: st
 
 def _err(d: dict) -> str:
     return str((d.get("error") or {}).get("message") or "")[:160]
+
+
+TURN_PORTS = "3478 (TCP va UDP) hamda 49160–65535 (UDP)"
+FIREWALL = (f"Hetzner Cloud → Firewalls → serveringizga ulangan devor → Inbound qoidalariga {TURN_PORTS} portlarini qo'shing. "
+            "Devor umuman ulanmagan bo'lsa — hech narsa qilish shart emas")
+
+
+async def check_video(r: Report, cfg: Config, sm=None, days: int = 7) -> None:
+    """Video darslar: TURN server ishlayaptimi va oxirgi darslarda video haqiqatan ulandimi."""
+    from datetime import timedelta
+    from types import SimpleNamespace
+
+    from .domain.timeutil import utcnow
+    from .models import RoomEvent
+    from .services.turn import probe
+    from .webapp.room import ice_servers
+
+    servers = [x for x in await ice_servers(SimpleNamespace(config=cfg), 0) if x.get("username")]
+    good, bad = [], []
+    for x in servers:
+        for url in [u for u in ([x["urls"]] if isinstance(x["urls"], str) else x["urls"]) if u.startswith("turn:")]:
+            try:
+                await probe(url, x["username"], x["credential"])
+                good.append(url)
+            except RuntimeError as e:
+                bad.append(f"{url} — {e}")
+    if not servers:
+        r.line(WARN, "Video darslar: TURN server yo'q — mobil internetdagi ayrim o'quvchilarda video ulanmaydi",
+               "Serverda: bash deploy/update.sh (TURN_SECRET ni o'zi qo'shadi)")
+    elif good:
+        r.line(OK, "Video darslar: TURN server ishlayapti")
+    else:
+        r.line(WARN, "Video darslar: TURN server javob bermadi: " + "; ".join(bad), "Tekshirish: docker compose logs --tail 30 turn")
+
+    engine = None if sm else make_engine(cfg.database_url)
+    try:
+        async with (sm or make_sessionmaker(engine))() as s:
+            rows = await s.execute(select(RoomEvent.kind, RoomEvent.lesson_id, RoomEvent.user_id).distinct().where(
+                RoomEvent.at > utcnow() - timedelta(days=days), RoomEvent.kind.in_(("media_ok", "media_fail", "no_relay"))))
+            seen: dict[str, set] = {"media_ok": set(), "media_fail": set(), "no_relay": set()}
+            for kind, lesson, user in rows:
+                seen[kind].add((lesson, user))
+    except Exception as e:  # noqa: BLE001 — bazadagi muammo yuqorida alohida ko'rsatilgan
+        r.line(WARN, f"Video darslar jurnali o'qilmadi: {type(e).__name__}")
+        return
+    finally:
+        if engine is not None:
+            await engine.dispose()
+    failed = seen["media_fail"] - seen["media_ok"]
+    total = len(seen["media_ok"] | failed)
+    if total:
+        r.line(WARN if failed else OK, f"Video darslar, oxirgi {days} kun: {total} ta kirishdan {total - len(failed)} tasida video ulandi")
+    if servers and total and len(seen["no_relay"]) * 2 >= total:
+        r.line(FAIL if failed else WARN, "Video darslar: ishtirokchilarning qurilmasi TURN serverga yeta olmayapti — portlar yopiq", FIREWALL)
 
 
 async def check_callai(r: Report, cfg: Config) -> None:

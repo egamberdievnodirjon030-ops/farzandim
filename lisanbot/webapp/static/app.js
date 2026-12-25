@@ -999,7 +999,7 @@ setInterval(tick, 1000);
 
 // ================================================================== O'QUVCHI
 function heroLesson(home) {
-  const les = home.upcoming[0];
+  const les = lessonNow(home.upcoming) || home.upcoming[0];
   if (!les) {
     return `<section class="hero"><div class="label">${icon("calendar", 16)} ${esc(t("next_lesson"))}</div>
       <div class="when">${esc(t("no_lessons"))}</div><div class="meta"><span class="glass">${esc(t("no_lessons_hint"))}</span></div></section>`;
@@ -1021,6 +1021,16 @@ function heroLesson(home) {
     ${joinButton(les, "btn btn-white block", "btn btn-ghost-w block")}
     ${canAbsent ? `<button class="btn btn-ghost-w block" data-act="st-absent" data-id="${les.id}">${icon("userx", 18)} ${esc(t("teacher_absent"))}</button>` : ""}
   </section>`;
+}
+
+// Hozir qaysi dars: vaqti hozirga eng yaqini. O'quvchi ham, o'qituvchi ham AYNAN shu qoidada tanlaydi (serverda —
+// room.closeness): har xil tanlansa, ikkalasi ikki xil video xonada bir-birini kutib qoladi.
+function lessonNow(list) {
+  const now = Date.now(), at = (l) => new Date(l.starts_at).getTime();
+  const away = (l) => Math.max(at(l) - now, now - at(l) - l.duration * 60000, 0);
+  const live = (l) => l.status === "in_progress";
+  return (list || []).filter((l) => live(l) || (l.status === "scheduled" && now <= at(l) + (l.duration + 30) * 60000))
+    .sort((a, b) => away(a) - away(b) || live(b) - live(a) || Math.abs(now - at(a)) - Math.abs(now - at(b)))[0];
 }
 
 // Darsga kirish: ilova ichidagi video xona (yoki eski tartibda — Zoom havolasi)
@@ -1047,7 +1057,7 @@ function anketaHome(h) {
   const a = h.anketa;
   const tr = a.trial;
   const done = (tr && tr.status === "done") || h.recent.some((l) => l.kind === "trial" && l.status === "done");
-  const live = h.upcoming.find((l) => l.kind === "trial") || h.upcoming[0];
+  const live = lessonNow(h.upcoming.filter((l) => l.kind === "trial")) || lessonNow(h.upcoming) || h.upcoming[0];
   const canChange = a.can_change && tr && tr.status === "scheduled" && minsUntil(tr.starts_at) > 30;
   const canPick = anCanPick(h);
   const step = (n, on, title, sub) => `<div class="item"><div class="ic" style="background:${on ? "var(--ok-soft)" : "var(--surface-2)"};color:${on ? "var(--ok)" : "var(--ink-3)"}">${on ? icon("check", 18) : n}</div><div class="grow"><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div></div></div>`;
@@ -1081,7 +1091,7 @@ function anketaHome(h) {
 
 function leadHome(h) {
   if (h.anketa) return anketaHome(h);
-  const trial = h.upcoming.find((l) => l.kind === "trial") || h.upcoming[0];
+  const trial = lessonNow(h.upcoming.filter((l) => l.kind === "trial")) || lessonNow(h.upcoming) || h.upcoming[0];
   const done = h.recent.find((l) => l.kind === "trial" && l.status === "done");
   const step = (n, on, title, sub) => `<div class="item"><div class="ic" style="background:${on ? "var(--ok-soft)" : "var(--surface-2)"};color:${on ? "var(--ok)" : "var(--ink-3)"}">${on ? icon("check", 18) : n}</div><div class="grow"><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div></div></div>`;
   return `<div class="cols"><div class="col">${trial ? heroLesson(h) : `<section class="hero"><div class="label">${icon("calendar", 16)} ${esc(t("lead_trial"))}</div>
@@ -1471,15 +1481,16 @@ function calGrid(d, from, n) {
 
 function calFocus(d) {
   const now = Date.now();
-  const lives = d.lessons.filter((l) => l.status === "in_progress"), live = lives[0];
-  const next = d.lessons.find((l) => l.status === "scheduled" && new Date(l.starts_at).getTime() > now - 60 * 60000);
-  const f = live || next;
+  const lives = d.lessons.filter((l) => l.status === "in_progress");
+  const f = lessonNow(d.lessons);
   if (!f) return "";
+  const live = f.status === "in_progress" ? f : null;
   const late = !live && new Date(f.starts_at).getTime() < now;
   // diqqat: «live» klassi yashil nuqta uchun band — panel uchun «is-live»
   return `<div class="cal-focus${live ? " is-live" : late ? " is-late" : ""}"><div class="grow"><div class="tiny">${live ? `<i class="live"></i> Dars ketmoqda${lives.length > 1 ? ` · yana ${lives.length - 1} ta` : ""}` : late ? "Boshlanish vaqti o'tdi" : "Keyingi dars"}</div>
     <b>${esc(f.student)}</b> <span class="muted">· ${esc(relDay(f.starts_at))}, ${fmtTime(f.starts_at)}${calAll() ? " · " + esc(f.teacher) : ""}</span>
     ${live ? ` <span class="pill ok num" data-since="${live.starts_at}">00:00:00</span>` : late ? ` <span class="pill gold num" data-since="${f.starts_at}">00:00</span>` : ` <span class="pill brand num" data-until="${f.starts_at}">--:--</span>`}</div>
+    ${!live && lives.length ? `<div class="tiny">Yakunlanmay qolgan dars bor: ${esc(lives.map((l) => `${l.student}, ${fmtTime(l.starts_at)}`).slice(0, 2).join(" · "))} — taqvimda ochib «Tugadi»ni bosing</div>` : ""}
     ${teacherActions(f)}</div>`;
 }
 

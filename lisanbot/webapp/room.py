@@ -8,6 +8,7 @@ Xonaga kirish — imzolangan token (``/room/?t=...``): Telegram ichida ham, oddi
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -37,6 +38,7 @@ TOKEN_TTL = 6 * 3600
 HOSTS = ("teacher", "observer")  # xonani boshqaradiganlar (o'qituvchi, administrator/rahbar)
 REACTIONS = {"👍", "👏", "❤️", "😂", "😮", "🎉", "🙌", "🤔", "✅", "❓"}
 STATE_KEYS = {"mic", "cam", "screen", "hand", "quality", "blur"}
+DIAG = {"media_ok", "media_fail", "no_relay"}  # video ulandi / ulanmadi / TURN server javob bermadi
 MAX_CHUNK = 8 * 1024 * 1024
 MAX_RECORDING = 2 * 1024 * 1024 * 1024
 MIN_CONFIRM_SECONDS = 300  # 5 daqiqadan qisqa yozuv darsni avtomatik tasdiqlamaydi
@@ -122,6 +124,14 @@ def access(user: User, les: Lesson, policy: Policy, now: datetime) -> str:
     return role
 
 
+def closeness(les: Lesson, now: datetime) -> tuple:
+    """Dars vaqti hozirga qanchalik yaqin (kichigi — yaqinroq). Ilovadagi `lessonNow` ham aynan shu qoidada tanlaydi:
+    o'qituvchi va o'quvchi har xil darsni tanlasa, ikkalasi ikki xonada bir-birini kutib qoladi."""
+    start, end = les.starts_at, les.starts_at + timedelta(minutes=les.duration_min)
+    away = max((start - now).total_seconds(), (now - end).total_seconds(), 0)
+    return away, les.status != "in_progress", abs((now - start).total_seconds())
+
+
 # ================================================================ TURN / ICE
 _cf_cache: dict[str, Any] = {}
 
@@ -176,6 +186,8 @@ class Peer:
     name: str
     role: str
     admitted: bool
+    ready: bool = False  # «welcome» yuborildi — shundan keyin boshqalarga ko'rinadi (taklifni faqat keyin kirgan yuboradi)
+    diag: set = field(default_factory=set)  # jurnalga yozilgan aloqa natijalari (har biri bir marta)
     state: dict = field(default_factory=lambda: {"mic": True, "cam": True})
 
     def public(self) -> dict:
@@ -186,10 +198,18 @@ class Peer:
 class Room:
     lesson_id: int
     lobby_on: bool = False
+    student_id: int = 0
+    teacher_id: int = 0
+    student: str = ""
+    starts_at: datetime | None = None
     peers: dict[str, Peer] = field(default_factory=dict)
     chat: list[dict] = field(default_factory=list)
     wb: list[dict] = field(default_factory=list)
     rec: bool = False
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)  # darsni boshlash — bir vaqtda bitta
+
+    def has(self, user_id: int) -> bool:
+        return any(p.user_id == user_id for p in self.peers.values())
 
     def admitted(self) -> list[Peer]:
         return [p for p in self.peers.values() if p.admitted]
@@ -197,13 +217,14 @@ class Room:
     async def send(self, peer: Peer, msg: dict) -> None:
         if not peer.ws.closed:
             try:
-                await peer.ws.send_json(msg)
-            except (ConnectionResetError, RuntimeError):
+                async with asyncio.timeout(5):  # muzlab qolgan telefon boshqalarni to'xtatib turmasin
+                    await peer.ws.send_json(msg)
+            except (ConnectionResetError, RuntimeError, TimeoutError):
                 pass
 
     async def broadcast(self, msg: dict, skip: str | None = None, hosts_only: bool = False) -> None:
         for p in list(self.peers.values()):
-            if p.pid != skip and p.admitted and (not hosts_only or p.role in HOSTS):
+            if p.pid != skip and p.ready and (not hosts_only or p.role in HOSTS):
                 await self.send(p, msg)
 
 
@@ -211,6 +232,16 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     rooms: dict[int, Room] = {}
     app[ROOMS_KEY] = rooms  # testlar va kuzatuv uchun
     bot_token = ctx.config.bot_token
+    background: set[asyncio.Task] = set()
+
+    def _later(coro) -> None:
+        task = asyncio.create_task(coro)
+        background.add(task)
+        task.add_done_callback(background.discard)
+
+    def _close(peer: Peer, code: int = 1000, message: bytes = b"") -> None:
+        """Ulanishni fonda yopadi: muzlab qolgan telefon javob bermasa, boshqalar uni kutib turmasin."""
+        _later(peer.ws.close(code=code, message=message))
 
     def _q(request: web.Request) -> tuple[int, int] | None:
         return read_room_token(bot_token, request.query.get("t", ""))
@@ -258,28 +289,35 @@ def setup(app: web.Application, ctx: Ctx) -> None:
             les, user, policy, role = await _load(*got)
         except (PermissionError, ValueError) as e:
             return web.json_response({"error": str(e)}, status=403)
-        ws = web.WebSocketResponse(heartbeat=25, max_msg_size=256 * 1024)
+        ws = web.WebSocketResponse(heartbeat=20, max_msg_size=256 * 1024)
         await ws.prepare(request)
+        # Xonani topish va unga yozilish — orasida `await` yo'q: bitta dars uchun doim bitta xona bo'ladi
         room = rooms.get(les.id)
         if room is None:
-            room = rooms[les.id] = Room(les.id, lobby_on=policy.video_waiting_room)
-        for old in [p for p in room.peers.values() if p.user_id == user.id]:  # qayta ulanish — eski seans yopiladi
+            room = rooms[les.id] = Room(les.id, lobby_on=policy.video_waiting_room, student_id=les.student_id,
+                                        teacher_id=les.teacher_id, student=les.student.full_name, starts_at=les.starts_at)
+        olds = [p for p in room.peers.values() if p.user_id == user.id]  # qayta ulanish — eski seans yopiladi
+        for old in olds:
             room.peers.pop(old.pid, None)
-            await room.broadcast({"t": "leave", "pid": old.pid})
-            await old.ws.close(code=4000, message=b"replaced")
         peer = Peer(secrets.token_hex(4), ws, user.id, user.full_name, role,
                     admitted=not (room.lobby_on and role == "student"))
         if role == "observer":
             peer.state = {"mic": False, "cam": False}
         room.peers[peer.pid] = peer
-        await _event(les.id, user.id, "join", teacher=role == "teacher")
         try:
+            for old in olds:
+                await room.broadcast({"t": "leave", "pid": old.pid}, skip=peer.pid)
+                await room.broadcast({"t": "lobby-left", "pid": old.pid}, skip=peer.pid, hosts_only=True)
+                _close(old, 4000, b"replaced")
+            await _event(les.id, user.id, "join", teacher=role == "teacher")
             if peer.admitted:
                 await _welcome(room, peer)
             else:
                 await room.send(peer, {"t": "lobby", "pid": peer.pid})
                 await room.broadcast({"t": "knock", "pid": peer.pid, "name": peer.name}, hosts_only=True)
+            await _meet(room, peer)
             await _maybe_autostart(room)
+            await _tell_teacher(room.teacher_id)
             async for msg in ws:
                 if msg.type != WSMsgType.TEXT:
                     continue
@@ -288,33 +326,90 @@ def setup(app: web.Application, ctx: Ctx) -> None:
                 except ValueError:
                     continue
                 if isinstance(data, dict):
-                    await _handle(room, peer, data)
+                    try:
+                        await _handle(room, peer, data)
+                    except Exception:  # bitta xabardagi xato darsni uzmasin
+                        log.exception("video dars %s: «%s» xabari", les.id, str(data.get("t"))[:20])
         finally:
-            if room.peers.get(peer.pid) is peer:
+            was_here = room.peers.get(peer.pid) is peer
+            if was_here:
                 room.peers.pop(peer.pid, None)
-                await room.broadcast({"t": "leave", "pid": peer.pid})
-                await room.broadcast({"t": "lobby-left", "pid": peer.pid}, hosts_only=True)
-            await _event(les.id, user.id, "leave")
-            if not room.peers:
+            if not room.peers and rooms.get(les.id) is room:
                 rooms.pop(les.id, None)
+            _later(_left(room, peer, was_here))  # alohida: ulanish uzilganda bu ish ham bekor bo'lib qolmasin
         return ws
+
+    async def _left(room: Room, peer: Peer, was_here: bool) -> None:
+        if was_here:
+            await room.broadcast({"t": "leave", "pid": peer.pid})
+            await room.broadcast({"t": "lobby-left", "pid": peer.pid}, hosts_only=True)
+        await _tell_teacher(room.teacher_id)
+        await _event(room.lesson_id, peer.user_id, "leave")
 
     async def _welcome(room: Room, peer: Peer) -> None:
         from ..services.ops import trial_steps
 
-        async with ctx.sessionmaker() as s:
-            les = await s.get(Lesson, room.lesson_id)
-            lesson = {"status": les.status, "started_at": _iso(les.started_at), "kind": les.kind}
-            # sinov darsi 8 qadamli shablon — o'qituvchi belgilaydi, sotuv va administrator ko'radi
-            steps = await trial_steps(s, les) if les.kind == "trial" and peer.role != "student" else None
+        lesson, steps = {"status": "scheduled", "started_at": None, "kind": None}, None
+        try:
+            async with ctx.sessionmaker() as s:
+                les = await s.get(Lesson, room.lesson_id)
+                lesson = {"status": les.status, "started_at": _iso(les.started_at), "kind": les.kind}
+                # sinov darsi 8 qadamli shablon — o'qituvchi belgilaydi, sotuv va administrator ko'radi
+                steps = await trial_steps(s, les) if les.kind == "trial" and peer.role != "student" else None
+        except Exception:  # ma'lumot o'qilmasa ham suhbat ulanadi
+            log.exception("video dars %s: ma'lumot", room.lesson_id)
+        # Bir paytda kirishsa ham taklifni faqat bittasi yuboradi: kim keyin «ready» bo'lsa — o'sha
+        others = [p for p in room.admitted() if p.ready and p.pid != peer.pid]
+        peer.ready = True
+        for p in others:
+            await room.send(p, {"t": "join", "peer": peer.public()})
         await room.send(peer, {
             "t": "welcome", "pid": peer.pid, "role": peer.role, "lesson": lesson, "rec": room.rec, "steps": steps,
-            "peers": [p.public() for p in room.admitted() if p.pid != peer.pid],
+            "peers": [p.public() for p in others],
             "chat": room.chat[-100:], "wb": room.wb[-4000:], "lobby_on": room.lobby_on,
             "lobby": [{"pid": p.pid, "name": p.name} for p in room.peers.values() if not p.admitted]
             if peer.role in HOSTS else [],
         })
-        await room.broadcast({"t": "join", "peer": peer.public()}, skip=peer.pid)
+
+    async def _meet(room: Room, peer: Peer) -> None:
+        """O'qituvchi va o'quvchi ikki xil darsga kirib qolsa (masalan, oldingi dars yakunlanmay ochiq qolgan) — ikkalasi
+        ham vaqti hozirga yaqin bo'lgan darsga o'tkaziladi. Oldin ular ikki xonada bir-birini kutib turaverardi."""
+        if peer.role not in ("teacher", "student"):
+            return
+        partner = room.student_id if peer.role == "teacher" else room.teacher_id
+        if room.has(partner):
+            return
+        other = next((r for r in rooms.values() if r is not room and r.student_id == room.student_id
+                      and r.teacher_id == room.teacher_id and r.has(partner) and not r.has(peer.user_id)), None)
+        if other is None:
+            return
+        try:
+            now = utcnow()
+            async with ctx.sessionmaker() as s:
+                here, there = await s.get(Lesson, room.lesson_id), await s.get(Lesson, other.lesson_id)
+                me, he, policy = await s.get(User, peer.user_id), await s.get(User, partner), await get_policy(s)
+                options = [(here, he, other), (there, me, room)]  # (qaysi darsga, kim o'tadi, hozir qayerda)
+                for les, who, src in sorted(options, key=lambda x: closeness(x[0], now)):
+                    try:
+                        access(who, les, policy, now)
+                    except (PermissionError, ValueError):
+                        continue
+                    msg = {"t": "move", "token": room_token(bot_token, les.id, who.id)}
+                    for p in [p for p in src.peers.values() if p.user_id == who.id]:
+                        await src.send(p, msg)
+                    log.info("video dars: %s-dars xonasidan %s-darsga o'tkazildi", src.lesson_id, les.id)
+                    return
+        except Exception:
+            log.exception("video dars %s: uchrashtirish", room.lesson_id)
+
+    async def _tell_teacher(teacher_id: int) -> None:
+        """O'qituvchiga: qaysi o'quvchi uni boshqa darsda kutyapti (bo'sh xonada kutib o'tirmasin)."""
+        waiting = [r for r in rooms.values() if r.teacher_id == teacher_id and r.has(r.student_id) and not r.has(teacher_id)]
+        items = [{"name": r.student, "at": _iso(r.starts_at), "token": room_token(bot_token, r.lesson_id, teacher_id)}
+                 for r in waiting]
+        for r in list(rooms.values()):
+            for p in [p for p in r.peers.values() if p.role == "teacher" and p.user_id == teacher_id]:
+                await r.send(p, {"t": "waiting", "items": items})
 
     async def _handle(room: Room, peer: Peer, d: dict) -> None:
         t = d.get("t")
@@ -345,6 +440,11 @@ def setup(app: web.Application, ctx: Ctx) -> None:
             room.chat.append(item)
             del room.chat[:-300]
             await room.broadcast(item)
+        elif t == "diag" and d.get("k") in DIAG and d["k"] not in peer.diag:  # aloqa natijasi — `doctor` shundan xulosa qiladi
+            peer.diag.add(d["k"])
+            log.log(logging.INFO if d["k"] == "media_ok" else logging.WARNING, "video dars %s: %s — %s (%s)",
+                    room.lesson_id, peer.role, d["k"], str(d.get("via") or "")[:40])
+            await _event(room.lesson_id, peer.user_id, d["k"])
         elif t == "react" and d.get("emoji") in REACTIONS:
             await room.broadcast({"t": "react", "pid": peer.pid, "emoji": d["emoji"]})
         elif t == "wb":
@@ -362,7 +462,7 @@ def setup(app: web.Application, ctx: Ctx) -> None:
         elif t == "wb-open":
             await room.broadcast({"t": "wb-open", "open": bool(d.get("open")), "by": peer.name}, skip=peer.pid)
         elif host and t == "admit":
-            for p in room.peers.values():
+            for p in list(room.peers.values()):
                 if not p.admitted and (d.get("pid") in (p.pid, "all")):
                     p.admitted = True
                     await _welcome(room, p)
@@ -371,7 +471,7 @@ def setup(app: web.Application, ctx: Ctx) -> None:
             p = room.peers.get(str(d.get("pid")))
             if p and not p.admitted:
                 await room.send(p, {"t": "denied"})
-                await p.ws.close()
+                _close(p)
         elif host and t == "lobby":
             room.lobby_on = bool(d.get("on"))
             await room.broadcast({"t": "lobby-mode", "on": room.lobby_on}, hosts_only=True)
@@ -383,7 +483,7 @@ def setup(app: web.Application, ctx: Ctx) -> None:
             p = room.peers.get(str(d.get("pid")))
             if p and p.role != "teacher":
                 await room.send(p, {"t": "kicked"})
-                await p.ws.close()
+                _close(p)
         elif host and t == "rec":
             room.rec = bool(d.get("on"))
             await room.broadcast({"t": "rec", "on": room.rec, "by": peer.name})
@@ -425,10 +525,13 @@ def setup(app: web.Application, ctx: Ctx) -> None:
     async def _maybe_autostart(room: Room) -> None:
         roles = {p.role for p in room.admitted()}
         if "teacher" in roles and "student" in roles:
-            await _start(room, force=False)
+            try:
+                await _start(room, force=False)
+            except Exception:  # hisob-kitobdagi xato suhbatni uzmasin («Boshlash» tugmasi qoladi)
+                log.exception("video dars %s: o'zi boshlanmadi", room.lesson_id)
 
     async def _start(room: Room, force: bool) -> None:
-        async with ctx.sessionmaker() as s:
+        async with room.lock, ctx.sessionmaker() as s:
             les = await s.get(Lesson, room.lesson_id)
             if les.status != "scheduled":
                 return
@@ -449,15 +552,15 @@ def setup(app: web.Application, ctx: Ctx) -> None:
             status, trial = les.status, les.kind == "trial"
             lesson = {"status": les.status, "started_at": _iso(les.started_at)}
         stay = trial and status == "done" and any(p.role == "sales" for p in room.peers.values())
-        closing = [p for p in room.peers.values() if not (stay and p.role in ("sales", "student"))]
+        out = [p for p in room.peers.values() if not (stay and p.role in ("sales", "student"))]
         for p in list(room.peers.values()):  # avval hammaga xabar, keyin yopish
-            if p in closing:
+            if p in out:
                 await room.send(p, {"t": "ended", "status": status, "by": by.name})
             else:  # sinov tugadi — sotuv menejeri o'quvchi bilan qoladi
                 await room.send(p, {"t": "lesson", **lesson})
                 await room.send(p, {"t": "sales-talk", "by": by.name})
-        for p in closing:
-            await p.ws.close()
+        for p in out:
+            _close(p)
 
     async def _event(lesson_id: int, user_id: int, kind: str, teacher: bool = False) -> None:
         try:

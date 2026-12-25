@@ -206,3 +206,150 @@ async def test_sales_joins_trial_and_stays_after_teacher_ends(client, ctx, team)
     assert status == 400
     for w in (wt, ws_, wm):
         await w.close()
+
+
+# ================================================================ «ikkalasi ham kutib turibdi»: bitta dars — doim bitta xona
+async def test_reopened_window_stays_in_the_same_room(client, ctx, team):
+    """O'quvchi yolg'iz kutib turganda darsni ikkinchi oynada ochadi («Brauzerda ochish», aloqa almashdi) — keyin kelgan
+    o'qituvchi uni ko'rishi kerak: eski oynaning yopilishi xonani ro'yxatdan o'chirib yubormasin."""
+    lid, sid = await lesson(ctx, team)
+    url = {u: f"/app/room/ws?t={room_token(ctx.config.bot_token, lid, u)}" for u in (sid, team["teacher"])}
+    first = await client.ws_connect(url[sid])
+    await recv(first, "welcome")
+    reader = asyncio.create_task(first.receive())  # brauzer yopish xabariga javob beradi
+    second = await client.ws_connect(url[sid])
+    me = await recv(second, "welcome")
+    assert (await asyncio.wait_for(reader, 3)).data == 4000
+    await asyncio.sleep(0.2)  # eski ulanishning tozalash ishlari tugasin
+    teacher = await client.ws_connect(url[team["teacher"]])
+    assert [p["pid"] for p in (await recv(teacher, "welcome"))["peers"]] == [me["pid"]]
+    assert (await recv(second, "join"))["peer"]["role"] == "teacher"
+
+
+async def test_dead_old_connection_does_not_delay_the_new_one(client, ctx, team):
+    """Telefon Wi-Fi'dan mobil internetga o'tdi: eski ulanish javob bermaydi — yangisi uni kutib turmaydi."""
+    lid, sid = await lesson(ctx, team)
+    url = {u: f"/app/room/ws?t={room_token(ctx.config.bot_token, lid, u)}" for u in (sid, team["teacher"])}
+    teacher = await client.ws_connect(url[team["teacher"]])
+    await recv(teacher, "welcome")
+    dead = await client.ws_connect(url[sid])
+    await recv(dead, "welcome")  # shundan keyin o'qilmaydi: yopish xabariga javob yo'q
+    again = await client.ws_connect(url[sid])
+    assert [p["role"] for p in (await recv(again, "welcome", timeout=1.5))["peers"]] == ["teacher"]
+
+
+async def test_simultaneous_join_has_exactly_one_caller(client, ctx, team):
+    """Server qayta ishga tushganda ikkalasi bir paytda qaytadi: taklifni faqat bittasi yuboradi, aks holda video ulanmaydi."""
+    lid, sid = await lesson(ctx, team)
+    for _ in range(6):
+        a, b = await asyncio.gather(*(client.ws_connect(f"/app/room/ws?t={room_token(ctx.config.bot_token, lid, u)}") for u in (sid, team["teacher"])))
+        wa, wb = await asyncio.gather(recv(a, "welcome"), recv(b, "welcome"))
+        assert len(wa["peers"]) + len(wb["peers"]) == 1  # keyin kirgan taklif yuboradi
+        late, early = (wa, b) if wa["peers"] else (wb, a)
+        assert (await recv(early, "join"))["peer"]["pid"] == late["pid"]
+        await asyncio.gather(a.close(), b.close())
+
+
+async def test_frozen_window_then_browser_meets_the_teacher(client, ctx, team):
+    """O'quvchi yolg'iz kutmoqda, Telegram oynasi fonda muzlab qoldi (yopish xabariga javob yo'q) va u darsni brauzerda
+    ochdi — keyin kelgan o'qituvchi ham aynan shu xonaga tushadi."""
+    lid, sid = await lesson(ctx, team)
+    url = {u: f"/app/room/ws?t={room_token(ctx.config.bot_token, lid, u)}" for u in (sid, team["teacher"])}
+    frozen = await client.ws_connect(url[sid])
+    await recv(frozen, "welcome")  # shundan keyin o'qilmaydi
+    second = await client.ws_connect(url[sid])
+    me = await recv(second, "welcome", timeout=12)
+    await asyncio.sleep(0.2)
+    teacher = await client.ws_connect(url[team["teacher"]])
+    assert [p["pid"] for p in (await recv(teacher, "welcome"))["peers"]] == [me["pid"]]
+    assert (await recv(second, "join"))["peer"]["role"] == "teacher"
+
+
+async def test_lesson_start_error_does_not_break_the_call(client, ctx, team, monkeypatch):
+    """Darsni avtomatik boshlashdagi xato (baza, jarima, xabar) ikkinchi kirgan odamning ulanishini uzmasligi kerak."""
+    from lisanbot.services import lessons as svc
+
+    async def boom(*a, **k):
+        raise RuntimeError("baza band")
+
+    monkeypatch.setattr(svc, "start_lesson", boom)
+    lid, sid = await lesson(ctx, team)
+    a = await client.ws_connect(f"/app/room/ws?t={room_token(ctx.config.bot_token, lid, team['teacher'])}")
+    wa = await recv(a, "welcome")
+    b = await client.ws_connect(f"/app/room/ws?t={room_token(ctx.config.bot_token, lid, sid)}")
+    wb = await recv(b, "welcome")
+    await recv(a, "join")
+    await b.send_json({"t": "signal", "to": wa["pid"], "data": {"sdp": {"type": "offer", "sdp": "v=0"}}})
+    assert (await recv(a, "signal"))["from"] == wb["pid"]
+
+
+async def pair_lessons(ctx, team, *slots) -> tuple[int, list[int]]:
+    """Bitta o'quvchi va o'qituvchi juftligining bir nechta darsi: (necha daqiqadan keyin, holat)."""
+    sid = await student_of_teacher(ctx, team, STUDENT)
+    async with ctx.sessionmaker() as s:
+        rows = [Lesson(student_id=sid, teacher_id=team["teacher"], kind="regular", duration_min=50, status=st,
+                       starts_at=utcnow() + timedelta(minutes=m)) for m, st in slots]
+        s.add_all(rows)
+        await s.commit()
+        return sid, [x.id for x in rows]
+
+
+@pytest.mark.parametrize("teacher_first", [True, False])
+@pytest.mark.parametrize("old", [(-130, "in_progress"), (-70, "scheduled")])
+async def test_pair_in_two_different_lessons_is_brought_together(client, ctx, team, old, teacher_first):
+    """Foydalanuvchi ko'rgan holat: o'qituvchi oldingi (yakunlanmagan) darsga, o'quvchi hozirgisiga kirgan — ikkalasi
+    «kutish» ekranida qolardi. Endi eski darsdagisi hozirgi darsga o'tkaziladi, kim oldin kirganidan qat'i nazar."""
+    sid, (stale, now_) = await pair_lessons(ctx, team, old, (3, "scheduled"))
+    tok = {"t": room_token(ctx.config.bot_token, stale, team["teacher"]), "s": room_token(ctx.config.bot_token, now_, sid)}
+    ws = {}
+    for who in ("ts" if teacher_first else "st"):
+        ws[who] = await client.ws_connect(f"/app/room/ws?t={tok[who]}")
+        assert (await recv(ws[who], "welcome"))["peers"] == []
+    new = (await recv(ws["t"], "move"))["token"]
+    assert read_room_token(ctx.config.bot_token, new) == (now_, team["teacher"])
+    await ws["t"].close()
+    moved = await client.ws_connect(f"/app/room/ws?t={new}")
+    assert [p["role"] for p in (await recv(moved, "welcome"))["peers"]] == ["student"]
+    assert (await recv(ws["s"], "join"))["peer"]["role"] == "teacher"
+
+
+async def test_teacher_sees_who_waits_in_another_lesson(client, ctx, team):
+    """O'qituvchi bo'sh xonada, boshqa o'quvchi esa keyingi darsda kutyapti — unga aytiladi (o'zi o'tkazilmaydi)."""
+    lid, _ = await lesson(ctx, team)
+    async with ctx.sessionmaker() as s:
+        other = User(full_name="Vali", role="student", tg_id=7902, is_active=True)
+        s.add(other)
+        await s.flush()
+        les = Lesson(student_id=other.id, teacher_id=team["teacher"], kind="regular", starts_at=utcnow() + timedelta(minutes=5))
+        s.add(les)
+        await s.commit()
+        oid, olid = other.id, les.id
+    wt = await client.ws_connect(f"/app/room/ws?t={room_token(ctx.config.bot_token, lid, team['teacher'])}")
+    assert (await recv(wt, "waiting"))["items"] == []
+    ws = await client.ws_connect(f"/app/room/ws?t={room_token(ctx.config.bot_token, olid, oid)}")
+    await recv(ws, "welcome")
+    item = (await recv(wt, "waiting"))["items"][0]
+    assert item["name"] == "Vali" and read_room_token(ctx.config.bot_token, item["token"]) == (olid, team["teacher"])
+    await ws.close()
+    assert (await recv(wt, "waiting"))["items"] == []
+
+
+async def test_link_result_is_recorded_once(client, ctx, team):
+    lid, sid = await lesson(ctx, team)
+    ws = await client.ws_connect(f"/app/room/ws?t={room_token(ctx.config.bot_token, lid, sid)}")
+    await recv(ws, "welcome")
+    for k in ("media_fail", "media_fail", "no_relay", "boshqa"):
+        await ws.send_json({"t": "diag", "k": k, "via": "x"})
+    await ws.send_json({"t": "ping"})
+    await recv(ws, "pong")
+    async with ctx.sessionmaker() as s:
+        kinds = [e.kind for e in await s.scalars(select(RoomEvent).where(RoomEvent.lesson_id == lid))]
+    assert sorted(kinds) == ["join", "media_fail", "no_relay"]
+
+
+async def test_student_home_keeps_a_long_running_lesson(client, ctx, team):
+    """120 daqiqalik dars 100-daqiqada ham o'quvchining bosh sahifasida turadi (qayta kira olsin)."""
+    _, (running, old) = await pair_lessons(ctx, team, (-100, "in_progress"), (-95, "scheduled"))
+    _, home = await call(client, STUDENT, "student/home")
+    ids = [x["id"] for x in home["upcoming"]]
+    assert running in ids and old not in ids
