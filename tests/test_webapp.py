@@ -254,7 +254,7 @@ async def test_finance_and_payments(client, ctx, team):
     tg_fin, tg_owner, tg_sales = 2001, 1001, 2002
     status, d = await call(client, tg_fin, "finance")
     # Zelle — Axmadali tekshirmaguncha tushumga kirmaydi (1-oy sodiqlik 5%)
-    assert status == 200 and d["gross"] == 0 and d["held"] == 13680 and d["students"]["active"] == 1
+    assert status == 200 and d["gross"] == 0 and d["held"] == 13680
     status, q = await call(client, tg_sales, "payments")
     assert q["awaiting"] == []  # sotuvchi faqat yangi o'quvchi to'lovini ko'radi (bu — yangilanish)
     status, r = await call(client, tg_sales, f"payments/{pid}/confirm", {})

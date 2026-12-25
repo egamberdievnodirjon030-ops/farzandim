@@ -1,4 +1,5 @@
-"""Rahbar dashboardi: 5 ta ko'rsatkich, reja va KPI shartlari (services/exec_dash.py)."""
+"""Rahbar dashboardi: 5 ta ko'rsatkich, reja va KPI shartlari (services/exec_dash.py). «Xodimlar KPI» va «Ta'lim hisoboti» sahifalari
+ham shu yerdan; Sotuv, Marketing va Moliya sahifalari o'z API'sida, lekin hisob bitta."""
 from __future__ import annotations
 
 from ..services import exec_dash as X
@@ -26,6 +27,15 @@ async def view(session, ctx, user, request, body):
 
     out = await _call(X.build, session, ctx, _period(request.query.get("period"), ctx.tz))
     return {**_photos(out, user), "can_edit": can(user, "exec.edit")}
+
+
+def _section(name: str):
+    async def handler(session, ctx, user, request, body):
+        from ..services.perms import can
+
+        out = await _call(X.build, session, ctx, _period(request.query.get("period"), ctx.tz), parts=(name,))
+        return {**(_photos(out, user) if name == "kpi" else out), "can_edit": can(user, "exec.edit")}
+    return handler
 
 
 async def _saved(session, ctx, user, body):
@@ -61,6 +71,8 @@ async def rules(session, ctx, user, request, body):
 
 def register(add) -> None:
     add("GET", "exec", view, "exec.view")
+    add("GET", "kpi", _section("kpi"), "payroll.view")
+    add("GET", "study", _section("study"), "dashboard.school")
     add("POST", "exec/plan", plan, "exec.edit")
     add("POST", "exec/weeks", weeks, "exec.edit")
     add("POST", "exec/parts", parts, "exec.edit")

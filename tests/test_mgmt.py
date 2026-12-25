@@ -9,6 +9,7 @@ from sqlalchemy import select
 from lisanbot import i18n
 from lisanbot.domain.timeutil import month_key, utcnow
 from lisanbot.models import AuditLog, Course, Lesson, Outbox, Payment, RelayMessage, RoomChat, User
+from lisanbot.services import crm as C
 
 from .test_materials import student_of_teacher
 from .test_webapp import call, client, init_for, setup_student  # noqa: F401 — fixture
@@ -85,6 +86,9 @@ async def test_ltv_and_ad_report(client, ctx, team):  # noqa: F811
         p = await s.scalar(select(Payment).where(Payment.student_id == sid))
         p.audited_at = utcnow()
         await s.commit()
+        sc = await C.load_schema(s, ctx.tz)
+        await C.create_lead(s, sc, None, name="Ali", unsorted=True, user_id=sid)  # Instagram — o'quvchi ma'lumotidan
+        await s.commit()
     status, d = await call(client, OWNER, "analytics/ltv")
     assert d["students"] == 1 and d["ltv"] == 13680 and 0 < d["ltv_profit"] < d["ltv"]
     assert d["by"]["source"][0]["key"] == "Instagram" and d["by"]["sales"][0]["key"] == "Durdona"
@@ -96,11 +100,15 @@ async def test_ltv_and_ad_report(client, ctx, team):  # noqa: F811
     assert status == 200
     status, d = await call(client, OWNER, f"analytics/ads?period={period}")
     row = next(x for x in d["rows"] if x["source"] == "Instagram")
-    assert row["spend"] == 25050 and row["leads"] == 1 and row["paid"] == 1 and row["cac"] == 25050
-    assert row["revenue"] == 13680 and row["roas"] == round(13680 / 25050, 2)
+    assert row["spend"] == 25050 and row["leads"] == 1 and row["sales"] == 1 and row["cac"] == row["cpl"] == 25050
+    assert row["revenue"] == 13680 and row["roi"] == round(100 * (13680 - 25050) / 25050)
+    # Marketing hisobotidagi jami son bilan bir xil
+    mk = (await call(client, OWNER, f"marketing?period={period}"))[1]["marketing"]["total"]
+    assert {k: d["total"][k] for k in ("leads", "cpl", "sales", "cac", "revenue", "roi")} == \
+        {k: mk[k] for k in ("leads", "cpl", "sales", "cac", "revenue", "roi")} and d["total"]["spend"] == mk["budget"]
     status, _ = await call(client, FIN, f"analytics/ads/{d['spend'][0]['id']}/delete", {})
     status, d = await call(client, OWNER, f"analytics/ads?period={period}")
-    assert d["total_spend"] == 0
+    assert d["total"]["spend"] == 0
 
 
 async def test_conversation_log_is_audited(client, ctx, team):  # noqa: F811

@@ -179,9 +179,11 @@ async def test_marketing_filters(ctx, team, client):
         await people.create_person(s, Role.STUDENT, "Bir", None, invite=False, source="Instagram", sales_id=team["sales"])
         await people.create_person(s, Role.STUDENT, "Ikki", None, invite=False, source="TikTok")
         await s.commit()
+        await I.job(s, ctx)
+        await s.commit()
     d = (await call(client, OWNER_TG, "marketing?period=30d"))[1]
     assert d["total"]["leads"] == 2 and not d["narrowed"] and d["bot"] is not None
-    assert {m["id"] for m in d["opts"]["managers"]} == {team["sales"], 0} and d["opts"]["vias"] == ["Qo'lda qo'shilgan"]
+    assert {m["id"] for m in d["opts"]["managers"]} == {team["sales"], 0} and d["opts"]["vias"] == ["Platforma"]
     d = (await call(client, OWNER_TG, f"marketing?period=30d&manager={team['sales']}"))[1]
     assert d["total"]["leads"] == 1 and d["by"]["source"][0]["key"] == "Instagram" and d["spend"] is None and d["bot"] is None
     assert (await call(client, OWNER_TG, "marketing?period=30d&manager=0"))[1]["by"]["source"][0]["key"] == "TikTok"

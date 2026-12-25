@@ -59,7 +59,7 @@ def test_every_route_keeps_its_roles(routes):
              "POST ringcentral/ended": "calls.use",
              **{r: "calls.settings" for r in ("GET voice", "POST voice", "POST voice/setup", "GET voice/options", "POST voice/phone",
                                               "GET voice/test", "GET voice/test/{id}")},
-             "GET exec": "exec.view", **{f"POST exec/{x}": "exec.edit" for x in ("plan", "weeks", "parts", "kpi", "rules")}}
+             "GET exec": "exec.view", "GET kpi": "payroll.view", "GET study": "dashboard.school", **{f"POST exec/{x}": "exec.edit" for x in ("plan", "weeks", "parts", "kpi", "rules")}}
     new = {"GET people/{id}/perms", "POST people/{id}/perms", "POST crm/settings/instagram"} | set(calls)
     assert set(routes) == set(BEFORE["routes"]) | new
     for path, old in BEFORE["routes"].items():

@@ -2,7 +2,8 @@
 solishtirib), haftalik/kunlik trendlar, diqqat talab qiladigan ishlar, bugungi darslar va vazifalar.
 
 Pul ko'rsatkichlari faqat rahbar va moliyaga (bot va moliya bo'limidagidek). Sotuvchi — o'z lidlari bo'yicha.
-Hammasi bitta so'rov: ekran tez ochiladi, raqamlar boshqa bo'limlardagi hisob bilan bir xil manbadan.
+Hammasi bitta so'rov: ekran tez ochiladi. Tushum, yangi sotuv, lid, konversiya, faol o'quvchi, davomat va qarzdorlar —
+Sotuv, Marketing, Moliya va Ta'lim hisobotlaridagi bilan bitta hisob (``exec_dash``).
 """
 from __future__ import annotations
 
@@ -11,12 +12,11 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..domain import kpi as K
 from ..domain.timeutil import local, local_to_utc, utcnow
 from ..models import (
     CrmLead,
-    CrmStage,
     CrmTask,
-    Enrollment,
     Lesson,
     LmsAttempt,
     Payment,
@@ -25,7 +25,8 @@ from ..models import (
     Ticket,
     User,
 )
-from . import billing, lessons
+from . import crm, exec_finance, lessons
+from . import exec_dash as X
 from .core import Ctx
 from .perms import can, granted, own_leads
 from .reports import counted
@@ -91,19 +92,13 @@ def _bucket_weeks(c: Clock, items: list[tuple[datetime, float]]) -> list[float]:
 
 
 # ------------------------------------------------------------------ bo'laklar
-async def _revenue(session: AsyncSession, c: Clock) -> dict:
-    start = min(c.utc(c.weeks()[0]), c.utc(c.prev_month0))
+async def _revenue(session: AsyncSession, c: Clock, f: X.Facts) -> dict:
     pays = [p for p in await session.scalars(select(Payment).where(
-        Payment.status == "confirmed", Payment.confirmed_at >= start)) if counted(p)]
-    m0, pm0, pm_end = c.utc(c.month0), c.utc(c.prev_month0), c.utc(c.prev_mtd_end)
-    mtd = sum(p.amount_cents for p in pays if p.confirmed_at >= m0)
-    prev = sum(p.amount_cents for p in pays if pm0 <= p.confirmed_at < pm_end)
-    weekly = _bucket_weeks(c, [(p.confirmed_at, p.amount_cents) for p in pays])
-    first = _bucket_weeks(c, [(p.confirmed_at, 1) for p in pays if p.is_first])
-    new_month = sum(1 for p in pays if p.is_first and p.confirmed_at >= m0)
+        Payment.status == "confirmed", Payment.confirmed_at >= c.utc(c.weeks()[0]))) if counted(p)]
     awaiting = await session.scalar(select(func.count(Payment.id)).where(Payment.status == "awaiting")) or 0
-    return {"mtd": mtd, "prev": prev, "weekly": weekly, "first_weekly": first, "new_month": new_month,
-            "count_month": sum(1 for p in pays if p.confirmed_at >= m0), "awaiting": awaiting}
+    return {"mtd": sum(p.amount_cents for p in f.pays), "prev": sum(p.amount_cents for p in f.prev), "count_month": len(f.pays),
+            "new_month": len(f.buyers()), "weekly": _bucket_weeks(c, [(p.confirmed_at, p.amount_cents) for p in pays]),
+            "first_weekly": _bucket_weeks(c, [(p.confirmed_at, 1) for p in pays if p.is_first]), "awaiting": awaiting}
 
 
 async def _lessons(session: AsyncSession, c: Clock) -> dict:
@@ -135,7 +130,7 @@ async def _lessons(session: AsyncSession, c: Clock) -> dict:
     return {"labels": [f"{d.day}" for d in days], "weekday": [WD[d.weekday()] for d in days],
             "dates": [d.isoformat() for d in days], "done": done, "missed": missed,
             "week_done": w_done, "prev_week_done": pw_done,
-            "attendance": round(m_done * 100 / (m_done + m_ns)) if (m_done + m_ns) else None,
+            "attendance": K.pct(m_done, m_done + m_ns),
             "today": today}
 
 
@@ -145,46 +140,32 @@ async def _students(session: AsyncSession, c: Clock) -> dict:
     risk = dict((await session.execute(select(User.risk_level, func.count(User.id)).where(
         User.role == Role.STUDENT, User.is_active.is_(True),
         User.status.in_(StudentStatus.RETAINED + (StudentStatus.SUSPENDED,))).group_by(User.risk_level))).all())
-    debtors = 0
-    for enr in await session.scalars(select(Enrollment).join(User, User.id == Enrollment.student_id).where(
-            Enrollment.status.in_(("active", "suspended")), User.is_active.is_(True))):
-        if billing.overdue_days(enr, c.now) >= 0 or enr.status == "suspended":
-            debtors += 1
     return {"active": counts.get("active", 0), "frozen": counts.get("frozen", 0),
             "suspended": counts.get("suspended", 0),
             "leads": sum(counts.get(x, 0) for x in StudentStatus.PIPELINE),
             "risk": {"high": risk.get("high", 0), "medium": risk.get("medium", 0), "low": risk.get("low", 0)},
-            "debtors": debtors}
+            "debtors": len(await exec_finance.debts(session, c.now))}
 
 
-async def _crm(session: AsyncSession, c: Clock, mine: User | None) -> dict:
-    kinds = dict((await session.execute(select(CrmStage.id, CrmStage.kind))).all())
-    start = min(c.utc(c.weeks()[0]), c.utc(c.prev_month0))
-    q = select(CrmLead.created_at, CrmLead.stage_id, CrmLead.closed_at, CrmLead.updated_at).where(
-        CrmLead.deleted.is_(False), CrmLead.created_at >= start)
-    if mine is not None:
-        q = q.where(CrmLead.responsible_id == mine.id)
-    rows = (await session.execute(q)).all()
-    m0, pm0, pm_end = c.utc(c.month0), c.utc(c.prev_month0), c.utc(c.prev_mtd_end)
-    month = [r for r in rows if r.created_at >= m0]
-    won_month = [r for r in month if kinds.get(r.stage_id) == "won"]
-    oq = select(CrmLead.stage_id, func.count(CrmLead.id), func.coalesce(func.sum(CrmLead.unread), 0)).where(
-        CrmLead.deleted.is_(False)).group_by(CrmLead.stage_id)
-    if mine is not None:
-        oq = oq.where((CrmLead.responsible_id == mine.id) | CrmLead.responsible_id.is_(None))
-    by_stage = (await session.execute(oq)).all()
-    open_n = sum(n for sid, n, _ in by_stage if kinds.get(sid) == "open")
-    unsorted = sum(n for sid, n, _ in by_stage if kinds.get(sid) == "unsorted")
-    unread = int(sum(u for _, _, u in by_stage))
+async def _crm(session: AsyncSession, c: Clock, mine: User | None, sc: crm.Schema, f: X.Facts) -> dict:
+    """Sotuv voronkasi: o'quvchilar va o'qituvchilar voronkasi bu songa kirmaydi (Sotuv hisobotidagidek)."""
+    stage = lambda sid: s.kind if (s := sc.stages.get(sid)) else crm.OPEN
+    leads = (CrmLead.deleted.is_(False), CrmLead.pipeline_id.in_([p.id for p in sc.sales()] or [-1]))
+    q = select(CrmLead.created_at).where(*leads, CrmLead.created_at >= c.utc(c.weeks()[0]))
+    oq = select(CrmLead.stage_id, func.count(CrmLead.id), func.coalesce(func.sum(CrmLead.unread), 0)).where(*leads).group_by(CrmLead.stage_id)
     tq = select(func.count(CrmTask.id)).where(CrmTask.done.is_(False), CrmTask.due_at < c.utc(c.today + timedelta(days=1)))
     if mine is not None:
+        q = q.where(CrmLead.responsible_id == mine.id)
+        oq = oq.where((CrmLead.responsible_id == mine.id) | CrmLead.responsible_id.is_(None))
         tq = tq.where(CrmTask.responsible_id == mine.id)
-    tasks_due = await session.scalar(tq) or 0
-    return {"mtd": len(month), "prev": sum(1 for r in rows if pm0 <= r.created_at < pm_end),
-            "weekly": _bucket_weeks(c, [(r.created_at, 1) for r in rows]),
-            "won_month": len(won_month), "lost_month": sum(1 for r in month if kinds.get(r.stage_id) == "lost"),
-            "conv": round(len(won_month) * 100 / len(month)) if month else None,
-            "open": open_n, "unsorted": unsorted, "unread": unread, "tasks_due": tasks_due}
+    by_stage = (await session.execute(oq)).all()
+    n = {x["key"]: x["n"] for x in X.funnel_of(f.leads)}
+    now_at = dict((await session.execute(select(CrmLead.id, CrmLead.stage_id).where(CrmLead.id.in_([x.id for x in f.leads] or [-1])))).all())
+    return {"mtd": n["lead"], "prev": f.prev_leads, "weekly": _bucket_weeks(c, [(at, 1) for at in await session.scalars(q)]),
+            "paid": n["sale"], "lost": sum(x.rank < 5 and stage(now_at.get(x.id)) == crm.LOST for x in f.leads), "conv": K.pct(n["sale"], n["lead"]),
+            "open": sum(k for sid, k, _ in by_stage if stage(sid) == crm.OPEN),
+            "unsorted": sum(k for sid, k, _ in by_stage if stage(sid) == crm.UNSORTED), "unread": int(sum(u for _, _, u in by_stage)),
+            "tasks_due": await session.scalar(tq) or 0}
 
 
 async def _lms(session: AsyncSession, c: Clock) -> dict:
@@ -225,10 +206,16 @@ async def build(session: AsyncSession, ctx: Ctx, user: User) -> dict:
                  "alerts": [], "agenda": None, "tasks": [], "students": None, "lms": None,
                  "weeks": week_labels, "week_dates": [d.isoformat() for d in c.weeks()]}
 
-    rev = await _revenue(session, c) if (money or office or pays) else None
+    m = X.window(None, ctx.tz, c.now)
+    f = await X.facts(session, ctx, m) if (money or office or pays or (funnel and not own_leads(user))) else None
+    rev = await _revenue(session, c, f) if (money or office or pays) else None
     les = await _lessons(session, c) if office else None
     st = await _students(session, c) if office else None
-    crm = await _crm(session, c, user if own_leads(user) else None) if funnel else None
+    leads = None
+    if funnel:
+        mine = user if own_leads(user) else None
+        leads = await _crm(session, c, mine, await crm.load_schema(session, ctx.tz),
+                           await X.facts(session, ctx, m, X.Only(seller=user.id)) if mine else f)
     lms = await _lms(session, c) if office else None
 
     k = out["kpis"]
@@ -236,22 +223,24 @@ async def build(session: AsyncSession, ctx: Ctx, user: User) -> dict:
         k.append(_kpi("revenue", "Tushum (oy boshidan)", rev["mtd"], "money", delta=_delta(rev["mtd"], rev["prev"]),
                       hint=f"{rev['count_month']} to'lov", spark=rev["weekly"], tab="dash"))
     if office:
-        k.append(_kpi("students", "Faol o'quvchilar", st["active"], hint=f"+{rev['new_month']} yangi bu oy",
+        # muzlatilgan o'quvchi ham faol sanaladi — Ta'lim hisobotidagi son bilan bir xil
+        k.append(_kpi("students", "Faol o'quvchilar", st["active"] + st["frozen"], hint=f"+{rev['new_month']} yangi bu oy"
+                      + (f" · {st['frozen']} tasi muzlatilgan" if st["frozen"] else ""),
                       spark=rev["first_weekly"], tab="students"))
         k.append(_kpi("lessons", "Darslar (shu hafta)", les["week_done"],
                       delta=_delta(les["week_done"], les["prev_week_done"]), hint="o'tgan haftaning shu kunigacha",
                       spark=les["done"], tab="today"))
         k.append(_kpi("attendance", "Davomat (oy)", les["attendance"], "pct",
                       hint="o'tgan darslar ÷ (o'tgan + o'quvchi kelmagan)", tab="today"))
-    if crm is not None:
-        k.append(_kpi("leads", "Mening lidlarim (oy)" if own_leads(user) else "Yangi lidlar (oy)", crm["mtd"],
-                      delta=_delta(crm["mtd"], crm["prev"]), hint="o'tgan oyning shu kunigacha", spark=crm["weekly"],
+    if leads is not None:
+        k.append(_kpi("leads", "Mening lidlarim (oy)" if own_leads(user) else "Yangi lidlar (oy)", leads["mtd"],
+                      delta=_delta(leads["mtd"], leads["prev"]), hint="o'tgan oyning shu kunigacha", spark=leads["weekly"],
                       tab="crm"))
-        k.append(_kpi("conv", "Lid → to'lov", crm["conv"], "pct", hint=f"{crm['won_month']} ta yutilgan bu oy",
+        k.append(_kpi("conv", "Lid → to'lov", leads["conv"], "pct", hint=f"bu oy kelganlardan {leads['paid']} tasi to'ladi",
                       tab="crm_report"))
     if sales:
-        k.append(_kpi("open", "Ochiq lidlar", crm["open"], hint=f"{crm['unsorted']} ta saralanmagan", tab="crm"))
-        k.append(_kpi("crm_tasks", "Bugungi CRM vazifalar", crm["tasks_due"], hint="muddati bugun yoki o'tgan",
+        k.append(_kpi("open", "Ochiq lidlar", leads["open"], hint=f"{leads['unsorted']} ta saralanmagan", tab="crm"))
+        k.append(_kpi("crm_tasks", "Bugungi CRM vazifalar", leads["tasks_due"], hint="muddati bugun yoki o'tgan",
                       tab="tasks", good="down"))
     if role == Role.ADMIN:
         unverified = len(await lessons.unverified_lessons(session, 500))
@@ -267,12 +256,12 @@ async def build(session: AsyncSession, ctx: Ctx, user: User) -> dict:
     if les is not None:
         ch["lessons"] = {"labels": les["labels"], "weekday": les["weekday"], "dates": les["dates"],
                          "done": les["done"], "missed": les["missed"]}
-    if crm is not None:
-        ch["leads"] = {"labels": week_labels, "values": crm["weekly"]}
+    if leads is not None:
+        ch["leads"] = {"labels": week_labels, "values": leads["weekly"]}
         # shu oy kelgan lidlar qayerda: to'lovga o'tdi / rad etdi / hali jarayonda (kogorta — bitta asos, foizlar to'g'ri)
-        rest = max(0, crm["mtd"] - crm["won_month"] - crm["lost_month"])
-        ch["funnel"] = [{"name": "Kelgan lidlar", "count": crm["mtd"]}, {"name": "Jarayonda", "count": rest},
-                        {"name": "To'lov qildi", "count": crm["won_month"]}, {"name": "Rad etildi", "count": crm["lost_month"]}]
+        rest = max(0, leads["mtd"] - leads["paid"] - leads["lost"])
+        ch["funnel"] = [{"name": "Kelgan lidlar", "count": leads["mtd"]}, {"name": "Jarayonda", "count": rest},
+                        {"name": "To'lov qildi", "count": leads["paid"]}, {"name": "Rad etildi", "count": leads["lost"]}]
 
     # diqqat talab qiladi
     tasks = await open_tasks_for(session, user, 300)
@@ -298,9 +287,9 @@ async def build(session: AsyncSession, ctx: Ctx, user: User) -> dict:
               "lms_review", f"eng eskisi {lms['oldest_h']} soat" if lms["oldest_h"] is not None else "")
     if rev is not None and pays:
         alert("payments", "Tasdiqlanmagan to'lovlar", rev["awaiting"], "warn", "payments")
-    if crm is not None:
-        alert("unsorted", "Saralanmagan murojaatlar", crm["unsorted"], "info", "crm")
-        alert("unread", "O'qilmagan xabarlar (CRM)", crm["unread"], "info", "crm_chats")
+    if leads is not None:
+        alert("unsorted", "Saralanmagan murojaatlar", leads["unsorted"], "info", "crm")
+        alert("unread", "O'qilmagan xabarlar (CRM)", leads["unread"], "info", "crm_chats")
     out["alerts"] = sorted(al, key=lambda a: {"bad": 0, "warn": 1, "info": 2}[a["tone"]])
 
     if les is not None:

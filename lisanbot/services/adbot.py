@@ -413,17 +413,6 @@ async def funnel(session: AsyncSession, start: datetime, end: datetime, source: 
     return {"total": tot, "links": rows}
 
 
-def lead_events(visits: list[BotVisit], start: datetime, end: datetime) -> list[dict]:
-    """Marketing statistikasi uchun: botda raqam bergan har bir odam — lid (bazada bor bo'lsa — takror)."""
-    out = []
-    for v in visits:
-        if not _in(v.contact_at, start, end) or v.state not in ("contact", "done", "dup") or not v.student_id:
-            continue
-        out.append({"at": v.contact_at, "source": v.source or "—", "campaign": v.campaign, "adset": v.adset,
-                    "ad": v.ad, "form": "Telegram bot", "sid": v.student_id, "dup": v.state == "dup", "bad": False})
-    return out
-
-
 def _iso(dt: datetime | None) -> str | None:
     return dt.isoformat(timespec="seconds") + "Z" if dt else None
 

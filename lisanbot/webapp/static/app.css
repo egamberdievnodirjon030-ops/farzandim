@@ -773,7 +773,12 @@ input[type="search"].input{padding-left:38px;
 .kpi .d{font-size:var(--t-xs);color:var(--ink-3)}
 .kpi .d .up{color:var(--ok)}.kpi .d .down{color:var(--bad)}
 @media (min-width:960px){.kpis{grid-template-columns:repeat(6,minmax(0,1fr))}}
-@media (min-width:600px) and (max-width:959px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:600px) and (max-width:959px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.kpis.n{grid-template-columns:repeat(var(--m),minmax(0,1fr))}}
+@media (min-width:960px){.kpis.n{grid-template-columns:repeat(var(--n),minmax(0,1fr))}}
+@media (max-width:599px){.kpis.n>.kpi:last-child:nth-child(odd){grid-column:1/-1}}
+.x-tb{display:flex;align-items:center;gap:8px;margin-top:4px}
+.x-tb .xbar{flex:1;max-width:120px}
+.x-tb b{color:var(--ink);font-weight:600}
 
 .chart{position:relative;width:100%}
 .chart svg{display:block;width:100%;height:auto;overflow:visible}

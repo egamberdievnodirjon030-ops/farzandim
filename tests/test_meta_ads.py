@@ -21,7 +21,7 @@ from lisanbot.models import (
     Role,
     User,
 )
-from lisanbot.services import adbot, leadfeed, meta_ads
+from lisanbot.services import adbot, crm_inbox, leadfeed, meta_ads
 
 from .conftest import make_staff
 from .test_webapp import call, client  # noqa: F401 — fixture
@@ -211,6 +211,8 @@ async def test_cabinet_api_and_lead_matching(client, meta_ctx, team, monkeypatch
                                               "utm_term": "Erkaklar 25-45", "utm_content": "Video: yo'l belgilari"}, at)
             v = await adbot.start(s, f"g_{v.token}", tg, at)
             await adbot.contact(s, ctx, v, phone=f"+1917555{tg}", name=f"Lid {i}", username=None, lang="uz", now=at)
+        await s.commit()
+        await crm_inbox.job(s, ctx)
         await s.commit()
 
     # ulanmagan holat boshqa testda; bu yerda — «Yangilash» tugmasi va sahifa

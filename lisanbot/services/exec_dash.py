@@ -1,4 +1,8 @@
-"""Rahbar dashboardi: beshta ko'rsatkich — Sotuv, Marketing, KPI, Moliya, Ta'lim (oy bo'yicha).
+"""Beshta ko'rsatkich — Sotuv, Marketing, KPI, Moliya, Ta'lim: butun platforma uchun BITTA hisob.
+
+Rahbar bosh sahifasi ham, bo'limlarning o'zi (Sotuv hisoboti, Marketing hisoboti, Xodimlar KPI, Moliya, Ta'lim hisoboti) ham
+shu yerdan oladi (``build(parts=...)``), shuning uchun raqamlar hamma joyda bir xil. Bo'limda davr (7/30/90 kun) va filtr
+(``Only``) tanlansa ham formulalar o'zgarmaydi — faqat qaysi lid va to'lovlar olinishi o'zgaradi.
 
 Mantiq rahbar bergan Excel fayllaridan:
 * Sotuv — voronka (har bosqich foizi LID SONIDAN), sotuvchilar bo'yicha Reja / Fakt / Prognoz, sotuvchi × kanal jadvali;
@@ -15,13 +19,14 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..domain import kpi as K
+from ..domain import rules
 from ..domain.timeutil import local, month_key, utcnow
 from ..models import (
     AdSpend,
@@ -99,6 +104,8 @@ METRICS: dict[str, tuple[str, str, bool, tuple[str, ...]]] = {
 class Month:
     """Oy: chegaralari, o'tgan / qolgan / umumiy kun. Joriy oyda bugun ham o'tgan kunga kiradi."""
 
+    monthly = True
+
     def __init__(self, key: str, tz: str, now: datetime | None = None):
         self.key, self.tz, self.now = key, tz, now or utcnow()
         self.start, self.end = reports.period_bounds(key, tz)
@@ -128,7 +135,36 @@ class Month:
     def json(self) -> dict:
         return {"key": self.key, "passed": self.passed, "left": self.total - self.passed, "total": self.total,
                 "current": self.current, "first": self.first.isoformat(), "last": self.last.isoformat(),
-                "today": self.today.isoformat()}
+                "today": self.today.isoformat(), "monthly": self.monthly}
+
+
+SPANS = {"7d": 7, "30d": 30, "90d": 90}
+
+
+class Span(Month):
+    """Oxirgi 7/30/90 kun (bugun ham kiradi) — bo'limdagi tez ko'rish uchun. Hamma kuni o'tgan: prognoz — faktning o'zi, oylik reja yo'q."""
+
+    monthly = False
+
+    def __init__(self, key: str, tz: str, now: datetime | None = None):
+        n = SPANS[key]
+        self.key, self.tz, self.now = key, tz, now or utcnow()
+        self.today = self.last = local(self.now, tz).date()
+        self.first = self.last - timedelta(days=n - 1)
+        self.start, self.end = _day_utc(self.first, tz), _day_utc(self.last + timedelta(days=1), tz)
+        self.prev_start, self.prev_end = _day_utc(self.first - timedelta(days=n), tz), self.start
+        self.total = self.passed = n
+        self.current = False
+
+
+def window(period: str | None, tz: str, now: datetime | None = None) -> Month:
+    """'YYYY-MM' — oy, '7d' | '30d' | '90d' — oxirgi kunlar, bo'sh — joriy oy."""
+    now = now or utcnow()
+    if period in SPANS:
+        return Span(period, tz, now)
+    if period and not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", period):
+        raise ValueError("Davr noto'g'ri")
+    return Month(period or month_key(now, tz), tz, now)
 
 
 def _delta(cur: float | None, prev: float | None) -> float | None:
@@ -143,6 +179,9 @@ def _plan_row(m: Month, plan: int | None, fact: int, forecast: bool = True) -> d
 
 
 # ================================================================ umumiy ma'lumot
+NONE = "—"  # manbasi, kursi, kampaniyasi ko'rsatilmagan
+
+
 @dataclass
 class Lead:
     id: int
@@ -150,9 +189,49 @@ class Lead:
     seller: int
     user_id: int | None
     utm: dict
+    pipeline: int = 0
+    source: str = NONE
+    course: str = NONE
+    channel: str = NONE
     rank: int = 0  # 0 lid, 1 aloqa, 2 sinov belgilandi, 3 uchrashuv, 4 taklif, 5 sotuv
     revenue: int = 0
     won: bool = False  # voronkada «To'lov qildi» bosqichida
+    wait: float | None = None  # menejer necha daqiqada bog'langan
+
+    def _ad(self, *keys: str) -> str:
+        return next((str(self.utm[k]) for k in keys if self.utm.get(k)), "")
+
+    campaign = property(lambda self: self._ad("campaign", "utm_campaign"))
+    adset = property(lambda self: self._ad("adset", "utm_term"))
+    ad = property(lambda self: self._ad("ad", "utm_content"))
+    form = property(lambda self: self._ad("form", "formname"))
+
+
+@dataclass(frozen=True)
+class Only:
+    """Bo'limdagi filtr: shunga to'g'ri kelgan lid va to'lovlar qoladi. Hisob formulasi filtrsizdagidek."""
+    seller: int | None = None  # 0 — menejer biriktirilmagan
+    source: str | None = None
+    course: str | None = None
+    channel: str | None = None
+    campaign: str | None = None
+    pipeline: int | None = None
+
+    def __bool__(self) -> bool:
+        return any(v is not None for v in vars(self).values())
+
+    @property
+    def deep(self) -> bool:
+        """Menejerdan boshqa filtr: oylik reja bunday bo'linmagan, shuning uchun ko'rsatilmaydi."""
+        return any(v is not None for k, v in vars(self).items() if k != "seller")
+
+    @property
+    def split(self) -> bool:
+        """Reklama xarajati faqat manba va kampaniya bo'yicha ma'lum; menejer, kurs, kanal yoki voronkaga bo'linmaydi."""
+        return any(v is not None for v in (self.seller, self.course, self.channel, self.pipeline))
+
+    def fits(self, x: Lead) -> bool:
+        return all(want is None or getattr(x, k) == want for k, want in vars(self).items())
 
 
 @dataclass
@@ -167,6 +246,9 @@ class Facts:
     chan: dict[int, str]  # o'quvchi → kanal (birinchi to'lovlar uchun)
     earlier: set[int] = field(default_factory=set)  # birinchi to'lovining oldingi qismi avvalgi oyda bo'lganlar
     lessons: list[Lesson] = field(default_factory=list)
+    only: Only = field(default_factory=Only)
+    payer: dict[int, Lead] = field(default_factory=dict)  # to'lagan o'quvchi → lidi (manbasi, kursi, kanali)
+    all_leads: list[Lead] = field(default_factory=list)  # filtrsiz: filtr ro'yxatlari uchun
 
     def fresh(self) -> list[Payment]:
         """Yangi mijozlarning birinchi to'lovlari (bo'lib to'lansa — hamma qismi)."""
@@ -198,7 +280,44 @@ async def _bought_before(session: AsyncSession, ids: set[int], before: datetime)
         Payment.student_id.in_(ids or {-1}), Payment.is_first.is_(True), Payment.status == "confirmed", Payment.confirmed_at < before)))
 
 
-async def _leads(session: AsyncSession, ctx: Ctx, m: Month) -> list[Lead]:
+def tag(sc: crm.Schema, staff: dict[int, User], r: CrmLead, u: User | None) -> Lead:
+    """Karta → lid belgilari bilan. Menejer: kartadagi mas'ul, bo'lmasa — o'quvchining sotuvchisi."""
+    seller = r.responsible_id or (u.sales_id if u is not None else 0) or 0
+    channel = "bot" if (r.utm or {}).get("form") == "Telegram bot" else r.channel
+    name = crm.CHANNELS.get(channel or "", NONE)
+    src = crm.text_of(sc, r, "source") or (u.source if u is not None and u.source != "import" else "") or name
+    return Lead(id=r.id, created=r.created_at, seller=seller if seller in staff else 0, user_id=r.user_id, utm=r.utm or {},
+                pipeline=r.pipeline_id, source=src, course=crm.text_of(sc, r, "course") or NONE, channel=name)
+
+
+async def tags(session: AsyncSession, sc: crm.Schema, staff: dict[int, User], studs: dict[int, User]) -> dict[int, Lead]:
+    """O'quvchilarning lid belgilari (eng oxirgi sotuv kartasidan; kartasi bo'lmasa — o'quvchi ma'lumotidan)."""
+    out = {i: Lead(id=0, created=u.created_at, seller=0, user_id=i, utm={}, source=u.source if u.source and u.source != "import" else NONE)
+           for i, u in studs.items()}
+    for r in await session.scalars(select(CrmLead).where(
+            CrmLead.deleted.is_(False), CrmLead.pipeline_id.in_([p.id for p in sc.sales()] or [-1]), CrmLead.user_id.in_(studs or {-1}))
+            .order_by(CrmLead.id)):
+        out[r.user_id] = tag(sc, staff, r, studs[r.user_id])
+    return out
+
+
+def course_name(sc: crm.Schema, name: str) -> str:
+    """Platformadagi kurs nomi → lid kartasidagi variant nomi (filtr ro'yxatidagidek)."""
+    cf = sc.f("course")
+    options = list(cf.options or []) if cf else []
+    oid = crm.enum_match(options, name)
+    return next((o["value"] for o in options if o["id"] == oid), name)
+
+
+def _pay_fits(f: Facts, sc: crm.Schema, p: Payment) -> bool:
+    """To'lov filtrga mosmi: menejer — o'quvchining sotuvchisi (Sotuv jadvalidagidek), kurs — to'langan kursning o'zi."""
+    x = f.payer[p.student_id]
+    course = course_name(sc, p.enrollment.course.name) if p.enrollment else x.course
+    sid = p.student.sales_id or 0
+    return f.only.fits(replace(x, seller=sid if sid in f.users else 0, course=course))
+
+
+async def _leads(session: AsyncSession, ctx: Ctx, m: Month, staff: dict[int, User]) -> list[Lead]:
     """Shu oyda kelgan lidlar va har biri voronkada qayergacha yetgani. Dalil: bosqichlar tarixi, aloqa urinishi,
     qo'ng'iroq, yozishma, sinov darsi va to'lov — kartani surish esdan chiqqan bo'lsa ham son to'g'ri chiqadi."""
     sc = await crm.load_schema(session, ctx.tz)
@@ -242,13 +361,14 @@ async def _leads(session: AsyncSession, ctx: Ctx, m: Month) -> list[Lead]:
     out, sold = [], set()
     for r in rows:
         since = r.created_at - SLACK
-        x = Lead(id=r.id, created=r.created_at, seller=r.responsible_id or 0, user_id=r.user_id, utm=r.utm or {})
+        u = users.get(r.user_id) if r.user_id else None
+        x = tag(sc, staff, r, u)
         st = sc.stages.get(r.stage_id)
         x.won = bool(st and st.kind == crm.WON)
         x.rank = max(rank_of.get(r.stage_id, 0), reached[r.id], int(r.id in talked or ways[r.id] >= {"in", "out"}))
-        u = users.get(r.user_id) if r.user_id else None
         if u is not None:
-            x.seller = x.seller or u.sales_id or 0
+            if u.contacted_at and u.contacted_at >= u.created_at:
+                x.wait = (u.contacted_at - u.created_at).total_seconds() / 60
             mine = [p for p in pays[u.id] if p.created_at >= since]
             old = any(p.status == "confirmed" and p.created_at < since for p in pays[u.id])  # avvaldan o'quvchi
             if not old:
@@ -268,24 +388,36 @@ async def _leads(session: AsyncSession, ctx: Ctx, m: Month) -> list[Lead]:
     return out[::-1]
 
 
-async def _facts(session: AsyncSession, ctx: Ctx, m: Month) -> Facts:
+async def _prev_leads(session: AsyncSession, sc: crm.Schema, m: Month, staff: dict[int, User], only: Only) -> int:
+    where = (CrmLead.deleted.is_(False), CrmLead.pipeline_id.in_([p.id for p in sc.sales()] or [-1]),
+             CrmLead.created_at >= m.prev_start, CrmLead.created_at < m.prev_end)
+    if not only:
+        return await session.scalar(select(func.count(CrmLead.id)).where(*where)) or 0
+    rows = (await session.execute(select(CrmLead, User).outerjoin(User, User.id == CrmLead.user_id).where(*where))).all()
+    return sum(only.fits(tag(sc, staff, r, u)) for r, u in rows)
+
+
+async def facts(session: AsyncSession, ctx: Ctx, m: Month, only: Only | None = None) -> Facts:
+    only = only or Only()
     pays = list(await session.scalars(select(Payment).where(
         Payment.status == "confirmed", Payment.confirmed_at >= m.prev_start, Payment.confirmed_at < m.end)))
-    cur = [p for p in pays if p.confirmed_at >= m.start]
-    leads = await _leads(session, ctx, m)
     sc = await crm.load_schema(session, ctx.tz)
-    prev_leads = await session.scalar(select(func.count(CrmLead.id)).where(
-        CrmLead.deleted.is_(False), CrmLead.pipeline_id.in_([p.id for p in sc.sales()] or [-1]),
-        CrmLead.created_at >= m.prev_start, CrmLead.created_at < m.prev_end)) or 0
+    users = {u.id: u for u in await session.scalars(select(User).where(User.role != Role.STUDENT))}
+    leads = await _leads(session, ctx, m, users)
     first = {p.student_id for p in pays if p.is_first}
     chan = {uid: ch for uid, ch in (await session.execute(select(CrmLead.user_id, CrmLead.channel).where(
         CrmLead.user_id.in_(first or {-1})).order_by(CrmLead.id.desc()))).all()}
-    users = {u.id: u for u in await session.scalars(select(User).where(User.role != Role.STUDENT))}
     lessons = list(await session.scalars(select(Lesson).where(Lesson.starts_at >= m.start, Lesson.starts_at < m.end)))
-    return Facts(m=m, pays=[p for p in cur if reports.counted(p)], held=[p for p in cur if not reports.counted(p)],
-                 prev=[p for p in pays if m.prev_start <= p.confirmed_at < m.prev_end and reports.counted(p)],
-                 leads=leads, prev_leads=prev_leads, users=users, chan=chan, lessons=lessons,
-                 earlier=await _bought_before(session, {p.student_id for p in cur if p.is_first}, m.start))
+    f = Facts(m=m, pays=[], held=[], prev=[], leads=[x for x in leads if only.fits(x)], all_leads=leads, users=users, chan=chan,
+              prev_leads=await _prev_leads(session, sc, m, users, only), lessons=lessons, only=only,
+              payer=await tags(session, sc, users, {p.student_id: p.student for p in pays}))
+    if only:
+        pays = [p for p in pays if _pay_fits(f, sc, p)]
+    cur = [p for p in pays if p.confirmed_at >= m.start]
+    f.pays, f.held = [p for p in cur if reports.counted(p)], [p for p in cur if not reports.counted(p)]
+    f.prev = [p for p in pays if m.prev_start <= p.confirmed_at < m.prev_end and reports.counted(p)]
+    f.earlier = await _bought_before(session, {p.student_id for p in cur if p.is_first}, m.start)
+    return f
 
 
 async def _plan(session: AsyncSession, section: str, period: str) -> dict:
@@ -293,7 +425,7 @@ async def _plan(session: AsyncSession, section: str, period: str) -> dict:
 
 
 # ================================================================ 1. SOTUV
-def _funnel(leads: list[Lead]) -> list[dict]:
+def funnel_of(leads: list[Lead]) -> list[dict]:
     need = {"lead": 0, "contact": 1, "meeting": 3, "offer": 4, "sale": 5}
     n = {k: sum(x.rank >= r for x in leads) for k, r in need.items()}
     return [{"key": k, "name": name, "n": n[k], "pct": K.pct(n[k], n["lead"], 0)} for k, name in FUNNEL]
@@ -301,7 +433,8 @@ def _funnel(leads: list[Lead]) -> list[dict]:
 
 async def _sales(session: AsyncSession, f: Facts) -> dict:
     m = f.m
-    plans = await _plan(session, "sales", m.key)
+    planned = m.monthly and not f.only.deep  # reja oy va menejer bo'yicha qo'yiladi
+    plans = await _plan(session, "sales", m.key) if planned else {}
     grid: dict[int, dict[str, int]] = defaultdict(lambda: dict.fromkeys(CH_KEYS, 0))
     daily: dict[str, dict[str, int]] = {d: {} for d in m.days()}
     new: dict[int, set[int]] = defaultdict(set)
@@ -321,12 +454,14 @@ async def _sales(session: AsyncSession, f: Facts) -> dict:
         by_seller[x.seller if x.seller in f.users else 0].append(x)
     ids = {u.id for u in f.users.values() if u.role == Role.SALES and u.is_active} | {k for k in grid if k} \
         | {k for k in by_seller if k} | {int(k) for k in plans if int(k) in f.users}
+    if f.only.seller is not None:
+        ids &= {f.only.seller}
     order = sorted(ids, key=lambda i: (-sum(grid[i].values()), f.users[i].full_name))
     rows = []
     for sid in [*order, *([0] if 0 in grid or by_seller.get(0) else [])]:
         pl = {k: int((plans.get(str(sid)) or {}).get(k) or 0) for k in CH_KEYS}
         plan, fact = sum(pl.values()) or None, sum(grid[sid].values())
-        fn = {x["key"]: x["n"] for x in _funnel(by_seller.get(sid, []))}
+        fn = {x["key"]: x["n"] for x in funnel_of(by_seller.get(sid, []))}
         cnt = len(new[sid])
         rows.append({"id": sid, "name": f.users[sid].full_name if sid else "Menejer biriktirilmagan",
                      "active": bool(sid and f.users[sid].is_active), **_plan_row(m, plan, fact),
@@ -338,14 +473,30 @@ async def _sales(session: AsyncSession, f: Facts) -> dict:
     buyers, new_revenue = f.buyers(), sum(p.amount_cents for p in f.fresh())
     cohort = {x.user_id for x in f.leads if x.rank == 5}
     prev = sum(p.amount_cents for p in f.prev)
-    return {"total": {**_plan_row(m, plan, fact), "ch": {k: {"plan": sum(r["ch"][k]["plan"] or 0 for r in rows) or None,
+    return {"plans": planned, "money": True, "total": {**_plan_row(m, plan, fact), "ch": {k: {"plan": sum(r["ch"][k]["plan"] or 0 for r in rows) or None,
                                                              "fact": sum(r["ch"][k]["fact"] for r in rows)} for k in CH_KEYS}},
-            "funnel": _funnel(f.leads), "booked": sum(x.rank >= 2 for x in f.leads),
+            "funnel": funnel_of(f.leads), "booked": sum(x.rank >= 2 for x in f.leads),
             "sellers": rows, "daily": [{"day": d, "v": v} for d, v in sorted(daily.items())],
             "new": len(buyers), "new_revenue": new_revenue, "avg": new_revenue // len(buyers) if buyers else None,
             "late_sales": len(buyers - cohort), "won_unpaid": sum(x.won and x.rank < 5 for x in f.leads),
             "held": {"n": len(f.held), "sum": sum(p.amount_cents for p in f.held)},
             "prev": prev, "delta": _delta(fact, prev) if m.passed else None, "channels": [{"key": k, "name": n} for k, n in CHANNELS]}
+
+
+def own_money(sales: dict, uid: int) -> dict:
+    """Sotuv menejeri ko'radigan ko'rinish: lid va konversiya hammaniki, pul (reja, fakt, chek) — faqat o'z qatorida."""
+    blank = {**dict.fromkeys(("plan", "fact", "pct", "forecast", "gap", "avg")), "ch": {k: {"plan": None, "fact": None} for k in CH_KEYS}}
+    return {**sales, "money": False, "daily": [], "held": {"n": 0, "sum": 0}, **dict.fromkeys(("new_revenue", "avg", "prev", "delta")),
+            "total": blank, "sellers": [r if r["id"] == uid else {**r, **blank} for r in sales["sellers"]]}
+
+
+def no_revenue(v):
+    """Tushum va ROI yashirilgan nusxa — reklama puliga ruxsati yo'q xodim uchun (lid, sotuv, CPL va CAC qoladi)."""
+    if isinstance(v, list):
+        return [no_revenue(x) for x in v]
+    if isinstance(v, dict):
+        return {k: None if k in ("revenue", "new_revenue", "roi", "weekly") else no_revenue(x) for k, x in v.items()}
+    return v
 
 
 # ================================================================ 2. MARKETING
@@ -367,9 +518,18 @@ class Spend:
     camps: list[dict]
 
 
-async def _spend(session: AsyncSession, ctx: Ctx, d0: date, d1: date) -> Spend:
+def spend_source(r: MetaAdDay) -> str:
+    from .meta_ads import PLATFORM_SOURCE
+
+    return PLATFORM_SOURCE.get(r.platform or "", "Facebook")
+
+
+async def _spend(session: AsyncSession, ctx: Ctx, d0: date, d1: date, only: Only | None = None) -> Spend:
     from .meta_ads import OBJECTIVES, to_usd_factor
 
+    only = only or Only()
+    if only.split:
+        return Spend(meta=[], manual=[], unconverted=[], camps=[])
     over = dict(await get_setting(session, "exec:parts", {}) or {})
     accs = list(await session.scalars(select(MetaAdAccount).where(MetaAdAccount.account_id.in_(ctx.config.meta_ad_account_ids or ["-"]))))
     camps = {str(c.get("id")): c for a in accs for c in (a.campaigns or [])}
@@ -379,6 +539,8 @@ async def _spend(session: AsyncSession, ctx: Ctx, d0: date, d1: date) -> Spend:
     for r in await session.scalars(select(MetaAdDay).where(
             MetaAdDay.account_id.in_(list(factor) or ["-"]), MetaAdDay.day >= d0.isoformat(), MetaAdDay.day <= d1.isoformat())):
         cid = r.campaign_id or ""
+        if (only.source and spend_source(r) != only.source) or (only.campaign and _norm(r.campaign) != _norm(only.campaign)):
+            continue
         if cid not in part:
             c = camps.get(cid) or {}
             auto = guess_part(c.get("objective"), r.campaign or c.get("name"))
@@ -391,7 +553,9 @@ async def _spend(session: AsyncSession, ctx: Ctx, d0: date, d1: date) -> Spend:
         meta.append((r, usd, part[cid]))
     months = sorted({f"{(d0 + timedelta(days=i)):%Y-%m}" for i in range((d1 - d0).days + 1)})
     manual = list(await session.scalars(select(AdSpend).where(AdSpend.period.in_(months), AdSpend.auto_key.is_(None))
-                                        .order_by(AdSpend.id)))
+                                        .order_by(AdSpend.id))) if not only.campaign else []
+    if only.source:
+        manual = [a for a in manual if a.source == only.source]
     return Spend(meta=meta, manual=manual, unconverted=[a.name or a.account_id for a in accs if factor[a.account_id] is None],
                  camps=sorted(seen.values(), key=lambda c: -c["spend"]))
 
@@ -418,15 +582,19 @@ def _week_plan(raw: dict | None, today: date) -> tuple[date, list[int], bool]:
 
 async def _marketing(session: AsyncSession, ctx: Ctx, f: Facts) -> dict:
     m = f.m
-    sp = await _spend(session, ctx, m.first, m.last)
+    sp = await _spend(session, ctx, m.first, m.last, f.only)
     days = {d: {"parts": defaultdict(int), "leads": 0, "sales": set(), "revenue": 0} for d in m.days()}
     undated: dict[str, int] = defaultdict(int)
     for r, usd, part in sp.meta:
         if r.day in days:
             days[r.day]["parts"][part] += usd
+    left_out = 0  # oy bo'yicha kiritilgan (sanasiz) xarajat 7/30/90 kunga bo'linmaydi
     for a in sp.manual:
         part = a.part if a.part in PART_KEYS else "sales"
-        (days[a.day]["parts"] if a.day in days else undated)[part] += a.amount_cents
+        if a.day in days or m.monthly:
+            (days[a.day]["parts"] if a.day in days else undated)[part] += a.amount_cents
+        elif not a.day:
+            left_out += a.amount_cents
     for x in f.leads:
         days[m.day(x.created)]["leads"] += 1
     first_day: dict[int, str] = {}
@@ -443,10 +611,13 @@ async def _marketing(session: AsyncSession, ctx: Ctx, f: Facts) -> dict:
     for k, v in undated.items():
         total_parts[k] += v
     total = _mk_row(total_parts, len(f.leads), len(f.buyers()), sum(p.amount_cents for p in f.fresh()))
-    psp = await _spend(session, ctx, local(m.prev_start, m.tz).date(), local(m.prev_end - timedelta(seconds=1), m.tz).date())
-    prev_budget = sum(usd for _, usd, _ in psp.meta) + sum(a.amount_cents for a in psp.manual)
+    p0, p1 = local(m.prev_start, m.tz).date(), local(m.prev_end - timedelta(seconds=1), m.tz).date()
+    psp = await _spend(session, ctx, p0, p1, f.only)
+    prev_budget = sum(usd for _, usd, _ in psp.meta) + sum(
+        a.amount_cents for a in psp.manual if (p0.isoformat() <= a.day <= p1.isoformat() if a.day else m.monthly))
     return {"total": total, "daily": daily, "undated": _mk_row(undated, 0, 0) if undated else None,
-            "weekly": await _weekly(session, ctx, m), "content": _content(f, sp), "camps": sp.camps,
+            "known": not f.only.split, "left_out": left_out, "sales_funnel": funnel_of(f.leads),
+            "weekly": None if f.only else await _weekly(session, ctx, m), "content": _content(f, sp), "camps": sp.camps,
             "parts": [{"key": k, "name": n} for k, n in PARTS], "unconverted": sp.unconverted,
             "meta": bool(ctx.config.meta_ad_account_ids), "prev": {"budget": prev_budget, "leads": f.prev_leads},
             "delta_leads": _delta(len(f.leads), f.prev_leads) if m.passed else None, "delta_budget": _delta(total["budget"], prev_budget) if m.passed else None,
@@ -524,7 +695,7 @@ def _content(f: Facts, sp: Spend) -> list[dict]:
     for k in rows:
         by_ad[k[1]].append(k)
     for lead in f.leads:
-        camp, ad = str(lead.utm.get("campaign") or lead.utm.get("utm_campaign") or ""), str(lead.utm.get("ad") or "")
+        camp, ad = lead.campaign, lead.ad
         k = (_norm(camp), _norm(ad))
         if k not in rows and k[1] and len(by_ad.get(k[1], [])) == 1:
             k = by_ad[k[1]][0]
@@ -540,6 +711,55 @@ def _content(f: Facts, sp: Spend) -> list[dict]:
                     "part_name": names.get(x["part"] or "", ""), "cac": b // x["sales"] if x["sales"] and b else None,
                     "roi": K.pct(x["revenue"] - b, b, 0)})
     return sorted(out, key=lambda x: (x["unknown"], -x["budget"], -x["leads"]))
+
+
+# ================================================================ kesimlar: manba, kanal, kurs, kampaniya …
+DIMS = ("source", "channel", "campaign", "adset", "ad", "form")
+
+
+def cut(f: Facts, dim: str) -> list[dict]:
+    """Shu davrdagi lidlar bitta belgi bo'yicha: qatorlar yig'indisi voronkadagi songa teng. ``buyers`` va ``new_revenue`` — shu davrda
+    to'lagan yangi mijozlar («Yangi sotuv»), ``paid`` — shu davrda kelgan lidlardan to'laganlari."""
+    g: dict[str, list[Lead]] = defaultdict(list)
+    for x in f.leads:
+        g[getattr(x, dim) or NONE].append(x)
+    new: dict[str, set[int]] = defaultdict(set)
+    rev: dict[str, int] = defaultdict(int)
+    for p in f.fresh():
+        k = getattr(f.payer[p.student_id], dim) or NONE
+        rev[k] += p.amount_cents
+        if p.student_id not in f.earlier:
+            new[k].add(p.student_id)
+    out = []
+    for k in {*g, *rev}:
+        n = {x["key"]: x["n"] for x in funnel_of(g[k])}
+        out.append({"key": k, "leads": n["lead"], "contacted": n["contact"], "booked": sum(x.rank >= 2 for x in g[k]), "trial": n["meeting"],
+                    "offer": n["offer"], "paid": n["sale"], "conv": K.pct(n["sale"], n["lead"]), "revenue": sum(x.revenue for x in g[k]),
+                    "buyers": len(new[k]), "new_revenue": rev[k]})
+    return sorted(out, key=lambda r: (-r["leads"], -r["new_revenue"], r["key"]))
+
+
+async def by_source(session: AsyncSession, ctx: Ctx, period: str) -> dict:
+    """«Xarajat va ROI»: manba bo'yicha byudjet, lid, yangi sotuv, CPL, CAC, ROI. Jami — Marketing hisobotidagi bilan bir xil."""
+    m = window(period, ctx.tz)
+    f = await facts(session, ctx, m)
+    sp = await _spend(session, ctx, m.first, m.last)
+    spend: dict[str, int] = defaultdict(int)
+    for r, usd, _ in sp.meta:
+        spend[spend_source(r)] += usd
+    for a in sp.manual:
+        spend[a.source] += a.amount_cents
+    rows = {r["key"]: r for r in cut(f, "source")}
+    blank = {"leads": 0, "booked": 0, "trial": 0, "paid": 0, "conv": None, "buyers": 0, "new_revenue": 0}
+    out = []
+    for src in {*spend, *rows}:
+        r = rows.get(src, blank)
+        x = _mk_row({"sales": spend.get(src, 0)}, r["leads"], r["buyers"], r["new_revenue"])
+        out.append({"source": src, "spend": x["budget"], "trials": r["trial"], **{k: x[k] for k in ("leads", "cpl", "sales", "cac", "revenue", "roi")},
+                    "conv": r["conv"]})
+    tot = _mk_row({"sales": sum(spend.values())}, len(f.leads), len(f.buyers()), sum(p.amount_cents for p in f.fresh()))
+    return {"rows": sorted(out, key=lambda r: (-r["spend"], -r["leads"], r["source"])),
+            "total": {"spend": tot["budget"], **{k: tot[k] for k in ("leads", "cpl", "sales", "cac", "revenue", "roi")}}}
 
 
 # ================================================================ 3. KPI
@@ -678,16 +898,11 @@ async def _study(session: AsyncSession, ctx: Ctx, f: Facts) -> dict:
     m = f.m
     policy = await get_policy(session)
     plan = await _plan(session, "study", m.key)
-    begin = await reports.active_set(session, m.start)
-    if m.current:  # hozirgi holat — o'quvchilar ro'yxatining o'zidan
-        end = set(await session.scalars(select(User.id).where(User.role == Role.STUDENT, User.is_active.is_(True),
-                                                              User.status.in_(StudentStatus.RETAINED))))
-    else:
-        end = await reports.active_set(session, min(m.end, m.now))
+    begin, end = await reports.kept_sets(session, m.start, m.end, m.now)
     counts = dict((await session.execute(select(User.status, func.count(User.id)).where(
         User.role == Role.STUDENT, User.is_active.is_(True)).group_by(User.status))).all())
     live = len(end)
-    retention = K.pct(len(begin & end), len(begin)) if m.passed else None
+    retention = rules.retention_pct(begin, end) if m.passed else None
 
     by = lambda xs, st: sum(x.status == st for x in xs)
     ls = [x for x in f.lessons if x.status != "cancelled"]
@@ -762,7 +977,10 @@ async def _study(session: AsyncSession, ctx: Ctx, f: Facts) -> dict:
     p_done = await session.scalar(select(func.count(Lesson.id)).where(
         Lesson.status == "done", Lesson.starts_at >= m.prev_start, Lesson.starts_at < m.prev_end)) or 0
     ratings = [s for xs in fb.values() for s in xs]
-    return {"active": counts.get("active", 0), "frozen": counts.get("frozen", 0), "suspended": counts.get("suspended", 0), "live": live,
+    risk = dict((await session.execute(select(User.risk_level, func.count(User.id)).where(
+        User.role == Role.STUDENT, User.is_active.is_(True), User.status.in_((*StudentStatus.RETAINED, StudentStatus.SUSPENDED)))
+        .group_by(User.risk_level))).all())
+    return {"risk": {**{k: risk.get(k, 0) for k in ("high", "medium", "low")}, "none": sum(n for k, n in risk.items() if k not in ("high", "medium", "low"))}, "active": counts.get("active", 0), "frozen": counts.get("frozen", 0), "suspended": counts.get("suspended", 0), "live": live,
             "flow": {"begin": len(begin), "came": len(end - begin), "left": len(begin - end), "end": len(end)},
             "retention": retention, "retention_min": policy.retention_threshold_pct,
             "table": [line("students", "Faol o'quvchilar", live), line("new", "Yangi o'quvchilar", new, fc=True),
@@ -780,15 +998,30 @@ async def _study(session: AsyncSession, ctx: Ctx, f: Facts) -> dict:
 
 
 # ================================================================ yig'ish
-async def build(session: AsyncSession, ctx: Ctx, period: str | None = None, now: datetime | None = None) -> dict:
-    now = now or utcnow()
-    m = Month(period or month_key(now, ctx.tz), ctx.tz, now)
-    f = await _facts(session, ctx, m)
-    sales = await _sales(session, f)
-    mk = await _marketing(session, ctx, f)
-    study = await _study(session, ctx, f)
-    return {"month": m.json(), "sales": sales, "marketing": mk, "kpi": await _kpi(session, ctx, f, sales, mk, study),
-            "finance": await exec_finance.build(session, ctx, f, sales, mk), "study": study}
+PARTS_ALL = ("sales", "marketing", "kpi", "finance", "study")
+
+
+async def build(session: AsyncSession, ctx: Ctx, period: str | None = None, now: datetime | None = None, *,
+                parts: tuple[str, ...] = PARTS_ALL, only: Only | None = None) -> dict:
+    """``parts`` — kerakli ko'rsatkichlar (bosh sahifa — hammasi, bo'lim — faqat o'ziniki). KPI, Moliya va Ta'lim — faqat oy bo'yicha."""
+    m = window(period, ctx.tz, now)
+    if not m.monthly and {"kpi", "finance", "study"} & set(parts):
+        raise ValueError("Bu bo'lim oy bo'yicha hisoblanadi")
+    f = await facts(session, ctx, m, only)
+    return {"month": m.json(), **await blocks(session, ctx, f, parts)}
+
+
+async def blocks(session: AsyncSession, ctx: Ctx, f: Facts, parts: tuple[str, ...]) -> dict:
+    need = lambda *xs: any(x in parts for x in xs)
+    sales = await _sales(session, f) if need("sales", "kpi", "finance") else {}
+    mk = await _marketing(session, ctx, f) if need("marketing", "kpi", "finance") else {}
+    study = await _study(session, ctx, f) if need("study", "kpi") else {}
+    out = {"sales": sales, "marketing": mk, "study": study}
+    if need("kpi"):
+        out["kpi"] = await _kpi(session, ctx, f, sales, mk, study)
+    if need("finance"):
+        out["finance"] = await exec_finance.build(session, ctx, f, sales, mk)
+    return {k: out[k] for k in PARTS_ALL if k in parts}
 
 
 # ================================================================ reja va KPI shartini saqlash (rahbar)

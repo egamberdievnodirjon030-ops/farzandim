@@ -20,7 +20,7 @@ from lisanbot.models import (
     Task,
     User,
 )
-from lisanbot.services import adbot, leadfeed, people
+from lisanbot.services import adbot, crm_inbox, leadfeed, people
 from lisanbot.web import build_app
 
 from . import test_bot_e2e as e2e
@@ -107,6 +107,7 @@ async def test_instagram_ad_to_bot_full_flow(h: Harness, ctx, team):
         assert origin[0]["form"] == "Telegram bot" and origin[0]["campaign"] == "Truck Dec"
         assert origin[0]["answers"]["Qaysi shtatda yashaysiz? (masalan: New York yoki NY)"] == "Brooklyn, NY"
         # 4) Marketing: Instagram, kampaniya va «Telegram bot» aniq ko'rinadi
+        await crm_inbox.job(s, ctx)
         m = await leadfeed.stats(s, ctx, "7d")
         assert {r["key"]: r["leads"] for r in m["by"]["source"]}["Instagram"] == 1
         assert {r["key"]: r["leads"] for r in m["by"]["campaign"]}["Truck Dec"] == 1
@@ -163,6 +164,7 @@ async def test_direct_link_reminder_abandon_duplicate_staff(h: Harness, ctx, tea
         assert v.state == "dup" and v.student_id == old_id
         assert (await s.get(User, old_id)).tg_id == 5004
         assert await s.scalar(select(User).where(User.phone == "+19175550404", User.id != old_id)) is None
+        await crm_inbox.job(s, ctx)
         m = await leadfeed.stats(s, ctx, "7d")
         assert m["bot"]["total"]["dup"] == 1 and m["total"]["dup"] == 1
         assert {r["key"] for r in m["by"]["source"]} >= {"Facebook"}

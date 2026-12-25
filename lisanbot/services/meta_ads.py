@@ -6,7 +6,7 @@ Xarajat qo'lda kiritilmaydi: har soatda Meta Marketing API'dan (faqat o'qish, ``
 * kampaniyalar va reklama to'plamlari: holati, maqsadi, kunlik/umumiy byudjeti;
 * har bir reklamaning har kungi natijasi (Instagram / Facebook kesimida): xarajat, ko'rish, bosish, lid, yozishma.
 
-Oylik xarajat «Reklama hisoboti» (CPL, CAC, ROAS) uchun ``AdSpend`` ga o'zi yoziladi (``auto_key``).
+Oylik xarajat «Reklama hisoboti» (CPL, CAC, ROI) uchun ``AdSpend`` ga o'zi yoziladi (``auto_key``).
 Pul hammasi «sent» (×100) ko'rinishida saqlanadi — hisob valyutasida.
 """
 from __future__ import annotations
@@ -567,31 +567,6 @@ async def diagnose(ctx: Ctx) -> dict:
 
 
 # ================================================================ boshqa sahifalar uchun
-async def spend_usd(session: AsyncSession, ctx: Ctx, day_from: str, day_to: str, source: str | None = None) -> int | None:
-    """Marketing statistikasi uchun: shu kunlardagi Meta xarajati (USD sent). Meta ulanmagan bo'lsa None."""
-    ids = ctx.config.meta_ad_account_ids
-    if not ids:
-        return None
-    accs = list(await session.scalars(select(MetaAdAccount).where(MetaAdAccount.account_id.in_(ids),
-                                                                  MetaAdAccount.synced_at.is_not(None))))
-    if not accs:
-        return None
-    if source and source not in META_SOURCES:
-        return 0
-    total = 0
-    for acc in accs:
-        factor = await to_usd_factor(session, acc.currency)
-        if factor is None:
-            continue
-        q = select(MetaAdDay.platform, MetaAdDay.spend).where(MetaAdDay.account_id == acc.account_id,
-                                                              MetaAdDay.day >= day_from, MetaAdDay.day <= day_to)
-        for platform, spend in (await session.execute(q)).all():
-            if source and PLATFORM_SOURCE.get(platform, "Facebook") != source:
-                continue
-            total += round((spend or 0) * factor)
-    return total
-
-
 # ================================================================ «Reklama kabineti» sahifasi
 def _plain(r: MetaAdDay, f: float | None) -> SimpleNamespace:
     return SimpleNamespace(account_id=r.account_id, day=r.day, platform=r.platform, campaign_id=r.campaign_id,
@@ -728,13 +703,11 @@ async def cabinet(session: AsyncSession, ctx: Ctx, period: str = "30d", now: dat
     st = await leadfeed.stats(session, ctx, period, None, now)
     ours = {dim: {_norm(x["key"]): x for x in st["by"].get(dim, []) if x["key"] != "—"} for dim in ("campaign", "adset", "ad")}
     src_rows = [x for x in st["by"]["source"] if x["key"] in META_SOURCES]
-    crm = {"leads": sum(x["leads"] for x in src_rows), "unique": sum(x["unique"] for x in src_rows),
-           "trial": sum(x["trial"] for x in src_rows), "paid": sum(x["paid"] for x in src_rows),
-           "sources": [x["key"] for x in src_rows]}
+    crm = {**{k: sum(x[k] for x in src_rows) for k in ("leads", "trial", "paid", "buyers")}, "sources": [x["key"] for x in src_rows]}
 
     def our(dim: str, name: str | None) -> dict:
         x = ours[dim].get(_norm(name))
-        return {"our_leads": x["leads"], "our_paid": x["paid"], "our_trial": x["trial"]} if x else \
+        return {"our_leads": x["leads"], "our_paid": x["buyers"], "our_trial": x["trial"]} if x else \
             {"our_leads": 0, "our_paid": 0, "our_trial": 0}
 
     # ---- nimaga sarflandi: kampaniya → reklama to'plami → reklama
@@ -836,9 +809,8 @@ async def cabinet(session: AsyncSession, ctx: Ctx, period: str = "30d", now: dat
             "accounts": accounts, "balance": balance,
             "start_day": d0.isoformat(), "end_day": d1.isoformat(),
             "synced_at": max(synced).isoformat() + "Z" if synced else None,
-            "total": {**_rates(total), "our_leads": crm["leads"], "our_unique": crm["unique"], "our_trial": crm["trial"],
-                      "our_paid": crm["paid"], "our_cpl": our_cpl,
-                      "cac": spent // crm["paid"] if crm["paid"] and spent else None},
+            "total": {**_rates(total), "our_leads": crm["leads"], "our_trial": crm["trial"], "our_paid": crm["buyers"], "our_cpl": our_cpl,
+                      "cac": spent // crm["buyers"] if crm["buyers"] and spent else None},
             "prev": _rates(prev), "crm_sources": crm["sources"],
             "daily": daily, "daily_keys": pkeys, "platforms": platforms, "campaigns": campaigns, "idle": idle,
             "actions": actions}

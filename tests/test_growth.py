@@ -17,7 +17,7 @@ from lisanbot.domain.timeutil import utcnow
 from lisanbot.models import (
     Course, LeadFeed, LeadRow, Lesson, PhoneCall, Role, StudentStatus, Task, User,
 )
-from lisanbot.services import leadfeed, payments, people, phones, quo
+from lisanbot.services import crm_inbox, leadfeed, payments, people, phones, quo
 from lisanbot.services.core import get_setting, put_setting
 from lisanbot.web import build_app
 
@@ -285,6 +285,7 @@ async def test_marketing_stats(ctx, team):
              f"{day},C Three,+19175551003,Camp B,Ad 3\n")
     await run_sync(ctx, fid, sheet, now)
     async with ctx.sessionmaker() as s:
+        await crm_inbox.job(s, ctx)  # serverda har 20 soniyada: lid to'lovdan ancha oldin voronkada
         a = await s.scalar(select(User).where(User.full_name == "A One"))
         a.sales_id, a.claimed_at, a.contacted_at, a.reached_at = team["sales"], now, a.created_at + timedelta(minutes=12), now
         a.status = StudentStatus.AGREED
@@ -294,7 +295,10 @@ async def test_marketing_stats(ctx, team):
         enr = await payments.create_enrollment(s, ctx, a, course, 3, teacher, sales)
         pay = await payments.create_payment(s, ctx, a, enr, 1, "zelle", a, now=now)
         await payments.confirm_payment(s, ctx, pay, admin, now=now)
+        pay.audited_at = now  # Zelle — rahbar tekshirgach sotuv sanaladi
         await people.create_person(s, Role.STUDENT, "Botdan", None, source="Telegram")  # boshqa manbadan lid
+        await s.commit()
+        await crm_inbox.job(s, ctx)  # hisob voronkadagi lidlardan: bosh sahifadagi bilan bitta
         await s.commit()
         st = await leadfeed.stats(s, ctx, "7d")
     assert st["total"]["leads"] == 4 and st["total"]["paid"] == 1 and st["total"]["trial"] == 1
@@ -393,7 +397,7 @@ async def test_marketer_role(ctx, team, monkeypatch):
         status, a = await call(client, 2007, "analytics/ads", {"source": "TikTok", "usd": "150", "note": "dekabr"})
         assert status == 200
         status, rep = await call(client, 2007, "analytics/ads")
-        assert status == 200 and rep["total_spend"] == 15000
+        assert status == 200 and rep["total"]["spend"] == 15000
         assert (await call(client, 2007, f"analytics/ads/{a['id']}/delete", {}))[0] == 200
         assert (await call(client, 2007, f"leadfeeds/{fid}/delete", {}))[0] == 200
         # moliya, LTV, o'quvchi kontaktlari, Quo sozlamalari, xodimlar — yopiq
@@ -431,6 +435,9 @@ async def test_marketing_digest_scheduled(ctx, team, monkeypatch):
     fid = await make_feed(ctx, team["owner"], import_existing=True)
     await run_sync(ctx, fid, "created_time,full_name,phone_number,campaign_name\n"
                              "2026-12-01 15:00,A One,+19175551001,Camp A\n", now)
+    async with ctx.sessionmaker() as s:
+        await crm_inbox.job(s, ctx)  # serverda har 20 soniyada
+        await s.commit()
     sch = Scheduler(ctx)
     await sch.tick(now)
     await sch.tick(now)  # ikkinchi marta yuborilmaydi
@@ -460,14 +467,15 @@ async def test_marketing_stats_one_lead_per_person(ctx, team):
         await s.commit()
         fid2 = f2.id
     await run_sync(ctx, fid2, sheet, now)
+    async with ctx.sessionmaker() as s:
+        await crm_inbox.job(s, ctx)
+        await s.commit()
     st = await _stats(ctx, "7d")
     t = st["total"]
-    # P, Q, raqamsiz qator, faqat qo'lda qo'shilgan — 4 lid; 9 yozuvdan 5 tasi takror
-    assert (t["leads"], t["unique"], t["bad"], t["forms"], t["dup"], t["old"]) == (4, 3, 1, 9, 5, 0)
-    via = {r["key"]: r["leads"] for r in st["by"]["via"]}
-    assert via.get("Qo'lda qo'shilgan") == 1 and sum(via.values()) == 4
-    assert all(k.startswith("Jadval: ") for k in via if k != "Qo'lda qo'shilgan")
-    assert {r["key"]: r["leads"] for r in st["by"]["campaign"]} == {"Camp A": 1, "Camp B": 2, "—": 1}
+    # P, Q, faqat qo'lda qo'shilgan — 3 lid; takroriy va raqamsiz anketa lid emas, alohida ko'rsatiladi
+    assert (t["leads"], t["dup"], t["bad"]) == (3, 2, 1)
+    assert {r["key"]: r["leads"] for r in st["by"]["via"]} == {"Lid formasi (jadval)": 2, "Platforma": 1}
+    assert {r["key"]: (r["leads"], r["dup"]) for r in st["by"]["campaign"]} == {"Camp A": (1, 2), "Camp B": (1, 0), "—": (1, 0)}
 
 
 # ================================================================ bir jadvalda bir nechta varaq (Meta formalari + Landing)

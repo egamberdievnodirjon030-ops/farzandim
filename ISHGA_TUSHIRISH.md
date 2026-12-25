@@ -545,7 +545,7 @@ kurs eksperti, dasturchi) rolida **yo'q** ishlarga ham bittalab ruxsat qo'sha ol
 | **Kurslar va materiallar** (20) | Kurslarni ko'rish, Hamma kursning darslarini tahrirlash, Kurs ochish, sozlash va o'chirish ⚠️, Kursga o'quvchi qo'shish, guruhlar, Kurs ekspertini biriktirish, Kurslarni fayldan ko'chirish (Exode), Amaliyotni tekshirish va baho qo'yish, Hamma o'quvchining amaliyoti va statistikasi, Kurs statistikasi va reyting, Kutubxonani ko'rish, Kutubxonaga fayl qo'shish, Kutubxona faylini o'zgartirish va o'chirish, O'quvchilarga berilgan materiallar, Mashqlar va topshirilgan ishlar, Material yuklash, Mashq tuzish va tekshirish, Boshqalarning materiali va mashqini o'zgartirish, Materiallarni darsdan tashqari ham ochish, Materiallar himoyasi jurnali, Materiallarni yuklab olish ⚠️ |
 | **Jamoa** (21) | Vazifalar, Vazifa berish, Hamma xodimning vazifalari, Xodimlar ro'yxati, O'qituvchi ma'lumotini tahrirlash, O'qituvchiga kirish havolasini berish, O'qituvchini botdan uzish, O'qituvchining kunlik dars chegarasi, Zoom havolasi va vaqt zonasi, Ish smenasi, Sotuv maqsadini qo'yish, Xodim profilini to'ldirish, Xodim hujjatlarini ko'rish ⚠️, Boshqa xodimlar ma'lumotini tahrirlash ⚠️, Yangi xodim qo'shish ⚠️, Xodimga yangi havola berish, botdan uzish ⚠️, Xodimni o'chirish va qaytarish ⚠️, Qaytarish xabarlarini yozish, Qaytarish xabarlarini tasdiqlash, Shikoyatlar, Yozishmalarni o'qish ⚠️ |
 | **CRM va qo'ng'iroqlar** (18) | Voronka va lid kartasi, Lid qo'shish, Lidni tahrirlash, Bosqichini o'zgartirish, qabul qilish, Chatlar: o'qish va javob yozish, Kontaktlar, Aloqa natijasini yozish, Sinov darsiga yozish, To'lovga o'tkazish, Lidni boshqa menejerga topshirish, O'qituvchi nomzodlari voronkasi, Lidni o'chirish ⚠️, Sotuv hisoboti, CRM sozlamalari ⚠️, Qo'ng'iroqlar va suhbat tahlili, Paneldan qo'ng'iroq qilish, Telefon raqamini xodimga biriktirish, IP telefoniya sozlamalari |
-| **Marketing** (4) | Marketing statistikasi, Reklama kabineti (Meta), Lid manbalarini ulash, Reklama xarajati va ROAS |
+| **Marketing** (4) | Marketing statistikasi, Reklama kabineti (Meta), Lid manbalarini ulash, Reklama xarajati va ROI |
 | **Moliya** (9) | To'lovlar ro'yxati, To'lovni tasdiqlash va rad etish ⚠️, Hamma to'lovlar (faqat birinchisi emas), To'lovlarni qayta tekshirish (audit) ⚠️, Moliya: tushum va xarajat ⚠️, Oyliklarni ko'rish ⚠️, Oylikni yopish, tasdiqlash, to'landi deyish ⚠️, LTV hisoboti, Dollar kursini kiritish |
 | **Tizim** (11) | Bosh sahifa, Bosh sahifada o'quv bo'limi sonlari, Kunlik hisobot, Bot xabarlari matnini o'zgartirish, Matnlarni tasdiqlash ⚠️, Sozlamalarni ko'rish, Yangi kurs qo'shish, katalog matni, Kurs narxini o'zgartirish ⚠️, Umumiy qoidalarni o'zgartirish ⚠️, Server holati, Bazani Excel'ga yuklab olish ⚠️ |
 
@@ -565,7 +565,7 @@ Telefonda bo'limlar pastdagi **«Yana»** ichida, kompyuter panelida — chap me
 | Kartani o'chirish, bazani yuklab olish | Xodim/o'quvchi → «O'chirish»; Sozlamalar → Excel eksport — **boshqada bu huquq yo'q** |
 | Sotuv menejeri oylik maqsadi, administrator coin vaznlari | Xodimlar → odam → «Maqsad»; Sozlamalar |
 | LTV maqsadi | **LTV va reklama** → «LTV maqsadini belgilash» (bot o'lchagan kunlar soni ko'rinadi) |
-| Moliya, cho'ntaklar, LTV, reklama hisoboti | Moliya; **LTV va reklama** (tushum va foyda bo'yicha; manba, kurs, sotuv menejeri, o'qituvchi kesimida; CPL, CAC, ROAS) |
+| Moliya, cho'ntaklar, LTV, reklama hisoboti | Moliya; **LTV va reklama** (tushum va foyda bo'yicha; manba, kurs, sotuv menejeri, o'qituvchi kesimida; CPL, CAC, ROI) |
 | Shikoyatlar | Tekshiruv → **Shikoyatlar** (faqat siz va Umida) |
 | Barcha yozishmalar | Tekshiruv → **Yozishmalar** — har bir ochish jurnalga yoziladi |
 | «To'xtataman / pulni qaytaring» | Qizil vazifa → «Freeze / o'qituvchi» va «Yozishmalar» tugmalari |
@@ -648,8 +648,8 @@ Havolani targetologga yuboring — u botda «Start» bosadi va kiradi. (Botda ha
 
 | Bo'lim | Nima bor |
 |---|---|
-| **Statistika** | Lidlar dinamikasi (7/30/90 kun, oy), manbalar grafigi, voronka, manba / kampaniya / reklama to'plami / reklama / forma kesimida jadval, sotuv menejerlarining javob tezligi va konversiyasi, qo'ng'iroqlar |
-| **Reklama xarajati** | Oy bo'yicha xarajatni manba bilan kiritadi (yangi manba nomini o'zi yozadi — masalan «YouTube»), o'chiradi. Lid narxi (CPL), o'quvchi narxi (CAC), ROAS o'zi hisoblanadi |
+| **Marketing hisoboti** | Rahbar bosh sahifasidagi «Marketing» ko'rsatkichining o'zi (byudjet, lid, CPL, yangi sotuv, CAC, ROI), oy yoki oxirgi 7/30/90 kun. Lidlar dinamikasi, manbalar grafigi, voronka, manba / kampaniya / reklama to'plami / reklama / forma kesimida jadval, sotuv menejerlarining javob tezligi va konversiyasi, qo'ng'iroqlar |
+| **Reklama xarajati** | Oy bo'yicha xarajatni manba bilan kiritadi (yangi manba nomini o'zi yozadi — masalan «YouTube»), o'chiradi. Lid narxi (CPL), o'quvchi narxi (CAC), ROI o'zi hisoblanadi |
 | **Lid manbalari** | Reklama → Telegram bot havolalari (yaratadi, nusxalaydi, o'chirib qo'yadi, 30 kunlik voronka), botdagi anketa savollarini o'zgartiradi (5l bo'lim). Google Sheets jadvalini ulaydi, ustunlarni moslaydi, «Yangilash» bilan darhol tekshiradi, uzadi |
 
 **Bot:** har kuni soat **9:00** da targetologga qisqa hisobot keladi — kechagi lidlar (manbalar bo'yicha),
@@ -1196,7 +1196,7 @@ Panelda **CRM** guruhi:
 | **Lid kartasi** | bosqichlar, maydonlar (o'zgarish tarixga yoziladi), kontakt, **chat** (mijozga javob shu yerdan), vazifalar, izohlar va qo'ng'iroqlar tarixi va **«Platforma»** bo'limi (pastda) |
 | **Chatlar** | Telegram biznes akkaunt, bot (kurs so'rovlari), Instagram va Messenger yozishmalari; «O'qilmagan» filtri |
 | **Kontaktlar** | telefon, Telegram, email; bir odamning hamma lidlari |
-| **Sotuv hisoboti** | voronka, konversiya, menejerlar, manbalar, kurslar, rad sabablari, qarzdorlar, qotib qolgan lidlar |
+| **Sotuv hisoboti** | rahbar bosh sahifasidagi «Sotuv» ko'rsatkichining o'zi (5v-bo'lim); voronka, konversiya, menejerlar, manbalar, kurslar, rad sabablari, qarzdorlar, qotib qolgan lidlar |
 | **CRM sozlamalari** | bosqichlar (nomi, rangi, tartibi), yangi voronka, karta maydonlari (variantlar, majburiylik), **Lid manbalari** |
 
 Qoidalar amoCRM'dagidek: «Rad etildi»ga — sabab, «Guruh linki yuborildi»ga — havola so'raladi (CRM sozlamalari →
@@ -1761,10 +1761,10 @@ Targetolog reklamani yoqadigan **Meta Ads Manager** (reklama hisobi) platformaga
 Davr: 7 / 30 / 90 kun yoki oy. «Bizga kelgan» lidlar kampaniya, to'plam va reklama **nomi** bo'yicha moslanadi
 (lid formasi va «Reklama → Telegram bot» havolalaridagi `utm_campaign={{campaign.name}}` — 5l-bo'lim).
 
-Oylik xarajat **«Xarajat va ROAS»** hisobotiga (CPL, CAC, ROAS) o'zi yoziladi — Instagram va Facebook alohida,
+Oylik xarajat **«Xarajat va ROI»** hisobotiga (CPL, CAC, ROI) o'zi yoziladi — Instagram va Facebook alohida,
 «Meta · avtomatik» belgisi bilan (o'chirib bo'lmaydi). U yerga endi faqat boshqa manbalar (Google, YouTube,
 Telegram...) xarajatini qo'lda yozing — Instagram/Facebook'ni qo'lda yozsangiz ikki marta sanaladi (sahifa ogohlantiradi).
-**Statistika** sahifasidagi lid narxi ham endi istalgan davr (7/30/90 kun) uchun Meta xarajatidan hisoblanadi.
+**Marketing hisoboti** sahifasidagi lid narxi ham istalgan davr (7/30/90 kun) uchun Meta xarajatidan hisoblanadi.
 
 ### Ulash (bir marta, 15 daqiqa)
 
@@ -1852,6 +1852,26 @@ Xodimlar → odam → «Qo'shimcha ruxsatlar» → **«Rahbar dashboardi»** (un
 Facebook va Instagram xarajati Meta'dan o'zi keladi. Boshqa reklama xarajatini «Marketing → Xarajat qo'shish»da sana bilan yozing.
 Platformada yozilmaydigan pullar (ijara, soliq va hokazo) Moliya kartasida yo'q.
 
+### O'sha hisob bo'limlarning o'zida ham
+
+Har bir ko'rsatkich o'z menyusida ham bor va **bitta hisobdan** olinadi, shuning uchun bosh sahifa bilan bir xil son chiqadi.
+Reja qaysi birida kiritilsa ham, ikkalasida o'zgaradi.
+
+| Ko'rsatkich | Menyu | Qo'shimcha nima bor | Kim ko'radi |
+|---|---|---|---|
+| Sotuv | CRM → **Sotuv hisoboti** | voronkaning hozirgi holati, rad sabablari, manbalar, kurslar, yaqin sinovlar, qotib qolgan lidlar, qarzdorlar | rahbar, moliya, sotuv, administrator, dasturchi, targetolog |
+| Marketing | Marketing → **Marketing hisoboti** | lidlar bilan ishlash: bog'lanildi, birinchi javob, qo'ng'iroqlar, menejerlar | rahbar, moliya, targetolog, dasturchi |
+| KPI | Moliya → **Xodimlar KPI** | — | rahbar, moliya |
+| Moliya | Moliya → **Moliya** | cho'ntaklar, kunlik tushum | rahbar, moliya |
+| Ta'lim | Ta'lim → **Ta'lim hisoboti** | ketib qolish xavfi | rahbar, moliya, administrator, dasturchi |
+
+- **Davr:** Sotuv va Marketing'da «Oy» yoki oxirgi 7 / 30 / 90 kun. Reja va prognoz oylik, shuning uchun faqat «Oy»da chiqadi.
+- **Filtr** (menejer, manba, kurs, kampaniya) hamma sonlarni birga o'zgartiradi. Reklama xarajati menejer bo'yicha bo'linmaydi: unda
+  byudjet, CPL, CAC va ROI o'rnida «—» turadi. Rejani filtrsiz holatda kiritasiz.
+- **Sotuv menejeri** pulni faqat o'ziniki bo'yicha ko'radi. Lid, sotuv soni va konversiya hammaniki.
+- **Oyliklar** avvalgidek coin bo'yicha to'lanadi. Yonidagi «KPI bo'yicha» ustuni «Xodimlar KPI»dagi umumiy ish haqini ko'rsatadi.
+- **Lid sanasi** — odam kelgan kun. Oldin kiritilgan lidlarning sanasi yangilanishdan keyin bir marta o'zi to'g'rilanadi.
+
 ## 6. Ilova va panel
 
 - **Telefonda:** bot chatining pastida **«Ilova»** tugmasi (yoki `/app`). Har kim o'z roliga mos ekranni ko'radi.
@@ -1891,7 +1911,7 @@ Boshqa qulayliklar (kompyuter paneli):
   ochilgan bo'limdan Telegram'ning «Orqaga» tugmasi bilan qaytiladi.
 - **Vazifalar** muddati bo'yicha guruhlangan ro'yxat: Muddati o'tgan → Bugun → Ertaga → Keyinroq → Muddatsiz. Chapdagi doira —
   «bajarildi», qatorning o'zi — kerakli joyni (lid, o'quvchi, dars) ochadi.
-- **Moliya** sahifasida kunlik tushum grafigi (karta / Zelle / so'm) va o'tgan oy bilan solishtirish.
+- **Moliya** sahifasi — rahbar bosh sahifasidagi «Moliya» ko'rsatkichining o'zi (5v-bo'lim), ostida kunlik tushum grafigi (karta / Zelle / so'm) va cho'ntaklar.
 
 ### Filtr va saralash
 

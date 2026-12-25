@@ -49,7 +49,7 @@ def _busy(c: dict) -> bool:
     return bool(c["gross"] or c["teacher"] or c["bonuses"])
 
 
-async def _debts(session: AsyncSession, now) -> list[dict]:
+async def debts(session: AsyncSession, now) -> list[dict]:
     """Muddati o'tgan to'lovlar: qoldiq qism bo'lsa — o'sha summa, aks holda keyingi oy narxi (chegirmasi bilan)."""
     rest = {p.enrollment_id: p for p in await session.scalars(select(Payment).where(
         Payment.installment_no == 2, Payment.status.in_(("created", "awaiting")), Payment.installment_due.is_not(None)))}
@@ -157,8 +157,8 @@ async def build(session: AsyncSession, ctx: Ctx, f, sales: dict, mk: dict) -> di
            line("profit", "Sof foyda", "up", "sum")]
 
     # ---- qarz va kassa: faqat hozirgi holati ma'lum, shuning uchun yopilgan oyda ko'rsatilmaydi
-    debts = await _debts(session, m.now) if m.current else []
-    debt = sum(x["sum"] for x in debts)
+    late = await debts(session, m.now) if m.current else []
+    debt = sum(x["sum"] for x in late)
     pay = (await session.execute(select(func.count(Payout.id), func.coalesce(func.sum(Payout.amount_cents), 0)).where(Payout.status != "paid"))).one()
     closed = await session.scalar(select(func.count(Payout.id)).where(Payout.period == m.key))
     accrued = 0 if closed or not m.current else now["teacher"] + now["bonuses"]
@@ -193,7 +193,7 @@ async def build(session: AsyncSession, ctx: Ctx, f, sales: dict, mk: dict) -> di
     # ---- choralar va 3 ssenariy (faqat joriy oy)
     waiting = list(await session.scalars(select(Payment).where(Payment.status == "awaiting")))
     busy = {p.enrollment_id for p in waiting}  # to'lovi boshlangan qarz ikki marta sanalmasin
-    due = [x for x in debts if x["enr"] not in busy]
+    due = [x for x in late if x["enr"] not in busy]
     over = max(0, fc["opex"] - pp["opex"]) if fc and pp.get("opex") is not None else 0
     fulls = {"held": (cur["held_count"], cur["held"]), "awaiting": (len(waiting), sum(p.amount_cents for p in waiting)),
              "debt": (sum(x["days"] <= 30 for x in due), sum(x["sum"] for x in due if x["days"] <= 30)),
@@ -217,7 +217,7 @@ async def build(session: AsyncSession, ctx: Ctx, f, sales: dict, mk: dict) -> di
 
     ages, lo = [], -1
     for top, name in AGES:
-        xs = [x for x in debts if x["days"] > lo and (top is None or x["days"] <= top)]
+        xs = [x for x in late if x["days"] > lo and (top is None or x["days"] <= top)]
         ages.append({"name": name, "n": len(xs), "sum": sum(x["sum"] for x in xs), "share": K.pct(sum(x["sum"] for x in xs), debt)})
         lo = top if top is not None else lo
 
@@ -236,9 +236,9 @@ async def build(session: AsyncSession, ctx: Ctx, f, sales: dict, mk: dict) -> di
     return {"gross": gross, "cost": now["cost"], "profit": now["profit"], "margin": K.pct(now["profit"], gross),
             "pnl": pnl, "main": main, "snap": snap, "cash_known": opened is not None, "accrued": accrued,
             "cost_plan": pp.get("cost"), "cost_forecast": fc.get("cost"),
-            "actions": actions, "scenarios": scenarios, "ages": ages, "debt": debt, "debt_n": len(debts),
-            "debtors": [{k: v for k, v in x.items() if k not in ("enr", "course_id")} for x in debts[:30]],
-            "courses": await _courses(session, m, f.pays, debts, cur, rules), "trend": trend, "months": [{"m": k, "sum": v} for k, v in months.items()],
+            "actions": actions, "scenarios": scenarios, "ages": ages, "debt": debt, "debt_n": len(late),
+            "debtors": [{k: v for k, v in x.items() if k not in ("enr", "course_id")} for x in late[:30]],
+            "courses": await _courses(session, m, f.pays, late, cur, rules), "trend": trend, "months": [{"m": k, "sum": v} for k, v in months.items()],
             "methods": [{"key": k, "sum": v, "share": K.pct(v, gross)} for k, v in sorted(cur["by_method"].items(), key=lambda x: -x[1])],
             "ads": {"spent": ads, "pocket": now["marketing"], "left": now["marketing"] - ads}, "payouts": {"n": pay[0], "sum": int(pay[1])},
             "held": {"n": cur["held_count"], "sum": cur["held"]}, "awaiting": {"n": len(waiting), "sum": sum(p.amount_cents for p in waiting)},

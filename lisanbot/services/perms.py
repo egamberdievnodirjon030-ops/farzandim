@@ -152,7 +152,7 @@ CATALOG: list[tuple[str, str, list[Perm]]] = [
         Perm("marketing.view", "Marketing statistikasi", "Manbalar, reklama havolalari, bot voronkasi", (O, F, D, M)),
         Perm("marketing.ads", "Reklama kabineti (Meta)", "Balans, xarajat, kampaniyalar", (O, F, D, M)),
         Perm("marketing.feeds", "Lid manbalarini ulash", "Google jadval, reklama havolasi, bot anketasi", (O, F, M), ("marketing.view",)),
-        Perm("marketing.spend", "Reklama xarajati va ROAS", "Xarajat kiritish va o'chirish", (O, F, M)),
+        Perm("marketing.spend", "Reklama xarajati va ROI", "Xarajat kiritish va o'chirish", (O, F, M)),
     ]),
     ("money", "Moliya", [
         Perm("payments.view", "To'lovlar ro'yxati", "Tasdiq kutayotgan to'lovlar va cheklar", OFFICE),

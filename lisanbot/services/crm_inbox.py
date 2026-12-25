@@ -73,6 +73,7 @@ TG_BIZ_ALL = "crm_tg_business_all"  # {ulanish id: akkaunt} — bitta botga bir 
 TG_KEYWORDS_KEY = "crm_tg_keywords"  # ["Instagramdan yozyapman", …] — bo'sh bo'lsa har bir yangi suhbat murojaat
 ASK_ADOPT_KEY = "crm_course_tickets"  # ilovadagi kurs so'rovlari murojaatdan lidga bir marta o'tkazilgan
 SELF_BOOKED_KEY = "crm_self_booked_back"  # o'zi yozilib, qabul qilinmay o'tib ketgan lidlar bir marta qaytarilgan
+ARRIVED_KEY = "crm_arrived_at"  # avval ochilgan kartalarga lid haqiqatda kelgan sana bir marta yozilgan
 PER_CYCLE = 50
 STUDENTS_SYNC_KEY = "crm_students_sync"  # «O'qiyotgan o'quvchilar» voronkasi oxirgi yangilangan vaqt
 STUDENTS_SYNC_EVERY = timedelta(minutes=5)
@@ -169,6 +170,35 @@ def _channel_of(u: User, origin: list[dict]) -> str:
     return "bot" if u.tg_id else ("sheet" if origin else "platform")
 
 
+def _arrived(u: User, origin: list[dict]) -> datetime:
+    """Lid qachon kelgan: anketani to'ldirgan yoki botga yozilgan vaqti (karta keyinroq ochilgan bo'lsa ham). Sotuv va marketing
+    hisobotlari lidni shu kunga yozadi."""
+    ats = [datetime.fromisoformat(o["at"].removesuffix("Z")) for o in origin if o.get("at")]
+    return min([u.created_at, *ats])
+
+
+async def fix_arrival(session: AsyncSession, sc: C.Schema) -> int:
+    """Bir marta: platformadan ochilgan eski kartalar sanasi — lid haqiqatda kelgan kun (jadval keyin ulangan bo'lsa,
+    hamma lid ulangan kunga yozilib qolgan edi). Kartadagi boshqa hech narsa o'zgarmaydi."""
+    from . import leadfeed
+
+    if await get_setting(session, ARRIVED_KEY):
+        return 0
+    await put_setting(session, ARRIVED_KEY, 1)
+    seen, n = set(), 0
+    for lead, u in (await session.execute(select(CrmLead, User).join(User, User.id == CrmLead.user_id).where(
+            CrmLead.pipeline_id.in_([p.id for p in sc.sales()] or [0]), User.role == Role.STUDENT).order_by(CrmLead.id))).all():
+        first = u.id not in seen  # keyingi kartalar — qayta murojaat, o'z sanasida qoladi
+        seen.add(u.id)
+        if not first or lead.deleted or lead.channel not in ("bot", "sheet", "platform") or u.source == "import":
+            continue
+        at = _arrived(u, await leadfeed.lead_origin(session, u.id))
+        if at < lead.created_at - timedelta(hours=1):
+            lead.created_at = at
+            n += 1
+    return n
+
+
 async def push_platform(session: AsyncSession, ctx: Ctx, sc: C.Schema) -> int:
     """Platformadagi voronka lidlari (bot, reklama, jadval, qo'lda) CRM'da ham bo'lsin."""
     from . import leadfeed
@@ -198,6 +228,8 @@ async def push_platform(session: AsyncSession, ctx: Ctx, sc: C.Schema) -> int:
             C.put_text(sc, vals, "address", u.state)
         C.put_text(sc, vals, "job", u.profession)
         lead.fields = vals
+        if made:
+            lead.created_at = min(lead.created_at, _arrived(u, org))
         if made and not lead.responsible_id and u.sales_id in sc.people:
             lead.responsible_id = u.sales_id
         n += int(made)
@@ -707,6 +739,7 @@ async def job(session: AsyncSession, ctx: Ctx, now: datetime | None = None) -> d
     if not await get_setting(session, SINCE_KEY):
         await put_setting(session, SINCE_KEY, utcnow().isoformat(timespec="seconds"))
     res = {"created": await push_platform(session, ctx, sc), "hidden": await purge_private_chats(session, sc)}
+    res["dated"] = await fix_arrival(session, sc)
     await adopt_course_tickets(session, ctx)
     res["moved"] = await mirror_status(session, ctx, sc)
     res["returned"] = await return_self_booked(session, sc)

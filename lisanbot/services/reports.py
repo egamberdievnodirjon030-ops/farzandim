@@ -123,10 +123,18 @@ async def active_set(session: AsyncSession, at: datetime) -> set[int]:
     return {sid for sid, new in rows if new in StudentStatus.RETAINED}
 
 
+async def kept_sets(session: AsyncSession, start: datetime, end: datetime, now: datetime | None = None) -> tuple[set[int], set[int]]:
+    """Oy boshida va oxirida (oy tugamagan bo'lsa — hozir) faol yoki muzlatilgan o'quvchilar. Ta'lim hisobotidagi son shu bilan bir xil."""
+    now = now or utcnow()
+    begin = await active_set(session, start)
+    if end <= now:
+        return begin, await active_set(session, end)
+    return begin, set(await session.scalars(select(User.id).where(
+        User.role == Role.STUDENT, User.is_active.is_(True), User.status.in_(StudentStatus.RETAINED))))
+
+
 async def retention(session: AsyncSession, ctx: Ctx, period: str) -> float | None:
-    start, end = period_bounds(period, ctx.tz)
-    end = min(end, utcnow())
-    return rules.retention_pct(await active_set(session, start), await active_set(session, end))
+    return rules.retention_pct(*await kept_sets(session, *period_bounds(period, ctx.tz)))
 
 
 # ================================================================ moliya

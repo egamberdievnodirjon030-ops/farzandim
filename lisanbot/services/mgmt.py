@@ -2,7 +2,7 @@
 
 - xabar matnlarini tahrirlash: Umida yozadi — Axmadali tasdiqlaydi; narx va chegirma matnlari — faqat Axmadali;
 - shikoyatlar — faqat Axmadali va Umida ko'radi;
-- LTV (tushum va foyda bo'yicha; kurs, manba, sotuv menejeri, o'qituvchi kesimida), reklama hisoboti (CAC, ROAS);
+- LTV (tushum va foyda bo'yicha; kurs, manba, sotuv menejeri, o'qituvchi kesimida), reklama hisoboti (CPL, CAC, ROI);
 - barcha yozishmalar jurnali (ko'rish jurnalga yoziladi);
 - yangi kurs qo'shish (yopiq ro'yxat — faqat Axmadali).
 """
@@ -227,42 +227,12 @@ async def ltv(session: AsyncSession, ctx: Ctx) -> dict:
 
 
 async def ad_report(session: AsyncSession, ctx: Ctx, period: str) -> dict:
-    """Reklama hisoboti (oy): manba bo'yicha xarajat, lidlar, birinchi to'lovlar, tushum, CPL, CAC, ROAS."""
-    start, end = period_bounds(period, ctx.tz)
-    spend: dict[str, int] = defaultdict(int)
-    items = []
-    for a in await session.scalars(select(AdSpend).where(AdSpend.period == period).order_by(AdSpend.id)):
-        spend[a.source] += a.amount_cents
-        items.append({"id": a.id, "source": a.source, "amount": a.amount_cents, "note": a.note, "auto": bool(a.auto_key),
-                      "day": a.day, "part": a.part})
-    leads: dict[str, int] = defaultdict(int)
-    for u in await session.scalars(select(User).where(User.role == Role.STUDENT, User.is_active.is_(True), User.created_at >= start,
-                                                      User.created_at < end)):
-        if u.source != "import":
-            leads[u.source or "—"] += 1
-    trials: dict[str, int] = defaultdict(int)
-    for les in await session.scalars(select(Lesson).where(Lesson.kind == "trial", Lesson.starts_at >= start,
-                                                          Lesson.starts_at < end)):
-        trials[les.student.source or "—"] += 1
-    firsts: dict[str, int] = defaultdict(int)
-    revenue: dict[str, int] = defaultdict(int)
-    for p in await _payment_rows(session, start, end):
-        src = p.student.source or "—"
-        if src == "import":
-            continue
-        revenue[src] += p.amount_cents
-        if p.is_first:
-            firsts[src] += 1
-    rows = []
-    for src in sorted(set(spend) | set(leads) | set(firsts) | set(revenue)):
-        s_, l_, f_, r_ = spend.get(src, 0), leads.get(src, 0), firsts.get(src, 0), revenue.get(src, 0)
-        rows.append({"source": src, "spend": s_, "leads": l_, "trials": trials.get(src, 0), "paid": f_, "revenue": r_,
-                     "cpl": s_ // l_ if l_ and s_ else None, "cac": s_ // f_ if f_ and s_ else None,
-                     "roas": round(r_ / s_, 2) if s_ else None,
-                     "conv": round(100 * f_ / l_) if l_ else None})
-    total_s, total_r = sum(spend.values()), sum(revenue.values())
-    return {"period": period, "rows": rows, "spend": items, "total_spend": total_s, "total_revenue": total_r,
-            "roas": round(total_r / total_s, 2) if total_s else None,
+    """Reklama hisoboti (oy): manba bo'yicha xarajat, lid, yangi sotuv, CPL, CAC, ROI — Marketing hisobotidagi hisobning o'zi."""
+    from . import exec_dash
+
+    items = [{"id": a.id, "source": a.source, "amount": a.amount_cents, "note": a.note, "auto": bool(a.auto_key), "day": a.day, "part": a.part}
+             for a in await session.scalars(select(AdSpend).where(AdSpend.period == period).order_by(AdSpend.id))]
+    return {"period": period, **await exec_dash.by_source(session, ctx, period), "spend": items,
             "sources": (await get_policy(session)).lead_sources}
 
 

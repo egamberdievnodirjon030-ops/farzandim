@@ -4,9 +4,6 @@ Hammasi o'zimizning bazada (``services/crm.py``); lid manbalari — ``services/c
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
-from zoneinfo import ZoneInfo
-
 from sqlalchemy import func, select
 
 from ..models import (
@@ -305,22 +302,15 @@ async def chats(session, ctx, user, request, body):
 
 
 # ================================================================ hisobot
-def _day(s: str | None, tz: str, end: bool = False) -> datetime | None:
-    try:
-        d = date.fromisoformat((s or "")[:10])
-    except ValueError:
-        return None
-    if end:
-        d += timedelta(days=1)
-    return datetime.combine(d, datetime.min.time(), ZoneInfo(tz)).astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
-
-
 async def report(session, ctx, user, request, body):
-    sc = await _sc(session, ctx)
+    from ..services import sales_report
+    from .growth_api import _call
+
     q = request.query
-    return await C.report(session, sc, pipeline_id=_qint(q.get("pipeline")), start=_day(q.get("from"), ctx.tz),
-                          end=_day(q.get("to"), ctx.tz, end=True), responsible=_qint(q.get("responsible")),
-                          source=q.get("source") or "", course=q.get("course") or "")
+    out = await _call(sales_report.build, session, ctx, user, period=q.get("period") or None, pipeline=_qint(q.get("pipeline")),
+                      responsible=_qint(q.get("responsible")), source=q.get("source") or "", course=q.get("course") or "")
+    # reja butun jamoaga birdan saqlanadi: filtr tanlangan bo'lsa tahrirlanmaydi (qolgan menejerlar rejasi o'chib ketmasin)
+    return {**out, "can_edit": can(user, "exec.edit") and not out["filtered"]}
 
 
 # ================================================================ sozlamalar

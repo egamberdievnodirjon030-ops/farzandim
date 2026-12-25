@@ -20,7 +20,7 @@ from ..models import (
     Course, Enrollment, Feedback, Lesson, Outbox, Payment, Payout, Role, StudentStatus, Task, Ticket, User,
 )
 from ..services import (
-    billing, booking, lessons, payments, people, perms, protect, reports, ringcentral, selfsched, student_ops,
+    billing, booking, exec_finance, lessons, payments, people, perms, protect, reports, ringcentral, selfsched, student_ops,
 )
 from ..services.core import REAL_ACTOR, Ctx, audit, get_policy, notify
 from ..services.tasks import ack_task, complete_task, create_task, open_tasks_for
@@ -739,11 +739,7 @@ async def admin_overview(session, ctx, user, request, body):
     now = utcnow()
     tasks = await open_tasks_for(session, user, 200)
     unverified = await lessons.unverified_lessons(session, 500)
-    debtors = 0
-    for enr in await session.scalars(select(Enrollment).join(User, User.id == Enrollment.student_id).where(
-            Enrollment.status.in_(("active", "suspended")), User.is_active.is_(True))):
-        if billing.overdue_days(enr, now) >= 0 or enr.status == "suspended":
-            debtors += 1
+    debtors = len(await exec_finance.debts(session, now))
     high = await session.scalar(select(func.count(User.id)).where(
         User.role == Role.STUDENT, User.is_active.is_(True), User.risk_level == "high",
         User.status.in_(StudentStatus.RETAINED + (StudentStatus.SUSPENDED,))))
@@ -1467,40 +1463,44 @@ async def ticket_answer(session, ctx, user, request, body):
 
 # ================================================================ moliya
 async def finance_view(session, ctx, user, request, body):
+    """Moliya sahifasi: rahbar bosh sahifasidagi «Moliya» (foyda-zarar, prognoz, qarz …) + cho'ntaklar va kunlik tushum."""
     from ..domain.timeutil import local
+    from ..services import exec_dash as X
+    from .growth_api import _call
 
-    period = request.query.get("period") or month_key(utcnow(), ctx.tz)
-    out = await reports.finance_numbers(session, ctx, period)
-    # kunlik tushum (to'lov usuli bo'yicha) va o'tgan oy bilan solishtirish — moliya sahifasidagi grafik uchun
-    start, end = reports.period_bounds(period, ctx.tz)
-    pstart, _ = reports.period_bounds(reports.prev_period(period), ctx.tz)
-    pays = [p for p in await session.scalars(select(Payment).where(
-        Payment.status == "confirmed", Payment.confirmed_at >= pstart, Payment.confirmed_at < end)) if reports.counted(p)]
-    days: dict[str, dict[str, int]] = {}
-    d = local(start, ctx.tz).date()
-    while d < local(end, ctx.tz).date():
-        days[d.isoformat()] = {}
-        d += timedelta(days=1)
-    for p in pays:
-        if p.confirmed_at >= start:
-            v = days.setdefault(local(p.confirmed_at, ctx.tz).date().isoformat(), {})
-            v[p.method] = v.get(p.method, 0) + p.amount_cents
-    out["daily"] = [{"day": k, "v": v} for k, v in sorted(days.items())]
-    # joriy oy hali tugamagan: o'tgan oyning shu kunigacha bo'lgan qismi bilan solishtiriladi (1–7 dek ↔ 1–7 noy)
-    today = local(utcnow(), ctx.tz).date()
-    mtd = period == month_key(utcnow(), ctx.tz)
-    out["prev_gross"] = sum(p.amount_cents for p in pays if p.confirmed_at < start
-                            and (not mtd or local(p.confirmed_at, ctx.tz).day <= today.day))
-    out["prev_label"] = "O'tgan oyning shu kunlarigacha" if mtd else "O'tgan oy"
-    return out
+    m = await _call(_month, X, request.query.get("period"), ctx.tz)
+    f = await X.facts(session, ctx, m)
+    # kunlik tushum (to'lov usuli bo'yicha) — oyning hamma kuni
+    days: dict[str, dict[str, int]] = {(m.first + timedelta(days=i)).isoformat(): {} for i in range(m.total)}
+    for p in f.pays:
+        v = days[local(p.confirmed_at, ctx.tz).date().isoformat()]
+        v[p.method] = v.get(p.method, 0) + p.amount_cents
+    return {**await reports.finance_core(session, ctx, m.key), "month": m.json(), **await X.blocks(session, ctx, f, ("finance",)),
+            "daily": [{"day": k, "v": v} for k, v in days.items()], "can_edit": perms.can(user, "exec.edit"),
+            # joriy oy hali tugamagan: o'tgan oyning shu kunigacha bo'lgan qismi bilan solishtiriladi (1–7 dek ↔ 1–7 noy)
+            "prev_gross": sum(p.amount_cents for p in f.prev), "prev_label": "O'tgan oyning shu kunlarigacha" if m.current else "O'tgan oy"}
+
+
+async def _month(X, period: str | None, tz: str):
+    m = X.window(period, tz)
+    if not m.monthly:
+        raise ValueError("Bu bo'lim oy bo'yicha hisoblanadi")
+    return m
 
 
 async def payroll_view(session, ctx, user, request, body):
-    period = request.query.get("period") or reports.prev_period(month_key(utcnow(), ctx.tz))
-    rows = list(await session.scalars(select(Payout).where(Payout.period == period).order_by(Payout.id)))
-    return {"period": period, "can_manage": perms.can(user, "payroll.manage"),
-            "rows": [{"id": p.id, "name": p.user.full_name, "role": p.user.role, "amount": p.amount_cents,
-                      "pending": (p.details or {}).get("pending", 0), "status": p.status} for p in rows]}
+    """Oyliklar: coin bo'yicha hisoblangan summa va yonida — KPI bo'yicha umumiy ish haqi («Xodimlar KPI» sahifasidagi son)."""
+    from ..services import exec_dash as X
+    from .growth_api import _call
+
+    m = await _call(_month, X, request.query.get("period") or reports.prev_period(month_key(utcnow(), ctx.tz)), ctx.tz)
+    rows = list(await session.scalars(select(Payout).where(Payout.period == m.key).order_by(Payout.id)))
+    kpi = (await X.build(session, ctx, m.key, parts=("kpi",)))["kpi"]
+    pay = {r["id"]: r["total"] for r in kpi["rows"]}
+    return {"period": m.key, "can_manage": perms.can(user, "payroll.manage"), "cur": kpi["cur"],
+            "rows": [{"id": p.id, "name": p.user.full_name, "role": p.user.role, "amount": p.amount_cents, "kpi": pay.pop(p.user_id, None),
+                      "pending": (p.details or {}).get("pending", 0), "status": p.status} for p in rows],
+            "only_kpi": [{"name": r["name"], "role": r["role"], "kpi": r["total"]} for r in kpi["rows"] if r["id"] in pay]}
 
 
 async def payroll_action(session, ctx, user, request, body):

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import aiohttp
 
+from ..domain.timeutil import month_key, utcnow
 from ..models import LeadFeed, Role, User
 from ..services import leadfeed, quo, ringcentral
 from ..services.perms import own_leads
@@ -34,11 +35,16 @@ async def _feed(session, request) -> LeadFeed:
 
 # ================================================================ marketing statistikasi
 async def marketing(session, ctx, user, request, body):
+    from ..services.exec_dash import no_revenue
+    from ..services.perms import can
+
     q = request.query
     mgr = q.get("manager") or ""
-    return await _call(leadfeed.stats, session, ctx, q.get("period") or "30d", (q.get("source") or "").strip() or None,
-                       campaign=(q.get("campaign") or "").strip() or None, via=(q.get("via") or "").strip() or None,
-                       manager=int(mgr) if mgr.isdigit() else None)
+    out = await _call(leadfeed.stats, session, ctx, q.get("period") or month_key(utcnow(), ctx.tz), (q.get("source") or "").strip() or None,
+                      campaign=(q.get("campaign") or "").strip() or None, via=(q.get("via") or "").strip() or None,
+                      manager=int(mgr) if mgr.isdigit() else None)
+    money = can(user, "marketing.spend") or can(user, "finance.view")
+    return {**(out if money else no_revenue(out)), "money": money, "can_edit": can(user, "exec.edit")}
 
 
 # ================================================================ Meta reklama kabineti (balans, xarajat, kampaniyalar)
